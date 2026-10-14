@@ -25,7 +25,7 @@ from inventory import inventory_text, equipment_text, ITEMS
 from battle import start_battle, battle_turn
 from tower import MAX_FLOOR
 from error_handler import setup_error_handler
-from story import story_keyboard, story_text
+from story import story_keyboard, story_text, story_image_url
 
 active_battles = {}
 
@@ -166,6 +166,19 @@ dp = Dispatcher()
 setup_error_handler(dp)
 
 
+async def send_story_scene(message: Message, scene: int, flags: list[str]):
+    text = story_text(scene, flags)
+    keyboard = story_keyboard(scene)
+    image_url = story_image_url(scene)
+    if image_url:
+        try:
+            await message.answer_photo(image_url, caption=text, reply_markup=keyboard)
+            return
+        except Exception:
+            logger.warning("Story illustration unavailable for scene %s; using text", scene)
+    await message.answer(text, reply_markup=keyboard)
+
+
 async def visual_answer(message: Message, text: str, reply_markup=None):
     photo_url = image_for_text(text)
     if not photo_url:
@@ -224,10 +237,7 @@ async def story_command(message: Message):
         await message.answer("Сначала создай героя через /start.", reply_markup=heroes_keyboard())
         return
     state = get_story_progress(uid)
-    await message.answer(
-        story_text(state["scene"], state["flags"]),
-        reply_markup=story_keyboard(state["scene"]),
-    )
+    await send_story_scene(message, state["scene"], state["flags"])
 
 
 @dp.callback_query(lambda c: c.data and c.data.startswith("story:"))
@@ -248,7 +258,7 @@ async def story_choice(callback: CallbackQuery):
         flags = [flag for flag in flags if flag.endswith("_rewarded")]
         set_story_progress(uid, 0, flags, False)
         await callback.answer()
-        await callback.message.answer(story_text(0, flags), reply_markup=story_keyboard(0))
+        await send_story_scene(callback.message, 0, flags)
         return
 
     if choice == "battle":
@@ -293,10 +303,7 @@ async def story_choice(callback: CallbackQuery):
 
     set_story_progress(uid, scene, flags, scene == 3)
     await callback.answer()
-    await callback.message.answer(
-        story_text(scene, flags),
-        reply_markup=story_keyboard(scene),
-    )
+    await send_story_scene(callback.message, scene, flags)
 
 
 @dp.message(Command("profile"))
