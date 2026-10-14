@@ -589,7 +589,7 @@ async def next_command(message: Message):
 
 @dp.message(Command("guide"))
 async def guide_command(message: Message):
-    await message.answer("📖 ГАЙД\n\n1. Выбери героя.\n2. /battle — бой.\n3. /attack, /defend, /potion.\n4. Победа открывает следующий этаж.\n5. /daily — ежедневная награда.")
+    await message.answer("📖 ПУТЕВОДИТЕЛЬ ПО БЕЗДНЕ\n\n1. /start — выбери класс героя.\n2. /story — начни сюжетную главу.\n3. Исследуй локации и выбирай, кому доверять.\n4. /battle — сражение с порождениями Бездны.\n5. /backpack и /equipment — предметы и экипировка.\n6. /daily — ежедневная награда.")
 
 
 @dp.message(Command("settings"))
