@@ -7,7 +7,7 @@ def main_keyboard():
             [KeyboardButton(text="📖 ИСТОРИЯ"), KeyboardButton(text="⚔️ БОЙ")],
             [KeyboardButton(text="🏰 РУИНЫ"), KeyboardButton(text="🧙 ГЕРОЙ")],
             [KeyboardButton(text="🛡 СНАРЯЖЕНИЕ"), KeyboardButton(text="🎒 РЮКЗАК")],
-            [KeyboardButton(text="🛒 ЛАВКА"), KeyboardButton(text="🏆 ЛЕТОПИСЬ")],
+            [KeyboardButton(text="🛒 ЛАВКА"), KeyboardButton(text="📜 ЗАДАНИЯ")],
             [KeyboardButton(text="🏆 РЕЙТИНГ")]
         ],
         resize_keyboard=True,
