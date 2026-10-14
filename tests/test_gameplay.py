@@ -23,8 +23,8 @@ class GameplayTests(unittest.TestCase):
     def test_enemy_has_display_name_and_floor_name(self):
         player = database.get_player(12345)
         state = start_battle(player, 1)
-        self.assertEqual(state["enemy"]["name"], "🤖 Дрон MK-1")
-        self.assertEqual(state["enemy"]["floor_name"], "Заброшенный сектор")
+        self.assertEqual(state["enemy"]["name"], "🧟 Умертвие")
+        self.assertEqual(state["enemy"]["floor_name"], "Граница забытых земель")
         self.assertGreater(state["enemy_hp"], 0)
 
     def test_combat_health_never_goes_below_zero(self):
