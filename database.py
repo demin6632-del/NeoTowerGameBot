@@ -105,6 +105,58 @@ def connect():
     return db
 
 
+
+def _migrate_sqlite_progress(db):
+    """Copy local progress once when Neon is empty; never overwrite Neon data."""
+    if not DATABASE_URL or not os.path.isfile(DATABASE):
+        return
+
+    source = sqlite3.connect(DATABASE)
+    source.row_factory = sqlite3.Row
+    try:
+        tables = {
+            row["name"]
+            for row in source.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+        if "players" not in tables or source.execute("SELECT COUNT(*) FROM players").fetchone()[0] == 0:
+            return
+
+        target_count = db.execute("SELECT COUNT(*) AS count FROM players").fetchone()["count"]
+        if target_count:
+            return
+
+        # Parent/player records first, then dependent per-player state.
+        for table in ("players", "battle_sessions", "daily_rewards", "story_progress"):
+            if table not in tables:
+                continue
+            source_columns = [
+                row["name"] for row in source.execute(f"PRAGMA table_info({table})").fetchall()
+            ]
+            target_columns = {
+                row["column_name"]
+                for row in db.execute(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_schema=current_schema() AND table_name=?",
+                    (table,),
+                ).fetchall()
+            }
+            columns = [name for name in source_columns if name in target_columns]
+            if not columns:
+                continue
+            quoted_columns = ", ".join(columns)
+            placeholders = ", ".join("?" for _ in columns)
+            rows = source.execute(f"SELECT {quoted_columns} FROM {table}").fetchall()
+            for row in rows:
+                db.execute(
+                    f"INSERT INTO {table} ({quoted_columns}) VALUES ({placeholders}) "
+                    "ON CONFLICT DO NOTHING",
+                    tuple(row[column] for column in columns),
+                )
+    finally:
+        source.close()
+
 def init_db():
     db = connect()
     cursor = db.cursor()
@@ -158,6 +210,8 @@ def init_db():
         columns = {row["name"] for row in cursor.execute("PRAGMA table_info(players)").fetchall()}
     if "tower_cleared" not in columns:
         cursor.execute("ALTER TABLE players ADD COLUMN tower_cleared INTEGER NOT NULL DEFAULT 0")
+    if DATABASE_URL:
+        _migrate_sqlite_progress(db)
     db.commit()
     db.close()
 
