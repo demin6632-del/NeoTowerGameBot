@@ -22,7 +22,7 @@ def _adapt_sql(query):
     if re.match(r"^\s*INSERT OR IGNORE INTO\b", query, flags=re.IGNORECASE):
         query = re.sub(r"INSERT OR IGNORE INTO", "INSERT INTO", query, count=1, flags=re.IGNORECASE)
         query = re.sub(
-            r"(INSERT INTO\s+\\w+\s*\([\s\S]*?\)\s*VALUES\s*\([\s\S]*?\))",
+            r"(INSERT INTO\s+\w+\s*\([\s\S]*?\)\s*VALUES\s*\([\s\S]*?\))",
             r"\1 ON CONFLICT DO NOTHING",
             query,
             count=1,
