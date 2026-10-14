@@ -1,7 +1,7 @@
 """First chapter of Chronicles of the Abyss.
 
-Story state is stored in SQLite alongside the existing character data. On Render's
-free ephemeral filesystem, this state can be lost when the service restarts.
+Story state uses the shared database backend configured in database.py:
+Neon PostgreSQL when DATABASE_URL is set, otherwise local SQLite.
 """
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 

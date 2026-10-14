@@ -1,15 +1,101 @@
 import json
 import os
+import re
 import sqlite3
 import time
 
+import psycopg
+from psycopg.rows import dict_row
+
 from inventory import ITEMS
 
-# On Render, point DATABASE_PATH at a mounted persistent disk (for example /var/data/neotower.db).
+# Set DATABASE_URL in Render to the Neon pooled PostgreSQL connection string.
+# SQLite remains available for local development when DATABASE_URL is not set.
+DATABASE_URL = os.getenv("DATABASE_URL")
 DATABASE = os.getenv("DATABASE_PATH", "neotower.db")
 
 
+def _adapt_sql(query):
+    """Keep the existing database API while adapting its small SQLite SQL subset."""
+    query = query.replace("?", "%s")
+    query = re.sub(r"^\s*BEGIN IMMEDIATE\s*$", "BEGIN", query, flags=re.IGNORECASE)
+    if re.match(r"^\s*INSERT OR IGNORE INTO\b", query, flags=re.IGNORECASE):
+        query = re.sub(r"INSERT OR IGNORE INTO", "INSERT INTO", query, count=1, flags=re.IGNORECASE)
+        query = re.sub(
+            r"(INSERT INTO\s+\w+\s*\([\s\S]*?\)\s*VALUES\s*\([\s\S]*?\))",
+            r"\1 ON CONFLICT DO NOTHING",
+            query,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+    return query
+
+
+class _PostgresCursor:
+    def __init__(self, cursor):
+        self._cursor = cursor
+
+    def execute(self, query, params=()):
+        self._cursor.execute(_adapt_sql(query), params)
+        return self
+
+    def fetchone(self):
+        return self._cursor.fetchone()
+
+    def fetchall(self):
+        return self._cursor.fetchall()
+
+    @property
+    def rowcount(self):
+        return self._cursor.rowcount
+
+
+class _PostgresConnection:
+    """Compatibility adapter so gameplay code can keep its current db.execute API."""
+    def __init__(self, connection):
+        self._connection = connection
+        self._transaction = None
+
+    def execute(self, query, params=()):
+        cursor = self._connection.cursor()
+        cursor.execute(_adapt_sql(query), params)
+        return cursor
+
+    def cursor(self):
+        return _PostgresCursor(self._connection.cursor())
+
+    def commit(self):
+        self._connection.commit()
+
+    def rollback(self):
+        self._connection.rollback()
+
+    def close(self):
+        self._connection.close()
+
+    def __enter__(self):
+        self._transaction = self._connection.transaction()
+        self._transaction.__enter__()
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        try:
+            return self._transaction.__exit__(exc_type, exc_value, traceback)
+        finally:
+            self._transaction = None
+
+
 def connect():
+    if DATABASE_URL:
+        # Neon requires TLS; a supplied sslmode in DATABASE_URL is respected by libpq.
+        connection = psycopg.connect(
+            DATABASE_URL,
+            sslmode=os.getenv("PGSSLMODE", "require"),
+            connect_timeout=10,
+            row_factory=dict_row,
+        )
+        return _PostgresConnection(connection)
+
     db = sqlite3.connect(DATABASE, timeout=30)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA busy_timeout=30000")
@@ -60,7 +146,16 @@ def init_db():
     )
     """)
     # Migrate existing databases without deleting player progress.
-    columns = {row["name"] for row in cursor.execute("PRAGMA table_info(players)").fetchall()}
+    if DATABASE_URL:
+        columns = {
+            row["column_name"]
+            for row in cursor.execute(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_schema = current_schema() AND table_name = 'players'"
+            ).fetchall()
+        }
+    else:
+        columns = {row["name"] for row in cursor.execute("PRAGMA table_info(players)").fetchall()}
     if "tower_cleared" not in columns:
         cursor.execute("ALTER TABLE players ADD COLUMN tower_cleared INTEGER NOT NULL DEFAULT 0")
     db.commit()
