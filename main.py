@@ -15,7 +15,7 @@ from database import (
     init_db, get_player, create_player, add_reward, next_floor,
     get_inventory, get_equipment, equip_item, unequip_item,
     get_battle_session, save_battle_session, delete_battle_session,
-    add_item, remove_item, spend_credits, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players
+    add_item, remove_item, spend_credits, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress
 )
 from keyboards import (
     heroes_keyboard, main_keyboard, battle_keyboard, equipment_keyboard
@@ -25,85 +25,14 @@ from inventory import inventory_text, equipment_text, ITEMS
 from battle import start_battle, battle_turn
 from tower import MAX_FLOOR
 from error_handler import setup_error_handler
+from story import story_keyboard, story_text
 
 active_battles = {}
 
-# Real photographs from Unsplash, selected by enemy/floor instead of one generic battle illustration.
-# Photo pages: Unsplash robot photo by Mathew Schwartz (TOCABI) and drone photo by Cam Bradford.
-IMAGE_URLS = {
-    "home": "https://images.unsplash.com/photo-1631882456892-54a30e92fe4f?auto=format&fit=crop&w=1200&q=85",
-    "hero": "https://images.unsplash.com/photo-1631882456892-54a30e92fe4f?auto=format&fit=crop&w=1200&q=85",
-    "tower": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=85",
-    "shop": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=85",
-    "battle": "https://images.unsplash.com/photo-1631882456892-54a30e92fe4f?auto=format&fit=crop&w=1200&q=85",
-    "backpack": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=85",
-    "equipment": "https://master-uley.com/cdn/shop/files/DC319103-0A04-4E68-B634-37630208BC81_1200x1200.jpg?v=1755200173",
-}
-
-# Отдельные изображения для каждого игрового персонажа.
-HERO_IMAGE_URLS = {
-    "cyborg": "https://images.unsplash.com/photo-1631882456892-54a30e92fe4f?auto=format&fit=crop&w=1200&q=85",
-    "ninja": "https://images.unsplash.com/photo-1754474479806-5e07e3a9d8c9?auto=format&fit=crop&w=1200&q=85",
-    "psionic": "https://images.pexels.com/photos/29426274/pexels-photo-29426274.jpeg?auto=compress&cs=tinysrgb&w=1200",
-}
-
-# Photographic references: floor 1 is a real quadcopter; higher floors use real robotics photos.
-ENEMY_PHOTO_BY_FLOOR = {
-    1: "https://images.unsplash.com/photo-1571272203931-4fe40875e043?auto=format&fit=crop&w=1200&q=85",
-    2: "https://images.unsplash.com/photo-1631882456892-54a30e92fe4f?auto=format&fit=crop&w=1200&q=85",
-    3: "https://images.unsplash.com/photo-1485827404703-89b55fcc595e?auto=format&fit=crop&w=1200&q=85",
-    4: "https://images.unsplash.com/photo-1631882456892-54a30e92fe4f?auto=format&fit=crop&w=1200&q=85",
-    5: "https://images.unsplash.com/photo-1485827404703-89b55fcc595e?auto=format&fit=crop&w=1200&q=85",
-    6: "https://images.unsplash.com/photo-1631882456892-54a30e92fe4f?auto=format&fit=crop&w=1200&q=85",
-    7: "https://images.unsplash.com/photo-1485827404703-89b55fcc595e?auto=format&fit=crop&w=1200&q=85",
-    8: "https://images.unsplash.com/photo-1631882456892-54a30e92fe4f?auto=format&fit=crop&w=1200&q=85",
-    9: "https://images.unsplash.com/photo-1485827404703-89b55fcc595e?auto=format&fit=crop&w=1200&q=85",
-    10: "https://images.unsplash.com/photo-1631882456892-54a30e92fe4f?auto=format&fit=crop&w=1200&q=85",
-}
-
-def image_for_text(text: str) -> str:
-    import re
-    t = text.upper()
-    if "БОЙ" in t or "ВРАГ" in t or "ПОБЕДА" in t or "ПОРАЖЕНИЕ" in t:
-        # Победное сообщение содержит имя поверженного врага; выбираем фото по нему.
-        enemy_images = {
-            "ДРОН MK-1": ENEMY_PHOTO_BY_FLOOR[1],
-            "БОЕВОЙ РОБОТ": "https://media.contra.com/image/upload/fl_progressive/q_auto%3Abest/xxkm4vbslue4apwyetqz.webp",
-            "ШТУРМОВИК": "https://image.cdn2.seaart.ai/2024-05-27/cpa11m5e878c73bb2thg/116b107e8f41fa2c1e3db42e42fdacc721189e39_high.webp",
-            "ТЯЖЁЛЫЙ МЕХ": ENEMY_PHOTO_BY_FLOOR[3],
-            "СТРАЖ ДАННЫХ": ENEMY_PHOTO_BY_FLOOR[5],
-            "НЕЙРООХОТНИК": ENEMY_PHOTO_BY_FLOOR[6],
-            "КАРАТЕЛЬ": ENEMY_PHOTO_BY_FLOOR[7],
-            "СТРАЖ ЯДРА": ENEMY_PHOTO_BY_FLOOR[8],
-            "АЛЬФА-МЕХ": ENEMY_PHOTO_BY_FLOOR[9],
-            "ВЛАСТЕЛИН БАШНИ": ENEMY_PHOTO_BY_FLOOR[10],
-        }
-        for enemy_name, image_url in enemy_images.items():
-            if enemy_name in t:
-                return image_url
-        # Accept formats such as "Этаж: 2" and "этаж 2".
-        match = re.search(r"ЭТАЖ\D*(\d+)", t)
-        floor = int(match.group(1)) if match else 1
-        return ENEMY_PHOTO_BY_FLOOR.get(floor, IMAGE_URLS["battle"])
-    # Сначала проверяем конкретного выбранного героя: подтверждение выбора
-    # может не содержать слова «герой», поэтому общий фильтр не срабатывает.
-    if "КИБОРГ" in t:
-        return HERO_IMAGE_URLS["cyborg"]
-    if "НИНДЗЯ" in t:
-        return HERO_IMAGE_URLS["ninja"]
-    if "ПСИОНИК" in t:
-        return HERO_IMAGE_URLS["psionic"]
-    if "ГЕРОЙ" in t or "ВЫБЕРИ ГЕРОЯ" in t:
-        return IMAGE_URLS["hero"]
-    # Не показываем иллюстрации предметов на экранах экипировки/рюкзака:
-    # текущий набор экипировки может отличаться, а универсальное фото
-    # способно показывать отсутствующий меч, броню или другие предметы.
-    if any(marker in t for marker in ("СНАРЯЖЕНИЕ", "ЭКИПИРОВ", "РЮКЗАК", "ИНВЕНТАРЬ", "ПРЕДМЕТЫ", "МАГАЗИН")):
-        return None
-    if "БАШНЯ" in t or "ЭТАЖ" in t:
-        return IMAGE_URLS["tower"]
-    # Не подставляем случайную общую фотографию, если точного соответствия нет.
+# Fantasy illustrations will be added as curated chapter assets. Never show unrelated sci-fi photos.
+def image_for_text(text: str) -> str | None:
     return None
+
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("neotower.webhook")
@@ -156,7 +85,9 @@ async def on_startup(app: web.Application):
     await bot.set_my_commands([
         BotCommand(command="start", description="🎮 Запуск"),
         BotCommand(command="help", description="📚 Все команды"),
-        BotCommand(command="menu", description="🏙️ Главное меню"),
+        BotCommand(command="menu", description="📖 Мир Бездны"),
+        BotCommand(command="story", description="📜 Продолжить историю"),
+        BotCommand(command="explore", description="🌲 Исследовать мир"),
         BotCommand(command="profile", description="👤 Профиль"),
         BotCommand(command="status", description="📊 Полное состояние"),
         BotCommand(command="stats", description="📈 Характеристики"),
@@ -263,7 +194,7 @@ def require_player(message: Message):
 @dp.message(Command("help"))
 async def help_command(message: Message):
     await message.answer(
-        "📚 NEO TOWER — КОМАНДЫ\n\n"
+        "📚 ХРОНИКИ БЕЗДНЫ — КОМАНДЫ\n\n"
         "/start — запустить игру\n/menu — главное меню\n/profile — профиль\n/status — полное состояние\n"
         "/stats — характеристики\n/hero — герой\n/tower — башня\n/floor — этаж\n"
         "/battle — начать бой\n/continue — продолжить бой\n/attack — атака\n/defend — защита\n"
@@ -281,7 +212,91 @@ async def help_command(message: Message):
 
 @dp.message(Command("menu"))
 async def menu_command(message: Message):
-    await visual_answer(message, "🏙️ Главное меню", main_keyboard())
+    await visual_answer(message, "📖 Хроники Бездны", main_keyboard())
+
+
+
+@dp.message(Command("story"))
+@dp.message(Command("explore"))
+async def story_command(message: Message):
+    uid = message.from_user.id
+    if not require_player(message):
+        await message.answer("Сначала создай героя через /start.", reply_markup=heroes_keyboard())
+        return
+    state = get_story_progress(uid)
+    await message.answer(
+        story_text(state["scene"], state["flags"]),
+        reply_markup=story_keyboard(state["scene"]),
+    )
+
+
+@dp.callback_query(lambda c: c.data and c.data.startswith("story:"))
+async def story_choice(callback: CallbackQuery):
+    uid = callback.from_user.id
+    choice = callback.data.split(":", 1)[1]
+    player = get_player(uid)
+    if not player:
+        await callback.answer("Сначала создай героя через /start.", show_alert=True)
+        return
+
+    state = get_story_progress(uid)
+    scene = state["scene"]
+    flags = list(state["flags"])
+
+    if choice == "restart":
+        # Keep reward markers so replaying a chapter cannot farm items, XP, or coins.
+        flags = [flag for flag in flags if flag.endswith("_rewarded")]
+        set_story_progress(uid, 0, flags, False)
+        await callback.answer()
+        await callback.message.answer(story_text(0, flags), reply_markup=story_keyboard(0))
+        return
+
+    if choice == "battle":
+        if scene != 3:
+            await callback.answer("Сначала закончи сюжетный эпизод.", show_alert=True)
+            return
+        set_story_progress(uid, 3, flags, True)
+        await callback.answer()
+        await run_fight(uid, callback.message)
+        return
+
+    valid_choices = {
+        0: {"forest", "road"},
+        1: {"help", "leave"},
+        2: {"rune", "bypass"},
+    }
+    if choice not in valid_choices.get(scene, set()):
+        await callback.answer("Этот выбор уже недоступен. Открой /story.", show_alert=True)
+        return
+
+    if choice in {"forest", "road"}:
+        flags = [flag for flag in flags if flag not in {"forest", "road"}]
+        flags.append(choice)
+        scene = 1
+    elif choice in {"help", "leave"}:
+        flags = [flag for flag in flags if flag not in {"help", "leave"}]
+        flags.append(choice)
+        if choice == "help" and "help_rewarded" not in flags:
+            if add_item(uid, "health_potion"):
+                flags.append("help_rewarded")
+        scene = 2
+    elif choice in {"rune", "bypass"}:
+        flags = [flag for flag in flags if flag not in {"rune", "bypass"}]
+        flags.append(choice)
+        if "chapter_rewarded" not in flags:
+            if choice == "rune":
+                add_reward(uid, 50, 0)
+            else:
+                add_reward(uid, 0, 25)
+            flags.append("chapter_rewarded")
+        scene = 3
+
+    set_story_progress(uid, scene, flags, scene == 3)
+    await callback.answer()
+    await callback.message.answer(
+        story_text(scene, flags),
+        reply_markup=story_keyboard(scene),
+    )
 
 
 @dp.message(Command("profile"))
@@ -353,7 +368,7 @@ async def enemy_command(message: Message):
     state = active_battles.get(message.from_user.id) or get_battle_session(message.from_user.id)
     if not state:
         state = start_battle(p, p["floor"])
-    await visual_answer(message, f"🤖 ВРАГ\n\n{state['enemy']['name']}\n❤️ HP: {state['enemy_hp']}\n"
+    await visual_answer(message, f"👹 ПРОТИВНИК\n\n{state['enemy']['name']}\n❤️ HP: {state['enemy_hp']}\n"
         f"⚔️ Урон: {state['enemy']['damage']}\n🏰 Этаж: {p['floor']}", battle_keyboard())
 
 
@@ -365,7 +380,7 @@ async def auto_command(message: Message):
         return
     state = active_battles.get(message.from_user.id) or get_battle_session(message.from_user.id)
     if state is None and p["tower_cleared"]:
-        await visual_answer(message, "👑 Башня уже покорена! Все 10 этажей пройдены.", main_keyboard())
+        await visual_answer(message, "👑 Этот путь уже пройден. Все 10 испытаний позади.", main_keyboard())
         return
     state = state or start_battle(p, p["floor"])
     steps = 0
@@ -567,7 +582,7 @@ async def next_command(message: Message):
         await message.answer("🎯 Следующее действие: /attack\nВ бою сейчас доступна атака.")
     else:
         if p["tower_cleared"]:
-            await message.answer("👑 Башня покорена. Ты прошёл все 10 этажей Neo Tower.")
+            await message.answer("👑 Башня покорена. Ты прошёл все 10 этажей Хроники Бездны.")
         else:
             await message.answer("🎯 Следующее действие: /battle\nНачни бой на текущем этаже.")
 
@@ -602,7 +617,7 @@ async def save_command(message: Message):
 
 @dp.message(Command("about"))
 async def about_command(message: Message):
-    await message.answer("🏙️ NEO TOWER\nОдиночная башня с боями, героями, экипировкой и прогрессом.")
+    await message.answer("🏙️ ХРОНИКИ БЕЗДНЫ\nОдиночная башня с боями, героями, экипировкой и прогрессом.")
 
 
 @dp.message(Command("support"))
@@ -617,13 +632,13 @@ async def start(message: Message):
     if player:
         await visual_answer(
             message,
-            "🏙️ NEO TOWER\n\nС возвращением! Башня ждёт.",
+            "🏙️ ХРОНИКИ БЕЗДНЫ\n\nС возвращением! Бездна ждёт.",
             main_keyboard()
         )
     else:
         await visual_answer(
             message,
-            "🏙️ NEO TOWER\n\nВыбери героя:",
+            "🏙️ ХРОНИКИ БЕЗДНЫ\n\nВыбери героя:",
             heroes_keyboard()
         )
 
@@ -656,7 +671,7 @@ async def choose_hero(callback: CallbackQuery):
         await visual_answer(
             callback.message,
             f"🧙 {h['name']} выбран!\n\n"
-            "⚔️ Железный меч уже экипирован.",
+            "⚔️ Железный меч уже экипирован. Используй /story, чтобы начать первую главу.",
             main_keyboard()
         )
 
@@ -680,7 +695,7 @@ async def run_fight(uid, message):
 
     if state is None:
         if p["tower_cleared"]:
-            await visual_answer(message, "👑 Башня уже покорена! Все 10 этажей пройдены.", main_keyboard())
+            await visual_answer(message, "👑 Этот путь уже пройден. Все 10 испытаний позади.", main_keyboard())
             return
         state = start_battle(p, p["floor"])
         save_battle_session(uid, state)
@@ -720,7 +735,7 @@ async def process_battle_action(uid, message, action):
 
     if state is None:
         if p["tower_cleared"]:
-            await visual_answer(message, "👑 Башня уже покорена! Все 10 этажей пройдены.", main_keyboard())
+            await visual_answer(message, "👑 Этот путь уже пройден. Все 10 испытаний позади.", main_keyboard())
             return
         state = start_battle(p, p["floor"])
 
@@ -760,7 +775,7 @@ async def process_battle_action(uid, message, action):
             complete_tower(uid)
             result_text = (
                 f"👑 ВЕРШИНА ПОКОРЕНА!\n\n🤖 Побеждён враг: {enemy_name}\n🏰 Этаж: {defeated_floor}\n"
-                f"💰 Награда: +{reward} кредитов\n⭐ XP: +{xp_reward}\n🏰 Ты прошёл все 10 этажей Neo Tower!"
+                f"💰 Награда: +{reward} кредитов\n⭐ XP: +{xp_reward}\n🏰 Ты прошёл все 10 этажей Хроники Бездны!"
             )
         active_battles.pop(uid, None)
         delete_battle_session(uid)
@@ -806,7 +821,7 @@ async def equipment_menu_callback(callback: CallbackQuery):
     # This callback is emitted by equipment_keyboard; without a handler the
     # "back to menu" inline button appears to do nothing.
     await callback.answer()
-    await callback.message.answer("🏙️ Главное меню", reply_markup=main_keyboard())
+    await callback.message.answer("📖 Хроники Бездны", reply_markup=main_keyboard())
 
 
 async def process_equipment_action(uid, message, text):
@@ -842,7 +857,7 @@ async def process_equipment_action(uid, message, text):
         return
 
     if text == "🔙 В главное меню":
-        await visual_answer(message, "🏙️ Главное меню", main_keyboard())
+        await visual_answer(message, "📖 Хроники Бездны", main_keyboard())
 
 
 @dp.callback_query(lambda c: c.data and c.data.startswith("equip_"))
@@ -852,7 +867,7 @@ async def equip_action(callback: CallbackQuery):
 
     if item == "menu":
         await callback.answer()
-        await callback.message.answer("🏙️ Главное меню", reply_markup=main_keyboard())
+        await callback.message.answer("📖 Хроники Бездны", reply_markup=main_keyboard())
         return
 
     # Acknowledge the tap immediately; database and image delivery can take longer.
@@ -889,7 +904,15 @@ async def menu(message: Message):
         return
     p = get_player(message.from_user.id)
 
-    if message.text == "⚔️ БОЙ":
+    if message.text == "📖 ИСТОРИЯ":
+        await story_command(message)
+    elif message.text == "🏰 РУИНЫ":
+        await tower_command(message)
+    elif message.text == "🛒 ЛАВКА":
+        await shop_command(message)
+    elif message.text == "📜 ЗАДАНИЯ":
+        await guide_command(message)
+    elif message.text == "⚔️ БОЙ":
         await run_fight(message.from_user.id, message)
 
     elif message.text == "⚔️ АТАКА":
