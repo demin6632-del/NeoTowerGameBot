@@ -19,13 +19,15 @@ def _adapt_sql(query):
     """Keep the existing database API while adapting its small SQLite SQL subset."""
     query = query.replace("?", "%s")
     query = re.sub(r"^\\s*BEGIN IMMEDIATE\\s*$", "BEGIN", query, flags=re.IGNORECASE)
-    query = re.sub(
-        r"(INSERT OR IGNORE INTO\\s+\\w+\\s*\\([\\s\\S]*?\\)\\s*VALUES\\s*\\([\\s\\S]*?\\))",
-        r"INSERT INTO\\1 ON CONFLICT DO NOTHING",
-        query,
-        count=1,
-        flags=re.IGNORECASE,
-    )
+    if re.match(r"^\\s*INSERT OR IGNORE INTO\\b", query, flags=re.IGNORECASE):
+        query = re.sub(r"INSERT OR IGNORE INTO", "INSERT INTO", query, count=1, flags=re.IGNORECASE)
+        query = re.sub(
+            r"(INSERT INTO\\s+\\w+\\s*\\([\\s\\S]*?\\)\\s*VALUES\\s*\\([\\s\\S]*?\\))",
+            r"\\1 ON CONFLICT DO NOTHING",
+            query,
+            count=1,
+            flags=re.IGNORECASE,
+        )
     return query
 
 
