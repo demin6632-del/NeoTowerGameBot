@@ -5,6 +5,19 @@ free ephemeral filesystem, this state can be lost when the service restarts.
 """
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
+# Curated dark-fantasy references supplied for the game's visual direction.
+# Telegram falls back to the text scene if a remote image is unavailable.
+STORY_IMAGES = {
+    0: "https://images.openai.com/static-rsc-4/-NedgSS3T9XEJX4Y4BJ0b-VJ-mFDq1du9Kr4GC4c23cPbdRqzJuojhTQ0oRSOOB9nbvknl6S1-7NDJpnUgWwNIX5Vp1RgOO4zETT29FGkUj0zwcrrNufIHnFBX68PGsr9d-oasAGQLGQ0mDcz5T1E2Nj-5JgiDLcjylMhm_mX9k?purpose=inline",
+    1: "https://images.openai.com/static-rsc-4/TMpEtRcdmEIX6qkM4Wphjl3R92weR6ZtaVTqVYqeMEXl81YYfCzbIgekygVthg4HEAe-qOaXvW2O5u8RlUo0TEsjrs8VIc5F2BX_JYLI8_g1UlHOJYyBUKWsfMvSubbezVV5BFXPLGyNypSwuoMzmrZMKhTvV_YSubq0Reqd2pk?purpose=inline",
+    2: "https://images.openai.com/static-rsc-4/TMpEtRcdmEIX6qkM4Wphjl3R92weR6ZtaVTqVYqeMEXl81YYfCzbIgekygVthg4HEAe-qOaXvW2O5u8RlUo0TEsjrs8VIc5F2BX_JYLI8_g1UlHOJYyBUKWsfMvSubbezVV5BFXPLGyNypSwuoMzmrZMKhTvV_YSubq0Reqd2pk?purpose=inline",
+    3: "https://images.openai.com/static-rsc-4/0_6oWTQJqWpPd7pCyxHrCGVl-B7HtYcfwFd0oJWXnM86_JcD0BaJu8kRdXv9UAy5kzGP3xND0YglX6kZvDFV7I5bBNqTy_Lbn9V0zaRZFLOGdRXuD6n16mCcLKbihuU6KeHXrlCi93x5TG_a3zUp89cdaNVwbDFN4SA4D6OWt5E?purpose=inline",
+}
+
+
+def story_image_url(scene: int) -> str | None:
+    return STORY_IMAGES.get(scene)
+
 
 def story_keyboard(scene: int) -> InlineKeyboardMarkup:
     choices = {
