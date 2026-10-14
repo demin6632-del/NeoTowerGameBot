@@ -1,18 +1,18 @@
 HEROES = {
     "cyborg": {
-        "name": "🤖 Киборг",
+        "name": "⚔️ Воин",
         "hp": 200,
         "damage": 30,
         "armor": 20
     },
     "ninja": {
-        "name": "🥷 Ниндзя",
+        "name": "🏹 Следопыт",
         "hp": 130,
         "damage": 45,
         "armor": 10
     },
     "psionic": {
-        "name": "🔮 Псионик",
+        "name": "🔮 Чародей",
         "hp": 150,
         "damage": 35,
         "armor": 15

@@ -4,21 +4,22 @@ from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMar
 def main_keyboard():
     return ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text="⚔️ БОЙ"), KeyboardButton(text="🏰 БАШНЯ")],
-            [KeyboardButton(text="🧙 ГЕРОЙ"), KeyboardButton(text="🛡 СНАРЯЖЕНИЕ")],
-            [KeyboardButton(text="🎒 РЮКЗАК"), KeyboardButton(text="🛒 МАГАЗИН")],
+            [KeyboardButton(text="📖 ИСТОРИЯ"), KeyboardButton(text="⚔️ БОЙ")],
+            [KeyboardButton(text="🏰 РУИНЫ"), KeyboardButton(text="🧙 ГЕРОЙ")],
+            [KeyboardButton(text="🛡 СНАРЯЖЕНИЕ"), KeyboardButton(text="🎒 РЮКЗАК")],
+            [KeyboardButton(text="🛒 ЛАВКА"), KeyboardButton(text="📜 ЗАДАНИЯ")],
             [KeyboardButton(text="🏆 РЕЙТИНГ")]
         ],
         resize_keyboard=True,
-        input_field_placeholder="Выбери действие..."
+        input_field_placeholder="Выбери путь в Бездне..."
     )
 
 
 def heroes_keyboard():
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🤖 КИБОРГ", callback_data="hero_cyborg")],
-        [InlineKeyboardButton(text="🥷 НИНДЗЯ", callback_data="hero_ninja")],
-        [InlineKeyboardButton(text="🔮 ПСИОНИК", callback_data="hero_psionic")]
+        [InlineKeyboardButton(text="⚔️ ВОИН", callback_data="hero_cyborg")],
+        [InlineKeyboardButton(text="🏹 СЛЕДОПЫТ", callback_data="hero_ninja")],
+        [InlineKeyboardButton(text="🔮 ЧАРОДЕЙ", callback_data="hero_psionic")]
     ])
 
 
