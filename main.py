@@ -92,7 +92,7 @@ async def on_startup(app: web.Application):
         BotCommand(command="status", description="📊 Полное состояние"),
         BotCommand(command="stats", description="📈 Характеристики"),
         BotCommand(command="hero", description="🧙 Герой"),
-        BotCommand(command="tower", description="🏰 Башня"),
+        BotCommand(command="tower", description="🏰 Руины"),
         BotCommand(command="floor", description="🏰 Текущий этаж"),
         BotCommand(command="battle", description="⚔️ Начать бой"),
         BotCommand(command="continue", description="▶️ Продолжить бой"),
@@ -100,8 +100,8 @@ async def on_startup(app: web.Application):
         BotCommand(command="defend", description="🛡 Защита"),
         BotCommand(command="potion", description="💊 Зелье"),
         BotCommand(command="escape", description="🏃 Побег"),
-        BotCommand(command="enemy", description="🤖 Текущий враг"),
-        BotCommand(command="auto", description="🤖 Авто-бой"),
+        BotCommand(command="enemy", description="👹 Противник"),
+        BotCommand(command="auto", description="⚔️ Быстрый бой"),
         BotCommand(command="backpack", description="🎒 Рюкзак"),
         BotCommand(command="inventory", description="📦 Предметы"),
         BotCommand(command="equipment", description="🛡 Экипировка"),
@@ -195,7 +195,7 @@ def require_player(message: Message):
 async def help_command(message: Message):
     await message.answer(
         "📚 ХРОНИКИ БЕЗДНЫ — КОМАНДЫ\n\n"
-        "/start — запустить игру\n/menu — главное меню\n/profile — профиль\n/status — полное состояние\n"
+        "/start — начать игру\n/menu — мир Бездны\n/story — сюжетная глава\n/explore — исследование\n/profile — профиль\n/status — полное состояние\n"
         "/stats — характеристики\n/hero — герой\n/tower — башня\n/floor — этаж\n"
         "/battle — начать бой\n/continue — продолжить бой\n/attack — атака\n/defend — защита\n"
         "/potion — зелье\n/escape — побег\n/enemy — текущий враг\n/auto — авто-бой\n"
@@ -400,7 +400,7 @@ async def auto_command(message: Message):
         delete_battle_session(message.from_user.id)
         active_battles.pop(message.from_user.id, None)
         result_text = (
-            f"🤖 АВТО-БОЙ\n\n🏆 Победа!\n🤖 Побеждён враг: {enemy_name}\n🏰 Этаж: {defeated_floor}\n"
+            f"🤖 АВТО-БОЙ\n\n🏆 Победа!\n👹 Побеждён враг: {enemy_name}\n🏰 Этаж: {defeated_floor}\n"
             f"💰 +{reward} кредитов\n⭐ +{xp_reward} XP\n"
             + ("👑 Вершина башни покорена!" if defeated_floor >= MAX_FLOOR else "⬆️ Следующий этаж открыт.")
         )
@@ -582,7 +582,7 @@ async def next_command(message: Message):
         await message.answer("🎯 Следующее действие: /attack\nВ бою сейчас доступна атака.")
     else:
         if p["tower_cleared"]:
-            await message.answer("👑 Башня покорена. Ты прошёл все 10 этажей Хроники Бездны.")
+            await message.answer("👑 Ты прошёл все 10 испытаний первой версии мира.")
         else:
             await message.answer("🎯 Следующее действие: /battle\nНачни бой на текущем этаже.")
 
@@ -617,7 +617,7 @@ async def save_command(message: Message):
 
 @dp.message(Command("about"))
 async def about_command(message: Message):
-    await message.answer("🏙️ ХРОНИКИ БЕЗДНЫ\nОдиночная башня с боями, героями, экипировкой и прогрессом.")
+    await message.answer("📖 ХРОНИКИ БЕЗДНЫ\nМрачная сюжетная RPG: исследуй забытые земли, делай выбор и сражайся с порождениями Бездны.")
 
 
 @dp.message(Command("support"))
@@ -632,13 +632,13 @@ async def start(message: Message):
     if player:
         await visual_answer(
             message,
-            "🏙️ ХРОНИКИ БЕЗДНЫ\n\nС возвращением! Бездна ждёт.",
+            "📖 ХРОНИКИ БЕЗДНЫ\n\nС возвращением. Бездна ждёт.",
             main_keyboard()
         )
     else:
         await visual_answer(
             message,
-            "🏙️ ХРОНИКИ БЕЗДНЫ\n\nВыбери героя:",
+            "📖 ХРОНИКИ БЕЗДНЫ\n\nВыбери свой путь перед лицом Бездны:",
             heroes_keyboard()
         )
 
@@ -768,13 +768,13 @@ async def process_battle_action(uid, message, action):
         if p["floor"] < MAX_FLOOR:
             next_floor(uid)
             result_text = (
-                f"🏆 ПОБЕДА!\n\n🤖 Побеждён враг: {enemy_name}\n🏰 Этаж: {defeated_floor}\n"
+                f"🏆 ПОБЕДА!\n\n👹 Побеждён враг: {enemy_name}\n🏰 Этаж: {defeated_floor}\n"
                 f"💰 Награда: +{reward} кредитов\n⭐ XP: +{xp_reward}\n⬆️ Следующий этаж открыт."
             )
         else:
             complete_tower(uid)
             result_text = (
-                f"👑 ВЕРШИНА ПОКОРЕНА!\n\n🤖 Побеждён враг: {enemy_name}\n🏰 Этаж: {defeated_floor}\n"
+                f"👑 ВЕРШИНА ПОКОРЕНА!\n\n👹 Побеждён враг: {enemy_name}\n🏰 Этаж: {defeated_floor}\n"
                 f"💰 Награда: +{reward} кредитов\n⭐ XP: +{xp_reward}\n🏰 Ты прошёл все 10 этажей Хроники Бездны!"
             )
         active_battles.pop(uid, None)
