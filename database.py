@@ -51,6 +51,14 @@ def init_db():
         day_key TEXT NOT NULL
     )
     """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS story_progress(
+        user_id INTEGER PRIMARY KEY,
+        scene INTEGER NOT NULL DEFAULT 0,
+        flags TEXT NOT NULL DEFAULT '[]',
+        completed INTEGER NOT NULL DEFAULT 0
+    )
+    """)
     # Migrate existing databases without deleting player progress.
     columns = {row["name"] for row in cursor.execute("PRAGMA table_info(players)").fetchall()}
     if "tower_cleared" not in columns:
@@ -378,5 +386,46 @@ def delete_battle_session(user_id):
     try:
         with db:
             db.execute("DELETE FROM battle_sessions WHERE user_id=?", (user_id,))
+    finally:
+        db.close()
+
+
+
+def get_story_progress(user_id):
+    """Return a player's saved story chapter state, or a fresh first-chapter state."""
+    db = connect()
+    try:
+        row = db.execute(
+            "SELECT scene, flags, completed FROM story_progress WHERE user_id=?",
+            (user_id,),
+        ).fetchone()
+        if not row:
+            return {"scene": 0, "flags": [], "completed": False}
+        try:
+            flags = json.loads(row["flags"] or "[]")
+        except (TypeError, ValueError):
+            flags = []
+        return {
+            "scene": max(0, min(int(row["scene"]), 3)),
+            "flags": flags if isinstance(flags, list) else [],
+            "completed": bool(row["completed"]),
+        }
+    finally:
+        db.close()
+
+
+def set_story_progress(user_id, scene, flags, completed=False):
+    """Persist story choices without resetting existing character progress."""
+    payload = json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":"))
+    db = connect()
+    try:
+        with db:
+            db.execute(
+                """INSERT INTO story_progress(user_id, scene, flags, completed)
+                   VALUES(?,?,?,?)
+                   ON CONFLICT(user_id) DO UPDATE SET
+                   scene=excluded.scene, flags=excluded.flags, completed=excluded.completed""",
+                (user_id, max(0, min(int(scene), 3)), payload, int(bool(completed))),
+            )
     finally:
         db.close()
