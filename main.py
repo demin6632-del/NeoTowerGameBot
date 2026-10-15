@@ -15,7 +15,7 @@ from database import (
     init_db, get_player, create_player, add_reward, next_floor,
     get_inventory, get_equipment, equip_item, unequip_item,
     get_battle_session, save_battle_session, delete_battle_session,
-    add_item, remove_item, spend_credits, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress
+    add_item, remove_item, spend_credits, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics
 )
 from keyboards import (
     heroes_keyboard, main_keyboard, battle_keyboard, equipment_keyboard
@@ -46,14 +46,20 @@ async def health_handler(request: web.Request):
 
 
 async def diagnostics_handler(request: web.Request):
-    """Safe operational diagnostics; never expose the token or webhook path."""
+    """Safe operational diagnostics; never expose tokens, URLs, or connection strings."""
     try:
         info = await bot.get_webhook_info()
         expected_base = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
         configured = bool(expected_base and info.url == expected_base + WEBHOOK_PATH)
+        database = database_diagnostics()
+        status = (
+            "ok" if configured and database["connected"]
+            else "database_error" if not database["connected"]
+            else "webhook_mismatch"
+        )
         return web.json_response({
             "service": "NeoTowerGameBot",
-            "status": "ok" if configured else "webhook_mismatch",
+            "status": status,
             "webhook_configured": bool(info.url),
             "webhook_matches_render_url": configured,
             "pending_update_count": info.pending_update_count,
@@ -61,10 +67,11 @@ async def diagnostics_handler(request: web.Request):
             "last_error_message": info.last_error_message,
             "max_connections": info.max_connections,
             "allowed_updates": info.allowed_updates,
-        })
+            "database": database,
+        }, status=200 if database["connected"] else 503)
     except Exception:
-        logger.exception("Diagnostics could not query Telegram webhook status")
-        return web.json_response({"service": "NeoTowerGameBot", "status": "telegram_api_error"}, status=503)
+        logger.exception("Diagnostics could not query Telegram or database status")
+        return web.json_response({"service": "NeoTowerGameBot", "status": "diagnostics_error"}, status=503)
 
 
 async def telegram_webhook(request: web.Request):

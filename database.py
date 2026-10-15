@@ -216,6 +216,26 @@ def init_db():
     db.close()
 
 
+
+def database_diagnostics():
+    """Return safe database health details without exposing connection settings."""
+    backend = "postgresql" if DATABASE_URL else "sqlite"
+    db = None
+    try:
+        db = connect()
+        db.execute("SELECT 1").fetchone()
+        tables = {}
+        for table in ("players", "story_progress", "battle_sessions", "daily_rewards"):
+            row = db.execute(f"SELECT COUNT(*) AS count FROM {table}").fetchone()
+            tables[table] = int(row["count"])
+        return {"backend": backend, "connected": True, "tables": tables}
+    except Exception as exc:
+        # Report only the exception class; never return connection details or credentials.
+        return {"backend": backend, "connected": False, "error": type(exc).__name__}
+    finally:
+        if db is not None:
+            db.close()
+
 def get_player(user_id):
     db = connect()
     try:
