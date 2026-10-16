@@ -374,8 +374,7 @@ async def battle_command_shortcuts(message: Message):
     await process_battle_action(message.from_user.id, message, cmd)
 
 
-@dp.message(Command("enemy"))
-async def enemy_command(message: Message):
+async def _enemy_command_unlocked(message: Message):
     p = require_player(message)
     if not p:
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
@@ -392,8 +391,14 @@ async def enemy_command(message: Message):
         f"⚔️ Урон: {state['enemy']['damage']}\n🏰 Этаж: {p['floor']}", battle_keyboard())
 
 
-@dp.message(Command("auto"))
-async def auto_command(message: Message):
+@dp.message(Command("enemy"))
+async def enemy_command(message: Message):
+    lock = battle_locks.setdefault(message.from_user.id, asyncio.Lock())
+    async with lock:
+        await _enemy_command_unlocked(message)
+
+
+async def _auto_command_unlocked(message: Message):
     p = require_player(message)
     if not p:
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
@@ -434,6 +439,13 @@ async def auto_command(message: Message):
             save_battle_session(message.from_user.id, state)
             active_battles[message.from_user.id] = state
             await visual_answer(message, f"🤖 АВТО-БОЙ — этаж {p['floor']}\n\n⏸ Бой не завершён.\n❤️ Осталось: {state['player_hp']} HP\n🤖 {state['enemy']['name']}: {state['enemy_hp']} HP", battle_keyboard())
+
+
+@dp.message(Command("auto"))
+async def auto_command(message: Message):
+    lock = battle_locks.setdefault(message.from_user.id, asyncio.Lock())
+    async with lock:
+        await _auto_command_unlocked(message)
 
 
 @dp.message(Command("backpack"))
@@ -698,7 +710,7 @@ async def choose_hero(callback: CallbackQuery):
     await callback.answer()
 
 
-async def run_fight(uid, message):
+async def _run_fight_unlocked(uid, message):
     p = get_player(uid)
 
     if not p:
@@ -731,6 +743,13 @@ async def run_fight(uid, message):
         "Выбери действие внизу:",
         battle_keyboard()
     )
+
+
+async def run_fight(uid, message):
+    """Serialize battle creation/resume with every other combat operation."""
+    lock = battle_locks.setdefault(uid, asyncio.Lock())
+    async with lock:
+        await _run_fight_unlocked(uid, message)
 
 
 async def _process_battle_action_unlocked(uid, message, action):
