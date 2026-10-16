@@ -46,6 +46,24 @@ class GameplayTests(unittest.TestCase):
         database.complete_tower(12345)
         self.assertEqual(database.get_player(12345)["tower_cleared"], 1)
 
+    def test_battle_victory_rewards_are_applied_only_once(self):
+        initial = database.get_player(12345)
+        state = {"battle_id": "battle-reward-once", "enemy_hp": 0}
+        database.save_battle_session(12345, state)
+
+        self.assertTrue(database.complete_battle_victory(12345, "battle-reward-once", 1, 10, 500, 250))
+        self.assertFalse(database.complete_battle_victory(12345, "battle-reward-once", 1, 10, 500, 250))
+
+        player = database.get_player(12345)
+        self.assertEqual(player["xp"], 500)
+        self.assertEqual(player["level"], 2)
+        self.assertEqual(player["credits"], 250)
+        self.assertEqual(player["floor"], 2)
+        self.assertEqual(player["hp"], initial["hp"] + 20)
+        self.assertEqual(player["damage"], initial["damage"] + 5)
+        self.assertEqual(player["armor"], initial["armor"] + 3)
+        self.assertIsNone(database.get_battle_session(12345))
+
     def test_level_up_increases_combat_stats(self):
         database.add_reward(12345, 500, 100)
         player = database.get_player(12345)
