@@ -1,0 +1,62 @@
+import unittest
+from unittest.mock import patch
+
+from battle import battle_turn, start_battle
+
+
+def player_record(hp=100, damage=20, armor=0, equipment=""):
+    return {
+        "hp": hp,
+        "damage": damage,
+        "armor": armor,
+        "equipment": equipment,
+    }
+
+
+class BattleTurnTests(unittest.TestCase):
+    def test_attack_damages_enemy_and_enemy_retaliates(self):
+        player = player_record()
+        state = start_battle(player, 1)
+
+        with patch("battle.player_attack", return_value=20), patch(
+            "battle.enemy_attack", return_value=5
+        ):
+            result = battle_turn(player, state, "attack")
+
+        self.assertEqual(result["enemy_hp"], 80)
+        self.assertEqual(result["player_hp"], 95)
+        self.assertTrue(any("20 урона" in line for line in result["log"]))
+
+    def test_defend_reduces_incoming_damage_and_does_not_attack(self):
+        player = player_record()
+        state = start_battle(player, 1)
+        original_enemy_hp = state["enemy_hp"]
+
+        with patch("battle.enemy_attack", return_value=9):
+            result = battle_turn(player, state, "defend")
+
+        self.assertEqual(result["player_hp"], 96)
+        self.assertEqual(result["enemy_hp"], original_enemy_hp)
+        self.assertTrue(any("Получено 4 урона" in line for line in result["log"]))
+
+    def test_potion_heals_up_to_max_then_enemy_retaliates(self):
+        player = player_record(hp=100)
+        state = start_battle(player, 1)
+        state["player_hp"] = 60
+
+        with patch("battle.enemy_attack", return_value=5):
+            result = battle_turn(player, state, "potion")
+
+        self.assertEqual(result["player_hp"], 85)
+        self.assertTrue(any("Восстановлено 30 HP" in line for line in result["log"]))
+
+    def test_unsupported_action_is_rejected(self):
+        player = player_record()
+        state = start_battle(player, 1)
+
+        with self.assertRaises(ValueError):
+            battle_turn(player, state, "dance")
+
+
+if __name__ == "__main__":
+    unittest.main()
