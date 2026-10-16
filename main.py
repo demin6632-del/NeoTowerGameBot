@@ -96,6 +96,7 @@ async def on_startup(app: web.Application):
         BotCommand(command="menu", description="📖 Мир Бездны"),
         BotCommand(command="story", description="📜 Продолжить историю"),
         BotCommand(command="explore", description="🌲 Исследовать мир"),
+        BotCommand(command="quests", description="📜 Задания"),
         BotCommand(command="profile", description="👤 Профиль"),
         BotCommand(command="status", description="📊 Полное состояние"),
         BotCommand(command="stats", description="📈 Характеристики"),
@@ -216,7 +217,7 @@ def require_player(message: Message):
 async def help_command(message: Message):
     await message.answer(
         "📚 ХРОНИКИ БЕЗДНЫ — КОМАНДЫ\n\n"
-        "/start — начать игру\n/menu — мир Бездны\n/story — сюжетная глава\n/explore — исследование\n/profile — профиль\n/status — полное состояние\n"
+        "/start — начать игру\n/menu — мир Бездны\n/story — сюжетная глава\n/explore — исследование\n/quests — журнал заданий\n/profile — профиль\n/status — полное состояние\n"
         "/stats — характеристики\n/hero — герой\n/tower — башня\n/floor — этаж\n"
         "/battle — начать бой\n/continue — продолжить бой\n/attack — атака\n/defend — защита\n"
         "/potion — зелье\n/escape — побег\n/enemy — текущий враг\n/auto — авто-бой\n"
@@ -246,6 +247,37 @@ async def story_command(message: Message):
         return
     state = get_story_progress(uid)
     await send_story_scene(message, state["scene"], state["flags"])
+
+
+@dp.message(Command("quests"))
+async def quests_command(message: Message):
+    uid = message.from_user.id
+    player = require_player(message)
+    if not player:
+        await message.answer("Сначала выбери героя через /start.", reply_markup=heroes_keyboard())
+        return
+
+    story = get_story_progress(uid)
+    flags = set(story["flags"])
+    from datetime import datetime, timezone
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    daily_claimed = get_daily_claim(uid) == today
+    tower_cleared = bool(player["tower_cleared"])
+
+    tasks = [
+        ("📖 Завершить первый сюжетный эпизод", story["completed"] or story["scene"] >= 3),
+        ("🩹 Помочь раненому путнику", "help" in flags),
+        ("🕯 Исследовать древнюю руну", "rune" in flags),
+        ("⚔️ Победить первого врага", player["floor"] >= 2 or tower_cleared),
+        ("🏰 Открыть четвёртый этаж", player["floor"] >= 4 or tower_cleared),
+        ("🎁 Получить ежедневную награду", daily_claimed),
+        ("💰 Накопить 500 кредитов", player["credits"] >= 500),
+    ]
+    done = sum(1 for _, complete in tasks if complete)
+    lines = [f"📜 ЖУРНАЛ ЗАДАНИЙ — {done}/{len(tasks)}", ""]
+    lines.extend(("✅ " if complete else "▫️ ") + title for title, complete in tasks)
+    lines.append("\nПодсказка: незавершённые сюжетные задания можно выполнить, переиграв главу через /story.")
+    await visual_answer(message, "\n".join(lines), main_keyboard())
 
 
 @dp.callback_query(lambda c: c.data and c.data.startswith("story:"))
@@ -355,7 +387,10 @@ async def stats_command(message: Message):
 @dp.message(Command("floor"))
 async def tower_command(message: Message):
     p = require_player(message)
-    await visual_answer(message, f"🏰 БАШНЯ\n\nТекущий этаж: {p['floor'] if p else 1}\n"
+    if not p:
+        await message.answer("Сначала выбери героя через /start.", reply_markup=heroes_keyboard())
+        return
+    await visual_answer(message, f"🏰 БАШНЯ\n\nТекущий этаж: {p['floor']}\n"
         "Победи врага, чтобы открыть следующий этаж.", main_keyboard())
 
 
@@ -484,7 +519,14 @@ async def unequip_command(message: Message):
 async def items_command(message: Message):
     lines = []
     for item_id, data in ITEMS.items():
-        bonus = f"+{data.get('damage', 0)} урона" if data.get('damage') else f"+{data.get('armor', 0)} брони"
+        if data.get("damage"):
+            bonus = f"+{data['damage']} урона"
+        elif data.get("armor"):
+            bonus = f"+{data['armor']} брони"
+        elif data.get("heal"):
+            bonus = f"восстанавливает {data['heal']} HP"
+        else:
+            bonus = "без бонуса"
         lines.append(f"• {item_id} — {data['name']} ({bonus})")
     await message.answer("📦 ПРЕДМЕТЫ\n\n" + "\n".join(lines))
 
@@ -963,7 +1005,7 @@ async def menu(message: Message):
     elif message.text == "🏆 РЕЙТИНГ":
         await rating_command(message)
     elif message.text == "📜 ЗАДАНИЯ":
-        await guide_command(message)
+        await quests_command(message)
     elif message.text == "⚔️ БОЙ":
         await run_fight(message.from_user.id, message)
 
