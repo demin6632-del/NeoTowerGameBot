@@ -28,6 +28,7 @@ from error_handler import setup_error_handler
 from story import story_keyboard, story_text, story_image_url
 
 active_battles = {}
+battle_locks = {}
 
 # Fantasy illustrations will be added as curated chapter assets. Never show unrelated sci-fi photos.
 def image_for_text(text: str) -> str | None:
@@ -380,8 +381,13 @@ async def enemy_command(message: Message):
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
         return
     state = active_battles.get(message.from_user.id) or get_battle_session(message.from_user.id)
+    if state is None and p["tower_cleared"]:
+        await visual_answer(message, "👑 Ты уже прошёл все испытания башни.", main_keyboard())
+        return
     if not state:
         state = start_battle(p, p["floor"])
+        save_battle_session(message.from_user.id, state)
+    active_battles[message.from_user.id] = state
     await visual_answer(message, f"👹 ПРОТИВНИК\n\n{state['enemy']['name']}\n❤️ HP: {state['enemy_hp']}\n"
         f"⚔️ Урон: {state['enemy']['damage']}\n🏰 Этаж: {p['floor']}", battle_keyboard())
 
@@ -727,7 +733,7 @@ async def run_fight(uid, message):
     )
 
 
-async def process_battle_action(uid, message, action):
+async def _process_battle_action_unlocked(uid, message, action):
     # Reject stale or malformed callback actions without consuming a turn.
     if action not in {"attack", "defend", "potion", "escape"}:
         await message.answer("❌ Неизвестное действие. Выбери кнопку боя или используй /help.")
@@ -762,7 +768,9 @@ async def process_battle_action(uid, message, action):
         if state["player_hp"] >= p["hp"]:
             await message.answer("❤️ HP уже полностью восстановлено.")
             return
-        remove_item(uid, "health_potion")
+        if not remove_item(uid, "health_potion"):
+            await message.answer("❌ Зелье уже отсутствует в рюкзаке. Проверь /inventory.")
+            return
 
     if action == "escape":
         active_battles.pop(uid, None)
@@ -817,6 +825,13 @@ async def process_battle_action(uid, message, action):
             "Выбери действие внизу:",
             battle_keyboard()
         )
+
+
+async def process_battle_action(uid, message, action):
+    """Serialize turns per player so rapid duplicate taps cannot award a fight twice."""
+    lock = battle_locks.setdefault(uid, asyncio.Lock())
+    async with lock:
+        await _process_battle_action_unlocked(uid, message, action)
 
 
 @dp.callback_query(lambda c: c.data and c.data.startswith("battle_"))
@@ -924,6 +939,10 @@ async def menu(message: Message):
         await tower_command(message)
     elif message.text == "🛒 ЛАВКА":
         await shop_command(message)
+    elif message.text == "🛡 СНАРЯЖЕНИЕ":
+        await equipment_command(message)
+    elif message.text == "🏆 РЕЙТИНГ":
+        await rating_command(message)
     elif message.text == "📜 ЗАДАНИЯ":
         await guide_command(message)
     elif message.text == "⚔️ БОЙ":
