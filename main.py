@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import logging
 import os
+import uuid
 from pathlib import Path
 
 from aiohttp import web
@@ -15,7 +16,7 @@ from database import (
     init_db, get_player, create_player, add_reward, next_floor,
     get_inventory, get_equipment, equip_item, unequip_item,
     get_battle_session, save_battle_session, delete_battle_session,
-    add_item, remove_item, spend_credits, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics
+    add_item, remove_item, spend_credits, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory
 )
 from keyboards import (
     heroes_keyboard, main_keyboard, battle_keyboard, equipment_keyboard
@@ -202,6 +203,13 @@ async def visual_answer(message: Message, text: str, reply_markup=None):
     except Exception:
         logger.exception("Photo delivery failed; sending matching text without image")
         await message.answer(text, reply_markup=reply_markup)
+
+
+def ensure_battle_id(state: dict) -> dict:
+    """Give each persisted fight a stable ID used to make victory rewards idempotent."""
+    if not state.get("battle_id"):
+        state["battle_id"] = uuid.uuid4().hex
+    return state
 
 
 def command_arg(message: Message) -> str:
@@ -421,6 +429,8 @@ async def _enemy_command_unlocked(message: Message):
     if not state:
         state = start_battle(p, p["floor"])
         save_battle_session(message.from_user.id, state)
+    state = ensure_battle_id(state)
+    save_battle_session(message.from_user.id, state)
     active_battles[message.from_user.id] = state
     await visual_answer(message, f"👹 ПРОТИВНИК\n\n{state['enemy']['name']}\n❤️ HP: {state['enemy_hp']}\n"
         f"⚔️ Урон: {state['enemy']['damage']}\n🏰 Этаж: {p['floor']}", battle_keyboard())
@@ -442,7 +452,8 @@ async def _auto_command_unlocked(message: Message):
     if state is None and p["tower_cleared"]:
         await visual_answer(message, "👑 Этот путь уже пройден. Все 10 испытаний позади.", main_keyboard())
         return
-    state = state or start_battle(p, p["floor"])
+    state = ensure_battle_id(state or start_battle(p, p["floor"]))
+    save_battle_session(message.from_user.id, state)
     steps = 0
     while state["player_hp"] > 0 and state["enemy_hp"] > 0 and steps < 500:
         state = battle_turn(p, state, "attack")
@@ -452,18 +463,18 @@ async def _auto_command_unlocked(message: Message):
         defeated_floor = p["floor"]
         reward = state["enemy"].get("reward", 100)
         xp_reward = 100 + defeated_floor * 25
-        add_reward(message.from_user.id, xp_reward, reward)
-        if p["floor"] < MAX_FLOOR:
-            next_floor(message.from_user.id)
-        else:
-            complete_tower(message.from_user.id)
-        delete_battle_session(message.from_user.id)
-        active_battles.pop(message.from_user.id, None)
-        result_text = (
-            f"🤖 АВТО-БОЙ\n\n🏆 Победа!\n👹 Побеждён враг: {enemy_name}\n🏰 Этаж: {defeated_floor}\n"
-            f"💰 +{reward} кредитов\n⭐ +{xp_reward} XP\n"
-            + ("👑 Вершина башни покорена!" if defeated_floor >= MAX_FLOOR else "⬆️ Следующий этаж открыт.")
+        awarded = complete_battle_victory(
+            message.from_user.id, state["battle_id"], defeated_floor, MAX_FLOOR, xp_reward, reward
         )
+        active_battles.pop(message.from_user.id, None)
+        if awarded:
+            result_text = (
+                f"🤖 АВТО-БОЙ\n\n🏆 Победа!\n👹 Побеждён враг: {enemy_name}\n🏰 Этаж: {defeated_floor}\n"
+                f"💰 +{reward} кредитов\n⭐ +{xp_reward} XP\n"
+                + ("👑 Вершина башни покорена!" if defeated_floor >= MAX_FLOOR else "⬆️ Следующий этаж открыт.")
+            )
+        else:
+            result_text = "ℹ️ Эта победа уже была засчитана. Награды повторно не начислены."
         await visual_answer(message, result_text, main_keyboard())
     else:
         if state["player_hp"] <= 0:
@@ -774,6 +785,8 @@ async def _run_fight_unlocked(uid, message):
         state = start_battle(p, p["floor"])
         save_battle_session(uid, state)
 
+    state = ensure_battle_id(state)
+    save_battle_session(uid, state)
     active_battles[uid] = state
 
     await visual_answer(
@@ -820,6 +833,8 @@ async def _process_battle_action_unlocked(uid, message, action):
             return
         state = start_battle(p, p["floor"])
 
+    state = ensure_battle_id(state)
+    save_battle_session(uid, state)
     active_battles[uid] = state
 
     if action == "potion":
@@ -847,21 +862,23 @@ async def _process_battle_action_unlocked(uid, message, action):
         defeated_floor = p["floor"]
         reward = state["enemy"].get("reward", 100)
         xp_reward = 100 + defeated_floor * 25
-        add_reward(uid, xp_reward, reward)
-        if p["floor"] < MAX_FLOOR:
-            next_floor(uid)
+        awarded = complete_battle_victory(
+            uid, state["battle_id"], defeated_floor, MAX_FLOOR, xp_reward, reward
+        )
+        active_battles.pop(uid, None)
+
+        if awarded and defeated_floor >= MAX_FLOOR:
+            result_text = (
+                f"👑 ВЕРШИНА ПОКОРЕНА!\n\n👹 Побеждён враг: {enemy_name}\n🏰 Этаж: {defeated_floor}\n"
+                f"💰 Награда: +{reward} кредитов\n⭐ XP: +{xp_reward}\n🏰 Ты прошёл все 10 этажей Хроники Бездны!"
+            )
+        elif awarded:
             result_text = (
                 f"🏆 ПОБЕДА!\n\n👹 Побеждён враг: {enemy_name}\n🏰 Этаж: {defeated_floor}\n"
                 f"💰 Награда: +{reward} кредитов\n⭐ XP: +{xp_reward}\n⬆️ Следующий этаж открыт."
             )
         else:
-            complete_tower(uid)
-            result_text = (
-                f"👑 ВЕРШИНА ПОКОРЕНА!\n\n👹 Побеждён враг: {enemy_name}\n🏰 Этаж: {defeated_floor}\n"
-                f"💰 Награда: +{reward} кредитов\n⭐ XP: +{xp_reward}\n🏰 Ты прошёл все 10 этажей Хроники Бездны!"
-            )
-        active_battles.pop(uid, None)
-        delete_battle_session(uid)
+            result_text = "ℹ️ Эта победа уже была засчитана. Награды повторно не начислены."
 
         await visual_answer(message, result_text, main_keyboard())
 
