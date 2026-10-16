@@ -184,6 +184,14 @@ def init_db():
     )
     """)
     cursor.execute("""
+    CREATE TABLE IF NOT EXISTS battle_rewards(
+        battle_id TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        floor INTEGER NOT NULL,
+        created_at INTEGER NOT NULL
+    )
+    """)
+    cursor.execute("""
     CREATE TABLE IF NOT EXISTS daily_rewards(
         user_id INTEGER PRIMARY KEY,
         day_key TEXT NOT NULL
@@ -424,6 +432,50 @@ def complete_tower(user_id):
     try:
         with db:
             db.execute("UPDATE players SET tower_cleared=1 WHERE id=?", (user_id,))
+    finally:
+        db.close()
+
+
+def complete_battle_victory(user_id, battle_id, defeated_floor, max_floor, xp_reward, credit_reward):
+    """Atomically record a fight's reward and progression exactly once."""
+    if not battle_id:
+        return False
+
+    db = connect()
+    try:
+        with db:
+            player = db.execute(
+                "SELECT xp, level, hp, damage, armor, credits, floor, tower_cleared "
+                "FROM players WHERE id=?",
+                (user_id,),
+            ).fetchone()
+            if not player:
+                return False
+
+            marker = db.execute(
+                "INSERT OR IGNORE INTO battle_rewards(battle_id,user_id,floor,created_at) "
+                "VALUES(?,?,?,?)",
+                (battle_id, user_id, defeated_floor, int(time.time())),
+            )
+            if marker.rowcount != 1:
+                return False
+
+            new_xp = player["xp"] + xp_reward
+            new_level = max(1, 1 + new_xp // 500)
+            levels_gained = max(0, new_level - player["level"])
+            new_floor = max(player["floor"], defeated_floor + 1) if defeated_floor < max_floor else player["floor"]
+            tower_cleared = 1 if defeated_floor >= max_floor else player["tower_cleared"]
+
+            db.execute(
+                """UPDATE players
+                   SET xp=?, level=?, credits=credits+?, hp=hp+?, damage=damage+?,
+                       armor=armor+?, floor=?, tower_cleared=?
+                   WHERE id=?""",
+                (new_xp, new_level, credit_reward, 20 * levels_gained,
+                 5 * levels_gained, 3 * levels_gained, new_floor, tower_cleared, user_id),
+            )
+            db.execute("DELETE FROM battle_sessions WHERE user_id=?", (user_id,))
+            return True
     finally:
         db.close()
 
