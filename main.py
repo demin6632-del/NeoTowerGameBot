@@ -16,7 +16,7 @@ from database import (
     init_db, get_player, create_player, add_reward, next_floor,
     get_inventory, get_equipment, equip_item, unequip_item,
     get_battle_session, save_battle_session, delete_battle_session,
-    add_item, remove_item, spend_credits, buy_item, sell_item, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory
+    add_item, remove_item, spend_credits, buy_item, sell_item, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory, grant_reward_once
 )
 from keyboards import (
     heroes_keyboard, main_keyboard, battle_keyboard, equipment_keyboard
@@ -335,11 +335,14 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             await callback.message.answer("Здесь больше нет найденных припасов. Но можно отправиться дальше.", reply_markup=tile_keyboard(x, y, flags))
             return
         reward = coordinate_search_reward(x, y)
-        add_reward(uid, reward["xp"], reward["credits"])
+        extra_flags = ["world_looted_sunken_archive"] if (x, y) == (0, 1) else []
+        if not grant_reward_once(
+            uid, reward_flag, reward["xp"], reward["credits"], extra_flags=extra_flags
+        ):
+            await callback.answer("Эта находка уже была получена.", show_alert=True)
+            return
         flags.append(reward_flag)
-        if (x, y) == (0, 1):
-            flags.append("world_looted_sunken_archive")
-        save_flags()
+        flags.extend(extra_flags)
         await callback.answer("Находка записана.")
         await callback.message.answer(
             f"🔎 Ты тщательно исследовал местность и обнаружил тайник.\n\nПолучено: {reward['xp']} XP и {reward['credits']} кредитов.",
@@ -391,10 +394,14 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             await callback.answer("Это событие уже завершено.", show_alert=True)
             return
         event = COORDINATE_EVENTS[event_index]
-        add_reward(uid, event[2], event[3])
+        event_flag = f"world_event_seen_{coordinate_key(x, y)}_{event_index}"
+        if not grant_reward_once(
+            uid, event_flag, event[2], event[3], remove_flags=[pending]
+        ):
+            await callback.answer("Награда за это событие уже получена.", show_alert=True)
+            return
         flags = [f for f in flags if f != pending]
-        flags.append(f"world_event_seen_{coordinate_key(x, y)}_{event_index}")
-        save_flags()
+        flags.append(event_flag)
         await callback.answer("Решение принято.")
         await callback.message.answer(
             f"Ты завершил событие: {event[1]}.\nПолучено: {event[2]} XP и {event[3]} кредитов.",
@@ -432,15 +439,16 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             return
 
         reward = location["reward"]
-        if reward.get("item"):
-            success = add_item(uid, reward["item"])
-        else:
-            add_reward(uid, reward.get("xp", 0), reward.get("credits", 0))
-            success = True
+        success = grant_reward_once(
+            uid,
+            reward_flag,
+            reward.get("xp", 0),
+            reward.get("credits", 0),
+            item=reward.get("item"),
+        )
 
         if success:
             flags.append(reward_flag)
-            save_flags()
             reward_text = location["reward_text"]
         else:
             reward_text = "Ты нашёл следы прежних обитателей, но взять с собой ничего не удалось."
@@ -477,10 +485,14 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             await callback.answer("Эта встреча уже завершена или недоступна.", show_alert=True)
             return
         label, xp_reward, credit_reward = reward
-        add_reward(uid, xp_reward, credit_reward)
+        done_flag = f"world_event_done_{location_id}_{encounter_id}"
+        if not grant_reward_once(
+            uid, done_flag, xp_reward, credit_reward, remove_flags=[pending_flag]
+        ):
+            await callback.answer("Награда за эту встречу уже получена.", show_alert=True)
+            return
         flags = [flag for flag in flags if flag != pending_flag]
-        flags.append(f"world_event_done_{location_id}_{encounter_id}")
-        save_flags()
+        flags.append(done_flag)
         await callback.answer("Решение принято.")
         await callback.message.answer(
             f"Ты сделал свой выбор: {label}.\nПолучено: {xp_reward} XP и {credit_reward} кредитов.",
@@ -505,9 +517,10 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             await callback.answer("Марта ждёт страницу из архива.")
             await callback.message.answer("🧓 «Ищи зал под старой библиотекой. Там вода хранит то, что огонь не смог уничтожить».")
             return
-        add_reward(uid, 70, 60)
+        if not grant_reward_once(uid, "quest_archive_done", 70, 60):
+            await callback.answer("Награда за задание уже получена.", show_alert=True)
+            return
         flags.append("quest_archive_done")
-        save_flags()
         await callback.answer("Задание выполнено!")
         await callback.message.answer(
             "🧓 Марта узнаёт печать на найденной странице и впервые за долгие годы улыбается. «Значит, Эйдрас ещё не исчез окончательно».\n\nЗадание выполнено: «Страница, пережившая пепел». Получено: 70 XP и 60 кредитов."
@@ -604,18 +617,16 @@ async def story_choice(callback: CallbackQuery):
         flags = [flag for flag in flags if flag not in {"help", "leave"}]
         flags.append(choice)
         if choice == "help" and "help_rewarded" not in flags:
-            if add_item(uid, "health_potion"):
+            if grant_reward_once(uid, "help_rewarded", item="health_potion"):
                 flags.append("help_rewarded")
         scene = 2
     elif choice in {"rune", "bypass"}:
         flags = [flag for flag in flags if flag not in {"rune", "bypass"}]
         flags.append(choice)
         if "chapter_rewarded" not in flags:
-            if choice == "rune":
-                add_reward(uid, 50, 0)
-            else:
-                add_reward(uid, 0, 25)
-            flags.append("chapter_rewarded")
+            reward_xp, reward_credits = (50, 0) if choice == "rune" else (0, 25)
+            if grant_reward_once(uid, "chapter_rewarded", reward_xp, reward_credits):
+                flags.append("chapter_rewarded")
         scene = 3
 
     set_story_progress(uid, scene, flags, scene == 3)
