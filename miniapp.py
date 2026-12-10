@@ -860,7 +860,7 @@ async def learn_skill_handler(request):
     if not result["ok"]:
         statuses = {"player_not_found": 404, "skill_already_learned": 409,
                     "level_too_low": 409, "no_skill_points": 409,
-                    "skill_prerequisite": 409}
+                    "skill_prerequisite": 409, "specialization_locked": 409}
         return _json_error(result["error"], statuses.get(result["error"], 400))
     player = await asyncio.to_thread(get_player, telegram_user["id"])
     return _json_ok({"tree": result["tree"], "player": serialize_player(player),
