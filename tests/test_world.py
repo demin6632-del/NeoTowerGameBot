@@ -3,6 +3,7 @@ import unittest
 from world import (
     WORLD_LOCATIONS, ENCOUNTERS, world_map_keyboard, location_keyboard,
     world_text, choose_encounter, encounter_keyboard, encounter_reward,
+    coordinate_event_keyboard, COORDINATE_EVENT_CHOICES,
 )
 
 
@@ -73,6 +74,15 @@ class FreeRoamTests(unittest.TestCase):
             for data in callbacks(location_keyboard("ashen_village", False, flags))
         ))
 
+
+    def test_coordinate_random_event_keyboard_offers_multiple_real_choices(self):
+        for event_index, options in COORDINATE_EVENT_CHOICES.items():
+            keyboard = coordinate_event_keyboard(3, -2, event_index, "Старый вариант")
+            found = callbacks(keyboard)
+            self.assertEqual(len(found), len(options) + 1)
+            for choice_id, _label, _xp, _credits in options:
+                self.assertIn(f"world:resolve_at:3:-2:{event_index}:{choice_id}", found)
+            self.assertIn("world:map", found)
 
     def test_coordinate_world_is_unbounded_and_deterministic(self):
         from world import generate_tile
