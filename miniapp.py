@@ -255,6 +255,7 @@ async def world_handler(request):
                 ((0, 0), "marta", "Марта", "🧓", "quest_archive_started", "quest_archive_done"),
                 ((1, 0), "scout", "Следопыт Рен", "🧭", "quest_scout_started", "quest_scout_done"),
                 ((0, -1), "keeper", "Смотритель Эдрик", "🪦", "quest_keeper_started", "quest_keeper_done"),
+                ((-1, 0), "mire", "Искательница Иара", "🕯", "quest_mire_started", "quest_mire_done"),
             ]
             if (x, y) == (npc_x, npc_y)
         ],
@@ -326,7 +327,7 @@ async def world_action_handler(request):
     result = await perform_world_action(telegram_user["id"], action, choice=choice)
     if not result["ok"]:
         statuses = {"event_unavailable": 409, "event_already_rewarded": 409,
-                    "marta_not_here": 409, "scout_not_here": 409, "keeper_not_here": 409}
+                    "marta_not_here": 409, "scout_not_here": 409, "keeper_not_here": 409, "mire_not_here": 409}
         return _json_error(result["error"], statuses.get(result["error"], 400))
     player = await asyncio.to_thread(get_player, telegram_user["id"])
     return _json_ok({"result": result, "player": serialize_player(player)})
