@@ -2,6 +2,8 @@
 
 
 def build_quest_log(player, progress, daily_claim=None, today=None):
+    # sqlite3.Row supports keyed access but not dict.get(); normalize once.
+    player = dict(player)
     flags = {value for value in progress.get("flags", []) if isinstance(value, str)}
     scene = int(progress.get("scene", 0) or 0)
     story_done = bool(progress.get("completed")) or scene >= 3
