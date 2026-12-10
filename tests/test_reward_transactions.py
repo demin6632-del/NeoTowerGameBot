@@ -81,6 +81,14 @@ class OneTimeRewardTransactionTests(unittest.TestCase):
         self.assertNotIn("world_pending_1_2", flags)
         self.assertEqual(progress[0], 2)
 
+    def test_invalid_reward_arguments_are_rejected_without_changes(self):
+        self.assertFalse(database.grant_reward_once(42, "bad_reward", -1, 0))
+        self.assertFalse(database.grant_reward_once(42, "bad_item", 0, 0, item="not_an_item"))
+        player, progress = self.read_state()
+        self.assertEqual(player[:6], (490, 1, 100, 20, 5, 100))
+        self.assertNotIn("bad_reward", json.loads(progress[1]))
+        self.assertNotIn("bad_item", json.loads(progress[1]))
+
     def test_item_reward_and_marker_are_committed_once_together(self):
         self.assertTrue(database.grant_reward_once(
             42, "quest_potion_rewarded", item="health_potion"
