@@ -1255,3 +1255,16 @@ def review_player_avatar(avatar_id, status, reason=None):
             return {"ok": True, "user_id": int(row["user_id"]), "status": status, "reason": reason}
     finally:
         db.close()
+
+
+def delete_pending_player_avatar(avatar_id, user_id):
+    """Remove a pending upload if delivery to the moderation queue failed."""
+    db = connect()
+    try:
+        db.execute(
+            "DELETE FROM player_avatars WHERE id=? AND user_id=? AND status='pending'",
+            (int(avatar_id), int(user_id)),
+        )
+        db.commit()
+    finally:
+        db.close()
