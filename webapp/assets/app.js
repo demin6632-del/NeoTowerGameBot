@@ -227,10 +227,17 @@
       const eventPanel = element("div", "story-panel world-event-panel");
       eventPanel.append(element("div", "eyebrow", "СЛУЧАЙНОЕ СОБЫТИЕ"));
       eventPanel.append(element("p", "story-narrative", pendingEvent.message));
-      const resolve = element("button", "primary-button", "➡ " + pendingEvent.choice_label);
-      resolve.type = "button";
-      resolve.addEventListener("click", () => worldAction("resolve_event", resolve));
-      eventPanel.append(resolve);
+      const choices = element("div", "story-choices");
+      const eventChoices = Array.isArray(pendingEvent.choices) && pendingEvent.choices.length
+        ? pendingEvent.choices
+        : [{ id: null, label: "➡ " + pendingEvent.choice_label }];
+      eventChoices.forEach((choice) => {
+        const resolve = element("button", "story-choice-button", choice.label);
+        resolve.type = "button";
+        resolve.addEventListener("click", () => worldAction("resolve_event", resolve, choice.id));
+        choices.append(resolve);
+      });
+      eventPanel.append(choices);
       container.append(eventPanel);
     }
   }
@@ -434,12 +441,13 @@
     }
   }
 
-  async function worldAction(action, button) {
+  async function worldAction(action, button, choice = null) {
     if (button.disabled) return;
     button.disabled = true;
     state.worldNotice = "";
     try {
-      const response = await api("/api/v1/world/action", { method: "POST", body: { action } });
+      const body = choice === null ? { action } : { action, choice };
+      const response = await api("/api/v1/world/action", { method: "POST", body });
       const result = response.result;
       state.me.player = response.player;
       state.worldNotice = result.message + (result.xp ? " Получено: " + result.xp + " XP и " + result.credits + " кредитов." : "");
@@ -449,7 +457,8 @@
       const messages = {
         event_unavailable: "Это событие уже завершено или недоступно.",
         marta_not_here: "Марты здесь нет.",
-        invalid_world_action: "Это действие недоступно."
+        invalid_world_action: "Это действие недоступно.",
+        invalid_event_choice: "Такой вариант выбора больше недоступен."
       };
       state.worldNotice = messages[error.message] || "Не удалось выполнить действие. Обнови данные и попробуй снова.";
       await load();
