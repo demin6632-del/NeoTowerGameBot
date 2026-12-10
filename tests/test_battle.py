@@ -18,12 +18,8 @@ class BattleTurnTests(unittest.TestCase):
     def test_attack_damages_enemy_and_enemy_retaliates(self):
         player = player_record()
         state = start_battle(player, 1)
-
-        with patch("battle.player_attack", return_value=20), patch(
-            "battle.enemy_attack", return_value=5
-        ):
+        with patch("battle.player_attack", return_value=20), patch("battle.enemy_attack", return_value=5):
             result = battle_turn(player, state, "attack")
-
         self.assertEqual(result["enemy_hp"], 80)
         self.assertEqual(result["player_hp"], 95)
         self.assertTrue(any("20 урона" in line for line in result["log"]))
@@ -32,10 +28,8 @@ class BattleTurnTests(unittest.TestCase):
         player = player_record()
         state = start_battle(player, 1)
         original_enemy_hp = state["enemy_hp"]
-
         with patch("battle.enemy_attack", return_value=9):
             result = battle_turn(player, state, "defend")
-
         self.assertEqual(result["player_hp"], 96)
         self.assertEqual(result["enemy_hp"], original_enemy_hp)
         self.assertEqual(len(result["log"]), 1)
@@ -45,17 +39,14 @@ class BattleTurnTests(unittest.TestCase):
         player = player_record(hp=100)
         state = start_battle(player, 1)
         state["player_hp"] = 60
-
         with patch("battle.enemy_attack", return_value=5):
             result = battle_turn(player, state, "potion")
-
         self.assertEqual(result["player_hp"], 85)
         self.assertTrue(any("Восстановлено 30 HP" in line for line in result["log"]))
 
     def test_unsupported_action_is_rejected(self):
         player = player_record()
         state = start_battle(player, 1)
-
         with self.assertRaises(ValueError):
             battle_turn(player, state, "dance")
 
@@ -120,9 +111,7 @@ class BattleTurnTests(unittest.TestCase):
     def test_boss_uses_special_attack_every_third_enemy_turn(self):
         player = player_record(hp=200, armor=0)
         state = start_battle(player, 3)
-        with patch("battle.player_attack", return_value=1), patch(
-            "battle.enemy_attack", return_value=10
-        ):
+        with patch("battle.player_attack", return_value=1), patch("battle.enemy_attack", return_value=10):
             battle_turn(player, state, "attack")
             battle_turn(player, state, "attack")
             before = state["player_hp"]
@@ -133,12 +122,62 @@ class BattleTurnTests(unittest.TestCase):
     def test_non_boss_does_not_use_boss_special(self):
         player = player_record(hp=200)
         state = start_battle(player, 1)
-        with patch("battle.player_attack", return_value=1), patch(
-            "battle.enemy_attack", return_value=10
-        ):
+        with patch("battle.player_attack", return_value=1), patch("battle.enemy_attack", return_value=10):
             for _ in range(3):
                 battle_turn(player, state, "attack")
         self.assertFalse(any("БОСС:" in line for line in state["log"]))
+
+    def test_armored_enemy_reduces_incoming_player_damage(self):
+        player = player_record()
+        state = start_battle(player, 4)
+        with patch("battle.player_attack", return_value=20), patch("battle.enemy_attack", return_value=1):
+            battle_turn(player, state, "attack")
+        self.assertEqual(state["enemy_hp"], 268)
+
+    def test_curse_reduces_potion_healing(self):
+        player = player_record(hp=100)
+        state = start_battle(player, 5)
+        state["player_hp"] = 50
+        with patch("battle.enemy_attack", return_value=1):
+            battle_turn(player, state, "potion")
+        self.assertEqual(state["player_hp"], 64)
+        self.assertTrue(any("ослабляет лечебное зелье" in line for line in state["log"]))
+
+    def test_fog_enemy_can_evade_player_attack(self):
+        player = player_record()
+        state = start_battle(player, 6)
+        with patch("battle.player_attack", return_value=20), patch(
+            "battle.enemy_attack", return_value=1
+        ), patch("battle.random.random", return_value=0.1):
+            battle_turn(player, state, "attack")
+        self.assertEqual(state["enemy_hp"], 450)
+        self.assertTrue(any("уклоняется" in line for line in state["log"]))
+
+    def test_boss_enters_second_phase_once_below_threshold(self):
+        player = player_record(hp=200)
+        state = start_battle(player, 7)
+        state["enemy_hp"] = 200
+        with patch("battle.player_attack", return_value=1), patch("battle.enemy_attack", return_value=5):
+            battle_turn(player, state, "attack")
+        self.assertTrue(state["enemy_phase_two"])
+        self.assertEqual(state["enemy"]["damage"], 40)
+        self.assertTrue(any("вторую фазу" in line for line in state["log"]))
+
+    def test_soul_guard_restores_part_of_damage_dealt(self):
+        player = player_record()
+        state = start_battle(player, 8)
+        state["enemy_hp"] = 500
+        with patch("battle.player_attack", return_value=20), patch("battle.enemy_attack", return_value=1):
+            battle_turn(player, state, "attack")
+        self.assertEqual(state["enemy_hp"], 481)
+
+    def test_dragon_adds_burning_damage_after_attack(self):
+        player = player_record(hp=100)
+        state = start_battle(player, 9)
+        with patch("battle.player_attack", return_value=1), patch("battle.enemy_attack", return_value=5):
+            battle_turn(player, state, "attack")
+        self.assertEqual(state["player_hp"], 93)
+        self.assertTrue(any("обжигает ещё" in line for line in state["log"]))
 
 
 if __name__ == "__main__":

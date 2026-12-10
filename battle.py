@@ -40,7 +40,19 @@ def start_battle(player, floor):
         "log": [],
         "skill_cooldown": 0,
         "enemy_turns": 0,
+        "enemy_phase_two": False,
     }
+
+
+def _deal_damage_to_enemy(state, damage, log):
+    enemy = state["enemy"]
+    if enemy.get("trait") == "evasion" and random.random() < float(enemy.get("evasion_chance", 0)):
+        log.append(f"🌫 {enemy['name']} растворяется в тумане и уклоняется от удара!")
+        return 0
+    mitigation = int(enemy.get("enemy_armor", 0))
+    dealt = max(int(damage) - mitigation, 1)
+    state["enemy_hp"] = max(0, state["enemy_hp"] - dealt)
+    return dealt
 
 
 def battle_turn(player, state, action):
@@ -51,6 +63,7 @@ def battle_turn(player, state, action):
     armor_bonus = get_equipment_armor_bonus(player)
     effective_armor = player["armor"] + armor_bonus
     log = state["log"]
+    enemy = state["enemy"]
 
     if action == "skill":
         cooldown = int(state.get("skill_cooldown", 0))
@@ -63,8 +76,9 @@ def battle_turn(player, state, action):
         if hero == "ninja" and random.random() < 0.25:
             damage *= 2
             log.append("🎯 Критический выстрел!")
-        state["enemy_hp"] = max(0, state["enemy_hp"] - damage)
-        log.append(f"✨ {skill_names.get(hero, skill_names['cyborg'])}: нанесено {damage} урона")
+        dealt = _deal_damage_to_enemy(state, damage, log)
+        if dealt:
+            log.append(f"✨ {skill_names.get(hero, skill_names['cyborg'])}: нанесено {dealt} урона")
         if hero == "psionic":
             old_hp = state["player_hp"]
             state["player_hp"] = min(player["hp"], old_hp + 15)
@@ -75,8 +89,9 @@ def battle_turn(player, state, action):
 
     elif action == "attack":
         damage = player_attack(player["damage"], attack_bonus)
-        state["enemy_hp"] = max(0, state["enemy_hp"] - damage)
-        log.append(f"⚔️ Ты нанёс {damage} урона")
+        dealt = _deal_damage_to_enemy(state, damage, log)
+        if dealt:
+            log.append(f"⚔️ Ты нанёс {dealt} урона")
 
     # Defending is resolved during enemy retaliation below, so it consumes
     # one enemy turn and applies the reduced damage exactly once.
@@ -84,12 +99,25 @@ def battle_turn(player, state, action):
     elif action == "potion":
         max_hp = player["hp"]
         old_hp = state["player_hp"]
-        state["player_hp"] = min(max_hp, old_hp + 30)
+        healing = 30
+        if enemy.get("trait") == "curse":
+            healing = max(1, int(healing * (1 - float(enemy.get("healing_reduction", 0.5)))))
+            log.append("🕯 Проклятие жреца ослабляет лечебное зелье.")
+        state["player_hp"] = min(max_hp, old_hp + healing)
         log.append(f"💊 Восстановлено {state['player_hp'] - old_hp} HP")
 
     if state["enemy_hp"] > 0:
         state["enemy_turns"] = int(state.get("enemy_turns", 0)) + 1
-        enemy = state["enemy"]
+
+        # Bosses with a phase trait become more dangerous once their health
+        # crosses the configured threshold. The flag is persisted in battle state.
+        if enemy.get("trait") == "phase" and not state.get("enemy_phase_two", False):
+            threshold = float(enemy.get("phase_threshold", 0.5))
+            if state["enemy_hp"] <= int(enemy["hp"] * threshold):
+                state["enemy_phase_two"] = True
+                enemy["damage"] += int(enemy.get("phase_damage_bonus", 0))
+                log.append(f"🔥 {enemy['name']} переходит во вторую фазу: {enemy.get('trait_label', 'ярость')}!")
+
         is_boss_special = bool(enemy.get("boss")) and state["enemy_turns"] % 3 == 0
         if is_boss_special:
             raw_damage = int(enemy["damage"] * float(enemy.get("special_multiplier", 1.5)))
@@ -97,12 +125,33 @@ def battle_turn(player, state, action):
             log.append(f"💥 БОСС: {enemy.get('special', 'Особая атака')}!")
         else:
             damage = enemy_attack(enemy["damage"], effective_armor)
+
+        if enemy.get("trait") == "frenzy":
+            every = max(1, int(enemy.get("frenzy_every", 3)))
+            if state["enemy_turns"] % every == 0:
+                damage += int(enemy.get("frenzy_bonus", 0))
+                log.append(f"🐺 {enemy.get('trait_label', 'Ярость')} усиливает удар!")
+
         if action == "defend":
             damage = max(damage // 2, 1)
             log.append(f"🛡 Защита! Получено {damage} урона")
         else:
             log.append(f"🤖 Враг нанёс {damage} урона")
         state["player_hp"] = max(0, state["player_hp"] - damage)
+
+        if enemy.get("trait") == "drain" and damage > 0:
+            drained = max(1, int(damage * float(enemy.get("drain_ratio", 0.2))))
+            old_enemy_hp = state["enemy_hp"]
+            state["enemy_hp"] = min(int(enemy["hp"]), state["enemy_hp"] + drained)
+            restored = state["enemy_hp"] - old_enemy_hp
+            if restored:
+                log.append(f"👻 {enemy.get('trait_label', 'Враг')} восстанавливает {restored} HP.")
+
+        if enemy.get("trait") == "burn" and state["player_hp"] > 0:
+            burn = int(enemy.get("burn_damage", 0))
+            if burn > 0:
+                state["player_hp"] = max(0, state["player_hp"] - burn)
+                log.append(f"🔥 Пламя Бездны обжигает ещё на {burn} урона!")
 
     if action != "skill" and int(state.get("skill_cooldown", 0)) > 0:
         state["skill_cooldown"] -= 1
