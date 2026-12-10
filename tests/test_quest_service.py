@@ -50,6 +50,19 @@ class QuestJournalTests(unittest.TestCase):
         self.assertEqual(by_id["keeper_seal"]["status"], "active")
         self.assertEqual(by_id["keeper_seal"]["progress"], {"current": 0, "total": 2})
 
+    def test_mire_quest_tracks_acceptance_search_and_completion(self):
+        active = {**self.progress, "flags": ["quest_mire_started", "world_found_-1_0"]}
+        result = build_quest_log(self.player, active)
+        quest = next(q for q in result["quests"] if q["id"] == "mire_signal")
+        self.assertEqual(quest["status"], "active")
+        self.assertEqual(quest["progress"], {"current": 1, "total": 2})
+        self.assertIn("Вернись к Иаре", quest["objective"])
+
+        completed = {**self.progress, "flags": ["quest_mire_done"]}
+        result = build_quest_log(self.player, completed)
+        quest = next(q for q in result["quests"] if q["id"] == "mire_signal")
+        self.assertEqual(quest["status"], "completed")
+
     def test_new_npc_quests_show_completed_state_from_existing_flags(self):
         progress = {**self.progress, "flags": ["quest_scout_done", "quest_keeper_done"]}
         result = build_quest_log(self.player, progress)
