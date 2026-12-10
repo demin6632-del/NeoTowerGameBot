@@ -262,7 +262,7 @@ def require_player(message: Message):
 async def help_command(message: Message):
     await message.answer(
         "📚 ХРОНИКИ БЕЗДНЫ — КОМАНДЫ\n\n"
-        "/start — начать игру\n/app — открыть игровой интерфейс NEXUS\\n/rules — правила игры\n/menu — мир Бездны\n/explore — свободно исследовать мир\n/story — основная история (необязательно)\n/quests — журнал заданий\n/profile — профиль\n/status — полное состояние\n"
+        "/start — начать игру\n/app — открыть игровой интерфейс NEXUS\n/rules — правила игры\n/menu — мир Бездны\n/explore — свободно исследовать мир\n/story — основная история (необязательно)\n/quests — журнал заданий\n/profile — профиль\n/status — полное состояние\n"
         "/stats — характеристики\n/hero — герой\n/tower — башня\n/floor — этаж\n"
         "/battle — начать бой\n/continue — продолжить бой\n/attack — атака\n/defend — защита\n"
         "/potion — зелье\n/escape — побег\n/enemy — текущий враг\n/auto — авто-бой\n"
@@ -1041,12 +1041,12 @@ async def support_command(message: Message):
 async def start(message: Message):
     player = get_player(message.from_user.id)
     await message.answer(
-        "📖 ХРОНИКИ БЕЗДНЫ\\n\\n"
-        "Добро пожаловать в NEXUS: TOWER OF ABYSS.\\n"
+        "📖 ХРОНИКИ БЕЗДНЫ\n\n"
+        "Добро пожаловать в NEXUS: TOWER OF ABYSS.\n"
         "🎮 Игровой Mini App уже доступен: нажми «Открыть NEXUS» ниже "
-        "или кнопку NEXUS в меню Telegram.\\n\\n"
+        "или кнопку NEXUS в меню Telegram.\n\n"
         "Коротко: открой раздел «Мир» и нажми «Исследовать мир», чтобы отправиться в путь; "
-        "выбирай варианты событий, а сражения и предметы доступны в соответствующих разделах.\\n\\n"
+        "выбирай варианты событий, а сражения и предметы доступны в соответствующих разделах.\n\n"
         "📜 Перед началом обязательно прочитай правила игры — нажми кнопку ниже или введи /rules.",
         reply_markup=welcome_keyboard(),
     )
