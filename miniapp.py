@@ -24,6 +24,7 @@ from story_service import choose_story
 from world_service import perform_world_action
 from quest_service import build_quest_log
 from skill_service import build_skill_tree, learn_skill
+from crafting_service import build_crafting_catalog, craft_item
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
 logger = logging.getLogger("neotower.feedback")
@@ -652,6 +653,43 @@ async def battle_action_handler(request):
 
 
 
+async def crafting_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, _player = authenticated
+    items = await asyncio.to_thread(get_inventory, telegram_user["id"])
+    return _json_ok({"recipes": build_crafting_catalog(items)})
+
+
+async def craft_action_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or set(payload) != {"recipe"}:
+        return _json_error("invalid_craft_request", 400)
+    recipe = payload.get("recipe")
+    if not isinstance(recipe, str) or len(recipe) > 64:
+        return _json_error("invalid_craft_request", 400)
+    telegram_user, _player = authenticated
+    result = await asyncio.to_thread(craft_item, telegram_user["id"], recipe)
+    if not result["ok"]:
+        statuses = {"player_not_found": 404, "materials_missing": 409, "already_owned": 409}
+        return _json_error(result["error"], statuses.get(result["error"], 400))
+    items = await asyncio.to_thread(get_inventory, telegram_user["id"])
+    equipment = await asyncio.to_thread(get_equipment, telegram_user["id"])
+    return _json_ok({"item": result["item"]["name"], "recipes": build_crafting_catalog(items),
+                     "items": serialize_inventory(items, equipment)})
+
+
 async def skills_handler(request):
     authenticated, error = await _authenticated_player(request)
     if error:
@@ -722,6 +760,8 @@ def register_miniapp_routes(app, bot_token):
     app.router.add_post("/api/v1/world/action", world_action_handler)
     app.router.add_get("/api/v1/quests", quests_handler)
     app.router.add_get("/api/v1/skills", skills_handler)
+    app.router.add_get("/api/v1/crafting", crafting_handler)
+    app.router.add_post("/api/v1/crafting/craft", craft_action_handler)
     app.router.add_post("/api/v1/skills/learn", learn_skill_handler)
     app.router.add_get("/api/v1/story", story_handler)
     app.router.add_post("/api/v1/story/choice", story_choice_handler)

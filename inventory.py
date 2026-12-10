@@ -6,6 +6,9 @@ ITEMS = {
     "reinforced_armor": {"name": "🛡 Усилённая броня", "type": "armor", "armor": 18, "rarity": "rare", "rarity_label": "РЕДКИЙ"},
     "guardian_armor": {"name": "🛡 Доспех стража", "type": "armor", "armor": 28, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ"},
     "health_potion": {"name": "💊 Зелье здоровья", "type": "consumable", "heal": 30, "rarity": "common", "rarity_label": "ОБЫЧНЫЙ"},
+    "scrap_metal": {"name": "⚙️ Металлолом", "type": "material", "rarity": "common", "rarity_label": "МАТЕРИАЛ"},
+    "beast_hide": {"name": "🐾 Шкура чудовища", "type": "material", "rarity": "uncommon", "rarity_label": "МАТЕРИАЛ"},
+    "abyss_crystal": {"name": "💎 Кристалл Бездны", "type": "material", "rarity": "rare", "rarity_label": "РЕДКИЙ МАТЕРИАЛ"},
 }
 def starter_inventory():
     return ["iron_sword"]

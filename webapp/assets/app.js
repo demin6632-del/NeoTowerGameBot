@@ -2,7 +2,7 @@
   "use strict";
 
   const tg = window.Telegram && window.Telegram.WebApp;
-  const state = { me: null, inventory: [], shop: [], world: null, quests: null, skills: null, story: null, battle: null, battleNotice: "", worldNotice: "", feedbackNotice: "", tab: "character", inventoryFilter: "all" };
+  const state = { me: null, inventory: [], shop: [], world: null, quests: null, skills: null, crafting: null, story: null, battle: null, battleNotice: "", worldNotice: "", feedbackNotice: "", tab: "character", inventoryFilter: "all" };
   const $ = (id) => document.getElementById(id);
 
   function show(id) {
@@ -84,6 +84,7 @@
     quick.append(element("div", "quick-actions-heading", "БЫСТРЫЕ ДЕЙСТВИЯ"));
     const actions = [
       ["skills", "✧", "РАЗВИТИЕ ГЕРОЯ", "Навыки и специализация"],
+      ["crafting", "⚒", "МАСТЕРСКАЯ", "Создание экипировки"],
       ["world", "⌖", "ИССЛЕДОВАТЬ МИР", "Локации и находки"],
       ["battle", "⚔", "АРЕНА БАШНИ", "Сражения и этажи"],
       ["story", "📖", "ПРОДОЛЖИТЬ СЮЖЕТ", "Выбор и последствия"],
@@ -115,6 +116,7 @@
   function renderInventory(container) {
     const filters = [
       ["all", "ВСЁ"],
+      ["material", "МАТЕРИАЛЫ"],
       ["weapon", "ОРУЖИЕ"],
       ["armor", "БРОНЯ"],
       ["consumable", "РАСХОДНИКИ"]
@@ -486,6 +488,56 @@
     container.append(form);
   }
 
+  function renderCrafting(container) {
+    container.append(element("p", "battle-meta", "Материалы выпадают после побед в Башне. Собирай ресурсы и создавай постоянное снаряжение. Готовые предметы появятся в сумке."));
+    const list = element("div", "skill-tree-list");
+    state.crafting.forEach((recipe) => {
+      const card = element("article", "skill-node " + (recipe.can_craft ? "available" : "locked"));
+      card.append(element("h3", "", recipe.name));
+      card.append(element("p", "battle-meta", recipe.description));
+      const materials = element("div", "craft-materials");
+      recipe.materials.forEach((material) => {
+        const enough = material.owned >= material.required;
+        materials.append(element("div", "craft-material " + (enough ? "enough" : ""), material.name + " · " + material.owned + "/" + material.required));
+      });
+      card.append(materials);
+      const stats = [];
+      if (recipe.stats.damage) stats.push("Урон +" + recipe.stats.damage);
+      if (recipe.stats.armor) stats.push("Защита +" + recipe.stats.armor);
+      if (recipe.owned) stats.push("Уже создано / имеется");
+      card.append(element("small", "skill-bonus", stats.join(" · ")));
+      if (recipe.owned) card.append(element("span", "skill-status", "УЖЕ ЕСТЬ"));
+      else {
+        const button = element("button", "primary-button", recipe.can_craft ? "СОЗДАТЬ" : "НЕ ХВАТАЕТ МАТЕРИАЛОВ");
+        button.type = "button";
+        button.disabled = !recipe.can_craft;
+        button.addEventListener("click", () => craftAction(recipe.id, button));
+        card.append(button);
+      }
+      list.append(card);
+    });
+    container.append(list);
+  }
+
+  async function craftAction(recipe, button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const result = await api("/api/v1/crafting/craft", { method: "POST", body: { recipe } });
+      state.crafting = result.recipes;
+      state.inventory = result.items;
+      renderTab("crafting");
+    } catch (error) {
+      const messages = {
+        materials_missing: "Материалов пока недостаточно.",
+        already_owned: "Этот предмет уже есть в сумке."
+      };
+      $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось создать предмет."));
+      await load();
+      renderTab("crafting");
+    }
+  }
+
   function renderSkills(container) {
     const tree = state.skills;
     const intro = element("div", "skill-tree-intro");
@@ -546,11 +598,11 @@
 
   function renderTab(tab) {
     state.tab = tab;
-    const titles = { character: "Путник", skills: "Дерево навыков", inventory: "Инвентарь", shop: "Лавка Бездны", world: "Мир Бездны", quests: "Журнал заданий", story: "Хроники Бездны", battle: "Сражение", feedback: "Обратная связь", guide: "Инструкция игрока" };
+    const titles = { character: "Путник", skills: "Дерево навыков", crafting: "Мастерская", inventory: "Инвентарь", shop: "Лавка Бездны", world: "Мир Бездны", quests: "Журнал заданий", story: "Хроники Бездны", battle: "Сражение", feedback: "Обратная связь", guide: "Инструкция игрока" };
     $("section-title").textContent = titles[tab];
     const container = $("section-content");
     container.replaceChildren();
-    ({ character: renderCharacter, skills: renderSkills, inventory: renderInventory, shop: renderShop, world: renderWorld, quests: renderQuests, story: renderStory, battle: renderBattle, feedback: renderFeedback, guide: renderGuide })[tab](container);
+    ({ character: renderCharacter, skills: renderSkills, crafting: renderCrafting, inventory: renderInventory, shop: renderShop, world: renderWorld, quests: renderQuests, story: renderStory, battle: renderBattle, feedback: renderFeedback, guide: renderGuide })[tab](container);
     document.querySelectorAll(".nav-button").forEach((button) => {
       button.classList.toggle("active", button.dataset.tab === tab);
     });
@@ -718,13 +770,14 @@
     try {
       tg.ready();
       tg.expand();
-      const [me, inventory, shop, world, quests, skills, story, battle] = await Promise.all([
+      const [me, inventory, shop, world, quests, skills, crafting, story, battle] = await Promise.all([
         api("/api/v1/me"),
         api("/api/v1/inventory"),
         api("/api/v1/shop"),
         api("/api/v1/world"),
         api("/api/v1/quests"),
         api("/api/v1/skills"),
+        api("/api/v1/crafting"),
         api("/api/v1/story"),
         api("/api/v1/battle")
       ]);
@@ -734,6 +787,7 @@
       state.world = world;
       state.quests = quests;
       state.skills = skills;
+      state.crafting = crafting.recipes;
       state.story = story;
       state.battle = battle;
       renderHeader();

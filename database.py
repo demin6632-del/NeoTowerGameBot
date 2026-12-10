@@ -645,7 +645,7 @@ def complete_tower(user_id):
         db.close()
 
 
-def complete_battle_victory(user_id, battle_id, defeated_floor, max_floor, xp_reward, credit_reward):
+def complete_battle_victory(user_id, battle_id, defeated_floor, max_floor, xp_reward, credit_reward, item_drop=None):
     """Atomically record a fight's reward and progression exactly once."""
     if not battle_id:
         return False
@@ -654,7 +654,7 @@ def complete_battle_victory(user_id, battle_id, defeated_floor, max_floor, xp_re
     try:
         with db:
             player = db.execute(
-                "SELECT xp, level, hp, damage, armor, credits, floor, tower_cleared "
+                "SELECT xp, level, hp, damage, armor, credits, floor, tower_cleared, inventory "
                 "FROM players WHERE id=?",
                 (user_id,),
             ).fetchone()
@@ -675,13 +675,17 @@ def complete_battle_victory(user_id, battle_id, defeated_floor, max_floor, xp_re
             new_floor = max(player["floor"], defeated_floor + 1) if defeated_floor < max_floor else player["floor"]
             tower_cleared = 1 if defeated_floor >= max_floor else player["tower_cleared"]
 
+            inventory = [value for value in (player["inventory"] or "").split(",") if value]
+            if item_drop in ITEMS and ITEMS[item_drop].get("type") == "material":
+                inventory.append(item_drop)
             db.execute(
                 """UPDATE players
                    SET xp=?, level=?, credits=credits+?, hp=hp+?, damage=damage+?,
-                       armor=armor+?, floor=?, tower_cleared=?
+                       armor=armor+?, floor=?, tower_cleared=?, inventory=?
                    WHERE id=?""",
                 (new_xp, new_level, credit_reward, 20 * levels_gained,
-                 5 * levels_gained, 3 * levels_gained, new_floor, tower_cleared, user_id),
+                 5 * levels_gained, 3 * levels_gained, new_floor, tower_cleared,
+                 ",".join(inventory), user_id),
             )
             db.execute("DELETE FROM battle_sessions WHERE user_id=?", (user_id,))
             return True
