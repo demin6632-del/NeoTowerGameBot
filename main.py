@@ -7,7 +7,7 @@ from pathlib import Path
 
 from aiohttp import web
 
-from miniapp import register_miniapp_routes
+from miniapp import register_miniapp_routes, configure_telegram_menu_button
 from combat_service import battle_locks, execute_battle_action
 from story_service import choose_story
 
@@ -146,6 +146,7 @@ async def on_startup(app: web.Application):
     base_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
     if not base_url:
         raise RuntimeError("RENDER_EXTERNAL_URL is missing; webhook mode requires the public Render URL")
+    await configure_telegram_menu_button(bot, base_url)
     allowed_updates = dp.resolve_used_update_types()
     await bot.set_webhook(
         url=base_url + WEBHOOK_PATH,
