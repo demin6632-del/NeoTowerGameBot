@@ -218,12 +218,18 @@ async def me_handler(request):
     if error:
         return error
     telegram_user, player = authenticated
+    is_founder = int(telegram_user.get("id", 0)) == 1684930534
     return _json_ok({
         "telegram": {
             "first_name": telegram_user.get("first_name", ""),
             "username": telegram_user.get("username", ""),
         },
         "player": serialize_player(player),
+        "founder": {
+            "is_founder": is_founder,
+            "title": "СОЗДАТЕЛЬ NEXUS" if is_founder else None,
+            "avatar_url": "/app/assets/founder-avatar.svg" if is_founder else None,
+        },
     })
 
 
