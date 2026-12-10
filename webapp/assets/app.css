@@ -279,3 +279,23 @@ footer { padding: 17px 0 4px; text-align: center; color: #697382; font-size: 8px
   .quick-actions-grid { grid-template-columns: 1fr; }
   .quick-action-button { min-height: 59px; }
 }
+
+
+.inventory-filters {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+  margin: 4px 0 9px; padding: 5px; border: 1px solid var(--line-cool);
+  border-radius: 13px; background: rgba(8,11,17,.55);
+}
+.inventory-filter-button {
+  min-width: 0; min-height: 38px; padding: 7px 4px; border: 1px solid transparent;
+  border-radius: 9px; background: transparent; color: var(--muted);
+  font-size: 8px; font-weight: 850; letter-spacing: .025em; overflow-wrap: anywhere;
+}
+.inventory-filter-button.active {
+  border-color: rgba(196,161,106,.32); background: rgba(196,161,106,.14);
+  color: var(--gold-bright); box-shadow: inset 0 1px rgba(255,255,255,.035);
+}
+.inventory-summary {
+  margin: 8px 2px 0; color: var(--muted); font-size: 9px;
+  font-weight: 800; letter-spacing: .12em;
+}
