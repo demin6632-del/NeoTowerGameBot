@@ -400,3 +400,12 @@ footer { padding: 17px 0 4px; text-align: center; color: #697382; font-size: 8px
 .social-message { margin: 0; color: #c9c4ba; }
 .social-offer { display: flex; align-items: center; gap: 10px; }
 .social-offer .item-copy { flex: 1; }
+
+
+.specialization-panel { margin: 14px 0 4px; padding: 16px; border: 1px solid rgba(208,170,104,.38); border-radius: 15px; background: linear-gradient(145deg, rgba(48,39,28,.58), rgba(20,23,30,.96)); }
+.specialization-panel h3 { margin: 8px 0 6px; color: var(--gold-bright); font: 500 22px Georgia, serif; }
+.specialization-panel p { margin: 0; line-height: 1.55; }
+.specialization-option { display: grid; gap: 4px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line-cool); border-radius: 10px; background: rgba(8,12,18,.38); }
+.specialization-option strong { color: var(--gold-bright); }
+.specialization-option small { color: var(--muted); line-height: 1.45; }
+.specialization-node { border-color: rgba(190,151,91,.38); background: linear-gradient(145deg, rgba(39,34,29,.96), rgba(16,20,29,.96)); }
