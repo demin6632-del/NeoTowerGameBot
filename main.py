@@ -623,7 +623,7 @@ async def profile_command(message: Message):
     if not p:
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
         return
-    await visual_answer(message, f"👤 ПРОФИЛЬ\n\nИмя: {p['name']}\nГерой: {p['hero']}\n"
+    await visual_answer(message, f"👤 ПРОФИЛЬ\n\nИмя: {p['name']}\nКласс: {HEROES.get(p['hero'], {}).get('name', p['hero'])}\n"
         f"🏰 Этаж: {p['floor']}\n⭐ Уровень: {p['level']}\n✨ XP: {p['xp']}\n💰 Кредиты: {p['credits']}", main_keyboard())
 
 

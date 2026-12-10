@@ -37,10 +37,14 @@
     return payload.data;
   }
 
+  function heroClassName(hero) {
+    return ({ cyborg: "🛡️ Рыцарь", ninja: "🗡️ Ассасин", psionic: "🔮 Маг" })[hero] || hero;
+  }
+
   function renderHeader() {
     const p = state.me.player;
     $("player-name").textContent = p.name;
-    $("player-hero").textContent = p.hero;
+    $("player-hero").textContent = heroClassName(p.hero);
     $("player-level").textContent = "УРОВЕНЬ " + p.level;
     $("player-xp").textContent = p.xp + " XP";
     $("xp-fill").style.width = Math.max(0, Math.min(100, (p.xp % 500) / 5)) + "%";
@@ -65,7 +69,7 @@
     const p = state.me.player;
     container.append(addDetailGrid([
       ["ИМЯ ПЕРСОНАЖА", p.name],
-      ["КЛАСС", p.hero],
+      ["КЛАСС", heroClassName(p.hero)],
       ["УРОВЕНЬ", p.level],
       ["ОПЫТ", p.xp + " XP"],
       ["ЗДОРОВЬЕ", p.hp + " HP"],

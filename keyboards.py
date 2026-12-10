@@ -16,9 +16,9 @@ def main_keyboard():
 
 def heroes_keyboard():
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="⚔️ ВОИН", callback_data="hero_cyborg")],
-        [InlineKeyboardButton(text="🏹 СЛЕДОПЫТ", callback_data="hero_ninja")],
-        [InlineKeyboardButton(text="🔮 ЧАРОДЕЙ", callback_data="hero_psionic")]
+        [InlineKeyboardButton(text="🛡️ РЫЦАРЬ", callback_data="hero_cyborg")],
+        [InlineKeyboardButton(text="🗡️ АССАСИН", callback_data="hero_ninja")],
+        [InlineKeyboardButton(text="🔮 МАГ", callback_data="hero_psionic")]
     ])
 
 
