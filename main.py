@@ -7,6 +7,10 @@ from pathlib import Path
 
 from aiohttp import web
 
+from miniapp import register_miniapp_routes, configure_telegram_menu_button
+from combat_service import battle_locks, execute_battle_action
+from story_service import choose_story
+
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
 from aiogram.types import Message, CallbackQuery, BotCommand, Update
@@ -16,21 +20,21 @@ from database import (
     init_db, get_player, create_player, add_reward, next_floor,
     get_inventory, get_equipment, equip_item, unequip_item,
     get_battle_session, save_battle_session, delete_battle_session,
-    add_item, remove_item, spend_credits, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory
+    add_item, remove_item, spend_credits, buy_item, sell_item, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory, grant_reward_once
 )
 from keyboards import (
     heroes_keyboard, main_keyboard, battle_keyboard, equipment_keyboard
 )
 from heroes import HEROES
 from inventory import inventory_text, equipment_text, ITEMS
+from shop_catalog import SHOP_PRICES, resolve_item_id
 from battle import start_battle, battle_turn
 from tower import MAX_FLOOR
 from error_handler import setup_error_handler
 from story import story_keyboard, story_text, story_image_url
-from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_search_reward, coordinate_event, coordinate_event_keyboard, COORDINATE_EVENTS, coordinate_key)
+from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_search_reward, coordinate_event, coordinate_event_keyboard, COORDINATE_EVENTS, coordinate_key, coordinate_event_was_seen)
 
-active_battles = {}
-battle_locks = {}
+world_locks = {}
 
 # Fantasy illustrations will be added as curated chapter assets. Never show unrelated sci-fi photos.
 def image_for_text(text: str) -> str | None:
@@ -142,6 +146,7 @@ async def on_startup(app: web.Application):
     base_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
     if not base_url:
         raise RuntimeError("RENDER_EXTERNAL_URL is missing; webhook mode requires the public Render URL")
+    await configure_telegram_menu_button(bot, base_url)
     allowed_updates = dp.resolve_used_update_types()
     await bot.set_webhook(
         url=base_url + WEBHOOK_PATH,
@@ -168,6 +173,7 @@ def create_app() -> web.Application:
     app.router.add_get("/health", health_handler)
     app.router.add_get("/diagnostics", diagnostics_handler)
     app.router.add_post(WEBHOOK_PATH, telegram_webhook)
+    register_miniapp_routes(app, BOT_TOKEN)
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
     return app
@@ -274,8 +280,7 @@ async def explore_command(message: Message):
     )
 
 
-@dp.callback_query(lambda c: c.data and c.data.startswith("world:"))
-async def world_choice(callback: CallbackQuery):
+async def _world_choice_unlocked(callback: CallbackQuery):
     uid = callback.from_user.id
     if not get_player(uid):
         await callback.answer("Сначала создай героя через /start.", show_alert=True)
@@ -335,11 +340,14 @@ async def world_choice(callback: CallbackQuery):
             await callback.message.answer("Здесь больше нет найденных припасов. Но можно отправиться дальше.", reply_markup=tile_keyboard(x, y, flags))
             return
         reward = coordinate_search_reward(x, y)
-        add_reward(uid, reward["xp"], reward["credits"])
+        extra_flags = ["world_looted_sunken_archive"] if (x, y) == (0, 1) else []
+        if not grant_reward_once(
+            uid, reward_flag, reward["xp"], reward["credits"], extra_flags=extra_flags
+        ):
+            await callback.answer("Эта находка уже была получена.", show_alert=True)
+            return
         flags.append(reward_flag)
-        if (x, y) == (0, 1):
-            flags.append("world_looted_sunken_archive")
-        save_flags()
+        flags.extend(extra_flags)
         await callback.answer("Находка записана.")
         await callback.message.answer(
             f"🔎 Ты тщательно исследовал местность и обнаружил тайник.\n\nПолучено: {reward['xp']} XP и {reward['credits']} кредитов.",
@@ -358,6 +366,13 @@ async def world_choice(callback: CallbackQuery):
             return
         event = coordinate_event(x, y)
         event_index = COORDINATE_EVENTS.index(event)
+        if coordinate_event_was_seen(flags, x, y, event_index):
+            await callback.answer("Это событие в этой местности уже завершено.")
+            await callback.message.answer(
+                "Ты уже исследовал эту встречу. Можешь продолжить путь.",
+                reply_markup=tile_keyboard(x, y, flags),
+            )
+            return
         pending = f"world_pending_{coordinate_key(x, y)}_{event_index}"
         if pending not in flags:
             flags = [f for f in flags if not f.startswith(f"world_pending_{coordinate_key(x, y)}_")]
@@ -380,14 +395,18 @@ async def world_choice(callback: CallbackQuery):
             await callback.answer("Событие больше недоступно.", show_alert=True)
             return
         pending = f"world_pending_{coordinate_key(x, y)}_{event_index}"
-        if pending not in flags:
+        if coordinate_event_was_seen(flags, x, y, event_index) or pending not in flags:
             await callback.answer("Это событие уже завершено.", show_alert=True)
             return
         event = COORDINATE_EVENTS[event_index]
-        add_reward(uid, event[2], event[3])
+        event_flag = f"world_event_seen_{coordinate_key(x, y)}_{event_index}"
+        if not grant_reward_once(
+            uid, event_flag, event[2], event[3], remove_flags=[pending]
+        ):
+            await callback.answer("Награда за это событие уже получена.", show_alert=True)
+            return
         flags = [f for f in flags if f != pending]
-        flags.append(f"world_event_seen_{coordinate_key(x, y)}_{event_index}")
-        save_flags()
+        flags.append(event_flag)
         await callback.answer("Решение принято.")
         await callback.message.answer(
             f"Ты завершил событие: {event[1]}.\nПолучено: {event[2]} XP и {event[3]} кредитов.",
@@ -425,15 +444,16 @@ async def world_choice(callback: CallbackQuery):
             return
 
         reward = location["reward"]
-        if reward.get("item"):
-            success = add_item(uid, reward["item"])
-        else:
-            add_reward(uid, reward.get("xp", 0), reward.get("credits", 0))
-            success = True
+        success = grant_reward_once(
+            uid,
+            reward_flag,
+            reward.get("xp", 0),
+            reward.get("credits", 0),
+            item=reward.get("item"),
+        )
 
         if success:
             flags.append(reward_flag)
-            save_flags()
             reward_text = location["reward_text"]
         else:
             reward_text = "Ты нашёл следы прежних обитателей, но взять с собой ничего не удалось."
@@ -470,10 +490,14 @@ async def world_choice(callback: CallbackQuery):
             await callback.answer("Эта встреча уже завершена или недоступна.", show_alert=True)
             return
         label, xp_reward, credit_reward = reward
-        add_reward(uid, xp_reward, credit_reward)
+        done_flag = f"world_event_done_{location_id}_{encounter_id}"
+        if not grant_reward_once(
+            uid, done_flag, xp_reward, credit_reward, remove_flags=[pending_flag]
+        ):
+            await callback.answer("Награда за эту встречу уже получена.", show_alert=True)
+            return
         flags = [flag for flag in flags if flag != pending_flag]
-        flags.append(f"world_event_done_{location_id}_{encounter_id}")
-        save_flags()
+        flags.append(done_flag)
         await callback.answer("Решение принято.")
         await callback.message.answer(
             f"Ты сделал свой выбор: {label}.\nПолучено: {xp_reward} XP и {credit_reward} кредитов.",
@@ -498,9 +522,10 @@ async def world_choice(callback: CallbackQuery):
             await callback.answer("Марта ждёт страницу из архива.")
             await callback.message.answer("🧓 «Ищи зал под старой библиотекой. Там вода хранит то, что огонь не смог уничтожить».")
             return
-        add_reward(uid, 70, 60)
+        if not grant_reward_once(uid, "quest_archive_done", 70, 60):
+            await callback.answer("Награда за задание уже получена.", show_alert=True)
+            return
         flags.append("quest_archive_done")
-        save_flags()
         await callback.answer("Задание выполнено!")
         await callback.message.answer(
             "🧓 Марта узнаёт печать на найденной странице и впервые за долгие годы улыбается. «Значит, Эйдрас ещё не исчез окончательно».\n\nЗадание выполнено: «Страница, пережившая пепел». Получено: 70 XP и 60 кредитов."
@@ -508,6 +533,14 @@ async def world_choice(callback: CallbackQuery):
         return
 
     await callback.answer("Это действие больше недоступно.", show_alert=True)
+
+
+@dp.callback_query(lambda c: c.data and c.data.startswith("world:"))
+async def world_choice(callback: CallbackQuery):
+    """Serialize per-player world actions to prevent duplicate reward callbacks."""
+    lock = world_locks.setdefault(callback.from_user.id, asyncio.Lock())
+    async with lock:
+        await _world_choice_unlocked(callback)
 
 
 @dp.message(Command("quests"))
@@ -546,66 +579,21 @@ async def quests_command(message: Message):
 async def story_choice(callback: CallbackQuery):
     uid = callback.from_user.id
     choice = callback.data.split(":", 1)[1]
-    player = get_player(uid)
-    if not player:
-        await callback.answer("Сначала создай героя через /start.", show_alert=True)
+    result = await choose_story(uid, choice)
+    if not result["ok"]:
+        messages = {
+            "player_not_found": "Сначала создай героя через /start.",
+            "choice_unavailable": "Этот выбор уже недоступен. Открой /story.",
+            "invalid_choice": "Неизвестный выбор.",
+        }
+        await callback.answer(messages.get(result["error"], "Не удалось выполнить выбор."), show_alert=True)
         return
 
-    state = get_story_progress(uid)
-    scene = state["scene"]
-    flags = list(state["flags"])
-
-    if choice == "restart":
-        # Keep reward markers so replaying a chapter cannot farm items, XP, or coins.
-        flags = [flag for flag in flags if flag.endswith("_rewarded") or flag.startswith("world_") or flag.startswith("quest_")]
-        set_story_progress(uid, 0, flags, False)
-        await callback.answer()
-        await send_story_scene(callback.message, 0, flags)
-        return
-
-    if choice == "battle":
-        if scene != 3:
-            await callback.answer("Сначала закончи сюжетный эпизод.", show_alert=True)
-            return
-        set_story_progress(uid, 3, flags, True)
-        await callback.answer()
+    await callback.answer()
+    if result["battle"]:
         await run_fight(uid, callback.message)
         return
-
-    valid_choices = {
-        0: {"forest", "road"},
-        1: {"help", "leave"},
-        2: {"rune", "bypass"},
-    }
-    if choice not in valid_choices.get(scene, set()):
-        await callback.answer("Этот выбор уже недоступен. Открой /story.", show_alert=True)
-        return
-
-    if choice in {"forest", "road"}:
-        flags = [flag for flag in flags if flag not in {"forest", "road"}]
-        flags.append(choice)
-        scene = 1
-    elif choice in {"help", "leave"}:
-        flags = [flag for flag in flags if flag not in {"help", "leave"}]
-        flags.append(choice)
-        if choice == "help" and "help_rewarded" not in flags:
-            if add_item(uid, "health_potion"):
-                flags.append("help_rewarded")
-        scene = 2
-    elif choice in {"rune", "bypass"}:
-        flags = [flag for flag in flags if flag not in {"rune", "bypass"}]
-        flags.append(choice)
-        if "chapter_rewarded" not in flags:
-            if choice == "rune":
-                add_reward(uid, 50, 0)
-            else:
-                add_reward(uid, 0, 25)
-            flags.append("chapter_rewarded")
-        scene = 3
-
-    set_story_progress(uid, scene, flags, scene == 3)
-    await callback.answer()
-    await send_story_scene(callback.message, scene, flags)
+    await send_story_scene(callback.message, result["scene"], result["flags"])
 
 
 @dp.message(Command("profile"))
@@ -626,7 +614,7 @@ async def status_command(message: Message):
         return
     items = get_inventory(message.from_user.id)
     equipped = get_equipment(message.from_user.id)
-    state = active_battles.get(message.from_user.id) or get_battle_session(message.from_user.id)
+    state = get_battle_session(message.from_user.id)
     battle_text = f"{state['enemy']['name']} — {state['enemy_hp']} HP" if state else "нет"
     await visual_answer(message, f"📊 ПОЛНОЕ СОСТОЯНИЕ\n\n🧙 {p['name']}\n❤️ HP: {p['hp']}\n"
         f"⚔️ Урон: {p['damage']}\n🛡 Броня: {p['armor']}\n🏰 Этаж: {p['floor']}\n"
@@ -677,7 +665,7 @@ async def _enemy_command_unlocked(message: Message):
     if not p:
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
         return
-    state = active_battles.get(message.from_user.id) or get_battle_session(message.from_user.id)
+    state = get_battle_session(message.from_user.id)
     if state is None and p["tower_cleared"]:
         await visual_answer(message, "👑 Ты уже прошёл все испытания башни.", main_keyboard())
         return
@@ -703,7 +691,7 @@ async def _auto_command_unlocked(message: Message):
     if not p:
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
         return
-    state = active_battles.get(message.from_user.id) or get_battle_session(message.from_user.id)
+    state = get_battle_session(message.from_user.id)
     if state is None and p["tower_cleared"]:
         await visual_answer(message, "👑 Этот путь уже пройден. Все 10 испытаний позади.", main_keyboard())
         return
@@ -728,7 +716,6 @@ async def _auto_command_unlocked(message: Message):
         awarded = complete_battle_victory(
             message.from_user.id, state["battle_id"], defeated_floor, MAX_FLOOR, xp_reward, reward
         )
-        active_battles.pop(message.from_user.id, None)
         if awarded:
             result_text = (
                 f"🤖 АВТО-БОЙ\n\n🏆 Победа!\n👹 Побеждён враг: {enemy_name}\n🏰 Этаж: {defeated_floor}\n"
@@ -741,11 +728,9 @@ async def _auto_command_unlocked(message: Message):
     else:
         if state["player_hp"] <= 0:
             delete_battle_session(message.from_user.id)
-            active_battles.pop(message.from_user.id, None)
             await visual_answer(message, "🤖 АВТО-БОЙ\n\n💀 Поражение.\n❤️ Герой восстановится перед следующим боем.", main_keyboard())
         else:
             save_battle_session(message.from_user.id, state)
-            active_battles[message.from_user.id] = state
             await visual_answer(message, f"🤖 АВТО-БОЙ — этаж {p['floor']}\n\n⏸ Бой не завершён.\n❤️ Осталось: {state['player_hp']} HP\n🤖 {state['enemy']['name']}: {state['enemy_hp']} HP", battle_keyboard())
 
 
@@ -804,16 +789,6 @@ async def items_command(message: Message):
     await message.answer("📦 ПРЕДМЕТЫ\n\n" + "\n".join(lines))
 
 
-SHOP_PRICES = {
-    "steel_armor": 500,
-    "health_potion": 100,
-    "steel_sword": 1200,
-    "reinforced_armor": 1200,
-    "abyss_blade": 3000,
-    "guardian_armor": 3000
-}
-
-
 @dp.message(Command("shop"))
 async def shop_command(message: Message):
     lines = ["🛒 ЛАВКА БЕЗДНЫ", ""]
@@ -826,44 +801,30 @@ async def shop_command(message: Message):
 @dp.message(Command("buy"))
 async def buy_command(message: Message):
     p = require_player(message)
-    item = command_arg(message).replace("-", "_").replace(" ", "_")
-    item = {
-        "меч": "iron_sword", "железный_меч": "iron_sword",
-        "стальной_меч": "steel_sword", "клинок": "steel_sword",
-        "клинок_бездны": "abyss_blade",
-        "броня": "steel_armor", "стальная_броня": "steel_armor",
-        "усиленная_броня": "reinforced_armor", "доспех_стража": "guardian_armor",
-        "зелье": "health_potion", "зелье_здоровья": "health_potion",
-    }.get(item, item)
-    prices = SHOP_PRICES
+    item = resolve_item_id(command_arg(message))
     if not p:
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
         return
-    if item not in prices:
+    if item not in SHOP_PRICES:
         await message.answer("❌ Предмет не найден. Посмотри каталог: /shop.")
         return
-    if item != "health_potion" and item in get_inventory(message.from_user.id):
-        await message.answer("ℹ️ Этот предмет уже есть в рюкзаке.")
+    price = SHOP_PRICES[item]
+    if not buy_item(message.from_user.id, item, price):
+        current = get_player(message.from_user.id)
+        if current and current["credits"] < price:
+            await message.answer(f"💰 Недостаточно кредитов. Нужно {price}.")
+        elif item != "health_potion" and item in get_inventory(message.from_user.id):
+            await message.answer("ℹ️ Этот предмет уже есть в рюкзаке.")
+        else:
+            await message.answer("❌ Не удалось завершить покупку. Попробуй ещё раз.")
         return
-    if not spend_credits(message.from_user.id, prices[item]):
-        await message.answer(f"💰 Недостаточно кредитов. Нужно {prices[item]}.")
-        return
-    add_item(message.from_user.id, item)
-    await message.answer(f"🛒 Куплено: {ITEMS[item]['name']} за {prices[item]} кредитов.", reply_markup=main_keyboard())
+    await message.answer(f"🛒 Куплено: {ITEMS[item]['name']} за {price} кредитов.", reply_markup=main_keyboard())
 
 
 @dp.message(Command("sell"))
 async def sell_command(message: Message):
     p = require_player(message)
-    item = command_arg(message).replace("-", "_").replace(" ", "_")
-    item = {
-        "меч": "iron_sword", "железный_меч": "iron_sword",
-        "стальной_меч": "steel_sword", "клинок": "steel_sword",
-        "клинок_бездны": "abyss_blade",
-        "броня": "steel_armor", "стальная_броня": "steel_armor",
-        "усиленная_броня": "reinforced_armor", "доспех_стража": "guardian_armor",
-        "зелье": "health_potion", "зелье_здоровья": "health_potion",
-    }.get(item, item)
+    item = resolve_item_id(command_arg(message))
     prices = {key: value // 2 for key, value in SHOP_PRICES.items()}
     if not p:
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
@@ -871,11 +832,13 @@ async def sell_command(message: Message):
     if item not in prices:
         await message.answer("❌ Предмет не найден. Посмотри рюкзак: /inventory.")
         return
-    if remove_item(message.from_user.id, item):
-        add_reward(message.from_user.id, 0, prices[item])
-        await message.answer(f"💰 Продано: {ITEMS[item]['name']} за {prices[item]} кредитов.", reply_markup=main_keyboard())
-    else:
+    if not sell_item(message.from_user.id, item, prices[item]):
         await message.answer("❌ Этого предмета нет в рюкзаке.")
+        return
+    await message.answer(
+        f"💰 Продано: {ITEMS[item]['name']} за {prices[item]} кредитов.",
+        reply_markup=main_keyboard(),
+    )
 
 
 @dp.message(Command("coins"))
@@ -952,7 +915,7 @@ async def next_command(message: Message):
     if not p:
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
         return
-    state = active_battles.get(message.from_user.id) or get_battle_session(message.from_user.id)
+    state = get_battle_session(message.from_user.id)
     if state and state["enemy_hp"] > 0:
         await message.answer("🎯 Следующее действие: /attack\nВ бою сейчас доступна атака.")
     else:
@@ -981,10 +944,9 @@ async def language_command(message: Message):
 async def save_command(message: Message):
     uid = message.from_user.id
     # A saved battle can exist in the database even when this process has restarted.
-    state = active_battles.get(uid) or get_battle_session(uid)
+    state = get_battle_session(uid)
     if state:
         save_battle_session(uid, state)
-        active_battles[uid] = state
         await message.answer("💾 Бой сохранён. Прогресс текущего боя записан.")
     else:
         await message.answer("ℹ️ Активного боя нет. Начни через /battle.")
@@ -1064,9 +1026,7 @@ async def _run_fight_unlocked(uid, message):
         )
         return
 
-    state = active_battles.get(uid)
-    if state is None:
-        state = get_battle_session(uid)
+    state = get_battle_session(uid)
 
     if state is None:
         if p["tower_cleared"]:
@@ -1099,110 +1059,63 @@ async def run_fight(uid, message):
 
 
 async def _process_battle_action_unlocked(uid, message, action):
-    # Reject stale or malformed callback actions without consuming a turn.
-    if action not in {"attack", "skill", "defend", "potion", "escape"}:
-        await message.answer("❌ Неизвестное действие. Выбери кнопку боя или используй /help.")
+    result = await execute_battle_action(uid, action)
+    if not result["ok"]:
+        errors = {
+            "invalid_action": "❌ Неизвестное действие.",
+            "player_not_found": "Сначала выбери героя через /start.",
+            "tower_completed": "👑 Этот путь уже пройден. Все 10 испытаний позади.",
+            "skill_on_cooldown": "⏳ Навык ещё перезаряжается.",
+            "no_potions": "❌ Зелий здоровья нет в рюкзаке. Купи его в /shop.",
+            "hp_full": "❤️ HP уже полностью восстановлено.",
+        }
+        await message.answer(errors.get(result["error"], "Не удалось выполнить действие."))
         return
 
-    p = get_player(uid)
-
-    if not p:
-        await visual_answer(
-            message,
-            "Сначала выбери героя через /start",
-            heroes_keyboard()
-        )
-        return
-
-    state = active_battles.get(uid)
-    if state is None:
-        state = get_battle_session(uid)
-
-    if state is None:
-        if p["tower_cleared"]:
-            await visual_answer(message, "👑 Этот путь уже пройден. Все 10 испытаний позади.", main_keyboard())
-            return
-        state = start_battle(p, p["floor"])
-
-    state = ensure_battle_id(state)
-    save_battle_session(uid, state)
-    active_battles[uid] = state
-
-    if action == "potion":
-        if "health_potion" not in get_inventory(uid):
-            await message.answer("❌ Зелий здоровья нет в рюкзаке. Купи его в /shop.")
-            return
-        if state["player_hp"] >= p["hp"]:
-            await message.answer("❤️ HP уже полностью восстановлено.")
-            return
-        if not remove_item(uid, "health_potion"):
-            await message.answer("❌ Зелье уже отсутствует в рюкзаке. Проверь /inventory.")
-            return
-
-    if action == "escape":
-        active_battles.pop(uid, None)
-        delete_battle_session(uid)
+    outcome = result["outcome"]
+    state = result.get("state")
+    if outcome == "escaped":
         await visual_answer(message, "🏃 Побег из боя.", main_keyboard())
         return
 
-    state = battle_turn(p, state, action)
-    active_battles[uid] = state
-
-    if state["enemy_hp"] <= 0:
-        enemy_name = state["enemy"]["name"]
-        defeated_floor = p["floor"]
-        reward = state["enemy"].get("reward", 100)
-        xp_reward = 100 + defeated_floor * 25
-        awarded = complete_battle_victory(
-            uid, state["battle_id"], defeated_floor, MAX_FLOOR, xp_reward, reward
-        )
-        active_battles.pop(uid, None)
-
-        if awarded and defeated_floor >= MAX_FLOOR:
-            result_text = (
-                f"👑 ВЕРШИНА ПОКОРЕНА!\n\n👹 Побеждён враг: {enemy_name}\n🏰 Этаж: {defeated_floor}\n"
-                f"💰 Награда: +{reward} кредитов\n⭐ XP: +{xp_reward}\n🏰 Ты прошёл все 10 этажей Хроники Бездны!"
+    if outcome == "victory":
+        if result["awarded"] and result["floor"] >= MAX_FLOOR:
+            text = (
+                f"👑 ВЕРШИНА ПОКОРЕНА!\n\n👹 Побеждён враг: {result['enemy_name']}\n"
+                f"🏰 Этаж: {result['floor']}\n💰 Награда: +{result['reward']} кредитов\n"
+                f"⭐ XP: +{result['xp_reward']}\n🏰 Ты прошёл все 10 этажей Хроники Бездны!"
             )
-        elif awarded:
-            result_text = (
-                f"🏆 ПОБЕДА!\n\n👹 Побеждён враг: {enemy_name}\n🏰 Этаж: {defeated_floor}\n"
-                f"💰 Награда: +{reward} кредитов\n⭐ XP: +{xp_reward}\n⬆️ Следующий этаж открыт."
+        elif result["awarded"]:
+            text = (
+                f"🏆 ПОБЕДА!\n\n👹 Побеждён враг: {result['enemy_name']}\n"
+                f"🏰 Этаж: {result['floor']}\n💰 Награда: +{result['reward']} кредитов\n"
+                f"⭐ XP: +{result['xp_reward']}\n⬆️ Следующий этаж открыт."
             )
         else:
-            result_text = "ℹ️ Эта победа уже была засчитана. Награды повторно не начислены."
+            text = "ℹ️ Эта победа уже была засчитана. Награды повторно не начислены."
+        await visual_answer(message, text, main_keyboard())
+        return
 
-        await visual_answer(message, result_text, main_keyboard())
+    if outcome == "defeat":
+        await visual_answer(message, "💀 ПОРАЖЕНИЕ\n\nГерой восстановится перед следующим боем.", main_keyboard())
+        return
 
-    elif state["player_hp"] <= 0:
-        active_battles.pop(uid, None)
-        delete_battle_session(uid)
-
-        await visual_answer(
-            message,
-            "💀 ПОРАЖЕНИЕ\n\n"
-            "Герой восстановится перед следующим боем.",
-            main_keyboard()
-        )
-
-    else:
-        save_battle_session(uid, state)
-        await visual_answer(
-            message,
-            f"⚔️ БОЙ ПРОДОЛЖАЕТСЯ — этаж {p['floor']}\n\n"
-            f"❤️ Герой: {state['player_hp']} HP\n"
-            f"🤖 {state['enemy']['name']}: {state['enemy_hp']} HP\n"
-            + (f"💀 БОСС: {state['enemy'].get('special', 'Особая атака')} — усиленный удар каждые 3 хода.\n" if state['enemy'].get("boss") else "")
-            + (f"✨ Навык: перезарядка {state.get('skill_cooldown', 0)} ход.\n\n" if state.get("skill_cooldown", 0) else "✨ Навык готов!\n\n")
-            + "Выбери действие внизу:",
-            battle_keyboard()
-        )
+    active_battles[uid] = state
+    player = await asyncio.to_thread(get_player, uid)
+    await visual_answer(
+        message,
+        f"⚔️ БОЙ ПРОДОЛЖАЕТСЯ — этаж {player['floor']}\n\n"
+        f"❤️ Герой: {state['player_hp']} HP\n"
+        f"🤖 {state['enemy']['name']}: {state['enemy_hp']} HP\n"
+        + (f"💀 БОСС: {state['enemy'].get('special', 'Особая атака')} — усиленный удар каждые 3 хода.\n" if state['enemy'].get("boss") else "")
+        + (f"✨ Навык: перезарядка {state.get('skill_cooldown', 0)} ход.\n\n" if state.get("skill_cooldown", 0) else "✨ Навык готов!\n\n")
+        + "Выбери действие внизу:",
+        battle_keyboard()
+    )
 
 
 async def process_battle_action(uid, message, action):
-    """Serialize turns per player so rapid duplicate taps cannot award a fight twice."""
-    lock = battle_locks.setdefault(uid, asyncio.Lock())
-    async with lock:
-        await _process_battle_action_unlocked(uid, message, action)
+    await _process_battle_action_unlocked(uid, message, action)
 
 
 @dp.callback_query(lambda c: c.data and c.data.startswith("battle_"))

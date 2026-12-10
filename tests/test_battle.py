@@ -38,6 +38,7 @@ class BattleTurnTests(unittest.TestCase):
 
         self.assertEqual(result["player_hp"], 96)
         self.assertEqual(result["enemy_hp"], original_enemy_hp)
+        self.assertEqual(len(result["log"]), 1)
         self.assertTrue(any("Получено 4 урона" in line for line in result["log"]))
 
     def test_potion_heals_up_to_max_then_enemy_retaliates(self):

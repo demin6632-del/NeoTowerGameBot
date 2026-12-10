@@ -1,0 +1,622 @@
+"""Authenticated Telegram Mini App API with server-side initData validation."""
+import hashlib
+import hmac
+import json
+import asyncio
+import time
+from datetime import datetime, timezone
+from collections import Counter
+from pathlib import Path
+from urllib.parse import parse_qsl
+
+from aiohttp import web
+
+from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, buy_item, sell_item
+from combat_service import execute_battle_action
+from inventory import ITEMS
+from shop_catalog import SHOP_PRICES, serialize_shop_catalog
+from world import generate_tile, position_from_flags, coordinate_event, coordinate_event_was_seen, COORDINATE_EVENTS
+from story import story_keyboard, story_text, story_image_url
+from story_service import choose_story
+from world_service import perform_world_action
+
+WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
+MAX_INIT_DATA_AGE_SECONDS = 600
+MAX_FUTURE_AUTH_SKEW_SECONDS = 60
+MAX_INIT_DATA_LENGTH = 8192
+
+
+class InitDataError(ValueError):
+    """Raised when Telegram Web App initData is missing, invalid, or expired."""
+
+
+def validate_init_data(init_data, bot_token, now=None):
+    """Validate Telegram initData using the official bot-token HMAC procedure.
+
+    Returns the authenticated Telegram user object. The client-supplied user ID
+    is never accepted separately from this validated payload.
+    """
+    if not isinstance(init_data, str) or not init_data or len(init_data) > MAX_INIT_DATA_LENGTH:
+        raise InitDataError("invalid_init_data")
+
+    try:
+        pairs = parse_qsl(init_data, keep_blank_values=True, strict_parsing=True, max_num_fields=50)
+    except ValueError as exc:
+        raise InitDataError("malformed_init_data") from exc
+
+    values = {}
+    for key, value in pairs:
+        if key in values:
+            raise InitDataError("duplicate_init_data_field")
+        values[key] = value
+
+    supplied_hash = values.pop("hash", None)
+    if not supplied_hash or len(supplied_hash) != 64:
+        raise InitDataError("missing_hash")
+
+    data_check_string = "\n".join(f"{key}={values[key]}" for key in sorted(values))
+    secret_key = hmac.new(
+        b"WebAppData",
+        bot_token.encode("utf-8"),
+        hashlib.sha256,
+    ).digest()
+    expected_hash = hmac.new(
+        secret_key,
+        data_check_string.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+    if not hmac.compare_digest(expected_hash, supplied_hash.lower()):
+        raise InitDataError("invalid_hash")
+
+    try:
+        auth_date = int(values["auth_date"])
+        user = json.loads(values["user"])
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise InitDataError("missing_or_invalid_identity") from exc
+
+    if not isinstance(user, dict):
+        raise InitDataError("missing_or_invalid_identity")
+    user_id = user.get("id")
+    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
+        raise InitDataError("missing_or_invalid_identity")
+
+    current_time = int(time.time() if now is None else now)
+    if auth_date > current_time + MAX_FUTURE_AUTH_SKEW_SECONDS:
+        raise InitDataError("auth_date_in_future")
+    if current_time - auth_date > MAX_INIT_DATA_AGE_SECONDS:
+        raise InitDataError("init_data_expired")
+
+    return user
+
+
+def _json_ok(data):
+    return web.json_response({"ok": True, "data": data, "error": None})
+
+
+def _json_error(code, status):
+    return web.json_response(
+        {"ok": False, "data": None, "error": {"code": code}},
+        status=status,
+    )
+
+
+def _auth_user(request):
+    authorization = request.headers.get("Authorization", "")
+    if not authorization.startswith("tma "):
+        raise InitDataError("missing_authorization")
+    return validate_init_data(authorization[4:], request.app["miniapp_bot_token"])
+
+
+async def _authenticated_player(request):
+    try:
+        telegram_user = _auth_user(request)
+    except InitDataError as exc:
+        return None, _json_error(str(exc), 401)
+
+    player = await asyncio.to_thread(get_player, telegram_user["id"])
+    if not player:
+        return None, _json_error("player_not_found", 404)
+    return (telegram_user, player), None
+
+
+def serialize_player(player):
+    return {
+        "name": player["name"] or "Безымянный",
+        "hero": player["hero"] or "unknown",
+        "hp": int(player["hp"] or 0),
+        "damage": int(player["damage"] or 0),
+        "armor": int(player["armor"] or 0),
+        "level": int(player["level"] or 1),
+        "xp": int(player["xp"] or 0),
+        "floor": int(player["floor"] or 1),
+        "credits": int(player["credits"] or 0),
+        "tower_cleared": bool(player["tower_cleared"]) if "tower_cleared" in player.keys() else False,
+    }
+
+
+def serialize_inventory(items, equipment):
+    equipped = {item for item in (equipment or "").split(",") if item}
+    counts = Counter(item for item in items if item in ITEMS)
+    result = []
+    for item_id, quantity in counts.items():
+        item = ITEMS[item_id]
+        result.append({
+            "id": item_id,
+            "name": item["name"],
+            "type": item["type"],
+            "quantity": quantity,
+            "equipped": item_id in equipped,
+            "damage": item.get("damage"),
+            "armor": item.get("armor"),
+            "heal": item.get("heal"),
+        })
+    return result
+
+
+async def app_handler(request):
+    response = web.FileResponse(WEBAPP_DIR / "index.html")
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "script-src 'self' https://telegram.org; "
+        "style-src 'self'; "
+        "img-src 'self' data:; "
+        "connect-src 'self'; "
+        "base-uri 'none'; frame-ancestors https://web.telegram.org https://*.telegram.org"
+    )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+async def me_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, player = authenticated
+    return _json_ok({
+        "telegram": {
+            "first_name": telegram_user.get("first_name", ""),
+            "username": telegram_user.get("username", ""),
+        },
+        "player": serialize_player(player),
+    })
+
+
+async def inventory_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, _player = authenticated
+    user_id = telegram_user["id"]
+    items, equipment = await asyncio.gather(
+        asyncio.to_thread(get_inventory, user_id),
+        asyncio.to_thread(get_equipment, user_id),
+    )
+    return _json_ok({"items": serialize_inventory(items, equipment)})
+
+
+async def world_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, _player = authenticated
+    progress = await asyncio.to_thread(get_story_progress, telegram_user["id"])
+    flags = [flag for flag in progress["flags"] if isinstance(flag, str)]
+    x, y = position_from_flags(flags)
+    tile = generate_tile(x, y)
+    event_index = COORDINATE_EVENTS.index(coordinate_event(x, y))
+    return _json_ok({
+        "position": {"x": x, "y": y},
+        "location": {
+            "name": tile["name"],
+            "icon": tile["icon"],
+            "description": tile["description"],
+            "landmark": tile["landmark"],
+        },
+        "searched": f"world_found_{x}_{y}" in flags,
+        "event_seen": coordinate_event_was_seen(flags, x, y, event_index),
+        "marta_available": (x, y) == (0, 0),
+        "marta_quest": "completed" if "quest_archive_done" in flags else ("active" if "quest_archive_started" in flags else "available"),
+    })
+
+
+async def move_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or set(payload) != {"direction", "x", "y"}:
+        return _json_error("invalid_move", 400)
+
+    direction = payload.get("direction")
+    x, y = payload.get("x"), payload.get("y")
+    if direction not in {"north", "south", "east", "west"}:
+        return _json_error("invalid_direction", 400)
+    if any(isinstance(value, bool) or not isinstance(value, int) for value in (x, y)):
+        return _json_error("invalid_coordinates", 400)
+
+    telegram_user, _player = authenticated
+    position = await asyncio.to_thread(
+        move_world_position, telegram_user["id"], x, y, direction
+    )
+    if position is None:
+        return _json_error("stale_position_or_move_rejected", 409)
+
+    tile = generate_tile(position["x"], position["y"])
+    return _json_ok({
+        "position": position,
+        "location": {
+            "name": tile["name"],
+            "icon": tile["icon"],
+            "description": tile["description"],
+            "landmark": tile["landmark"],
+        },
+    })
+
+
+async def world_action_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or set(payload) != {"action"}:
+        return _json_error("invalid_world_action", 400)
+    action = payload.get("action")
+    if not isinstance(action, str):
+        return _json_error("invalid_world_action", 400)
+    telegram_user, _player = authenticated
+    result = await perform_world_action(telegram_user["id"], action)
+    if not result["ok"]:
+        statuses = {"event_unavailable": 409, "event_already_rewarded": 409,
+                    "marta_not_here": 409}
+        return _json_error(result["error"], statuses.get(result["error"], 400))
+    player = await asyncio.to_thread(get_player, telegram_user["id"])
+    return _json_ok({"result": result, "player": serialize_player(player)})
+
+
+async def equipment_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict):
+        return _json_error("invalid_equipment_action", 400)
+
+    telegram_user, _player = authenticated
+    user_id = telegram_user["id"]
+    action = payload.get("action")
+    if action == "unequip" and set(payload) == {"action"}:
+        await asyncio.to_thread(unequip_item, user_id)
+    elif action == "equip" and set(payload) == {"action", "item"}:
+        item_id = payload.get("item")
+        if not isinstance(item_id, str) or item_id not in ITEMS:
+            return _json_error("unknown_item", 400)
+        equipped = await asyncio.to_thread(equip_item, user_id, item_id)
+        if not equipped:
+            return _json_error("item_not_equippable_or_not_owned", 409)
+    else:
+        return _json_error("invalid_equipment_action", 400)
+
+    items, equipment = await asyncio.gather(
+        asyncio.to_thread(get_inventory, user_id),
+        asyncio.to_thread(get_equipment, user_id),
+    )
+    return _json_ok({"items": serialize_inventory(items, equipment)})
+
+
+async def quests_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, player = authenticated
+    user_id = telegram_user["id"]
+    progress, daily_claim = await asyncio.gather(
+        asyncio.to_thread(get_story_progress, user_id),
+        asyncio.to_thread(get_daily_claim, user_id),
+    )
+    flags = {flag for flag in progress["flags"] if isinstance(flag, str)}
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    checks = [
+        ("story_first_episode", "Завершить первый сюжетный эпизод",
+         bool(progress["completed"] or progress["scene"] >= 3),
+         "Продвигайся по основной истории через раздел «Сюжет»."),
+        ("help_traveler", "Помочь раненому путнику", "help" in flags,
+         "Найди раненого путника во время сюжетного эпизода."),
+        ("ancient_rune", "Исследовать древнюю руну", "rune" in flags,
+         "Продолжай исследование сюжетных следов."),
+        ("first_victory", "Победить первого врага", int(player["floor"]) >= 2 or bool(player["tower_cleared"]),
+         "Победи противника в башне."),
+        ("fourth_floor", "Открыть четвёртый этаж", int(player["floor"]) >= 4 or bool(player["tower_cleared"]),
+         "Продвигайся выше по башне."),
+        ("daily_reward", "Получить ежедневную награду", daily_claim == today,
+         "Забери сегодняшнюю награду в Telegram-боте."),
+        ("five_hundred_credits", "Накопить 500 кредитов", int(player["credits"]) >= 500,
+         "Исследуй мир, побеждай врагов и торгуй."),
+        ("archive_help", "Вернуть Марте страницу из архива", "quest_archive_done" in flags,
+         "Поговори с Мартой в Пепельной деревне и заверши её поручение."),
+    ]
+    quests = [{
+        "id": quest_id,
+        "title": title,
+        "status": "completed" if completed else "available",
+        "description": description,
+    } for quest_id, title, completed, description in checks]
+    return _json_ok({
+        "story_scene": progress["scene"],
+        "story_completed": progress["completed"],
+        "completed_count": sum(1 for quest in quests if quest["status"] == "completed"),
+        "total_count": len(quests),
+        "quests": quests,
+    })
+
+
+
+def serialize_story(scene, flags, completed):
+    keyboard = story_keyboard(scene)
+    choices = []
+    for row in keyboard.inline_keyboard:
+        for button in row:
+            callback_data = button.callback_data or ""
+            if callback_data.startswith("story:"):
+                choices.append({
+                    "id": callback_data.split(":", 1)[1],
+                    "label": button.text,
+                })
+    return {
+        "scene": scene,
+        "completed": bool(completed),
+        "title": {
+            0: "Глава I · Пепел помнит имя",
+            1: "Граница забытых земель",
+            2: "Алтарь под пеплом",
+            3: "Когда просыпается прошлое",
+        }.get(scene, "Хроники Бездны"),
+        "text": story_text(scene, flags),
+        "image": story_image_url(scene),
+        "choices": choices,
+    }
+
+
+async def story_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, _player = authenticated
+    progress = await asyncio.to_thread(get_story_progress, telegram_user["id"])
+    return _json_ok(serialize_story(
+        progress["scene"], progress["flags"], progress["completed"]
+    ))
+
+
+async def story_choice_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or set(payload) != {"choice"}:
+        return _json_error("invalid_story_choice", 400)
+    choice = payload.get("choice")
+    if not isinstance(choice, str):
+        return _json_error("invalid_story_choice", 400)
+
+    telegram_user, _player = authenticated
+    result = await choose_story(telegram_user["id"], choice)
+    if not result["ok"]:
+        statuses = {"player_not_found": 404, "choice_unavailable": 409}
+        return _json_error(result["error"], statuses.get(result["error"], 400))
+
+    story = serialize_story(result["scene"], result["flags"], result["completed"])
+    response = {"story": story}
+    if result["battle"]:
+        battle_result = await execute_battle_action(telegram_user["id"], "start")
+        if not battle_result["ok"]:
+            return _json_error(battle_result["error"], 409)
+        response["battle"] = serialize_battle_state(battle_result["state"])
+        response["story"]["choices"] = []
+    player = await asyncio.to_thread(get_player, telegram_user["id"])
+    response["player"] = serialize_player(player)
+    return _json_ok(response)
+
+
+async def shop_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, player = authenticated
+    inventory = await asyncio.to_thread(get_inventory, telegram_user["id"])
+    return _json_ok({
+        "credits": int(player["credits"] or 0),
+        "catalog": serialize_shop_catalog(inventory),
+    })
+
+
+async def shop_action_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or set(payload) != {"action", "item"}:
+        return _json_error("invalid_shop_action", 400)
+
+    action, item_id = payload.get("action"), payload.get("item")
+    if action not in {"buy", "sell"}:
+        return _json_error("invalid_shop_action", 400)
+    if not isinstance(item_id, str) or item_id not in SHOP_PRICES:
+        return _json_error("unknown_shop_item", 400)
+
+    telegram_user, player = authenticated
+    user_id = telegram_user["id"]
+    inventory = await asyncio.to_thread(get_inventory, user_id)
+    price = SHOP_PRICES[item_id] if action == "buy" else SHOP_PRICES[item_id] // 2
+    operation = buy_item if action == "buy" else sell_item
+    succeeded = await asyncio.to_thread(operation, user_id, item_id, price)
+
+    if not succeeded:
+        if action == "buy" and int(player["credits"] or 0) < price:
+            return _json_error("insufficient_credits", 409)
+        if action == "buy" and item_id in inventory and item_id != "health_potion":
+            return _json_error("already_owned", 409)
+        if action == "sell" and item_id not in inventory:
+            return _json_error("item_not_owned", 409)
+        return _json_error("shop_action_rejected", 409)
+
+    player, inventory, equipment = await asyncio.gather(
+        asyncio.to_thread(get_player, user_id),
+        asyncio.to_thread(get_inventory, user_id),
+        asyncio.to_thread(get_equipment, user_id),
+    )
+    return _json_ok({
+        "player": serialize_player(player),
+        "items": serialize_inventory(inventory, equipment),
+        "catalog": serialize_shop_catalog(inventory),
+    })
+
+def serialize_battle_state(state):
+    if not state:
+        return {"active": False, "battle": None}
+    enemy = state["enemy"]
+    enemy_max_hp = enemy.get("hp")
+    if isinstance(enemy_max_hp, bool) or not isinstance(enemy_max_hp, int) or enemy_max_hp < state["enemy_hp"]:
+        enemy_max_hp = state["enemy_hp"]
+    return {
+        "active": True,
+        "battle": {
+            "enemy": {
+                "name": enemy["name"],
+                "hp": int(state["enemy_hp"]),
+                "max_hp": enemy_max_hp,
+                "damage": int(enemy["damage"]),
+                "boss": bool(enemy.get("boss", False)),
+            },
+            "player_hp": int(state["player_hp"]),
+            "skill_cooldown": int(state.get("skill_cooldown", 0)),
+            "enemy_turns": int(state.get("enemy_turns", 0)),
+            "log": state.get("log", [])[-12:],
+        },
+    }
+
+
+async def battle_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, _player = authenticated
+    state = await asyncio.to_thread(get_battle_session, telegram_user["id"], cleanup_invalid=False)
+    return _json_ok(serialize_battle_state(state))
+
+
+async def battle_action_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or set(payload) != {"action"}:
+        return _json_error("invalid_battle_action", 400)
+    action = payload.get("action")
+    if action not in {"start", "attack", "skill", "defend", "potion", "escape"}:
+        return _json_error("invalid_action", 400)
+
+    telegram_user, _player = authenticated
+    result = await execute_battle_action(telegram_user["id"], action)
+    if not result["ok"]:
+        statuses = {
+            "player_not_found": 404,
+            "tower_completed": 409,
+            "skill_on_cooldown": 409,
+            "no_potions": 409,
+            "hp_full": 409,
+        }
+        return _json_error(result["error"], statuses.get(result["error"], 400))
+
+    state = result.get("state")
+    return _json_ok({
+        "outcome": result["outcome"],
+        "battle": serialize_battle_state(state),
+        "awarded": result.get("awarded", False),
+        "credits": result.get("reward", 0),
+        "xp": result.get("xp_reward", 0),
+        "enemy_name": result.get("enemy_name"),
+        "floor": result.get("floor"),
+    })
+
+
+
+async def configure_telegram_menu_button(bot, base_url):
+    """Expose the authenticated Mini App through Telegram's persistent menu."""
+    from aiogram.types import MenuButtonWebApp, WebAppInfo
+
+    await bot.set_chat_menu_button(
+        menu_button=MenuButtonWebApp(
+            text="NEXUS",
+            web_app=WebAppInfo(url=base_url.rstrip("/") + "/app"),
+        )
+    )
+
+
+def register_miniapp_routes(app, bot_token):
+    """Register authenticated Mini App read routes and gameplay actions."""
+    app["miniapp_bot_token"] = bot_token
+    app.router.add_get("/app", app_handler)
+    app.router.add_static(
+        "/app/assets/",
+        WEBAPP_DIR / "assets",
+        show_index=False,
+        append_version=True,
+    )
+    app.router.add_get("/api/v1/me", me_handler)
+    app.router.add_get("/api/v1/inventory", inventory_handler)
+    app.router.add_post("/api/v1/equipment", equipment_handler)
+    app.router.add_get("/api/v1/shop", shop_handler)
+    app.router.add_post("/api/v1/shop/action", shop_action_handler)
+    app.router.add_get("/api/v1/world", world_handler)
+    app.router.add_post("/api/v1/world/move", move_handler)
+    app.router.add_post("/api/v1/world/action", world_action_handler)
+    app.router.add_get("/api/v1/quests", quests_handler)
+    app.router.add_get("/api/v1/story", story_handler)
+    app.router.add_post("/api/v1/story/choice", story_choice_handler)
+    app.router.add_get("/api/v1/battle", battle_handler)
+    app.router.add_post("/api/v1/battle/action", battle_action_handler)

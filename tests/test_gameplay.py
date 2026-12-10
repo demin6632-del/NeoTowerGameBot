@@ -98,6 +98,75 @@ class GameplayTests(unittest.TestCase):
         database.save_battle_session(12345, state)
         self.assertEqual(database.get_battle_session(12345), state)
 
+    def test_real_battle_state_survives_restart_with_turn_metadata(self):
+        player = database.get_player(12345)
+        state = start_battle(player, 1)
+        state["battle_id"] = "restart-test-battle"
+        state["player_hp"] -= 17
+        state["enemy_hp"] -= 23
+        state["skill_cooldown"] = 1
+        state["enemy_turns"] = 4
+        state["log"] = ["⚔️ Проверочный ход"]
+
+        database.save_battle_session(12345, state)
+        restored = database.get_battle_session(12345)
+
+        self.assertEqual(restored, state)
+        self.assertEqual(restored["battle_id"], "restart-test-battle")
+        self.assertEqual(restored["player_hp"], state["player_hp"])
+        self.assertEqual(restored["enemy_hp"], state["enemy_hp"])
+        self.assertEqual(restored["skill_cooldown"], 1)
+        self.assertEqual(restored["enemy_turns"], 4)
+
+    def test_corrupted_json_battle_session_is_removed_safely(self):
+        connection = database.connect()
+        try:
+            connection.execute(
+                "INSERT INTO battle_sessions(user_id, state, updated_at) VALUES(?,?,?)",
+                (12345, "{not-valid-json", 1),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        self.assertIsNone(database.get_battle_session(12345))
+        connection = database.connect()
+        try:
+            row = connection.execute(
+                "SELECT user_id FROM battle_sessions WHERE user_id=?",
+                (12345,),
+            ).fetchone()
+        finally:
+            connection.close()
+        self.assertIsNone(row)
+
+
+    def test_read_only_battle_lookup_does_not_delete_corrupted_session(self):
+        connection = database.connect()
+        try:
+            connection.execute(
+                "INSERT INTO battle_sessions(user_id, state, updated_at) VALUES(?,?,?)",
+                (12345, "{not-valid-json", 1),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        self.assertIsNone(database.get_battle_session(12345, cleanup_invalid=False))
+        connection = database.connect()
+        try:
+            row = connection.execute(
+                "SELECT user_id FROM battle_sessions WHERE user_id=?",
+                (12345,),
+            ).fetchone()
+        finally:
+            connection.close()
+        self.assertIsNotNone(row)
+
+    def test_incomplete_battle_session_is_not_resumed(self):
+        database.save_battle_session(12345, {"player_hp": 100, "enemy_hp": 50})
+        self.assertIsNone(database.get_battle_session(12345))
+
     def test_tower_encounters_are_ordered_and_increasing(self):
         from tower import MAX_FLOOR, TOWER
         self.assertEqual(MAX_FLOOR, 10)
@@ -133,6 +202,8 @@ class GameplayTests(unittest.TestCase):
                         self.assertTrue(database.remove_item(user_id, "health_potion"))
                         potions_left -= 1
                         action = "potion"
+                    elif int(state.get("skill_cooldown", 0)) == 0:
+                        action = "skill"
                     else:
                         action = "attack"
                     state = battle_turn(player, state, action)

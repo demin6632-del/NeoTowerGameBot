@@ -1,0 +1,116 @@
+import hashlib
+import hmac
+import json
+import time
+import unittest
+from unittest.mock import AsyncMock
+from urllib.parse import urlencode
+
+from aiohttp import web
+from miniapp import InitDataError, configure_telegram_menu_button, register_miniapp_routes, serialize_inventory, serialize_player, validate_init_data
+
+
+BOT_TOKEN = "123456:TEST_TOKEN_FOR_UNIT_TESTS_ONLY"
+
+
+def make_init_data(user_id=42, auth_date=None, bot_token=BOT_TOKEN, extra=None):
+    values = {
+        "auth_date": str(int(time.time()) if auth_date is None else auth_date),
+        "query_id": "AAE-test-query",
+        "user": json.dumps({"id": user_id, "first_name": "Test"}, separators=(",", ":")),
+    }
+    values.update(extra or {})
+    data_check_string = "\n".join(f"{key}={values[key]}" for key in sorted(values))
+    secret_key = hmac.new(b"WebAppData", bot_token.encode(), hashlib.sha256).digest()
+    values["hash"] = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
+    return urlencode(values)
+
+
+class MiniAppAuthTests(unittest.TestCase):
+    def test_valid_init_data_returns_authenticated_telegram_user(self):
+        user = validate_init_data(make_init_data(), BOT_TOKEN)
+        self.assertEqual(user["id"], 42)
+        self.assertEqual(user["first_name"], "Test")
+
+    def test_modified_payload_is_rejected(self):
+        payload = make_init_data().replace("AAE-test-query", "AAE-forged-query")
+        with self.assertRaises(InitDataError):
+            validate_init_data(payload, BOT_TOKEN)
+
+    def test_expired_init_data_is_rejected(self):
+        payload = make_init_data(auth_date=int(time.time()) - 601)
+        with self.assertRaises(InitDataError):
+            validate_init_data(payload, BOT_TOKEN)
+
+    def test_future_auth_date_is_rejected(self):
+        payload = make_init_data(auth_date=int(time.time()) + 61)
+        with self.assertRaises(InitDataError):
+            validate_init_data(payload, BOT_TOKEN)
+
+    def test_duplicate_fields_are_rejected(self):
+        payload = make_init_data() + "&auth_date=1"
+        with self.assertRaises(InitDataError):
+            validate_init_data(payload, BOT_TOKEN)
+
+    def test_non_numeric_or_boolean_user_id_is_rejected(self):
+        payload = make_init_data(user_id=True)
+        with self.assertRaises(InitDataError):
+            validate_init_data(payload, BOT_TOKEN)
+
+    def test_missing_hash_is_rejected(self):
+        payload = make_init_data().split("&hash=", 1)[0]
+        with self.assertRaises(InitDataError):
+            validate_init_data(payload, BOT_TOKEN)
+
+
+class MiniAppSerializationTests(unittest.TestCase):
+    def test_inventory_serializer_returns_only_known_items_and_equipped_state(self):
+        items = serialize_inventory(
+            ["iron_sword", "health_potion", "health_potion", "unknown_item"],
+            "iron_sword",
+        )
+        self.assertEqual(len(items), 2)
+        potion = next(item for item in items if item["id"] == "health_potion")
+        sword = next(item for item in items if item["id"] == "iron_sword")
+        self.assertEqual(potion["quantity"], 2)
+        self.assertFalse(potion["equipped"])
+        self.assertTrue(sword["equipped"])
+
+    def test_player_serializer_does_not_invent_max_hp(self):
+        player = {
+            "name": "Carodey", "hero": "cyborg", "hp": 240, "damage": 50,
+            "armor": 40, "level": 3, "xp": 1175, "floor": 7,
+            "credits": 3350, "tower_cleared": 0,
+        }
+        data = serialize_player(player)
+        self.assertEqual(data["hp"], 240)
+        self.assertNotIn("max_hp", data)
+
+
+class MiniAppMenuButtonTests(unittest.IsolatedAsyncioTestCase):
+    async def test_menu_button_opens_authenticated_mini_app(self):
+        bot = type("FakeBot", (), {"set_chat_menu_button": AsyncMock()})()
+        await configure_telegram_menu_button(bot, "https://example.test/")
+        bot.set_chat_menu_button.assert_awaited_once()
+        menu = bot.set_chat_menu_button.await_args.kwargs["menu_button"]
+        self.assertEqual(menu.text, "NEXUS")
+        self.assertEqual(menu.web_app.url, "https://example.test/app")
+
+
+class MiniAppRouteTests(unittest.TestCase):
+    def test_world_equipment_and_battle_actions_are_registered(self):
+        app = web.Application()
+        register_miniapp_routes(app, BOT_TOKEN)
+        routes = {(route.method, route.resource.canonical) for route in app.router.routes()}
+        self.assertIn(("POST", "/api/v1/world/move"), routes)
+        self.assertIn(("POST", "/api/v1/world/action"), routes)
+        self.assertIn(("POST", "/api/v1/equipment"), routes)
+        self.assertIn(("POST", "/api/v1/battle/action"), routes)
+        self.assertIn(("GET", "/api/v1/shop"), routes)
+        self.assertIn(("POST", "/api/v1/shop/action"), routes)
+        self.assertIn(("GET", "/api/v1/story"), routes)
+        self.assertIn(("POST", "/api/v1/story/choice"), routes)
+
+
+if __name__ == "__main__":
+    unittest.main()

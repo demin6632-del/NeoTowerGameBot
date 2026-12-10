@@ -23,7 +23,7 @@ class FreeRoamTests(unittest.TestCase):
 
     def test_location_can_be_explored_without_story_progress(self):
         text = world_text("whispering_forest", [])
-        self.assertIn("Шепчущий лес", text)
+        self.assertIn("ШЕПЧУЩИЙ ЛЕС", text)
         self.assertIn("неизвестные тайны", text)
         self.assertIn("Осмотреть", " ".join(
             button.text for row in location_keyboard("whispering_forest", False).inline_keyboard
@@ -108,6 +108,13 @@ class FreeRoamTests(unittest.TestCase):
     def test_search_rewards_are_stable_per_coordinate(self):
         from world import coordinate_search_reward
         self.assertEqual(coordinate_search_reward(123, -456), coordinate_search_reward(123, -456))
+
+    def test_coordinate_event_completion_marker_is_stable_and_detectable(self):
+        from world import coordinate_event_seen_flag, coordinate_event_was_seen
+        marker = coordinate_event_seen_flag(12, -34, 2)
+        self.assertEqual(marker, "world_event_seen_12_-34_2")
+        self.assertFalse(coordinate_event_was_seen([], 12, -34, 2))
+        self.assertTrue(coordinate_event_was_seen([marker], 12, -34, 2))
 
 
 if __name__ == "__main__":

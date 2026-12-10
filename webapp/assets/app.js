@@ -1,0 +1,498 @@
+(() => {
+  "use strict";
+
+  const tg = window.Telegram && window.Telegram.WebApp;
+  const state = { me: null, inventory: [], shop: [], world: null, quests: null, story: null, battle: null, battleNotice: "", worldNotice: "", worldPendingEvent: null, tab: "character" };
+  const $ = (id) => document.getElementById(id);
+
+  function show(id) {
+    ["loading", "outside", "error", "game", "navigation"].forEach((key) => $(key).classList.add("hidden"));
+    $(id).classList.remove("hidden");
+    if (id === "game") $("navigation").classList.remove("hidden");
+  }
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  async function api(path, options = {}) {
+    const method = options.method || "GET";
+    const headers = { "Authorization": "tma " + tg.initData, "Accept": "application/json" };
+    if (options.body !== undefined) headers["Content-Type"] = "application/json";
+    const response = await fetch(path, {
+      method,
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      credentials: "same-origin",
+      cache: "no-store"
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload.ok) {
+      const code = payload && payload.error && payload.error.code ? payload.error.code : "request_failed";
+      throw new Error(code);
+    }
+    return payload.data;
+  }
+
+  function renderHeader() {
+    const p = state.me.player;
+    $("player-name").textContent = p.name;
+    $("player-hero").textContent = p.hero;
+    $("player-level").textContent = "УРОВЕНЬ " + p.level;
+    $("player-xp").textContent = p.xp + " XP";
+    $("xp-fill").style.width = Math.max(0, Math.min(100, (p.xp % 500) / 5)) + "%";
+    $("player-hp").textContent = p.hp;
+    $("player-credits").textContent = p.credits.toLocaleString("ru-RU");
+    $("player-damage").textContent = p.damage;
+    $("player-armor").textContent = p.armor;
+    $("player-floor").textContent = p.floor;
+  }
+
+  function addDetailGrid(entries) {
+    const grid = element("div", "detail-grid");
+    entries.forEach(([label, value]) => {
+      const card = element("div", "detail-card");
+      card.append(element("span", "", label), element("strong", "", String(value)));
+      grid.append(card);
+    });
+    return grid;
+  }
+
+  function renderCharacter(container) {
+    const p = state.me.player;
+    container.append(addDetailGrid([
+      ["ИМЯ ПЕРСОНАЖА", p.name],
+      ["КЛАСС", p.hero],
+      ["УРОВЕНЬ", p.level],
+      ["ОПЫТ", p.xp + " XP"],
+      ["ЗДОРОВЬЕ", p.hp + " HP"],
+      ["ЭТАЖ", p.floor],
+      ["АТАКА", p.damage],
+      ["ЗАЩИТА", p.armor],
+      ["КРЕДИТЫ", p.credits.toLocaleString("ru-RU")],
+      ["БАШНЯ", p.tower_cleared ? "Пройдена" : "Не завершена"]
+    ]));
+  }
+
+  function itemIcon(type) {
+    return ({ weapon: "⚔", armor: "⛨", consumable: "✚" })[type] || "◇";
+  }
+
+  function renderInventory(container) {
+    const list = element("div", "item-list");
+    if (!state.inventory.length) {
+      list.append(element("div", "battle-empty", "Инвентарь пока пуст."));
+    }
+    state.inventory.forEach((item) => {
+      const row = element("div", "item-row");
+      row.append(element("div", "item-icon", itemIcon(item.type)));
+      const copy = element("div", "item-copy");
+      copy.append(element("strong", "", item.name));
+      const traits = [];
+      if (item.damage !== null) traits.push("Урон +" + item.damage);
+      if (item.armor !== null) traits.push("Защита +" + item.armor);
+      if (item.heal !== null) traits.push("Лечение " + item.heal + " HP");
+      copy.append(element("small", "", traits.join(" · ") || item.type));
+      row.append(copy);
+      if (item.equipped) row.append(element("span", "pill", "НАДЕТО"));
+      row.append(element("span", "item-qty", "×" + item.quantity));
+      if (item.type === "weapon" || item.type === "armor") {
+        const action = element("button", "item-action-button", item.equipped ? "НАДЕТО" : "ЭКИПИРОВАТЬ");
+        action.type = "button";
+        action.disabled = item.equipped;
+        action.addEventListener("click", () => changeEquipment("equip", item.id, action));
+        row.append(action);
+      }
+      list.append(row);
+    });
+    const unequip = element("button", "item-action-button", "СНЯТЬ ВСЁ СНАРЯЖЕНИЕ");
+    unequip.type = "button";
+    unequip.addEventListener("click", () => changeEquipment("unequip", null, unequip));
+    container.append(unequip, list);
+  }
+
+
+  function renderShop(container) {
+    const intro = element("p", "battle-meta", "Лавка Бездны · Покупка и продажа используют общий баланс Telegram-игры.");
+    container.append(intro);
+    const balance = element("div", "shop-balance");
+    balance.append(element("span", "", "ТВОИ КРЕДИТЫ"), element("strong", "", state.me.player.credits.toLocaleString("ru-RU") + " ◈"));
+    container.append(balance);
+    const list = element("div", "item-list");
+    state.shop.forEach((item) => {
+      const row = element("div", "item-row");
+      row.append(element("div", "item-icon", itemIcon(item.type)));
+      const copy = element("div", "item-copy");
+      copy.append(element("strong", "", item.name));
+      const traits = [];
+      if (item.damage !== null) traits.push("Урон +" + item.damage);
+      if (item.armor !== null) traits.push("Защита +" + item.armor);
+      if (item.heal !== null) traits.push("Лечение " + item.heal + " HP");
+      traits.push("В наличии: " + item.owned);
+      copy.append(element("small", "", traits.join(" · ")));
+      row.append(copy);
+      const actions = element("div", "shop-actions");
+      const buy = element("button", "item-action-button", "КУПИТЬ · " + item.price);
+      buy.type = "button";
+      buy.addEventListener("click", () => shopAction("buy", item.id, buy));
+      actions.append(buy);
+      if (item.owned > 0) {
+        const sell = element("button", "item-action-button secondary", "ПРОДАТЬ · " + item.sell_price);
+        sell.type = "button";
+        sell.addEventListener("click", () => shopAction("sell", item.id, sell));
+        actions.append(sell);
+      }
+      row.append(actions);
+      list.append(row);
+    });
+    container.append(list);
+  }
+
+  function renderWorld(container) {
+    const world = state.world;
+    const card = element("div", "location-card");
+    card.append(element("div", "location-icon", world.location.icon));
+    card.append(element("h3", "", world.location.name));
+    card.append(element("p", "", world.location.description));
+    card.append(element("div", "coordinates", "КООРДИНАТЫ  " + world.position.x + " : " + world.position.y));
+    const controls = element("div", "world-controls");
+    const directions = [
+      ["north", "↑", "Север"],
+      ["west", "←", "Запад"],
+      ["east", "→", "Восток"],
+      ["south", "↓", "Юг"]
+    ];
+    directions.forEach(([direction, symbol, label]) => {
+      const button = element("button", "world-move-button", symbol + "  " + label);
+      button.type = "button";
+      button.addEventListener("click", () => moveWorld(direction, button));
+      controls.append(button);
+    });
+    container.append(card, controls);
+    const actions = element("div", "world-controls");
+    const search = element("button", "item-action-button", world.searched ? "МЕСТНОСТЬ ИССЛЕДОВАНА" : "🔎 ИССЛЕДОВАТЬ МЕСТНОСТЬ");
+    search.type = "button";
+    search.disabled = Boolean(world.searched);
+    search.addEventListener("click", () => worldAction("search", search));
+    const event = element("button", "item-action-button secondary", world.event_seen ? "СОБЫТИЕ ЗАВЕРШЕНО" : "🎲 ВСТРЕТИТЬ НЕИЗВЕСТНОЕ");
+    event.type = "button";
+    event.disabled = Boolean(world.event_seen);
+    event.addEventListener("click", () => worldAction("event", event));
+    actions.append(search, event);
+    if (world.marta_available) {
+      const marta = element("button", "item-action-button secondary",
+        world.marta_quest === "completed" ? "МАРТА · ЗАДАНИЕ ВЫПОЛНЕНО" : (world.marta_quest === "active" ? "🧓 ВЕРНУТЬСЯ К МАРТЕ" : "🧓 ПОГОВОРИТЬ С МАРТОЙ"));
+      marta.type = "button";
+      marta.addEventListener("click", () => worldAction("marta", marta));
+      actions.append(marta);
+    }
+    container.append(actions);
+    if (state.worldNotice) container.append(element("p", "battle-meta battle-notice", state.worldNotice));
+    if (state.worldPendingEvent) {
+      const eventPanel = element("div", "story-panel");
+      eventPanel.append(element("p", "story-narrative", state.worldPendingEvent.message));
+      const resolve = element("button", "primary-button", "➡ " + state.worldPendingEvent.choice_label);
+      resolve.type = "button";
+      resolve.addEventListener("click", () => worldAction("resolve_event", resolve));
+      eventPanel.append(resolve);
+      container.append(eventPanel);
+    }
+  }
+
+  function renderQuests(container) {
+    const list = element("div", "quest-list");
+    state.quests.quests.forEach((quest) => {
+      const row = element("div", "quest-row");
+      row.append(element("div", "item-icon", quest.status === "completed" ? "✓" : "▤"));
+      const copy = element("div", "quest-copy");
+      copy.append(element("strong", "", quest.title));
+      copy.append(element("small", "", quest.description));
+      row.append(copy);
+      row.append(element("span", "pill", quest.status === "completed" ? "ЗАВЕРШЕНО" : (quest.status === "active" ? "АКТИВНО" : "ДОСТУПНО")));
+      list.append(row);
+    });
+    container.append(element("p", "battle-meta", "Выполнено: " + state.quests.completed_count + " / " + state.quests.total_count));
+    container.append(list);
+    container.append(element("p", "battle-meta", "Сюжетная сцена: " + state.quests.story_scene + (state.quests.story_completed ? " · История завершена" : "")));
+  }
+
+
+  function renderStory(container) {
+    const story = state.story;
+    const panel = element("div", "story-panel");
+    panel.append(element("div", "eyebrow", "ХРОНИКИ БЕЗДНЫ"));
+    panel.append(element("h3", "", story.title));
+    const narrative = element("div", "story-narrative");
+    narrative.textContent = story.text;
+    panel.append(narrative);
+    if (story.completed) panel.append(element("p", "story-complete", "ЭПИЗОД ЗАВЕРШЁН · ИССЛЕДОВАНИЕ МИРА ОСТАЁТСЯ СВОБОДНЫМ"));
+    const choices = element("div", "story-choices");
+    if (!story.choices.length) {
+      choices.append(element("p", "battle-meta", "На этом этапе новых решений нет. Ты можешь продолжить исследование или вернуться к главе позже."));
+    }
+    story.choices.forEach((choice) => {
+      const button = element("button", "story-choice-button", choice.label);
+      button.type = "button";
+      button.addEventListener("click", () => storyChoice(choice.id, button));
+      choices.append(button);
+    });
+    panel.append(choices);
+    container.append(panel);
+  }
+
+  function renderBattle(container) {
+    const battle = state.battle;
+    if (state.battleNotice) container.append(element("p", "battle-meta battle-notice", state.battleNotice));
+    if (!battle.active) {
+      container.append(element("div", "battle-empty", "Нет активного боя. Начни сражение на текущем этаже башни. Состояние боя общее с Telegram-ботом."));
+      const startButton = element("button", "primary-button", "⚔ НАЧАТЬ БОЙ");
+      startButton.type = "button";
+      startButton.addEventListener("click", () => battleAction("start", startButton));
+      container.append(startButton);
+      return;
+    }
+    const card = element("div", "battle-card");
+    card.append(element("h3", "", battle.battle.enemy.name));
+    card.append(element("div", "battle-meta", "Противник · " + (battle.battle.boss ? "Босс" : "Обычный враг")));
+    card.append(addDetailGrid([
+      ["ЗДОРОВЬЕ ГЕРОЯ", battle.battle.player_hp + " HP"],
+      ["ЗДОРОВЬЕ ВРАГА", battle.battle.enemy.hp + " / " + battle.battle.enemy.max_hp],
+      ["УРОН ВРАГА", battle.battle.enemy.damage],
+      ["ОТКАТ НАВЫКА", battle.battle.skill_cooldown],
+      ["ХОДОВ ВРАГА", battle.battle.enemy_turns]
+    ]));
+    const log = element("ol", "log-list");
+    battle.battle.log.forEach((line) => log.append(element("li", "", line)));
+    card.append(log);
+    const controls = element("div", "battle-controls");
+    [
+      ["attack", "⚔ АТАКА"],
+      ["skill", battle.battle.skill_cooldown ? "⏳ НАВЫК" : "✨ НАВЫК"],
+      ["defend", "🛡 ЗАЩИТА"],
+      ["potion", "💊 ЗЕЛЬЕ"],
+      ["escape", "↩ ПОБЕГ"]
+    ].forEach(([action, label]) => {
+      const button = element("button", "battle-action-button", label);
+      button.type = "button";
+      button.disabled = action === "skill" && battle.battle.skill_cooldown > 0;
+      button.addEventListener("click", () => battleAction(action, button));
+      controls.append(button);
+    });
+    card.append(controls);
+    container.append(card);
+  }
+
+  function renderTab(tab) {
+    state.tab = tab;
+    const titles = { character: "Путник", inventory: "Инвентарь", shop: "Лавка Бездны", world: "Мир Бездны", quests: "Журнал заданий", story: "Хроники Бездны", battle: "Сражение" };
+    $("section-title").textContent = titles[tab];
+    const container = $("section-content");
+    container.replaceChildren();
+    ({ character: renderCharacter, inventory: renderInventory, shop: renderShop, world: renderWorld, quests: renderQuests, story: renderStory, battle: renderBattle })[tab](container);
+    document.querySelectorAll(".nav-button").forEach((button) => {
+      button.classList.toggle("active", button.dataset.tab === tab);
+    });
+  }
+
+  async function battleAction(action, button) {
+    if (button.disabled) return;
+    document.querySelectorAll(".battle-action-button, .primary-button").forEach((item) => { item.disabled = true; });
+    state.battleNotice = "";
+    try {
+      const result = await api("/api/v1/battle/action", {
+        method: "POST",
+        body: { action }
+      });
+      const messages = {
+        active: "Ход выполнен. Состояние боя сохранено.",
+        victory: result.awarded
+          ? "Победа! Получено " + result.credits + " кредитов и " + result.xp + " XP."
+          : "Победа уже была засчитана ранее.",
+        defeat: "Поражение. Бой завершён.",
+        escaped: "Ты покинул сражение."
+      };
+      state.battleNotice = messages[result.outcome] || "";
+      await load();
+    } catch (error) {
+      const messages = {
+        skill_on_cooldown: "Навык ещё перезаряжается.",
+        no_potions: "В инвентаре нет зелий здоровья.",
+        hp_full: "Здоровье уже полностью восстановлено.",
+        tower_completed: "Башня уже пройдена.",
+        stale_position_or_move_rejected: "Состояние изменилось. Обнови данные."
+      };
+      state.battleNotice = messages[error.message] || "Не удалось выполнить действие. Обнови данные и попробуй снова.";
+      await load();
+      renderTab("battle");
+    }
+  }
+
+
+
+  async function storyChoice(choice, button) {
+    if (button.disabled) return;
+    document.querySelectorAll(".story-choice-button").forEach((choiceButton) => { choiceButton.disabled = true; });
+    try {
+      const result = await api("/api/v1/story/choice", {
+        method: "POST",
+        body: { choice }
+      });
+      state.story = result.story;
+      state.me.player = result.player;
+      if (result.battle) {
+        state.battle = result.battle;
+        state.tab = "battle";
+      }
+      renderHeader();
+      renderTab(state.tab);
+    } catch (error) {
+      const messages = {
+        choice_unavailable: "Этот выбор уже сделан или больше недоступен.",
+        tower_completed: "Башня уже пройдена.",
+        player_not_found: "Персонаж не найден."
+      };
+      const notice = element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось сохранить выбор. Обнови данные и попробуй снова.");
+      $("section-content").prepend(notice);
+      document.querySelectorAll(".story-choice-button").forEach((choiceButton) => { choiceButton.disabled = false; });
+    }
+  }
+
+  async function shopAction(action, item, button) {
+    if (button.disabled) return;
+    document.querySelectorAll(".shop-actions button").forEach((itemButton) => { itemButton.disabled = true; });
+    try {
+      const result = await api("/api/v1/shop/action", {
+        method: "POST",
+        body: { action, item }
+      });
+      state.me.player = result.player;
+      state.inventory = result.items;
+      state.shop = result.catalog;
+      renderHeader();
+      renderTab("shop");
+    } catch (error) {
+      const messages = {
+        insufficient_credits: "Недостаточно кредитов для покупки.",
+        already_owned: "Этот предмет уже есть в инвентаре.",
+        item_not_owned: "Этого предмета нет в инвентаре.",
+        unknown_shop_item: "Предмет больше не продаётся."
+      };
+      const notice = element("p", "battle-meta battle-notice", messages[error.message] || "Операция не выполнена. Обнови данные и попробуй снова.");
+      $("section-content").prepend(notice);
+      document.querySelectorAll(".shop-actions button").forEach((itemButton) => { itemButton.disabled = false; });
+    }
+  }
+
+  async function changeEquipment(action, item, button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const body = action === "equip" ? { action, item } : { action };
+      const result = await api("/api/v1/equipment", { method: "POST", body });
+      state.inventory = result.items;
+      renderTab("inventory");
+    } catch (error) {
+      const notice = element("p", "battle-meta", "Не удалось изменить экипировку. Проверь наличие предмета и обнови данные.");
+      $("section-content").append(notice);
+      button.disabled = false;
+    }
+  }
+
+  async function worldAction(action, button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    state.worldNotice = "";
+    try {
+      const response = await api("/api/v1/world/action", { method: "POST", body: { action } });
+      const result = response.result;
+      state.me.player = response.player;
+      state.worldNotice = result.message + (result.xp ? " Получено: " + result.xp + " XP и " + result.credits + " кредитов." : "");
+      state.worldPendingEvent = result.status === "event" ? result : null;
+      await load();
+      renderTab("world");
+    } catch (error) {
+      const messages = {
+        event_unavailable: "Это событие уже завершено или недоступно.",
+        marta_not_here: "Марты здесь нет.",
+        invalid_world_action: "Это действие недоступно."
+      };
+      state.worldNotice = messages[error.message] || "Не удалось выполнить действие. Обнови данные и попробуй снова.";
+      await load();
+      renderTab("world");
+    }
+  }
+
+  async function moveWorld(direction, button) {
+    if (button.disabled || !state.world) return;
+    document.querySelectorAll(".world-move-button").forEach((item) => { item.disabled = true; });
+    try {
+      await api("/api/v1/world/move", {
+        method: "POST",
+        body: {
+          direction,
+          x: state.world.position.x,
+          y: state.world.position.y
+        }
+      });
+      await load();
+    } catch (error) {
+      if (error.message === "stale_position_or_move_rejected") {
+        await load();
+        return;
+      }
+      const notice = element("p", "battle-meta", "Не удалось переместиться. Обнови данные и попробуй снова.");
+      $("section-content").append(notice);
+      document.querySelectorAll(".world-move-button").forEach((item) => { item.disabled = false; });
+    }
+  }
+
+  async function load() {
+    if (!tg || !tg.initData) {
+      show("outside");
+      return;
+    }
+    show("loading");
+    try {
+      tg.ready();
+      tg.expand();
+      const [me, inventory, shop, world, quests, story, battle] = await Promise.all([
+        api("/api/v1/me"),
+        api("/api/v1/inventory"),
+        api("/api/v1/shop"),
+        api("/api/v1/world"),
+        api("/api/v1/quests"),
+        api("/api/v1/story"),
+        api("/api/v1/battle")
+      ]);
+      state.me = me;
+      state.inventory = inventory.items;
+      state.shop = shop.catalog;
+      state.world = world;
+      state.quests = quests;
+      state.story = story;
+      state.battle = battle;
+      renderHeader();
+      show("game");
+      renderTab(state.tab);
+    } catch (error) {
+      $("error-message").textContent = error.message === "player_not_found"
+        ? "Для этого Telegram-аккаунта не найден существующий персонаж. Создание нового персонажа через Mini App отключено."
+        : "Не удалось подтвердить Telegram или получить данные. Закрой Mini App и открой его снова из игры.";
+      show("error");
+    }
+  }
+
+  document.querySelectorAll(".nav-button").forEach((button) => {
+    button.addEventListener("click", () => renderTab(button.dataset.tab));
+  });
+  $("retry").addEventListener("click", load);
+  if (tg) {
+    tg.setHeaderColor("#11100f");
+    tg.setBackgroundColor("#11100f");
+    tg.disableVerticalSwipes && tg.disableVerticalSwipes();
+  }
+  load();
+})();

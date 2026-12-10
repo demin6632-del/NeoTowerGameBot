@@ -311,6 +311,81 @@ def add_reward(user_id, xp, credits, item=None):
         db.close()
 
 
+
+def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
+                      extra_flags=None, remove_flags=None):
+    """Atomically grant a one-time reward and persist its story/world marker."""
+    if not reward_flag or xp < 0 or credits < 0:
+        return False
+    if item is not None and item not in ITEMS:
+        return False
+
+    extra_flags = list(extra_flags or [])
+    remove_flags = set(remove_flags or [])
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            "INSERT INTO story_progress(user_id, scene, flags, completed) "
+            "VALUES(?, 0, '[]', 0) ON CONFLICT(user_id) DO NOTHING",
+            (user_id,),
+        )
+        lock_clause = " FOR UPDATE" if DATABASE_URL else ""
+        progress = db.execute(
+            "SELECT flags FROM story_progress WHERE user_id=?" + lock_clause,
+            (user_id,),
+        ).fetchone()
+        player = db.execute(
+            "SELECT xp, level, hp, damage, armor, credits, inventory "
+            "FROM players WHERE id=?" + lock_clause,
+            (user_id,),
+        ).fetchone()
+        if not progress or not player:
+            db.rollback()
+            return False
+
+        try:
+            flags = json.loads(progress["flags"] or "[]")
+        except (TypeError, ValueError):
+            flags = []
+        if not isinstance(flags, list):
+            flags = []
+        if reward_flag in flags:
+            db.rollback()
+            return False
+
+        inventory = [value for value in (player["inventory"] or "").split(",") if value]
+        if item:
+            if item in inventory and item != "health_potion":
+                db.rollback()
+                return False
+            inventory.append(item)
+
+        new_xp = player["xp"] + xp
+        new_level = max(1, 1 + new_xp // 500)
+        levels_gained = max(0, new_level - player["level"])
+        flags = [value for value in flags if value not in remove_flags]
+        flags.extend([reward_flag, *extra_flags])
+        payload = json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":"))
+
+        db.execute(
+            "UPDATE players SET xp=?, level=?, credits=credits+?, hp=hp+?, "
+            "damage=damage+?, armor=armor+?, inventory=? WHERE id=?",
+            (new_xp, new_level, credits, 20 * levels_gained,
+             5 * levels_gained, 3 * levels_gained, ",".join(inventory), user_id),
+        )
+        db.execute(
+            "UPDATE story_progress SET flags=? WHERE user_id=?",
+            (payload, user_id),
+        )
+        db.commit()
+        return True
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
 def spend_credits(user_id, amount):
     if amount < 0:
         return False
@@ -325,6 +400,85 @@ def spend_credits(user_id, amount):
     finally:
         db.close()
 
+
+
+def buy_item(user_id, item, price):
+    """Atomically charge credits and add one purchased item."""
+    if item not in ITEMS or price < 0:
+        return False
+
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        lock_clause = " FOR UPDATE" if DATABASE_URL else ""
+        player = db.execute(
+            "SELECT credits, inventory FROM players WHERE id=?" + lock_clause,
+            (user_id,),
+        ).fetchone()
+        if not player:
+            db.rollback()
+            return False
+
+        items = [value for value in (player["inventory"] or "").split(",") if value]
+        if item in items and item != "health_potion":
+            db.rollback()
+            return False
+        if player["credits"] < price:
+            db.rollback()
+            return False
+
+        items.append(item)
+        db.execute(
+            "UPDATE players SET credits=credits-?, inventory=? WHERE id=?",
+            (price, ",".join(items), user_id),
+        )
+        db.commit()
+        return True
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+def sell_item(user_id, item, price):
+    """Atomically remove one owned item and credit its sale proceeds."""
+    if item not in ITEMS or price < 0:
+        return False
+
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        lock_clause = " FOR UPDATE" if DATABASE_URL else ""
+        player = db.execute(
+            "SELECT inventory, equipment FROM players WHERE id=?" + lock_clause,
+            (user_id,),
+        ).fetchone()
+        if not player:
+            db.rollback()
+            return False
+
+        items = [value for value in (player["inventory"] or "").split(",") if value]
+        if item not in items:
+            db.rollback()
+            return False
+        items.remove(item)
+
+        equipment = [value for value in (player["equipment"] or "").split(",") if value]
+        if item in equipment:
+            equipment.remove(item)
+
+        db.execute(
+            "UPDATE players SET inventory=?, equipment=?, credits=credits+? WHERE id=?",
+            (",".join(items), ",".join(equipment), price, user_id),
+        )
+        db.commit()
+        return True
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
 
 def add_item(user_id, item):
     if item not in ITEMS:
@@ -582,18 +736,60 @@ def next_floor(user_id):
         db.close()
 
 
-def get_battle_session(user_id):
+
+def _is_valid_battle_session(state):
+    """Validate persisted combat data before gameplay code consumes it."""
+    if not isinstance(state, dict):
+        return False
+
+    enemy = state.get("enemy")
+    if not isinstance(enemy, dict):
+        return False
+    if not isinstance(enemy.get("name"), str) or not enemy["name"].strip():
+        return False
+
+    def valid_non_negative_integer(value):
+        return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+    if not valid_non_negative_integer(state.get("player_hp")):
+        return False
+    if not valid_non_negative_integer(state.get("enemy_hp")):
+        return False
+    if not valid_non_negative_integer(enemy.get("damage")) or enemy["damage"] <= 0:
+        return False
+
+    for key in ("skill_cooldown", "enemy_turns"):
+        if key in state and not valid_non_negative_integer(state[key]):
+            return False
+
+    log = state.get("log", [])
+    if not isinstance(log, list) or not all(isinstance(line, str) for line in log):
+        return False
+
+    battle_id = state.get("battle_id")
+    if battle_id is not None and (not isinstance(battle_id, str) or not battle_id.strip()):
+        return False
+
+    return True
+
+
+def get_battle_session(user_id, cleanup_invalid=True):
     db = connect()
     try:
         row = db.execute("SELECT state FROM battle_sessions WHERE user_id=?", (user_id,)).fetchone()
         if not row:
             return None
         try:
-            return json.loads(row["state"])
+            state = json.loads(row["state"])
         except (TypeError, ValueError):
-            with db:
-                db.execute("DELETE FROM battle_sessions WHERE user_id=?", (user_id,))
+            state = None
+
+        if not _is_valid_battle_session(state):
+            if cleanup_invalid:
+                with db:
+                    db.execute("DELETE FROM battle_sessions WHERE user_id=?", (user_id,))
             return None
+        return state
     finally:
         db.close()
 
@@ -623,6 +819,76 @@ def delete_battle_session(user_id):
     finally:
         db.close()
 
+
+
+def move_world_position(user_id, expected_x, expected_y, direction):
+    """Atomically move one tile from the expected position without touching other progress."""
+    directions = {
+        "north": (0, -1),
+        "south": (0, 1),
+        "west": (-1, 0),
+        "east": (1, 0),
+    }
+    for value in (expected_x, expected_y):
+        if isinstance(value, bool) or not isinstance(value, int) or abs(value) > 1_000_000_000:
+            return None
+    if direction not in directions:
+        return None
+
+    dx, dy = directions[direction]
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            "INSERT INTO story_progress(user_id, scene, flags, completed) "
+            "VALUES(?, 0, '[]', 0) ON CONFLICT(user_id) DO NOTHING",
+            (user_id,),
+        )
+        lock_clause = " FOR UPDATE" if DATABASE_URL else ""
+        row = db.execute(
+            "SELECT flags FROM story_progress WHERE user_id=?" + lock_clause,
+            (user_id,),
+        ).fetchone()
+        if not row:
+            db.rollback()
+            return None
+
+        try:
+            flags = json.loads(row["flags"] or "[]")
+        except (TypeError, ValueError):
+            db.rollback()
+            return None
+        if not isinstance(flags, list) or not all(isinstance(flag, str) for flag in flags):
+            db.rollback()
+            return None
+
+        current_x, current_y = 0, 0
+        for flag in flags:
+            if flag.startswith("world_pos_"):
+                try:
+                    current_x, current_y = map(int, flag[len("world_pos_"):].split("_", 1))
+                    break
+                except (TypeError, ValueError):
+                    continue
+        if (current_x, current_y) != (expected_x, expected_y):
+            db.rollback()
+            return None
+
+        new_x, new_y = current_x + dx, current_y + dy
+        if abs(new_x) > 1_000_000_000 or abs(new_y) > 1_000_000_000:
+            db.rollback()
+            return None
+        flags = [flag for flag in flags if not flag.startswith("world_pos_")]
+        flags.append(f"world_pos_{new_x}_{new_y}")
+        payload = json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":"))
+        db.execute("UPDATE story_progress SET flags=? WHERE user_id=?", (payload, user_id))
+        db.commit()
+        return {"x": new_x, "y": new_y}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
 
 
 def get_story_progress(user_id):

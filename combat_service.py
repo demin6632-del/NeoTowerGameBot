@@ -1,0 +1,92 @@
+"""Shared battle action service used by Telegram and the Mini App."""
+import asyncio
+import uuid
+
+from battle import battle_turn, start_battle
+from database import (
+    complete_battle_victory,
+    delete_battle_session,
+    get_battle_session,
+    get_inventory,
+    get_player,
+    remove_item,
+    save_battle_session,
+)
+from tower import MAX_FLOOR
+
+battle_locks = {}
+
+
+def _battle_id(state):
+    if not state.get("battle_id"):
+        state["battle_id"] = uuid.uuid4().hex
+    return state
+
+
+async def execute_battle_action(user_id, action):
+    """Apply one validated action to the same persisted battle used by Telegram."""
+    if action not in {"start", "attack", "skill", "defend", "potion", "escape"}:
+        return {"ok": False, "error": "invalid_action"}
+
+    lock = battle_locks.setdefault(user_id, asyncio.Lock())
+    async with lock:
+        player = await asyncio.to_thread(get_player, user_id)
+        if not player:
+            return {"ok": False, "error": "player_not_found"}
+
+        state = await asyncio.to_thread(get_battle_session, user_id)
+        if action == "start":
+            if state is None:
+                if player["tower_cleared"]:
+                    return {"ok": False, "error": "tower_completed"}
+                state = start_battle(player, player["floor"])
+            state = _battle_id(state)
+            await asyncio.to_thread(save_battle_session, user_id, state)
+            return {"ok": True, "outcome": "active", "state": state}
+
+        if state is None:
+            if player["tower_cleared"]:
+                return {"ok": False, "error": "tower_completed"}
+            state = start_battle(player, player["floor"])
+
+        state = _battle_id(state)
+        if action == "skill" and int(state.get("skill_cooldown", 0)) > 0:
+            return {"ok": False, "error": "skill_on_cooldown"}
+
+        if action == "potion":
+            inventory = await asyncio.to_thread(get_inventory, user_id)
+            if "health_potion" not in inventory:
+                return {"ok": False, "error": "no_potions"}
+            if state["player_hp"] >= player["hp"]:
+                return {"ok": False, "error": "hp_full"}
+            removed = await asyncio.to_thread(remove_item, user_id, "health_potion")
+            if not removed:
+                return {"ok": False, "error": "no_potions"}
+
+        if action == "escape":
+            await asyncio.to_thread(delete_battle_session, user_id)
+            return {"ok": True, "outcome": "escaped", "state": None}
+
+        state = battle_turn(player, state, action)
+        if state["enemy_hp"] <= 0:
+            defeated_floor = int(player["floor"])
+            reward = int(state["enemy"].get("reward", 100))
+            xp_reward = 100 + defeated_floor * 25
+            awarded = await asyncio.to_thread(
+                complete_battle_victory,
+                user_id, state["battle_id"], defeated_floor,
+                MAX_FLOOR, xp_reward, reward,
+            )
+            return {
+                "ok": True, "outcome": "victory", "state": state,
+                "awarded": bool(awarded), "reward": reward if awarded else 0,
+                "xp_reward": xp_reward if awarded else 0,
+                "enemy_name": state["enemy"]["name"], "floor": defeated_floor,
+            }
+
+        if state["player_hp"] <= 0:
+            await asyncio.to_thread(delete_battle_session, user_id)
+            return {"ok": True, "outcome": "defeat", "state": state}
+
+        await asyncio.to_thread(save_battle_session, user_id, state)
+        return {"ok": True, "outcome": "active", "state": state}
