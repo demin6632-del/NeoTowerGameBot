@@ -22,6 +22,7 @@ from world import generate_tile, position_from_flags, coordinate_event, coordina
 from story import story_keyboard, story_text, story_image_url
 from story_service import choose_story
 from world_service import perform_world_action
+from quest_service import build_quest_log
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
 logger = logging.getLogger("neotower.feedback")
@@ -366,41 +367,8 @@ async def quests_handler(request):
         asyncio.to_thread(get_story_progress, user_id),
         asyncio.to_thread(get_daily_claim, user_id),
     )
-    flags = {flag for flag in progress["flags"] if isinstance(flag, str)}
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    checks = [
-        ("story_first_episode", "Завершить первый сюжетный эпизод",
-         bool(progress["completed"] or progress["scene"] >= 3),
-         "Продвигайся по основной истории через раздел «Сюжет»."),
-        ("help_traveler", "Помочь раненому путнику", "help" in flags,
-         "Найди раненого путника во время сюжетного эпизода."),
-        ("ancient_rune", "Исследовать древнюю руну", "rune" in flags,
-         "Продолжай исследование сюжетных следов."),
-        ("first_victory", "Победить первого врага", int(player["floor"]) >= 2 or bool(player["tower_cleared"]),
-         "Победи противника в башне."),
-        ("fourth_floor", "Открыть четвёртый этаж", int(player["floor"]) >= 4 or bool(player["tower_cleared"]),
-         "Продвигайся выше по башне."),
-        ("daily_reward", "Получить ежедневную награду", daily_claim == today,
-         "Забери сегодняшнюю награду в Telegram-боте."),
-        ("five_hundred_credits", "Накопить 500 кредитов", int(player["credits"]) >= 500,
-         "Исследуй мир, побеждай врагов и торгуй."),
-        ("archive_help", "Вернуть Марте страницу из архива", "quest_archive_done" in flags,
-         "Поговори с Мартой в Пепельной деревне и заверши её поручение."),
-    ]
-    quests = [{
-        "id": quest_id,
-        "title": title,
-        "status": "completed" if completed else "available",
-        "description": description,
-    } for quest_id, title, completed, description in checks]
-    return _json_ok({
-        "story_scene": progress["scene"],
-        "story_completed": progress["completed"],
-        "completed_count": sum(1 for quest in quests if quest["status"] == "completed"),
-        "total_count": len(quests),
-        "quests": quests,
-    })
-
+    return _json_ok(build_quest_log(player, progress, daily_claim, today))
 
 
 def serialize_story(scene, flags, completed):
