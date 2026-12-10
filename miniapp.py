@@ -16,6 +16,8 @@ from combat_service import execute_battle_action
 from inventory import ITEMS
 from shop_catalog import SHOP_PRICES, serialize_shop_catalog
 from world import generate_tile, position_from_flags
+from story import story_keyboard, story_text, story_image_url
+from story_service import choose_story
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
 MAX_INIT_DATA_AGE_SECONDS = 600
@@ -339,6 +341,80 @@ async def quests_handler(request):
 
 
 
+def serialize_story(scene, flags, completed):
+    keyboard = story_keyboard(scene)
+    choices = []
+    for row in keyboard.inline_keyboard:
+        for button in row:
+            callback_data = button.callback_data or ""
+            if callback_data.startswith("story:"):
+                choices.append({
+                    "id": callback_data.split(":", 1)[1],
+                    "label": button.text,
+                })
+    return {
+        "scene": scene,
+        "completed": bool(completed),
+        "title": {
+            0: "Глава I · Пепел помнит имя",
+            1: "Граница забытых земель",
+            2: "Алтарь под пеплом",
+            3: "Когда просыпается прошлое",
+        }.get(scene, "Хроники Бездны"),
+        "text": story_text(scene, flags),
+        "image": story_image_url(scene),
+        "choices": choices,
+    }
+
+
+async def story_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, _player = authenticated
+    progress = await asyncio.to_thread(get_story_progress, telegram_user["id"])
+    return _json_ok(serialize_story(
+        progress["scene"], progress["flags"], progress["completed"]
+    ))
+
+
+async def story_choice_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or set(payload) != {"choice"}:
+        return _json_error("invalid_story_choice", 400)
+    choice = payload.get("choice")
+    if not isinstance(choice, str):
+        return _json_error("invalid_story_choice", 400)
+
+    telegram_user, _player = authenticated
+    result = await choose_story(telegram_user["id"], choice)
+    if not result["ok"]:
+        statuses = {"player_not_found": 404, "choice_unavailable": 409}
+        return _json_error(result["error"], statuses.get(result["error"], 400))
+
+    story = serialize_story(result["scene"], result["flags"], result["completed"])
+    response = {"story": story}
+    if result["battle"]:
+        battle_result = await execute_battle_action(telegram_user["id"], "start")
+        if not battle_result["ok"]:
+            return _json_error(battle_result["error"], 409)
+        response["battle"] = serialize_battle_state(battle_result["state"])
+        response["story"]["choices"] = []
+    player = await asyncio.to_thread(get_player, telegram_user["id"])
+    response["player"] = serialize_player(player)
+    return _json_ok(response)
+
+
 async def shop_handler(request):
     authenticated, error = await _authenticated_player(request)
     if error:
@@ -493,5 +569,7 @@ def register_miniapp_routes(app, bot_token):
     app.router.add_get("/api/v1/world", world_handler)
     app.router.add_post("/api/v1/world/move", move_handler)
     app.router.add_get("/api/v1/quests", quests_handler)
+    app.router.add_get("/api/v1/story", story_handler)
+    app.router.add_post("/api/v1/story/choice", story_choice_handler)
     app.router.add_get("/api/v1/battle", battle_handler)
     app.router.add_post("/api/v1/battle/action", battle_action_handler)
