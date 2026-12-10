@@ -6,7 +6,7 @@ from unittest.mock import patch
 import database
 from database import create_player, get_inventory, init_db, add_item
 from guild_service import (
-    accept_trade, create_guild, create_trade_offer, guild_overview,
+    accept_trade, create_guild, create_trade_offer, guild_overview, coop_overview,
     join_guild, leave_guild, post_guild_message,
 )
 
@@ -61,6 +61,27 @@ class GuildAndTradeTests(unittest.TestCase):
         result = create_trade_offer(101, "iron_sword")
         self.assertFalse(result["ok"])
         self.assertEqual(result["error"], "item_equipped")
+
+    def test_cooperative_boss_requires_two_members_and_rewards_both_once(self):
+        from database import get_player, update_stats
+        from guild_service import start_coop_battle, join_coop_battle, attack_coop_battle
+        created = create_guild(101, "Отряд Бездны")
+        self.assertTrue(created["ok"])
+        self.assertTrue(join_guild(102, created["guild_id"])["ok"])
+        update_stats(101, damage=200)
+        update_stats(102, damage=200)
+        self.assertTrue(start_coop_battle(101)["ok"])
+        self.assertFalse(attack_coop_battle(101)["ok"])
+        self.assertTrue(join_coop_battle(102)["ok"])
+        first = attack_coop_battle(101)
+        self.assertTrue(first["ok"])
+        self.assertEqual(first["outcome"], "active")
+        second = attack_coop_battle(102)
+        self.assertTrue(second["ok"])
+        self.assertEqual(second["outcome"], "victory")
+        self.assertEqual(get_player(101)["credits"], 400)
+        self.assertEqual(get_player(102)["credits"], 400)
+        self.assertEqual(coop_overview(101)["battle"], None)
 
 
 if __name__ == "__main__":
