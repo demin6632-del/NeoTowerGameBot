@@ -773,7 +773,7 @@ def _is_valid_battle_session(state):
     return True
 
 
-def get_battle_session(user_id):
+def get_battle_session(user_id, cleanup_invalid=True):
     db = connect()
     try:
         row = db.execute("SELECT state FROM battle_sessions WHERE user_id=?", (user_id,)).fetchone()
@@ -785,8 +785,9 @@ def get_battle_session(user_id):
             state = None
 
         if not _is_valid_battle_session(state):
-            with db:
-                db.execute("DELETE FROM battle_sessions WHERE user_id=?", (user_id,))
+            if cleanup_invalid:
+                with db:
+                    db.execute("DELETE FROM battle_sessions WHERE user_id=?", (user_id,))
             return None
         return state
     finally:
