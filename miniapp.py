@@ -7,6 +7,7 @@ import time
 import os
 import logging
 import io
+import base64
 import warnings
 from datetime import datetime, timezone
 from collections import Counter
@@ -18,7 +19,7 @@ from aiohttp import web
 from aiogram import Bot
 from aiogram.types import BufferedInputFile
 
-from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, buy_item, sell_item, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, add_player_avatar, list_player_avatars, get_player_avatar_image, select_player_avatar, delete_pending_player_avatar
+from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, buy_item, sell_item, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, add_player_avatar, list_player_avatars, get_player_avatar_image, select_player_avatar, delete_pending_player_avatar, review_player_avatar
 from feedback_moderation import inspect_feedback_text
 from combat_service import execute_battle_action
 from inventory import ITEMS
@@ -621,6 +622,60 @@ def _sanitize_avatar(raw):
         return None, None, "invalid_avatar_image"
 
 
+
+async def moderate_avatar_image(image_bytes, mime_type):
+    """Classify an avatar with OpenAI Moderation; fail closed if unavailable."""
+    api_key = (os.environ.get("OPENAI_API_KEY") or "").strip()
+    if not api_key:
+        return {"decision": "unavailable", "reason": "moderation_not_configured"}
+    data_url = f"data:{mime_type};base64,{base64.b64encode(image_bytes).decode('ascii')}"
+    payload = {"model": "omni-moderation-latest", "input": [
+        {"type": "image_url", "image_url": {"url": data_url}}
+    ]}
+    import aiohttp
+    try:
+        timeout = aiohttp.ClientTimeout(total=25)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.post(
+                "https://api.openai.com/v1/moderations",
+                headers={"Authorization": f"Bearer {api_key}"},
+                json=payload,
+            ) as response:
+                if response.status != 200:
+                    logger.error("Avatar moderation API returned HTTP %s", response.status)
+                    return {"decision": "unavailable", "reason": "moderation_service_error"}
+                result = await response.json()
+        moderation = result["results"][0]
+        categories = moderation.get("categories") or {}
+        scores = moderation.get("category_scores") or {}
+        applied = moderation.get("category_applied_input_types") or {}
+    except Exception:
+        logger.exception("Avatar moderation request failed")
+        return {"decision": "unavailable", "reason": "moderation_service_error"}
+
+    image_categories = {
+        "sexual": "Сексуальный контент",
+        "violence": "Насилие",
+        "violence/graphic": "Жестокие или натуралистичные сцены",
+        "self-harm": "Изображения самоповреждения",
+        "self-harm/intent": "Изображения, связанные с самоповреждением",
+        "self-harm/instructions": "Изображения с инструкциями по самоповреждению",
+    }
+    flagged, borderline = [], []
+    for category, label in image_categories.items():
+        if "image" not in (applied.get(category) or []):
+            continue
+        if categories.get(category):
+            flagged.append(label)
+        elif float(scores.get(category, 0) or 0) >= 0.35:
+            borderline.append(label)
+    if flagged:
+        return {"decision": "rejected", "reason": ", ".join(flagged)}
+    if borderline:
+        return {"decision": "review", "reason": "Нужна дополнительная проверка: " + ", ".join(borderline)}
+    return {"decision": "approved", "reason": None}
+
+
 async def avatars_list_handler(request):
     authenticated, error = await _authenticated_player(request)
     if error:
@@ -657,30 +712,57 @@ async def avatar_upload_handler(request):
     if image_error:
         return _json_error(image_error, 415 if image_error in {"unsupported_avatar_format", "animated_avatar_not_allowed"} else 400)
 
-    admin_id = (os.environ.get("AVATAR_ADMIN_ID") or os.environ.get("FEEDBACK_ADMIN_ID") or "").strip()
-    if not admin_id:
-        return _json_error("avatar_review_unavailable", 503)
+
+    moderation = await moderate_avatar_image(clean_image, mime_type)
+    if moderation["decision"] == "unavailable":
+        return _json_error(moderation["reason"], 503)
+
     result = await asyncio.to_thread(add_player_avatar, telegram_user["id"], clean_image, mime_type, AVATAR_MAX_COUNT)
     if not result["ok"]:
         return _json_error(result["error"], 409)
     avatar_id = result["avatar_id"]
-    admin_bot = Bot(token=request.app["miniapp_bot_token"])
-    try:
-        caption = (
-            f"🛡 NEXUS · АВАТАР НА ПРОВЕРКЕ №{avatar_id}\n"
-            f"Игрок: {player['name'] or 'Безымянный'} · ID {telegram_user['id']}\n"
-            f"Формат: {mime_type} · метаданные изображения удалены\n\n"
-            f"Одобрить: /avatar_approve {avatar_id}\n"
-            f"Отклонить: /avatar_reject {avatar_id} причина"
-        )
-        await admin_bot.send_photo(int(admin_id), BufferedInputFile(clean_image, filename=f"avatar-{avatar_id}.png"), caption=caption)
-    except Exception:
-        logger.exception("Could not deliver avatar to moderation administrator")
-        await asyncio.to_thread(delete_pending_player_avatar, avatar_id, telegram_user["id"])
-        return _json_error("avatar_review_delivery_failed", 502)
-    finally:
-        await admin_bot.session.close()
-    return _json_ok({"avatar_id": avatar_id, "status": "pending"})
+
+    if moderation["decision"] == "rejected":
+        await asyncio.to_thread(review_player_avatar, avatar_id, "rejected", moderation["reason"])
+        try:
+            notify_bot = Bot(token=request.app["miniapp_bot_token"])
+            await notify_bot.send_message(telegram_user["id"],
+                f"❌ Аватарка не прошла автоматическую проверку. Причина: {moderation['reason']}.\n"
+                "Выбери другое изображение. Текущая аватарка и игровой прогресс не изменены.")
+            await notify_bot.session.close()
+        except Exception:
+            logger.exception("Could not notify player about automatically rejected avatar")
+        return _json_ok({"avatar_id": avatar_id, "status": "rejected", "reason": moderation["reason"]})
+
+    if moderation["decision"] == "approved":
+        await asyncio.to_thread(review_player_avatar, avatar_id, "approved")
+        try:
+            notify_bot = Bot(token=request.app["miniapp_bot_token"])
+            await notify_bot.send_message(telegram_user["id"],
+                "✅ Аватарка прошла автоматическую проверку и добавлена в твою коллекцию. Её можно выбрать в разделе «Герой».")
+            await notify_bot.session.close()
+        except Exception:
+            logger.exception("Could not notify player about automatically approved avatar")
+        return _json_ok({"avatar_id": avatar_id, "status": "approved"})
+
+    admin_id = (os.environ.get("AVATAR_ADMIN_ID") or os.environ.get("FEEDBACK_ADMIN_ID") or "").strip()
+    if admin_id:
+        admin_bot = Bot(token=request.app["miniapp_bot_token"])
+        try:
+            caption = (
+                f"🛡 NEXUS · АВАТАР НА ДОПОЛНИТЕЛЬНОЙ ПРОВЕРКЕ №{avatar_id}\n"
+                f"Игрок: {player['name'] or 'Безымянный'} · ID {telegram_user['id']}\n"
+                f"Причина: {moderation['reason']}\n\n"
+                f"Одобрить: /avatar_approve {avatar_id}\n"
+                f"Отклонить: /avatar_reject {avatar_id} причина"
+            )
+            await admin_bot.send_photo(int(admin_id), BufferedInputFile(clean_image, filename=f"avatar-{avatar_id}.jpg"), caption=caption)
+        except Exception:
+            logger.exception("Could not deliver borderline avatar to moderation administrator")
+        finally:
+            await admin_bot.session.close()
+    return _json_ok({"avatar_id": avatar_id, "status": "pending", "reason": moderation["reason"]})
+
 
 
 async def avatar_select_handler(request):
