@@ -458,7 +458,7 @@ async def feedback_media_message(message: Message):
         try:
             await bot.send_message(
                 int(admin_id),
-                f"🚨 NEXUS · Нарушение в подписи к медиа\\nИгрок: {player['name'] or 'Безымянный'} · ID {message.from_user.id}\\n"
+                f"🚨 NEXUS · Нарушение в подписи к медиа\nИгрок: {player['name'] or 'Безымянный'} · ID {message.from_user.id}\n"
                 f"Причина: {violation_reason} · Нарушение {result['violations']}/3"
             )
         except Exception:
@@ -473,11 +473,11 @@ async def feedback_media_message(message: Message):
     try:
         await bot.send_message(
             int(admin_id),
-            f"🛡 МЕДИА НА РУЧНОЙ ПРОВЕРКЕ\\n"
-            f"Игрок: {player['name'] or 'Безымянный'} · @{message.from_user.username or 'не указан'}\\n"
-            f"Telegram ID: {message.from_user.id}\\n"
-            f"Подпись: {caption or 'не указана'}\\n\\n"
-            f"Вложение не считается обычным обращением до проверки."
+            f"🛡 МЕДИА НА РУЧНОЙ ПРОВЕРКЕ\n"
+            f"Игрок: {player['name'] or 'Безымянный'} · @{message.from_user.username or 'не указан'}\n"
+            f"Telegram ID: {message.from_user.id}\n"
+            f"Подпись: {caption or 'не указана'}\n\n"
+            f"Вложение не считается обычным обращением до проверки. Если оно нарушает правила, зафиксируй нарушение командой /feedback_violation TELEGRAM_ID причина."
         )
         if message.photo:
             await bot.send_photo(int(admin_id), message.photo[-1].file_id)
