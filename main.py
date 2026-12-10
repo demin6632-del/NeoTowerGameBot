@@ -645,15 +645,16 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         )
         return
 
-    if len(action) == 3 and action[1] == "npc" and action[2] in {"marta", "scout", "keeper"}:
+    if len(action) == 3 and action[1] == "npc" and action[2] in {"marta", "scout", "keeper", "mire"}:
         npc_id = action[2]
-        npc_names = {"marta": "🧓 Марта", "scout": "🧭 Следопыт Рен", "keeper": "🪦 Смотритель Эдрик"}
+        npc_names = {"marta": "🧓 Марта", "scout": "🧭 Следопыт Рен", "keeper": "🪦 Смотритель Эдрик", "mire": "🕯 Искательница Иара"}
         result = await perform_world_action(uid, npc_id)
         if not result["ok"]:
             messages = {
                 "marta_not_here": "Марты здесь нет. Вернись в Пепельную деревню.",
                 "scout_not_here": "Следопыта Рена здесь нет. Найди его в Шепчущем лесу.",
                 "keeper_not_here": "Смотрителя Эдрика здесь нет. Найди его на Кладбище безымянных.",
+                "mire_not_here": "Искательницы Иары здесь нет. Найди её у Чёрного болота.",
                 "invalid_world_action": "Это поручение сейчас недоступно.",
             }
             await callback.answer(messages.get(result["error"], "Не удалось поговорить с персонажем."), show_alert=True)
