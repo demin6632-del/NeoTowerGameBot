@@ -79,6 +79,30 @@
       ["КРЕДИТЫ", p.credits.toLocaleString("ru-RU")],
       ["БАШНЯ", p.tower_cleared ? "Пройдена" : "Не завершена"]
     ]));
+
+    const quick = element("div", "quick-actions");
+    quick.append(element("div", "quick-actions-heading", "БЫСТРЫЕ ДЕЙСТВИЯ"));
+    const actions = [
+      ["world", "⌖", "ИССЛЕДОВАТЬ МИР", "Локации и находки"],
+      ["battle", "⚔", "АРЕНА БАШНИ", "Сражения и этажи"],
+      ["story", "📖", "ПРОДОЛЖИТЬ СЮЖЕТ", "Выбор и последствия"],
+      ["inventory", "⚒", "ОТКРЫТЬ СУМКУ", "Экипировка и предметы"],
+      ["shop", "◈", "ТОРГОВАТЬ", "Покупка и продажа"],
+      ["quests", "▤", "МОИ ЗАДАНИЯ", "Цели и награды"]
+    ];
+    const grid = element("div", "quick-actions-grid");
+    actions.forEach(([tab, icon, label, hint]) => {
+      const button = element("button", "quick-action-button");
+      button.type = "button";
+      button.append(element("span", "quick-action-icon", icon));
+      const copy = element("span", "quick-action-copy");
+      copy.append(element("strong", "", label), element("small", "", hint));
+      button.append(copy, element("span", "quick-action-arrow", "›"));
+      button.addEventListener("click", () => renderTab(tab));
+      grid.append(button);
+    });
+    quick.append(grid);
+    container.append(quick);
   }
 
   function itemIcon(type) {
