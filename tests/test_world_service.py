@@ -126,7 +126,10 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         reward.assert_not_called()
 
     async def test_marta_completion_is_idempotent_after_reward_marker_exists(self):
-        progress = {**PLAYER_PROGRESS, "flags": ["quest_archive_started", "quest_archive_done"]}
+        progress = {**PLAYER_PROGRESS, "flags": [
+            "quest_archive_started", "quest_archive_done", "quest_scout_done",
+            "quest_mire_done", "quest_watchfire_chain_done"
+        ]}
         with patch("world_service.get_story_progress", return_value=progress), patch(
             "world_service.grant_reward_once"
         ) as reward:
@@ -143,7 +146,7 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         ) as reward:
             waiting = await perform_world_action(42, "marta")
         self.assertEqual(waiting["status"], "quest_waiting")
-        self.assertIn("поручение Иары", waiting["message"])
+        self.assertIn("знак искательницы Иары", waiting["message"])
         reward.assert_not_called()
 
         ready = {**PLAYER_PROGRESS, "flags": [
