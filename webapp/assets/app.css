@@ -336,3 +336,17 @@ footer { padding: 17px 0 4px; text-align: center; color: #697382; font-size: 8px
   .equipment-overview { padding: 10px; }
   .equipment-slot { padding: 9px; }
 }
+
+
+.feedback-form { display: grid; gap: 14px; margin-top: 16px; }
+.feedback-label { display: grid; gap: 8px; color: var(--gold); font-size: 9px; font-weight: 850; letter-spacing: .14em; }
+.feedback-select, .feedback-textarea {
+  width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 12px;
+  background: rgba(8,11,17,.72); color: var(--text); padding: 13px;
+  font: inherit; font-size: 13px; letter-spacing: normal;
+}
+.feedback-select { min-height: 46px; }
+.feedback-textarea { min-height: 138px; resize: vertical; line-height: 1.6; }
+.feedback-textarea::placeholder { color: #788292; }
+.feedback-hint { color: var(--muted); font-size: 10px; font-weight: 500; letter-spacing: normal; line-height: 1.5; }
+.feedback-submit { width: 100%; margin-top: 2px; }
