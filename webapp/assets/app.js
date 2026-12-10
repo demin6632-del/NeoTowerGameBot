@@ -18,10 +18,14 @@
     return node;
   }
 
-  async function api(path) {
+  async function api(path, options = {}) {
+    const method = options.method || "GET";
+    const headers = { "Authorization": "tma " + tg.initData, "Accept": "application/json" };
+    if (options.body !== undefined) headers["Content-Type"] = "application/json";
     const response = await fetch(path, {
-      method: "GET",
-      headers: { "Authorization": "tma " + tg.initData, "Accept": "application/json" },
+      method,
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
       credentials: "same-origin",
       cache: "no-store"
     });
@@ -107,7 +111,20 @@
     card.append(element("h3", "", world.location.name));
     card.append(element("p", "", world.location.description));
     card.append(element("div", "coordinates", "КООРДИНАТЫ  " + world.position.x + " : " + world.position.y));
-    container.append(card);
+    const controls = element("div", "world-controls");
+    const directions = [
+      ["north", "↑", "Север"],
+      ["west", "←", "Запад"],
+      ["east", "→", "Восток"],
+      ["south", "↓", "Юг"]
+    ];
+    directions.forEach(([direction, symbol, label]) => {
+      const button = element("button", "world-move-button", symbol + "  " + label);
+      button.type = "button";
+      button.addEventListener("click", () => moveWorld(direction, button));
+      controls.append(button);
+    });
+    container.append(card, controls);
   }
 
   function renderQuests(container) {
@@ -159,6 +176,30 @@
     document.querySelectorAll(".nav-button").forEach((button) => {
       button.classList.toggle("active", button.dataset.tab === tab);
     });
+  }
+
+  async function moveWorld(direction, button) {
+    if (button.disabled || !state.world) return;
+    document.querySelectorAll(".world-move-button").forEach((item) => { item.disabled = true; });
+    try {
+      await api("/api/v1/world/move", {
+        method: "POST",
+        body: {
+          direction,
+          x: state.world.position.x,
+          y: state.world.position.y
+        }
+      });
+      await load();
+    } catch (error) {
+      if (error.message === "stale_position_or_move_rejected") {
+        await load();
+        return;
+      }
+      const notice = element("p", "battle-meta", "Не удалось переместиться. Обнови данные и попробуй снова.");
+      $("section-content").append(notice);
+      document.querySelectorAll(".world-move-button").forEach((item) => { item.disabled = false; });
+    }
   }
 
   async function load() {
