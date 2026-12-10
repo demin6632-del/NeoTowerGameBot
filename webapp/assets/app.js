@@ -547,6 +547,46 @@
     }
     container.append(guildPanel);
 
+    const coopPanel = element("div", "social-panel");
+    coopPanel.append(element("div", "eyebrow", "СОВМЕСТНОЕ ИСПЫТАНИЕ"));
+    coopPanel.append(element("h3", "", "Босс гильдии"));
+    const coop = social.coop || { available: false, battle: null };
+    if (!coop.available) {
+      coopPanel.append(element("p", "battle-meta", "Для совместного боя сначала вступи в гильдию."));
+    } else if (!coop.battle) {
+      coopPanel.append(element("p", "battle-meta", "Собери отряд из двух–четырёх участников и сразитесь с усиленным противником Башни."));
+      const start = element("button", "primary-button", "СОЗВАТЬ СОВМЕСТНЫЙ БОЙ");
+      start.type = "button";
+      start.addEventListener("click", () => coopAction("start", start));
+      coopPanel.append(start);
+    } else {
+      const battle = coop.battle;
+      coopPanel.append(element("p", "battle-meta", "Этаж " + battle.floor + " · Участники: " + battle.participants.map((p) => p.name).join(", ")));
+      const hpLabel = element("div", "skill-node-top");
+      hpLabel.append(element("span", "", "ЗДОРОВЬЕ БОССА"));
+      hpLabel.append(element("span", "", battle.enemy_hp + " / " + battle.max_hp));
+      coopPanel.append(hpLabel);
+      const track = element("div", "xp-track");
+      const fill = element("span");
+      fill.style.width = Math.max(0, Math.min(100, battle.enemy_hp / battle.max_hp * 100)) + "%";
+      track.append(fill);
+      coopPanel.append(track);
+      if (battle.status === "recruiting") {
+        const join = element("button", "primary-button", "ПРИСОЕДИНИТЬСЯ К ОТРЯДУ");
+        join.type = "button";
+        join.addEventListener("click", () => coopAction("join", join));
+        coopPanel.append(join);
+      } else if (battle.is_my_turn) {
+        const attack = element("button", "primary-button", "АТАКОВАТЬ БОССА");
+        attack.type = "button";
+        attack.addEventListener("click", () => coopAction("attack", attack));
+        coopPanel.append(attack);
+      } else {
+        coopPanel.append(element("p", "battle-meta", "Ход другого участника: " + battle.turn_name));
+      }
+    }
+    container.append(coopPanel);
+
     const tradePanel = element("div", "social-panel");
     tradePanel.append(element("div", "eyebrow", "РЫНОК ИГРОКОВ"));
     tradePanel.append(element("h3", "", "Обмен предметами"));
@@ -607,6 +647,30 @@
         buyer_already_owns_item: "У покупателя уже есть такой предмет."
       };
       $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Действие не выполнено."));
+      button.disabled = false;
+    }
+  }
+
+  async function coopAction(action, button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const result = await api("/api/v1/coop/action", { method: "POST", body: { action } });
+      state.social = result.social;
+      await load();
+      renderTab("social");
+      if (result.result.outcome === "victory") {
+        $("section-content").prepend(element("p", "battle-notice", "Победа отряда! Награда начислена всем участникам."));
+      }
+    } catch (error) {
+      const messages = {
+        coop_battle_exists: "У гильдии уже есть активный бой.",
+        coop_battle_not_found: "Сейчас нет отряда для вступления.",
+        not_your_coop_turn: "Сейчас ход другого участника.",
+        already_joined: "Ты уже в этом отряде.",
+        coop_party_full: "Отряд уже заполнен."
+      };
+      $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось выполнить действие совместного боя."));
       button.disabled = false;
     }
   }
