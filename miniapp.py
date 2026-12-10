@@ -4,6 +4,7 @@ import hmac
 import json
 import logging
 import time
+import asyncio
 from collections import Counter
 from pathlib import Path
 from urllib.parse import parse_qsl
@@ -35,7 +36,7 @@ def validate_init_data(init_data, bot_token, now=None):
         raise InitDataError("invalid_init_data")
 
     try:
-        pairs = parse_qsl(init_data, keep_blank_values=True, strict_parsing=True)
+        pairs = parse_qsl(init_data, keep_blank_values=True, strict_parsing=True, max_num_fields=50)
     except ValueError as exc:
         raise InitDataError("malformed_init_data") from exc
 
@@ -46,9 +47,6 @@ def validate_init_data(init_data, bot_token, now=None):
         values[key] = value
 
     supplied_hash = values.pop("hash", None)
-    # "signature" is used by Telegram's third-party validation flow. Bot-token
-    # validation is based on the hash field and excludes only hash.
-    values.pop("signature", None)
     if not supplied_hash or len(supplied_hash) != 64:
         raise InitDataError("missing_hash")
 
@@ -112,7 +110,7 @@ async def _authenticated_player(request):
     except InitDataError as exc:
         return None, _json_error(str(exc), 401)
 
-    player = await __import__("asyncio").to_thread(get_player, telegram_user["id"])
+    player = await asyncio.to_thread(get_player, telegram_user["id"])
     if not player:
         return None, _json_error("player_not_found", 404)
     return (telegram_user, player), None
@@ -188,9 +186,9 @@ async def inventory_handler(request):
         return error
     telegram_user, _player = authenticated
     user_id = telegram_user["id"]
-    items, equipment = await __import__("asyncio").gather(
-        __import__("asyncio").to_thread(get_inventory, user_id),
-        __import__("asyncio").to_thread(get_equipment, user_id),
+    items, equipment = await asyncio.gather(
+        asyncio.to_thread(get_inventory, user_id),
+        asyncio.to_thread(get_equipment, user_id),
     )
     return _json_ok({"items": serialize_inventory(items, equipment)})
 
@@ -200,7 +198,7 @@ async def world_handler(request):
     if error:
         return error
     telegram_user, _player = authenticated
-    progress = await __import__("asyncio").to_thread(get_story_progress, telegram_user["id"])
+    progress = await asyncio.to_thread(get_story_progress, telegram_user["id"])
     x, y = position_from_flags(progress["flags"])
     tile = generate_tile(x, y)
     return _json_ok({
@@ -219,13 +217,13 @@ async def quests_handler(request):
     if error:
         return error
     telegram_user, _player = authenticated
-    progress = await __import__("asyncio").to_thread(get_story_progress, telegram_user["id"])
+    progress = await asyncio.to_thread(get_story_progress, telegram_user["id"])
     flags = progress["flags"]
     archive_done = "quest_archive_done" in flags
     quests = [{
         "id": "archive_help",
         "title": "Следы затонувшего архива",
-        "status": "completed" if archive_done else "active",
+        "status": "completed" if archive_done else ("active" if "quest_archive_started" in flags else "available"),
         "description": (
             "Ты помог Марте и завершил её поручение."
             if archive_done
@@ -244,7 +242,7 @@ async def battle_handler(request):
     if error:
         return error
     telegram_user, _player = authenticated
-    state = await __import__("asyncio").to_thread(get_battle_session, telegram_user["id"])
+    state = await asyncio.to_thread(get_battle_session, telegram_user["id"])
     if not state:
         return _json_ok({"active": False, "battle": None})
     enemy = state["enemy"]
