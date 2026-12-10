@@ -122,6 +122,7 @@
       row.append(element("span", "pill", quest.status === "completed" ? "ЗАВЕРШЕНО" : (quest.status === "active" ? "АКТИВНО" : "ДОСТУПНО")));
       list.append(row);
     });
+    container.append(element("p", "battle-meta", "Выполнено: " + state.quests.completed_count + " / " + state.quests.total_count));
     container.append(list);
     container.append(element("p", "battle-meta", "Сюжетная сцена: " + state.quests.story_scene + (state.quests.story_completed ? " · История завершена" : "")));
   }
