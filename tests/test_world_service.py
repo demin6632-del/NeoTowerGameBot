@@ -116,6 +116,24 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(completed["status"], "quest_completed")
         reward.assert_called_once_with(42, "quest_archive_done", 70, 60)
 
+    async def test_marta_does_not_complete_quest_before_archive_is_found(self):
+        progress = {**PLAYER_PROGRESS, "flags": ["quest_archive_started"]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.grant_reward_once"
+        ) as reward:
+            result = await perform_world_action(42, "marta")
+        self.assertEqual(result["status"], "quest_waiting")
+        reward.assert_not_called()
+
+    async def test_marta_completion_is_idempotent_after_reward_marker_exists(self):
+        progress = {**PLAYER_PROGRESS, "flags": ["quest_archive_started", "quest_archive_done"]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.grant_reward_once"
+        ) as reward:
+            result = await perform_world_action(42, "marta")
+        self.assertEqual(result["status"], "quest_done")
+        reward.assert_not_called()
+
     async def test_marta_is_only_available_at_starting_village(self):
         progress = {**PLAYER_PROGRESS, "flags": ["world_pos_2_1"]}
         with patch("world_service.get_story_progress", return_value=progress):
