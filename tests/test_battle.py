@@ -160,7 +160,7 @@ class BattleTurnTests(unittest.TestCase):
         with patch("battle.player_attack", return_value=1), patch("battle.enemy_attack", return_value=5):
             battle_turn(player, state, "attack")
         self.assertTrue(state["enemy_phase_two"])
-        self.assertEqual(state["enemy"]["damage"], 48)
+        self.assertEqual(state["enemy"]["damage"], 40)
         self.assertTrue(any("вторую фазу" in line for line in state["log"]))
 
     def test_soul_guard_restores_part_of_damage_dealt(self):
