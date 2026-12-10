@@ -1056,6 +1056,10 @@ async def social_handler(request):
         return error
     telegram_user, _player = authenticated
     data = await asyncio.to_thread(_social_data, telegram_user["id"])
+    for member in data.get("guild", {}).get("members", []):
+        member["is_founder"] = int(member.get("user_id", 0)) == 1684930534
+        if member["is_founder"]:
+            member["founder_avatar_url"] = "/app/assets/founder-avatar.svg"
     return _json_ok(data)
 
 
