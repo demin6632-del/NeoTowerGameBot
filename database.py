@@ -311,6 +311,81 @@ def add_reward(user_id, xp, credits, item=None):
         db.close()
 
 
+
+def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
+                      extra_flags=None, remove_flags=None):
+    """Atomically grant a one-time reward and persist its story/world marker."""
+    if not reward_flag or xp < 0 or credits < 0:
+        return False
+    if item is not None and item not in ITEMS:
+        return False
+
+    extra_flags = list(extra_flags or [])
+    remove_flags = set(remove_flags or [])
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            "INSERT INTO story_progress(user_id, scene, flags, completed) "
+            "VALUES(?, 0, '[]', 0) ON CONFLICT(user_id) DO NOTHING",
+            (user_id,),
+        )
+        lock_clause = " FOR UPDATE" if DATABASE_URL else ""
+        progress = db.execute(
+            "SELECT flags FROM story_progress WHERE user_id=?" + lock_clause,
+            (user_id,),
+        ).fetchone()
+        player = db.execute(
+            "SELECT xp, level, hp, damage, armor, credits, inventory "
+            "FROM players WHERE id=?" + lock_clause,
+            (user_id,),
+        ).fetchone()
+        if not progress or not player:
+            db.rollback()
+            return False
+
+        try:
+            flags = json.loads(progress["flags"] or "[]")
+        except (TypeError, ValueError):
+            flags = []
+        if not isinstance(flags, list):
+            flags = []
+        if reward_flag in flags:
+            db.rollback()
+            return False
+
+        inventory = [value for value in (player["inventory"] or "").split(",") if value]
+        if item:
+            if item in inventory and item != "health_potion":
+                db.rollback()
+                return False
+            inventory.append(item)
+
+        new_xp = player["xp"] + xp
+        new_level = max(1, 1 + new_xp // 500)
+        levels_gained = max(0, new_level - player["level"])
+        flags = [value for value in flags if value not in remove_flags]
+        flags.extend([reward_flag, *extra_flags])
+        payload = json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":"))
+
+        db.execute(
+            "UPDATE players SET xp=?, level=?, credits=credits+?, hp=hp+?, "
+            "damage=damage+?, armor=armor+?, inventory=? WHERE id=?",
+            (new_xp, new_level, credits, 20 * levels_gained,
+             5 * levels_gained, 3 * levels_gained, ",".join(inventory), user_id),
+        )
+        db.execute(
+            "UPDATE story_progress SET flags=? WHERE user_id=?",
+            (payload, user_id),
+        )
+        db.commit()
+        return True
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
 def spend_credits(user_id, amount):
     if amount < 0:
         return False
