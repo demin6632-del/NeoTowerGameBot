@@ -65,6 +65,32 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reward.call_args.args[1], "world_event_seen_0_0_0")
         self.assertEqual(reward.call_args.kwargs["remove_flags"], [pending])
 
+    async def test_random_event_accepts_a_selected_alternative_choice(self):
+        from world import COORDINATE_EVENT_CHOICES
+        event_index = 2
+        pending = f"world_pending_0_0_{event_index}_0"
+        progress = {**PLAYER_PROGRESS, "flags": [pending]}
+        selected = COORDINATE_EVENT_CHOICES[event_index][1]
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.grant_reward_once", return_value=True
+        ) as reward:
+            result = await perform_world_action(42, "resolve_event", choice=selected[0])
+        self.assertEqual(result["status"], "event_resolved")
+        self.assertEqual(result["xp"], selected[2])
+        self.assertEqual(result["credits"], selected[3])
+        self.assertEqual(reward.call_args.args[2:4], selected[2:4])
+
+    async def test_random_event_rejects_unknown_choice_without_reward(self):
+        pending = "world_pending_0_0_2_0"
+        progress = {**PLAYER_PROGRESS, "flags": [pending]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.grant_reward_once"
+        ) as reward:
+            result = await perform_world_action(42, "resolve_event", choice="unknown")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "invalid_event_choice")
+        reward.assert_not_called()
+
     async def test_new_random_event_is_available_after_previous_event(self):
         flags = ["world_event_seen_0_0_0"]
         progress = {**PLAYER_PROGRESS, "flags": flags}
