@@ -26,6 +26,11 @@ class MobileNavigationSourceTests(unittest.TestCase):
         self.assertIn('button.setAttribute("aria-current", "page")', js)
         self.assertIn('button.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" })', js)
 
+    def test_mobile_item_actions_and_inventory_filters_have_comfortable_touch_targets(self):
+        css = (ROOT / "webapp" / "assets" / "app.css").read_text(encoding="utf-8")
+        self.assertIn(".item-action-button {\n  flex: 0 0 auto; min-height: 44px", css)
+        self.assertIn(".inventory-filter-button {\n  min-width: 0; min-height: 44px", css)
+
 
 if __name__ == "__main__":
     unittest.main()
