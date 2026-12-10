@@ -1,6 +1,6 @@
 # NEXUS: TOWER OF ABYSS — Telegram Mini App architecture
 
-Status: architecture proposal only. No Mini App code, database migration, environment change, merge, or deployment is included in this document.
+Status: architecture plus first read-only implementation. No database migration, environment change, merge, or deployment is included.
 
 Reviewed source revision: `60d4853b0dcc220e56eaf7339ba508152ec921c3` on `fix/stability-world-combat-2026-12-10`.
 
@@ -174,17 +174,17 @@ Design requirements:
 
 ## 8. Delivery plan
 
-Phase 0 — architecture and safety (this document):
-- Audit the existing host, database shape, gameplay modules, and deployment boundary.
-- Confirm the same-origin hosting approach.
-- No runtime changes.
+Phase 0 — architecture and safety: complete.
+- Audited the existing host, database shape, gameplay modules, and Render deployment boundary.
+- Confirmed same-origin hosting on the existing aiohttp service.
+- Added `docs/mini-app-architecture.md`.
 
-Phase 1 — static shell and read-only API:
-- Add the `webapp/` shell and serve it from the existing aiohttp application.
-- Add Telegram initData validation.
-- Add read-only endpoints for player, inventory, world, quests, and persisted battle state.
-- Add tests for authentication validation, unauthorized requests, user isolation, response shape, and no mutation.
-- Do not add gameplay mutation endpoints yet.
+Phase 1 — static shell and read-only API: first implementation added; verification in progress.
+- Added the `webapp/` shell and registered it on the existing aiohttp application at `/app`.
+- Added server-side Telegram initData HMAC validation, duplicate-field rejection, a 10-minute maximum age, and a 60-second future-clock tolerance.
+- Added read-only endpoints for player, inventory/equipment, current world tile, the existing eight-item quest checklist, and persisted battle state.
+- Added tests for valid/tampered/expired/future/duplicate/missing authentication data and safe player/inventory serialization.
+- No mutation endpoints, Telegram menu button, database migration, or deployment have been added.
 
 Phase 2 — shared gameplay services:
 - Extract domain operations from Telegram handlers without changing bot behavior.
@@ -224,4 +224,4 @@ The Mini App is not ready to release until all of the following are true:
 - No rewrite of the Telegram bot.
 - No change to the live Render service configuration, secrets, environment variables, or deploy branch.
 - No merge to `main` and no production deployment.
-- No claim that the Mini App is already implemented or playable.
+- The first read-only Mini App shell and API are implemented on the feature branch, but it is not deployed or yet launchable from the live bot.
