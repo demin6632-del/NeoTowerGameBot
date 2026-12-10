@@ -358,3 +358,14 @@ footer { padding: 17px 0 4px; text-align: center; color: #697382; font-size: 8px
 .guide-card-icon { font-size: 18px; }
 .guide-card-text { margin: 0; color: var(--text); font-size: 12px; line-height: 1.65; }
 .guide-tip { margin-top: 14px; padding: 13px; border-left: 3px solid var(--gold); border-radius: 8px; background: rgba(194, 151, 74, .08); color: var(--muted); font-size: 11px; line-height: 1.6; }
+
+
+/* Quest journal: active tasks, objectives and reward visibility. */
+.quest-group-heading { margin-top: 18px; }
+.quest-card { align-items: flex-start; }
+.quest-objective { color: #e7c88f !important; }
+.quest-reward { color: #b6c79e !important; }
+.quest-progress { height: 5px; margin-top: 9px; overflow: hidden; border-radius: 999px; background: rgba(255,255,255,.09); }
+.quest-progress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #9b7545, #e1c18b); }
+.quest-active { border-color: rgba(224,184,112,.38); }
+.quest-completed { opacity: .78; }
