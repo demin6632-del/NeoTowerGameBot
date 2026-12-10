@@ -31,7 +31,7 @@ def _next_event_serial(flags, key):
 
 async def perform_world_action(user_id, action, choice=None):
     """Perform one server-validated action at the player's persisted coordinates."""
-    if action not in {"search", "event", "resolve_event", "marta", "scout", "keeper"}:
+    if action not in {"search", "event", "resolve_event", "marta", "scout", "keeper", "mire"}:
         return {"ok": False, "error": "invalid_world_action"}
 
     lock = world_action_locks.setdefault(user_id, asyncio.Lock())
@@ -140,6 +140,15 @@ async def perform_world_action(user_id, action, choice=None):
                 "waiting": "Эдрик ждёт печать. Исследуй Кладбище безымянных и осмотри старую могилу.",
                 "done_text": "Эдрик принимает печать и впервые за долгое время закрывает глаза. «Теперь они смогут забыть». Поручение выполнено.",
                 "repeat": "Эдрик молча склоняет голову. «Некоторые долги наконец погашены».",
+            },
+            "mire": {
+                "position": (-1, 0), "name": "искательница Иара", "started": "quest_mire_started",
+                "done": "quest_mire_done", "required": "world_found_-1_0",
+                "xp": 75, "credits": 55,
+                "start": "Иара держит погасший фонарь с гербом дозора. «В трясине пропал сигнальный огонь. Найди старый пост и выясни, кто погасил его». Задание принято: «Фонарь под трясиной».",
+                "waiting": "Иара ждёт знак с поста. Осмотри Чёрное болото и проверь заброшенный лагерь у затопленной дороги.",
+                "done_text": "Иара узнаёт клеймо на найденном знаке. «Это не болотная тварь. Дозор погасил огонь сам… значит, они кого-то ждали». Поручение выполнено.",
+                "repeat": "Иара зажигает фонарь. «Теперь этот огонь будет предупреждать путников, а не заманивать их».",
             },
         }
         quest = quests[action]
