@@ -18,7 +18,7 @@ TOWER = {
         "trait": "drain", "drain_ratio": 0.2, "trait_label": "Похищение жизненной силы"},
     9: {"name": "Врата Бездны", "enemy": "🐉 Древний дракон", "hp": 720, "damage": 44, "reward": 1800,
         "boss": True, "special": "Пламя Бездны", "special_multiplier": 1.7,
-        "trait": "burn", "burn_damage": 8, "trait_label": "Пепельное пламя"},
+        "trait": "burn", "burn_damage": 2, "trait_label": "Пепельное пламя"},
     10: {"name": "Сердце Бездны", "enemy": "👑 Король праха", "hp": 850, "damage": 48, "reward": 2500,
          "boss": True, "special": "Приговор праха", "special_multiplier": 1.6,
          "trait": "phase", "phase_threshold": 0.25, "phase_damage_bonus": 4, "trait_label": "Королевская ярость"}
