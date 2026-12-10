@@ -19,12 +19,13 @@ from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
 from aiogram.types import Message, CallbackQuery, BotCommand, Update, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
 
+from feedback_moderation import inspect_feedback_text
 from config import BOT_TOKEN
 from database import (
     init_db, get_player, create_player, add_reward, next_floor,
     get_inventory, get_equipment, equip_item, unequip_item,
     get_battle_session, save_battle_session, delete_battle_session,
-    add_item, remove_item, spend_credits, buy_item, sell_item, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory, grant_reward_once, add_feedback
+    add_item, remove_item, spend_credits, buy_item, sell_item, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory, grant_reward_once, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal
 )
 from keyboards import (
     heroes_keyboard, main_keyboard, battle_keyboard, equipment_keyboard
@@ -152,6 +153,7 @@ async def on_startup(app: web.Application):
         BotCommand(command="about", description="ℹ️ Об игре"),
         BotCommand(command="support", description="🆘 Помощь"),
         BotCommand(command="feedback", description="📩 Отзыв или сообщение о баге"),
+        BotCommand(command="appeal", description="⚖️ Апелляция по блокировке обратной связи"),
     ])
     base_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
     if not base_url:
@@ -178,7 +180,7 @@ async def on_cleanup(app: web.Application):
 
 
 def create_app() -> web.Application:
-    app = web.Application()
+    app = web.Application(client_max_size=11 * 1024 * 1024)
     app.router.add_get("/", health_handler)
     app.router.add_get("/health", health_handler)
     app.router.add_get("/diagnostics", diagnostics_handler)
@@ -288,19 +290,21 @@ async def help_command(message: Message):
 
 @dp.message(Command("feedback"))
 async def feedback_command(message: Message):
-    """Accept feedback with an optional category: /feedback bug: description."""
+    """Accept feedback text; obvious policy violations escalate to a feedback-only ban."""
     raw = (message.text or "").partition(" ")[2].strip()
     if not raw:
         await message.answer(
             "📩 ОБРАТНАЯ СВЯЗЬ\n\n"
-            "Напиши сообщение обычным текстом — оно будет отмечено как «Другое».\n"
-            "Если хочешь, укажи категорию:\n"
-            "/feedback баг: после боя не начисляется награда\n"
-            "/feedback проблема: не открывается инвентарь\n"
-            "/feedback предложение: добавить больше локаций\n\n"
-            "Категории: баг, проблема, предложение, другое. "
-            "Можно также отправить подробное сообщение в разделе «Связь» Mini App."
+            "Отправь /feedback и текст сообщения. Можно указать категорию: баг, проблема, предложение или другое.\n"
+            "Фото и видео можно отправить отдельным сообщением — они попадут администратору на ручную проверку.\n\n"
+            "Политические обсуждения, угрозы, оскорбления, травля и разжигание ненависти запрещены. "
+            "За повторные подтверждённые нарушения доступ к обратной связи будет заблокирован."
         )
+        return
+
+    moderation = get_feedback_moderation(message.from_user.id)
+    if moderation["is_banned"]:
+        await message.answer("⛔ Отправка обратной связи заблокирована. Если считаешь это ошибкой, подай апелляцию командой /appeal и опиши ситуацию.")
         return
 
     category_map = {
@@ -318,15 +322,42 @@ async def feedback_command(message: Message):
         details = raw
 
     if len(details) < 3 or len(details) > 2000:
-        await message.answer(
-            "Сообщение должно содержать от 3 до 2000 символов. "
-            "Попробуй ещё раз командой /feedback."
-        )
+        await message.answer("Сообщение должно содержать от 3 до 2000 символов.")
         return
 
     player = get_player(message.from_user.id)
     if not player:
         await message.answer("Сначала создай героя через /start.")
+        return
+
+    violation_reason = inspect_feedback_text(details)
+    if violation_reason:
+        result = add_feedback_violation(message.from_user.id, violation_reason)
+        strikes = result["violations"]
+        admin_id = os.environ.get("FEEDBACK_ADMIN_ID", "").strip()
+        if admin_id:
+            try:
+                await bot.send_message(
+                    int(admin_id),
+                    f"🚨 NEXUS · Нарушение правил обратной связи\n"
+                    f"Игрок: {player['name'] or 'Безымянный'} · @{message.from_user.username or 'без username'}\n"
+                    f"Telegram ID: {message.from_user.id}\n"
+                    f"Нарушение: {violation_reason}\n"
+                    f"Номер нарушения: {strikes}/3\n\n"
+                    f"Текст не опубликован и не добавлен в обычные обращения:\n{details[:1500]}"
+                )
+            except Exception:
+                logger.exception("Could not notify admin about feedback violation")
+        if result["is_banned"]:
+            await message.answer(
+                "⛔ ДОСТУП К ОБРАТНОЙ СВЯЗИ ЗАБЛОКИРОВАН.\n"
+                "После трёх нарушений отправка обращений отключена. Игра, персонаж и сохранение не затронуты.\n"
+                "Если блокировка ошибочна, отправь апелляцию командой /appeal."
+            )
+        elif strikes == 1:
+            await message.answer(f"⚠️ ПРЕДУПРЕЖДЕНИЕ\n{violation_reason}.\nПервое предупреждение. Следующее нарушение приведёт к последнему предупреждению.")
+        else:
+            await message.answer(f"⛔ ПОСЛЕДНЕЕ ПРЕДУПРЕЖДЕНИЕ\n{violation_reason}.\nЭто второе нарушение. Следующее приведёт к блокировке обратной связи.")
         return
 
     feedback_id = add_feedback(
@@ -349,6 +380,113 @@ async def feedback_command(message: Message):
         except Exception:
             logger.exception("Feedback was stored, but admin notification failed")
     await message.answer(f"✅ Сообщение №{feedback_id} сохранено. Спасибо за помощь в развитии NEXUS!")
+
+
+@dp.message(Command("feedback_violation"))
+async def feedback_violation_admin_command(message: Message):
+    """Allow the configured administrator to confirm a violation found during media review."""
+    admin_id = os.environ.get("FEEDBACK_ADMIN_ID", "").strip()
+    if not admin_id or str(message.from_user.id) != admin_id:
+        return
+    parts = (message.text or "").split(maxsplit=2)
+    if len(parts) < 3 or not parts[1].isdigit() or len(parts[2].strip()) < 3:
+        await message.answer("Формат: /feedback_violation TELEGRAM_ID причина")
+        return
+    target_id = int(parts[1])
+    reason = parts[2].strip()[:300]
+    result = add_feedback_violation(target_id, reason)
+    if result["is_banned"]:
+        notice = "⛔ Доступ к обратной связи заблокирован после третьего подтверждённого нарушения. Игра и сохранение не затронуты. Для апелляции используй /appeal."
+    elif result["violations"] == 1:
+        notice = "⚠️ Предупреждение: нарушение правил обратной связи подтверждено. Следующее нарушение приведёт к последнему предупреждению."
+    else:
+        notice = "⛔ Последнее предупреждение: следующее подтверждённое нарушение приведёт к блокировке обратной связи."
+    try:
+        await bot.send_message(target_id, notice)
+        await message.answer(f"Нарушение №{result['violations']}/3 зафиксировано.")
+    except Exception:
+        await message.answer("Нарушение зафиксировано, но уведомление игроку отправить не удалось.")
+
+
+@dp.message(Command("appeal"))
+async def feedback_appeal_command(message: Message):
+    appeal_text = (message.text or "").partition(" ")[2].strip()
+    moderation = get_feedback_moderation(message.from_user.id)
+    if not moderation["is_banned"]:
+        await message.answer("У тебя нет блокировки обратной связи. Для обычного обращения используй /feedback.")
+        return
+    if len(appeal_text) < 5 or len(appeal_text) > 2000:
+        await message.answer("Опиши причину апелляции командой /appeal: текст (от 5 до 2000 символов).")
+        return
+    appeal_id = add_feedback_appeal(message.from_user.id, appeal_text)
+    admin_id = os.environ.get("FEEDBACK_ADMIN_ID", "").strip()
+    if admin_id:
+        try:
+            await bot.send_message(
+                int(admin_id),
+                f"⚖️ NEXUS · Апелляция №{appeal_id}\\n"
+                f"Игрок: @{message.from_user.username or 'не указан'} · ID {message.from_user.id}\\n"
+                f"Нарушений: {moderation['violations']}/3\\n\\n{appeal_text}"
+            )
+        except Exception:
+            logger.exception("Could not notify admin about feedback appeal")
+    await message.answer("📨 Апелляция отправлена администратору. Блокировка действует только на обратную связь до рассмотрения.")
+
+
+@dp.message(lambda message: bool(message.photo or message.video))
+async def feedback_media_message(message: Message):
+    """Send photo/video to the administrator for manual screening, never auto-publish it."""
+    moderation = get_feedback_moderation(message.from_user.id)
+    if moderation["is_banned"]:
+        await message.answer("⛔ Отправка обратной связи заблокирована. Для апелляции используй /appeal и опиши ситуацию.")
+        return
+    player = get_player(message.from_user.id)
+    if not player:
+        await message.answer("Сначала создай героя через /start.")
+        return
+    admin_id = os.environ.get("FEEDBACK_ADMIN_ID", "").strip()
+    if not admin_id:
+        await message.answer("Сейчас приём вложений недоступен. Отправь текстовое обращение через /feedback.")
+        return
+    caption = (message.caption or "").strip()
+    if len(caption) > 1000:
+        await message.answer("Подпись к фото или видео не должна превышать 1000 символов.")
+        return
+    violation_reason = inspect_feedback_text(caption)
+    if violation_reason:
+        result = add_feedback_violation(message.from_user.id, violation_reason)
+        try:
+            await bot.send_message(
+                int(admin_id),
+                f"🚨 NEXUS · Нарушение в подписи к медиа\nИгрок: {player['name'] or 'Безымянный'} · ID {message.from_user.id}\n"
+                f"Причина: {violation_reason} · Нарушение {result['violations']}/3"
+            )
+        except Exception:
+            logger.exception("Could not notify admin about media caption violation")
+        if result["is_banned"]:
+            await message.answer("⛔ Обратная связь заблокирована после третьего нарушения. Для апелляции используй /appeal.")
+        elif result["violations"] == 1:
+            await message.answer("⚠️ Предупреждение: подпись нарушает правила обратной связи. Следующее нарушение приведёт к последнему предупреждению.")
+        else:
+            await message.answer("⛔ Последнее предупреждение: следующее нарушение приведёт к блокировке обратной связи.")
+        return
+    try:
+        await bot.send_message(
+            int(admin_id),
+            f"🛡 МЕДИА НА РУЧНОЙ ПРОВЕРКЕ\n"
+            f"Игрок: {player['name'] or 'Безымянный'} · @{message.from_user.username or 'не указан'}\n"
+            f"Telegram ID: {message.from_user.id}\n"
+            f"Подпись: {caption or 'не указана'}\n\n"
+            f"Вложение не считается обычным обращением до проверки. Если оно нарушает правила, зафиксируй нарушение командой /feedback_violation TELEGRAM_ID причина."
+        )
+        if message.photo:
+            await bot.send_photo(int(admin_id), message.photo[-1].file_id)
+        else:
+            await bot.send_video(int(admin_id), message.video.file_id)
+        await message.answer("🛡 Фото/видео отправлено администратору на ручную проверку. До проверки вложение не публикуется как обычное обращение.")
+    except Exception:
+        logger.exception("Could not forward feedback media for manual review")
+        await message.answer("Не удалось передать вложение. Попробуй позже или отправь текст через /feedback.")
 
 
 @dp.message(Command("rules"))

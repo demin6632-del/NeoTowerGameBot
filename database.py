@@ -213,6 +213,28 @@ def init_db():
         cursor.execute("ALTER TABLE player_feedback ALTER COLUMN id SET DEFAULT nextval('player_feedback_id_seq')")
         cursor.execute("SELECT setval('player_feedback_id_seq', COALESCE((SELECT MAX(id) FROM player_feedback), 0) + 1, false)")
     cursor.execute("""
+    CREATE TABLE IF NOT EXISTS feedback_moderation(
+        user_id INTEGER PRIMARY KEY,
+        violations INTEGER NOT NULL DEFAULT 0,
+        is_banned INTEGER NOT NULL DEFAULT 0,
+        ban_reason TEXT,
+        updated_at INTEGER NOT NULL DEFAULT 0
+    )
+    """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS feedback_appeals(
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        message TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'open',
+        created_at INTEGER NOT NULL
+    )
+    """)
+    if DATABASE_URL:
+        cursor.execute("CREATE SEQUENCE IF NOT EXISTS feedback_appeals_id_seq")
+        cursor.execute("ALTER TABLE feedback_appeals ALTER COLUMN id SET DEFAULT nextval('feedback_appeals_id_seq')")
+        cursor.execute("SELECT setval('feedback_appeals_id_seq', COALESCE((SELECT MAX(id) FROM feedback_appeals), 0) + 1, false)")
+    cursor.execute("""
     CREATE TABLE IF NOT EXISTS story_progress(
         user_id INTEGER PRIMARY KEY,
         scene INTEGER NOT NULL DEFAULT 0,
@@ -330,6 +352,76 @@ def add_feedback(user_id, username, player_name, category, message):
             feedback_id = cursor.lastrowid
         db.commit()
         return int(feedback_id)
+    finally:
+        db.close()
+
+
+def get_feedback_moderation(user_id):
+    """Return feedback-only moderation status; never affects game access or saves."""
+    db = connect()
+    try:
+        row = db.execute(
+            "SELECT violations, is_banned, ban_reason FROM feedback_moderation WHERE user_id=?",
+            (int(user_id),),
+        ).fetchone()
+        if not row:
+            return {"violations": 0, "is_banned": False, "ban_reason": None}
+        return {
+            "violations": int(row["violations"]),
+            "is_banned": bool(row["is_banned"]),
+            "ban_reason": row["ban_reason"],
+        }
+    finally:
+        db.close()
+
+
+def add_feedback_violation(user_id, reason):
+    """Record a confirmed violation and apply a feedback-only ban after three strikes."""
+    db = connect()
+    try:
+        now = int(time.time())
+        row = db.execute(
+            "SELECT violations FROM feedback_moderation WHERE user_id=?",
+            (int(user_id),),
+        ).fetchone()
+        violations = (int(row["violations"]) if row else 0) + 1
+        banned = 1 if violations >= 3 else 0
+        db.execute(
+            """INSERT INTO feedback_moderation
+               (user_id, violations, is_banned, ban_reason, updated_at)
+               VALUES(?,?,?,?,?)
+               ON CONFLICT(user_id) DO UPDATE SET
+                 violations=excluded.violations,
+                 is_banned=excluded.is_banned,
+                 ban_reason=excluded.ban_reason,
+                 updated_at=excluded.updated_at""",
+            (int(user_id), violations, banned, str(reason)[:300], now),
+        )
+        db.commit()
+        return {"violations": violations, "is_banned": bool(banned)}
+    finally:
+        db.close()
+
+
+def add_feedback_appeal(user_id, message):
+    """Store an appeal separately from feedback and gameplay progress."""
+    db = connect()
+    try:
+        params = (int(user_id), str(message)[:2000], int(time.time()))
+        if DATABASE_URL:
+            row = db.execute(
+                """INSERT INTO feedback_appeals (user_id, message, created_at)
+                   VALUES(?,?,?) RETURNING id""", params
+            ).fetchone()
+            appeal_id = row["id"]
+        else:
+            cur = db.execute(
+                "INSERT INTO feedback_appeals (user_id, message, created_at) VALUES(?,?,?)",
+                params,
+            )
+            appeal_id = cur.lastrowid
+        db.commit()
+        return int(appeal_id)
     finally:
         db.close()
 
