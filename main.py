@@ -8,7 +8,7 @@ from pathlib import Path
 from aiohttp import web
 
 from miniapp import register_miniapp_routes, configure_telegram_menu_button
-from combat_service import battle_locks, execute_battle_action
+from combat_service import battle_locks, execute_battle_action, battle_material_drop
 from story_service import choose_story
 from quest_service import build_quest_log
 from skill_service import build_skill_tree, learn_skill
@@ -1071,7 +1071,8 @@ async def _auto_command_unlocked(message: Message):
         reward = state["enemy"].get("reward", 100)
         xp_reward = 100 + defeated_floor * 25
         awarded = complete_battle_victory(
-            message.from_user.id, state["battle_id"], defeated_floor, MAX_FLOOR, xp_reward, reward
+            message.from_user.id, state["battle_id"], defeated_floor, MAX_FLOOR, xp_reward, reward,
+            battle_material_drop(defeated_floor)
         )
         if awarded:
             result_text = (
