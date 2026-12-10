@@ -164,6 +164,16 @@ main { padding: 17px 0 8px; }
   box-shadow: 0 10px 34px rgba(0,0,0,.5), inset 0 1px rgba(255,255,255,.04);
 }
 .bottom-nav::-webkit-scrollbar { display: none; }
+.bottom-nav::before {
+  content: "ЛИСТАЙТЕ РАЗДЕЛЫ  ←  →";
+  position: absolute; top: -25px; right: 10px; z-index: 1;
+  padding: 5px 9px; border: 1px solid rgba(196,161,106,.3);
+  border-radius: 999px; background: rgba(12,15,22,.94);
+  color: var(--gold-bright); font-size: 8px; font-weight: 850;
+  letter-spacing: .12em; line-height: 1;
+  box-shadow: 0 4px 14px rgba(0,0,0,.28);
+  pointer-events: none;
+}
 .nav-button {
   flex: 0 0 64px; min-width: 58px; min-height: 52px; padding: 7px 5px 6px;
   scroll-snap-align: center;
