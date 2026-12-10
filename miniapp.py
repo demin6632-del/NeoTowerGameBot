@@ -11,9 +11,10 @@ from urllib.parse import parse_qsl
 
 from aiohttp import web
 
-from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item
+from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, buy_item, sell_item
 from combat_service import execute_battle_action
 from inventory import ITEMS
+from shop_catalog import SHOP_PRICES, serialize_shop_catalog
 from world import generate_tile, position_from_flags
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
@@ -337,6 +338,67 @@ async def quests_handler(request):
     })
 
 
+
+async def shop_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, player = authenticated
+    inventory = await asyncio.to_thread(get_inventory, telegram_user["id"])
+    return _json_ok({
+        "credits": int(player["credits"] or 0),
+        "catalog": serialize_shop_catalog(inventory),
+    })
+
+
+async def shop_action_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or set(payload) != {"action", "item"}:
+        return _json_error("invalid_shop_action", 400)
+
+    action, item_id = payload.get("action"), payload.get("item")
+    if action not in {"buy", "sell"}:
+        return _json_error("invalid_shop_action", 400)
+    if not isinstance(item_id, str) or item_id not in SHOP_PRICES:
+        return _json_error("unknown_shop_item", 400)
+
+    telegram_user, player = authenticated
+    user_id = telegram_user["id"]
+    inventory = await asyncio.to_thread(get_inventory, user_id)
+    price = SHOP_PRICES[item_id] if action == "buy" else SHOP_PRICES[item_id] // 2
+    operation = buy_item if action == "buy" else sell_item
+    succeeded = await asyncio.to_thread(operation, user_id, item_id, price)
+
+    if not succeeded:
+        if action == "buy" and int(player["credits"] or 0) < price:
+            return _json_error("insufficient_credits", 409)
+        if action == "buy" and item_id in inventory and item_id != "health_potion":
+            return _json_error("already_owned", 409)
+        if action == "sell" and item_id not in inventory:
+            return _json_error("item_not_owned", 409)
+        return _json_error("shop_action_rejected", 409)
+
+    player, inventory, equipment = await asyncio.gather(
+        asyncio.to_thread(get_player, user_id),
+        asyncio.to_thread(get_inventory, user_id),
+        asyncio.to_thread(get_equipment, user_id),
+    )
+    return _json_ok({
+        "player": serialize_player(player),
+        "items": serialize_inventory(inventory, equipment),
+        "catalog": serialize_shop_catalog(inventory),
+    })
+
 def serialize_battle_state(state):
     if not state:
         return {"active": False, "battle": None}
@@ -426,6 +488,8 @@ def register_miniapp_routes(app, bot_token):
     app.router.add_get("/api/v1/me", me_handler)
     app.router.add_get("/api/v1/inventory", inventory_handler)
     app.router.add_post("/api/v1/equipment", equipment_handler)
+    app.router.add_get("/api/v1/shop", shop_handler)
+    app.router.add_post("/api/v1/shop/action", shop_action_handler)
     app.router.add_get("/api/v1/world", world_handler)
     app.router.add_post("/api/v1/world/move", move_handler)
     app.router.add_get("/api/v1/quests", quests_handler)
