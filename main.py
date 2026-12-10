@@ -645,14 +645,18 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         )
         return
 
-    if len(action) == 3 and action[1] == "npc" and action[2] == "marta":
-        result = await perform_world_action(uid, "marta")
+    if len(action) == 3 and action[1] == "npc" and action[2] in {"marta", "scout", "keeper"}:
+        npc_id = action[2]
+        npc_names = {"marta": "🧓 Марта", "scout": "🧭 Следопыт Рен", "keeper": "🪦 Смотритель Эдрик"}
+        result = await perform_world_action(uid, npc_id)
         if not result["ok"]:
             messages = {
                 "marta_not_here": "Марты здесь нет. Вернись в Пепельную деревню.",
+                "scout_not_here": "Следопыта Рена здесь нет. Найди его в Шепчущем лесу.",
+                "keeper_not_here": "Смотрителя Эдрика здесь нет. Найди его на Кладбище безымянных.",
                 "invalid_world_action": "Это поручение сейчас недоступно.",
             }
-            await callback.answer(messages.get(result["error"], "Не удалось поговорить с Мартой."), show_alert=True)
+            await callback.answer(messages.get(result["error"], "Не удалось поговорить с персонажем."), show_alert=True)
             return
         status = result.get("status")
         if status == "quest_started":
@@ -660,13 +664,13 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         elif status == "quest_completed":
             await callback.answer("Задание выполнено!")
         elif status == "quest_waiting":
-            await callback.answer("Марта ждёт страницу из архива.")
+            await callback.answer("Нужно выполнить цель поручения.")
         else:
-            await callback.answer("Марта благодарит тебя.")
+            await callback.answer("Персонаж благодарит тебя.")
+        reward_text = (f"\n\nПолучено: {result['xp']} XP и {result['credits']} кредитов."
+                       if result.get("xp") or result.get("credits") else "")
         await callback.message.answer(
-            "🧓 " + result["message"] +
-            (f"\n\nПолучено: {result['xp']} XP и {result['credits']} кредитов."
-             if result.get("xp") or result.get("credits") else ""),
+            npc_names[npc_id] + "\n\n" + result["message"] + reward_text,
             reply_markup=tile_keyboard(*position_from_flags(flags), flags),
         )
         return
