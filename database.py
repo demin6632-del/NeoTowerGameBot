@@ -391,16 +391,34 @@ def set_daily_claim(user_id, day_key):
 
 
 def claim_daily_reward(user_id, day_key, xp=50, credits=250):
-    """Atomically claim a daily reward; returns False if already claimed."""
+    """Atomically claim a daily reward; returns False if already claimed.
+
+    The conditional upsert is the concurrency guard: PostgreSQL serializes
+    conflicting updates on the user's primary key, and only the transaction
+    that changes the day_key receives rowcount == 1.
+    """
     db = connect()
     try:
         db.execute("BEGIN IMMEDIATE")
-        player = db.execute("SELECT xp, level, hp, damage, armor, credits FROM players WHERE id=?", (user_id,)).fetchone()
+        player = db.execute(
+            "SELECT xp, level, hp, damage, armor, credits FROM players WHERE id=?",
+            (user_id,),
+        ).fetchone()
         if not player:
             db.rollback()
             return False
-        row = db.execute("SELECT day_key FROM daily_rewards WHERE user_id=?", (user_id,)).fetchone()
-        if row and row["day_key"] == day_key:
+
+        claim = db.execute(
+            """
+            INSERT INTO daily_rewards(user_id, day_key)
+            VALUES(?, ?)
+            ON CONFLICT(user_id) DO UPDATE
+            SET day_key=excluded.day_key
+            WHERE daily_rewards.day_key <> excluded.day_key
+            """,
+            (user_id, day_key),
+        )
+        if claim.rowcount != 1:
             db.rollback()
             return False
 
@@ -408,15 +426,10 @@ def claim_daily_reward(user_id, day_key, xp=50, credits=250):
         new_level = max(1, 1 + new_xp // 500)
         levels_gained = max(0, new_level - player["level"])
         db.execute(
-            "INSERT INTO daily_rewards(user_id,day_key) VALUES(?,?) "
-            "ON CONFLICT(user_id) DO UPDATE SET day_key=excluded.day_key",
-            (user_id, day_key)
-        )
-        db.execute(
             """UPDATE players SET xp=?, level=?, credits=credits+?,
                hp=hp+?, damage=damage+?, armor=armor+? WHERE id=?""",
             (new_xp, new_level, credits, 20 * levels_gained,
-             5 * levels_gained, 3 * levels_gained, user_id)
+             5 * levels_gained, 3 * levels_gained, user_id),
         )
         db.commit()
         return True
