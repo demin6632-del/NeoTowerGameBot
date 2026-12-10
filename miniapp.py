@@ -2,20 +2,19 @@
 import hashlib
 import hmac
 import json
-import logging
-import time
 import asyncio
+import time
+from datetime import datetime, timezone
 from collections import Counter
 from pathlib import Path
 from urllib.parse import parse_qsl
 
 from aiohttp import web
 
-from database import get_battle_session, get_equipment, get_inventory, get_player, get_story_progress
+from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress
 from inventory import ITEMS
 from world import generate_tile, position_from_flags
 
-LOGGER = logging.getLogger("neotower.miniapp")
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
 MAX_INIT_DATA_AGE_SECONDS = 600
 MAX_FUTURE_AUTH_SKEW_SECONDS = 60
@@ -199,7 +198,8 @@ async def world_handler(request):
         return error
     telegram_user, _player = authenticated
     progress = await asyncio.to_thread(get_story_progress, telegram_user["id"])
-    x, y = position_from_flags(progress["flags"])
+    flags = [flag for flag in progress["flags"] if isinstance(flag, str)]
+    x, y = position_from_flags(flags)
     tile = generate_tile(x, y)
     return _json_ok({
         "position": {"x": x, "y": y},
@@ -216,23 +216,44 @@ async def quests_handler(request):
     authenticated, error = await _authenticated_player(request)
     if error:
         return error
-    telegram_user, _player = authenticated
-    progress = await asyncio.to_thread(get_story_progress, telegram_user["id"])
-    flags = progress["flags"]
-    archive_done = "quest_archive_done" in flags
+    telegram_user, player = authenticated
+    user_id = telegram_user["id"]
+    progress, daily_claim = await asyncio.gather(
+        asyncio.to_thread(get_story_progress, user_id),
+        asyncio.to_thread(get_daily_claim, user_id),
+    )
+    flags = {flag for flag in progress["flags"] if isinstance(flag, str)}
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    checks = [
+        ("story_first_episode", "Завершить первый сюжетный эпизод",
+         bool(progress["completed"] or progress["scene"] >= 3),
+         "Продвигайся по основной истории через раздел «Сюжет»."),
+        ("help_traveler", "Помочь раненому путнику", "help" in flags,
+         "Найди раненого путника во время сюжетного эпизода."),
+        ("ancient_rune", "Исследовать древнюю руну", "rune" in flags,
+         "Продолжай исследование сюжетных следов."),
+        ("first_victory", "Победить первого врага", int(player["floor"]) >= 2 or bool(player["tower_cleared"]),
+         "Победи противника в башне."),
+        ("fourth_floor", "Открыть четвёртый этаж", int(player["floor"]) >= 4 or bool(player["tower_cleared"]),
+         "Продвигайся выше по башне."),
+        ("daily_reward", "Получить ежедневную награду", daily_claim == today,
+         "Забери сегодняшнюю награду в Telegram-боте."),
+        ("five_hundred_credits", "Накопить 500 кредитов", int(player["credits"]) >= 500,
+         "Исследуй мир, побеждай врагов и торгуй."),
+        ("archive_help", "Вернуть Марте страницу из архива", "quest_archive_done" in flags,
+         "Поговори с Мартой в Пепельной деревне и заверши её поручение."),
+    ]
     quests = [{
-        "id": "archive_help",
-        "title": "Следы затонувшего архива",
-        "status": "completed" if archive_done else ("active" if "quest_archive_started" in flags else "available"),
-        "description": (
-            "Ты помог Марте и завершил её поручение."
-            if archive_done
-            else "В Пепельной деревне Марта просит помочь разобраться с тайной архива."
-        ),
-    }]
+        "id": quest_id,
+        "title": title,
+        "status": "completed" if completed else "available",
+        "description": description,
+    } for quest_id, title, completed, description in checks]
     return _json_ok({
         "story_scene": progress["scene"],
         "story_completed": progress["completed"],
+        "completed_count": sum(1 for quest in quests if quest["status"] == "completed"),
+        "total_count": len(quests),
         "quests": quests,
     })
 
@@ -246,13 +267,16 @@ async def battle_handler(request):
     if not state:
         return _json_ok({"active": False, "battle": None})
     enemy = state["enemy"]
+    enemy_max_hp = enemy.get("hp")
+    if isinstance(enemy_max_hp, bool) or not isinstance(enemy_max_hp, int) or enemy_max_hp < state["enemy_hp"]:
+        enemy_max_hp = state["enemy_hp"]
     return _json_ok({
         "active": True,
         "battle": {
             "enemy": {
                 "name": enemy["name"],
                 "hp": int(state["enemy_hp"]),
-                "max_hp": int(enemy.get("hp", state["enemy_hp"])),
+                "max_hp": enemy_max_hp,
                 "damage": int(enemy["damage"]),
                 "boss": bool(enemy.get("boss", False)),
             },
