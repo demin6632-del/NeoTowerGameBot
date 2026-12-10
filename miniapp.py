@@ -595,29 +595,29 @@ AVATAR_MAX_COUNT = 5
 def _sanitize_avatar(raw):
     """Decode and re-encode a still image, stripping metadata and oversized dimensions."""
     try:
+        Image.MAX_IMAGE_PIXELS = 20_000_000
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
-            Image.MAX_IMAGE_PIXELS = 20_000_000
-        with Image.open(io.BytesIO(raw)) as source:
-            image_format = (source.format or "").upper()
-            if image_format not in {"JPEG", "PNG", "WEBP"}:
-                return None, None, "unsupported_avatar_format"
-            if getattr(source, "n_frames", 1) != 1:
-                return None, None, "animated_avatar_not_allowed"
-            source.verify()
-        with Image.open(io.BytesIO(raw)) as source:
-            image = ImageOps.exif_transpose(source)
-            image.thumbnail((AVATAR_MAX_DIMENSION, AVATAR_MAX_DIMENSION))
-            if image_format == "PNG":
-                image = image.convert("RGBA")
-                output_format, mime_type = "PNG", "image/png"
-            else:
-                image = image.convert("RGB")
-                output_format, mime_type = "JPEG", "image/jpeg"
-            output = io.BytesIO()
-            image.save(output, format=output_format, optimize=True, quality=88)
-            return output.getvalue(), mime_type, None
-    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+            with Image.open(io.BytesIO(raw)) as source:
+                image_format = (source.format or "").upper()
+                if image_format not in {"JPEG", "PNG", "WEBP"}:
+                    return None, None, "unsupported_avatar_format"
+                if getattr(source, "n_frames", 1) != 1:
+                    return None, None, "animated_avatar_not_allowed"
+                source.verify()
+            with Image.open(io.BytesIO(raw)) as source:
+                image = ImageOps.exif_transpose(source)
+                image.thumbnail((AVATAR_MAX_DIMENSION, AVATAR_MAX_DIMENSION))
+                if image_format == "PNG":
+                    image = image.convert("RGBA")
+                    output_format, mime_type = "PNG", "image/png"
+                else:
+                    image = image.convert("RGB")
+                    output_format, mime_type = "JPEG", "image/jpeg"
+                output = io.BytesIO()
+                image.save(output, format=output_format, optimize=True, quality=88)
+                return output.getvalue(), mime_type, None
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning):
         return None, None, "invalid_avatar_image"
 
 
