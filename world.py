@@ -233,6 +233,14 @@ def tile_keyboard(x, y, flags):
         callback_data=f"world:search_at:{x}:{y}")]]
     rows.append([InlineKeyboardButton(text="🎲 Событие этой местности",
                                       callback_data=f"world:encounter_at:{x}:{y}")])
+    npc_buttons = {
+        (0, 0): ("🧓 Поговорить с Мартой", "marta"),
+        (1, 0): ("🧭 Поговорить со следопытом Реном", "scout"),
+        (0, -1): ("🪦 Поговорить со смотрителем Эдриком", "keeper"),
+    }
+    if (x, y) in npc_buttons:
+        label, npc_id = npc_buttons[(x, y)]
+        rows.append([InlineKeyboardButton(text=label, callback_data=f"world:npc:{npc_id}")])
     rows.extend([
         [InlineKeyboardButton(text="⬆️ Север", callback_data=f"world:move:{x}:{y-1}")],
         [InlineKeyboardButton(text="⬅️ Запад", callback_data=f"world:move:{x-1}:{y}"),
