@@ -13,8 +13,10 @@ from urllib.parse import parse_qsl
 
 from aiohttp import web
 from aiogram import Bot
+from aiogram.types import BufferedInputFile
 
-from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, buy_item, sell_item, add_feedback
+from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, buy_item, sell_item, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal
+from feedback_moderation import inspect_feedback_text
 from combat_service import execute_battle_action
 from inventory import ITEMS
 from shop_catalog import SHOP_PRICES, serialize_shop_catalog
@@ -566,29 +568,112 @@ async def feedback_handler(request):
     authenticated, error = await _authenticated_player(request)
     if error:
         return error
-    if request.content_length is not None and request.content_length > 4096:
+    if request.content_length is not None and request.content_length > 11 * 1024 * 1024:
         return _json_error("request_too_large", 413)
-    if request.content_type != "application/json":
-        return _json_error("json_required", 415)
-    try:
-        payload = await request.json()
-    except (ValueError, json.JSONDecodeError):
-        return _json_error("invalid_json", 400)
-    if not isinstance(payload, dict) or set(payload) != {"category", "message"}:
-        return _json_error("invalid_feedback", 400)
-    category = payload.get("category")
-    message = payload.get("message")
+
+    attachment = None
+    attachment_type = None
+    category = None
+    message = ""
+    if request.content_type == "application/json":
+        try:
+            payload = await request.json()
+        except (ValueError, json.JSONDecodeError):
+            return _json_error("invalid_json", 400)
+        if not isinstance(payload, dict) or set(payload) != {"category", "message"}:
+            return _json_error("invalid_feedback", 400)
+        category = payload.get("category")
+        message = payload.get("message")
+    elif request.content_type.startswith("multipart/form-data"):
+        try:
+            reader = await request.multipart()
+            async for part in reader:
+                if part.name == "category":
+                    category = (await part.text()).strip()
+                elif part.name == "message":
+                    message = (await part.text()).strip()
+                elif part.name == "attachment":
+                    attachment_type = (part.headers.get("Content-Type") or "").lower()
+                    if not (attachment_type.startswith("image/") or attachment_type == "video/mp4"):
+                        return _json_error("unsupported_attachment_type", 415)
+                    attachment = await part.read(decode=False)
+                    if len(attachment) > 10 * 1024 * 1024:
+                        return _json_error("attachment_too_large", 413)
+        except Exception:
+            logger.exception("Could not parse feedback multipart upload")
+            return _json_error("invalid_feedback_upload", 400)
+    else:
+        return _json_error("json_or_multipart_required", 415)
+
     if category not in FEEDBACK_CATEGORIES:
         return _json_error("invalid_feedback_category", 400)
     if not isinstance(message, str):
         return _json_error("invalid_feedback_message", 400)
     message = message.strip()
-    if len(message) < 5:
+    if not attachment and len(message) < 5:
         return _json_error("feedback_too_short", 400)
     if len(message) > 2000:
         return _json_error("feedback_too_long", 400)
+    if attachment and not attachment:
+        return _json_error("empty_attachment", 400)
 
     telegram_user, player = authenticated
+    moderation = await asyncio.to_thread(get_feedback_moderation, telegram_user["id"])
+    if moderation["is_banned"]:
+        return _json_error("feedback_banned", 403)
+
+    violation_reason = inspect_feedback_text(message)
+    if violation_reason:
+        result = await asyncio.to_thread(add_feedback_violation, telegram_user["id"], violation_reason)
+        admin_id = os.environ.get("FEEDBACK_ADMIN_ID", "").strip()
+        if admin_id:
+            admin_bot = Bot(token=request.app["miniapp_bot_token"])
+            try:
+                await admin_bot.send_message(
+                    int(admin_id),
+                    f"🚨 NEXUS · Нарушение правил обратной связи\\n"
+                    f"Игрок: {player['name'] or 'Безымянный'} · ID {telegram_user['id']}\\n"
+                    f"Нарушение: {violation_reason}\\n"
+                    f"Номер нарушения: {result['violations']}/3\\n\\n"
+                    f"Текст не опубликован:\\n{message[:1500]}"
+                )
+            except Exception:
+                logger.exception("Could not notify admin about Mini App feedback violation")
+            finally:
+                await admin_bot.session.close()
+        if result["is_banned"]:
+            return _json_error("feedback_banned", 403)
+        return _json_error("feedback_warning_1" if result["violations"] == 1 else "feedback_warning_2", 403)
+
+    admin_id = os.environ.get("FEEDBACK_ADMIN_ID", "").strip()
+    if attachment:
+        if not admin_id:
+            return _json_error("attachment_review_unavailable", 503)
+        admin_bot = Bot(token=request.app["miniapp_bot_token"])
+        try:
+            username = "@" + telegram_user["username"] if telegram_user.get("username") else "не указан"
+            await admin_bot.send_message(
+                int(admin_id),
+                f"🛡 NEXUS · МЕДИА НА РУЧНОЙ ПРОВЕРКЕ\\n"
+                f"Категория: {FEEDBACK_CATEGORIES[category]}\\n"
+                f"Игрок: {player['name'] or 'Безымянный'}\\n"
+                f"Telegram: {username} · ID {telegram_user['id']}\\n"
+                f"Подпись: {message or 'не указана'}\\n\\n"
+                f"Вложение не считается обычным обращением до проверки."
+            )
+            filename = "feedback-video.mp4" if attachment_type == "video/mp4" else "feedback-image"
+            upload = BufferedInputFile(attachment, filename=filename)
+            if attachment_type == "video/mp4":
+                await admin_bot.send_video(int(admin_id), upload)
+            else:
+                await admin_bot.send_document(int(admin_id), upload)
+        except Exception:
+            logger.exception("Could not forward Mini App feedback media for review")
+            return _json_error("attachment_delivery_failed", 502)
+        finally:
+            await admin_bot.session.close()
+        return _json_ok({"pending_review": True, "message": "Вложение передано администратору на проверку."})
+
     feedback_id = await asyncio.to_thread(
         add_feedback,
         telegram_user["id"],
@@ -597,16 +682,15 @@ async def feedback_handler(request):
         FEEDBACK_CATEGORIES[category],
         message,
     )
-    admin_id = os.environ.get("FEEDBACK_ADMIN_ID", "").strip()
     if admin_id:
         admin_bot = Bot(token=request.app["miniapp_bot_token"])
         try:
             username = "@" + telegram_user["username"] if telegram_user.get("username") else "не указан"
             notice = (
-                f"📩 NEXUS · Обратная связь №{feedback_id}\n"
-                f"Категория: {FEEDBACK_CATEGORIES[category]}\n"
-                f"Игрок: {player['name'] or 'Безымянный'}\n"
-                f"Telegram: {username} · ID {telegram_user['id']}\n\n"
+                f"📩 NEXUS · Обратная связь №{feedback_id}\\n"
+                f"Категория: {FEEDBACK_CATEGORIES[category]}\\n"
+                f"Игрок: {player['name'] or 'Безымянный'}\\n"
+                f"Telegram: {username} · ID {telegram_user['id']}\\n\\n"
                 f"{message}"
             )
             await admin_bot.send_message(int(admin_id), notice)
@@ -615,6 +699,52 @@ async def feedback_handler(request):
         finally:
             await admin_bot.session.close()
     return _json_ok({"feedback_id": feedback_id, "message": "Сообщение сохранено."})
+
+
+async def feedback_status_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, _player = authenticated
+    status = await asyncio.to_thread(get_feedback_moderation, telegram_user["id"])
+    return _json_ok(status)
+
+
+async def feedback_appeal_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 4096:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    message = payload.get("message") if isinstance(payload, dict) else None
+    if not isinstance(message, str) or not 5 <= len(message.strip()) <= 2000:
+        return _json_error("invalid_appeal_message", 400)
+    telegram_user, player = authenticated
+    status = await asyncio.to_thread(get_feedback_moderation, telegram_user["id"])
+    if not status["is_banned"]:
+        return _json_error("feedback_not_banned", 409)
+    appeal_id = await asyncio.to_thread(add_feedback_appeal, telegram_user["id"], message.strip())
+    admin_id = os.environ.get("FEEDBACK_ADMIN_ID", "").strip()
+    if admin_id:
+        admin_bot = Bot(token=request.app["miniapp_bot_token"])
+        try:
+            await admin_bot.send_message(
+                int(admin_id),
+                f"⚖️ NEXUS · Апелляция №{appeal_id}\\n"
+                f"Игрок: {player['name'] or 'Безымянный'} · ID {telegram_user['id']}\\n"
+                f"Нарушений: {status['violations']}/3\\n\\n{message.strip()}"
+            )
+        except Exception:
+            logger.exception("Could not notify admin about Mini App appeal")
+        finally:
+            await admin_bot.session.close()
+    return _json_ok({"appeal_id": appeal_id, "message": "Апелляция отправлена администратору."})
 
 
 async def battle_handler(request):
@@ -911,3 +1041,5 @@ def register_miniapp_routes(app, bot_token):
     app.router.add_get("/api/v1/battle", battle_handler)
     app.router.add_post("/api/v1/battle/action", battle_action_handler)
     app.router.add_post("/api/v1/feedback", feedback_handler)
+    app.router.add_get("/api/v1/feedback/status", feedback_status_handler)
+    app.router.add_post("/api/v1/feedback/appeal", feedback_appeal_handler)
