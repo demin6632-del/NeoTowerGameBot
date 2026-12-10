@@ -2,7 +2,7 @@
   "use strict";
 
   const tg = window.Telegram && window.Telegram.WebApp;
-  const state = { me: null, inventory: [], shop: [], world: null, quests: null, skills: null, crafting: null, social: null, story: null, battle: null, battleNotice: "", worldNotice: "", feedbackNotice: "", tab: "character", inventoryFilter: "all" };
+  const state = { me: null, inventory: [], shop: [], world: null, quests: null, skills: null, crafting: null, upgrades: [], social: null, story: null, battle: null, battleNotice: "", worldNotice: "", feedbackNotice: "", tab: "character", inventoryFilter: "all" };
   const $ = (id) => document.getElementById(id);
 
   function show(id) {
@@ -692,7 +692,10 @@
   }
 
   function renderCrafting(container) {
-    container.append(element("p", "battle-meta", "Материалы выпадают после побед в Башне. Собирай ресурсы и создавай постоянное снаряжение. Готовые предметы появятся в сумке."));
+    container.append(element("p", "battle-meta", "Мастерская Бездны · Создавай экипировку из трофеев Башни, а затем усиливай найденное или созданное оружие и броню до III уровня."));
+    const recipeHeading = element("div", "forge-section-heading");
+    recipeHeading.append(element("h3", "", "⚒ Создание экипировки"));
+    container.append(recipeHeading);
     const list = element("div", "skill-tree-list");
     state.crafting.forEach((recipe) => {
       const card = element("article", "skill-node " + (recipe.can_craft ? "available" : "locked"));
@@ -720,6 +723,47 @@
       list.append(card);
     });
     container.append(list);
+
+    const upgradeHeading = element("div", "forge-section-heading forge-upgrade-heading");
+    upgradeHeading.append(element("h3", "", "✦ Закалка и усиление"));
+    upgradeHeading.append(element("span", "forge-level-cap", "МАКС. III"));
+    container.append(upgradeHeading);
+    if (!state.upgrades.length) {
+      container.append(element("div", "battle-empty", "Пока нечего улучшать. Создай оружие или броню либо найди экипировку в Башне."));
+      return;
+    }
+    const upgrades = element("div", "skill-tree-list");
+    state.upgrades.forEach((item) => {
+      const card = element("article", "skill-node " + (item.can_upgrade ? "available" : "locked"));
+      const top = element("div", "skill-node-top");
+      top.append(element("span", "", item.type === "weapon" ? "ОРУЖИЕ" : "БРОНЯ"));
+      top.append(element("span", "", item.maxed ? "МАКСИМУМ" : "УСИЛЕНИЕ " + item.level + "/3"));
+      card.append(top);
+      card.append(element("h3", "", item.name));
+      const progress = element("div", "forge-level-track");
+      for (let level = 1; level <= 3; level++) {
+        progress.append(element("span", level <= item.level ? "filled" : ""));
+      }
+      card.append(progress);
+      card.append(element("p", "battle-meta", item.stat_name + ": " + item.current_stat + (item.maxed ? " · максимальный уровень" : " → " + item.next_stat)));
+      const materials = element("div", "craft-materials");
+      item.materials.forEach((material) => {
+        const enough = material.owned >= material.required;
+        materials.append(element("div", "craft-material " + (enough ? "enough" : ""), material.name + " · " + material.owned + "/" + material.required));
+      });
+      card.append(materials);
+      if (item.maxed) {
+        card.append(element("span", "skill-status", "✓ ЭКИПИРОВКА МАКСИМАЛЬНО УСИЛЕНА"));
+      } else {
+        const button = element("button", "primary-button", item.can_upgrade ? "УСИЛИТЬ ДО " + item.next_level + " УРОВНЯ" : "НЕ ХВАТАЕТ МАТЕРИАЛОВ");
+        button.type = "button";
+        button.disabled = !item.can_upgrade;
+        button.addEventListener("click", () => upgradeAction(item.id, button));
+        card.append(button);
+      }
+      upgrades.append(card);
+    });
+    container.append(upgrades);
   }
 
   async function craftAction(recipe, button) {
@@ -728,6 +772,7 @@
     try {
       const result = await api("/api/v1/crafting/craft", { method: "POST", body: { recipe } });
       state.crafting = result.recipes;
+      state.upgrades = result.upgrades;
       state.inventory = result.items;
       renderTab("crafting");
     } catch (error) {
@@ -736,6 +781,27 @@
         already_owned: "Этот предмет уже есть в сумке."
       };
       $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось создать предмет."));
+      await load();
+      renderTab("crafting");
+    }
+  }
+
+  async function upgradeAction(item, button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const result = await api("/api/v1/crafting/upgrade", { method: "POST", body: { item } });
+      state.crafting = result.recipes;
+      state.upgrades = result.upgrades;
+      state.inventory = result.items;
+      renderTab("crafting");
+    } catch (error) {
+      const messages = {
+        materials_missing: "Для следующего уровня не хватает материалов.",
+        equipment_not_owned: "Эта экипировка больше не находится в сумке.",
+        upgrade_max_level: "У этой вещи уже максимальный уровень."
+      };
+      $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось усилить экипировку."));
       await load();
       renderTab("crafting");
     }
@@ -1024,6 +1090,7 @@
       state.quests = quests;
       state.skills = skills;
       state.crafting = crafting.recipes;
+      state.upgrades = crafting.upgrades || [];
       state.social = social;
       state.story = story;
       state.battle = battle;
