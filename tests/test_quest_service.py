@@ -107,5 +107,26 @@ class QuestJournalTests(unittest.TestCase):
         self.assertEqual(by_id["keeper_seal"]["status"], "completed")
 
 
+    def test_hidden_quest_is_not_shown_until_discovered(self):
+        hidden = build_quest_log(self.player, self.progress)
+        self.assertNotIn("silent_name", [quest["id"] for quest in hidden["quests"]])
+
+        discovered = build_quest_log(self.player, {
+            **self.progress, "flags": ["quest_silent_name_started"]
+        })
+        quest = next(q for q in discovered["quests"] if q["id"] == "silent_name")
+        self.assertEqual(quest["status"], "active")
+        self.assertEqual(quest["progress"], {"current": 1, "total": 2})
+
+    def test_hidden_quest_completion_is_persisted_in_existing_flags(self):
+        result = build_quest_log(self.player, {
+            **self.progress,
+            "flags": ["quest_silent_name_started", "quest_silent_name_done"],
+        })
+        quest = next(q for q in result["quests"] if q["id"] == "silent_name")
+        self.assertEqual(quest["status"], "completed")
+        self.assertEqual(quest["progress"], {"current": 2, "total": 2})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -301,7 +301,7 @@ def tile_keyboard(x, y, flags):
         label, npc_id = npc_buttons[(x, y)]
         rows.append([InlineKeyboardButton(text=label, callback_data=f"world:npc:{npc_id}")])
     from dialogue_service import dialogue_for_location
-    dialogue = dialogue_for_location(x, y)
+    dialogue = dialogue_for_location(x, y, flags)
     if dialogue:
         for topic in dialogue["choices"]:
             rows.append([InlineKeyboardButton(

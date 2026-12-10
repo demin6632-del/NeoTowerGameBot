@@ -273,7 +273,7 @@ async def world_handler(request):
         ]
         if (x, y) == (npc_x, npc_y)
     ]
-    dialogue = dialogue_for_location(x, y)
+    dialogue = dialogue_for_location(x, y, flags)
     if dialogue:
         npcs.append({"id": dialogue["id"], "name": dialogue["name"], "icon": "💬",
                      "kind": "dialogue", "choices": dialogue["choices"]})
