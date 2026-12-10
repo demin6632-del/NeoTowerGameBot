@@ -263,7 +263,7 @@ async def battle_handler(request):
     if error:
         return error
     telegram_user, _player = authenticated
-    state = await asyncio.to_thread(get_battle_session, telegram_user["id"])
+    state = await asyncio.to_thread(get_battle_session, telegram_user["id"], cleanup_invalid=False)
     if not state:
         return _json_ok({"active": False, "battle": None})
     enemy = state["enemy"]
