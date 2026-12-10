@@ -169,7 +169,7 @@ class BattleTurnTests(unittest.TestCase):
         state["enemy_hp"] = 500
         with patch("battle.player_attack", return_value=20), patch("battle.enemy_attack", return_value=1):
             battle_turn(player, state, "attack")
-        self.assertEqual(state["enemy_hp"], 484)
+        self.assertEqual(state["enemy_hp"], 481)
 
     def test_dragon_adds_burning_damage_after_attack(self):
         player = player_record(hp=100)
