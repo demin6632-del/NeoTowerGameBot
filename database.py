@@ -208,6 +208,10 @@ def init_db():
         created_at INTEGER NOT NULL
     )
     """)
+    if DATABASE_URL:
+        cursor.execute("CREATE SEQUENCE IF NOT EXISTS player_feedback_id_seq")
+        cursor.execute("ALTER TABLE player_feedback ALTER COLUMN id SET DEFAULT nextval('player_feedback_id_seq')")
+        cursor.execute("SELECT setval('player_feedback_id_seq', COALESCE((SELECT MAX(id) FROM player_feedback), 0) + 1, false)")
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS story_progress(
         user_id INTEGER PRIMARY KEY,
@@ -259,13 +263,23 @@ def add_feedback(user_id, username, player_name, category, message):
     """Store player feedback independently from gameplay and character progress."""
     db = connect()
     try:
-        cursor = db.execute(
-            """INSERT INTO player_feedback
-               (user_id, username, player_name, category, message, created_at)
-               VALUES(?,?,?,?,?,?)""",
-            (int(user_id), username or None, player_name or None, category, message, int(time.time())),
-        )
-        feedback_id = cursor.lastrowid
+        params = (int(user_id), username or None, player_name or None, category, message, int(time.time()))
+        if DATABASE_URL:
+            row = db.execute(
+                """INSERT INTO player_feedback
+                   (user_id, username, player_name, category, message, created_at)
+                   VALUES(?,?,?,?,?,?) RETURNING id""",
+                params,
+            ).fetchone()
+            feedback_id = row["id"]
+        else:
+            cursor = db.execute(
+                """INSERT INTO player_feedback
+                   (user_id, username, player_name, category, message, created_at)
+                   VALUES(?,?,?,?,?,?)""",
+                params,
+            )
+            feedback_id = cursor.lastrowid
         db.commit()
         return int(feedback_id)
     finally:
