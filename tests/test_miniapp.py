@@ -5,7 +5,8 @@ import time
 import unittest
 from urllib.parse import urlencode
 
-from miniapp import InitDataError, serialize_inventory, serialize_player, validate_init_data
+from aiohttp import web
+from miniapp import InitDataError, register_miniapp_routes, serialize_inventory, serialize_player, validate_init_data
 
 
 BOT_TOKEN = "123456:TEST_TOKEN_FOR_UNIT_TESTS_ONLY"
@@ -83,6 +84,16 @@ class MiniAppSerializationTests(unittest.TestCase):
         data = serialize_player(player)
         self.assertEqual(data["hp"], 240)
         self.assertNotIn("max_hp", data)
+
+
+class MiniAppRouteTests(unittest.TestCase):
+    def test_world_equipment_and_battle_actions_are_registered(self):
+        app = web.Application()
+        register_miniapp_routes(app, BOT_TOKEN)
+        routes = {(route.method, route.resource.canonical) for route in app.router.routes()}
+        self.assertIn(("POST", "/api/v1/world/move"), routes)
+        self.assertIn(("POST", "/api/v1/equipment"), routes)
+        self.assertIn(("POST", "/api/v1/battle/action"), routes)
 
 
 if __name__ == "__main__":
