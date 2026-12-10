@@ -27,7 +27,8 @@ from skill_service import build_skill_tree, learn_skill
 from crafting_service import build_crafting_catalog, craft_item
 from dialogue_service import dialogue_for_location, choose_dialogue
 from guild_service import (guild_overview, create_guild, join_guild, leave_guild,
-                           post_guild_message, trade_offers, create_trade_offer, accept_trade)
+                           post_guild_message, trade_offers, create_trade_offer, accept_trade,
+                           coop_overview, start_coop_battle, join_coop_battle, attack_coop_battle)
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
 logger = logging.getLogger("neotower.feedback")
@@ -678,7 +679,8 @@ def _social_data(user_id):
                  for item in inventory if item in ITEMS and item not in equipped]
     for offer in offers:
         offer["can_accept"] = int(offer["seller_id"]) != int(user_id)
-    return {"guild": guild, "offers": offers, "tradeable_items": tradeable}
+    return {"guild": guild, "offers": offers, "tradeable_items": tradeable,
+            "coop": coop_overview(user_id)}
 
 
 async def social_handler(request):
@@ -722,6 +724,36 @@ async def guild_action_handler(request):
                     "guild_full": 409, "not_in_guild": 409, "leader_must_transfer": 409}
         return _json_error(result["error"], statuses.get(result["error"], 400))
     return _json_ok(await asyncio.to_thread(guild_overview, uid))
+
+
+async def coop_action_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or set(payload) != {"action"}:
+        return _json_error("invalid_coop_action", 400)
+    telegram_user, _player = authenticated
+    actions = {"start": start_coop_battle, "join": join_coop_battle, "attack": attack_coop_battle}
+    action = payload.get("action")
+    if action not in actions:
+        return _json_error("invalid_coop_action", 400)
+    result = await asyncio.to_thread(actions[action], telegram_user["id"])
+    if not result["ok"]:
+        statuses = {"not_in_guild": 409, "coop_battle_exists": 409,
+                    "coop_battle_not_found": 404, "coop_battle_not_active": 409,
+                    "already_joined": 409, "coop_party_full": 409,
+                    "not_your_coop_turn": 409}
+        return _json_error(result["error"], statuses.get(result["error"], 400))
+    social = await asyncio.to_thread(_social_data, telegram_user["id"])
+    return _json_ok({"result": result, "social": social})
 
 
 async def trade_action_handler(request):
@@ -870,6 +902,7 @@ def register_miniapp_routes(app, bot_token):
     app.router.add_get("/api/v1/social", social_handler)
     app.router.add_post("/api/v1/guild/action", guild_action_handler)
     app.router.add_post("/api/v1/trade/action", trade_action_handler)
+    app.router.add_post("/api/v1/coop/action", coop_action_handler)
     app.router.add_get("/api/v1/crafting", crafting_handler)
     app.router.add_post("/api/v1/crafting/craft", craft_action_handler)
     app.router.add_post("/api/v1/skills/learn", learn_skill_handler)
