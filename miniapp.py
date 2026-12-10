@@ -598,10 +598,10 @@ async def feedback_handler(request):
         try:
             username = "@" + telegram_user["username"] if telegram_user.get("username") else "не указан"
             notice = (
-                f"📩 NEXUS · Обратная связь №{feedback_id}\\n"
-                f"Категория: {FEEDBACK_CATEGORIES[category]}\\n"
-                f"Игрок: {player['name'] or 'Безымянный'}\\n"
-                f"Telegram: {username} · ID {telegram_user['id']}\\n\\n"
+                f"📩 NEXUS · Обратная связь №{feedback_id}\n"
+                f"Категория: {FEEDBACK_CATEGORIES[category]}\n"
+                f"Игрок: {player['name'] or 'Безымянный'}\n"
+                f"Telegram: {username} · ID {telegram_user['id']}\n\n"
                 f"{message}"
             )
             await admin_bot.send_message(int(admin_id), notice)
