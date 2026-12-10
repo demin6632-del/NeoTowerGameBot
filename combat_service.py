@@ -17,6 +17,12 @@ from tower import MAX_FLOOR
 battle_locks = {}
 
 
+def battle_material_drop(floor):
+    """Keep material rewards identical for manual and automatic combat."""
+    floor = int(floor)
+    return "scrap_metal" if floor <= 3 else "beast_hide" if floor <= 6 else "abyss_crystal"
+
+
 def _battle_id(state):
     if not state.get("battle_id"):
         state["battle_id"] = uuid.uuid4().hex
@@ -76,7 +82,7 @@ async def execute_battle_action(user_id, action):
                 complete_battle_victory,
                 user_id, state["battle_id"], defeated_floor,
                 MAX_FLOOR, xp_reward, reward,
-                "scrap_metal" if defeated_floor <= 3 else "beast_hide" if defeated_floor <= 6 else "abyss_crystal",
+                battle_material_drop(defeated_floor),
             )
             return {
                 "ok": True, "outcome": "victory", "state": state,
