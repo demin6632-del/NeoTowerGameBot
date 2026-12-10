@@ -57,5 +57,38 @@ class NpcDialogueTests(unittest.TestCase):
         self.assertEqual(result["error"], "dialogue_unavailable")
 
 
+    def test_hidden_quest_is_revealed_at_the_royal_crypt(self):
+        user_id = 12348
+        set_story_progress(user_id, 0, ["world_pos_-4_0"])
+        npc = dialogue_for_location(-4, 0)
+        self.assertEqual(npc["id"], "crypt_scribe")
+        result = choose_dialogue(user_id, "crypt_scribe", "inscription")
+        self.assertTrue(result["ok"])
+        self.assertIn("quest_silent_name_started", get_story_progress(user_id)["flags"])
+        self.assertIsNone(dialogue_for_location(4, 0, []))
+
+    def test_last_standard_only_appears_after_the_crypt_clue(self):
+        self.assertIsNone(dialogue_for_location(4, 0, []))
+        self.assertEqual(
+            dialogue_for_location(4, 0, ["quest_silent_name_started"])["id"],
+            "last_standard",
+        )
+
+    def test_hidden_quest_completion_grants_reward_once(self):
+        user_id = 12349
+        set_story_progress(user_id, 0, [
+            "world_pos_4_0", "quest_silent_name_started",
+        ])
+        with patch("dialogue_service.grant_reward_once", return_value=True) as reward:
+            result = choose_dialogue(user_id, "last_standard", "answer")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["xp"], 140)
+        self.assertEqual(result["credits"], 110)
+        reward.assert_called_once_with(
+            user_id, "quest_silent_name_done", 140, 110,
+            extra_flags=["dialogue:last_standard:answer"],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
