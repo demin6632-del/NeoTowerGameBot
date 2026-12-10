@@ -8,6 +8,20 @@
   <link rel="stylesheet" href="/app/assets/app.css">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script defer src="/app/assets/app.js"></script>
+  <script defer src="/app/assets/help.js"></script>
+  <style>
+    .optional-help-trigger { border: 0; padding: 5px 8px; border-radius: 9px; color: #d9c39d; background: rgba(196,161,106,.10); font-size: 11px; font-weight: 750; }
+    .optional-help-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 18px; background: rgba(3,5,9,.82); }
+    .optional-help-backdrop.hidden { display: none; }
+    .optional-help-panel { width: min(100%, 560px); max-height: min(82vh, 760px); overflow: auto; padding: 20px; border: 1px solid rgba(208,177,124,.38); border-radius: 18px; color: #f1eee8; background: linear-gradient(145deg,#1a1e27,#10131b); box-shadow: 0 20px 70px rgba(0,0,0,.55); }
+    .optional-help-head { display:flex; align-items:center; justify-content:space-between; gap:12px; position:sticky; top:-20px; padding:4px 0 12px; background:#191d26; }
+    .optional-help-head h2 { margin:0; color:#f0d39a; font:500 22px Georgia,serif; }
+    .optional-help-close { border:1px solid rgba(208,177,124,.35); border-radius:9px; padding:7px 11px; color:#f1eee8; background:rgba(255,255,255,.05); }
+    .optional-help-panel h3 { margin:18px 0 6px; color:#e4c48f; font:500 17px Georgia,serif; }
+    .optional-help-panel p, .optional-help-panel li { color:#c2c6cf; font-size:13px; line-height:1.6; }
+    .optional-help-panel ul { padding-left:19px; }
+    .optional-help-note { padding:11px 12px; border-left:3px solid #c4a16a; border-radius:7px; background:rgba(196,161,106,.08); }
+  </style>
 </head>
 <body>
   <div class="app-shell">
@@ -17,6 +31,7 @@
         <div class="eyebrow">CHRONICLES OF THE ABYSS</div>
         <h1>NEXUS <span>·</span> TOWER OF ABYSS</h1>
       </div>
+      <button id="optional-help-open" class="optional-help-trigger" type="button" aria-haspopup="dialog">? Справка</button>
       <div class="status-orb" aria-label="Связь"></div>
     </header>
 
@@ -99,6 +114,47 @@
       <button class="nav-button" data-tab="feedback"><span>✉</span><small>Связь</small></button>
     </nav>
     <footer>THE ABYSS REMEMBERS <span>·</span> ПРОГРЕСС СОХРАНЯЕТСЯ В ИГРЕ</footer>
+  </div>
+
+  <div id="optional-help" class="optional-help-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="optional-help-title" aria-hidden="true">
+    <section class="optional-help-panel">
+      <div class="optional-help-head">
+        <h2 id="optional-help-title">Справочник путника</h2>
+        <button id="optional-help-close" class="optional-help-close" type="button">Закрыть ✕</button>
+      </div>
+      <p>Эта справка открывается только по твоему нажатию. Она не появляется автоматически и не блокирует исследование, задания или бои.</p>
+      <h3>Как играть</h3>
+      <ul>
+        <li><b>Герой:</b> характеристики, здоровье, уровень и быстрые переходы.</li>
+        <li><b>Мир:</b> перемещайся по направлениям, исследуй клетки, обыскивай места и встречай NPC.</li>
+        <li><b>Задания:</b> смотри активные поручения, цели и награды.</li>
+        <li><b>Сюжет:</b> отдельная необязательная история; можно отложить её и продолжить позже.</li>
+        <li><b>Бой:</b> выбирай атаку, навык, защиту, зелье или отступление. Следи за здоровьем и перезарядкой навыка.</li>
+        <li><b>Навыки:</b> трать очки развития. Выбор специализации постоянный.</li>
+        <li><b>Сумка и лавка:</b> проверяй предметы, экипируй оружие и броню, покупай и продавай вещи.</li>
+        <li><b>Мастерская:</b> создавай и усиливай экипировку, если хватает материалов.</li>
+        <li><b>Гильдия:</b> вступай в гильдии, обменивайся предметами и участвуй в совместных боях.</li>
+      </ul>
+      <h3>Обратная связь</h3>
+      <p>Вкладка «Связь» предназначена для багов, проблем и предложений. Выбери тему, опиши, что произошло, и укажи ожидаемый результат. Не отправляй пароли, коды входа или другие личные данные.</p>
+      <ul>
+        <li>Текст через Mini App: от 5 до 2000 символов.</li>
+        <li>Необязательные вложения Mini App: JPEG, PNG, WebP или MP4, размером до 10 МБ.</li>
+        <li>В Telegram можно отправить боту команду <b>/feedback</b> с текстом; фото и видео отправляются отдельным сообщением.</li>
+        <li>Вложения проверяются администратором вручную. Автоматическое распознавание содержимого фото и видео не подключено.</li>
+      </ul>
+      <h3>Правила и предупреждения</h3>
+      <p>Запрещены политические дискуссии, угрозы, оскорбления, травля, преследование и разжигание ненависти в канале обратной связи. Система проверки текста автоматическая и основана на правилах, поэтому спорные случаи могут требовать ручной проверки.</p>
+      <ul>
+        <li>Первое подтверждённое нарушение — предупреждение.</li>
+        <li>Второе — последнее предупреждение.</li>
+        <li>Третье — блокировка только обратной связи.</li>
+      </ul>
+      <p class="optional-help-note">Даже если обратная связь заблокирована, игровой аккаунт, персонаж, инвентарь, задания, бои и сохранение остаются доступными.</p>
+      <h3>Апелляция и команды</h3>
+      <p>Если обратная связь заблокирована ошибочно, отправь <b>/appeal</b> и объясни ситуацию (5–2000 символов), либо открой вкладку «Связь» и отправь апелляцию через форму.</p>
+      <p><b>/app</b> — открыть игру · <b>/guide</b> — инструкция игрока · <b>/rules</b> — правила · <b>/feedback</b> — отправить обращение · <b>/appeal</b> — апелляция.</p>
+    </section>
   </div>
 </body>
 </html>
