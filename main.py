@@ -153,6 +153,7 @@ async def on_startup(app: web.Application):
         BotCommand(command="about", description="ℹ️ Об игре"),
         BotCommand(command="support", description="🆘 Помощь"),
         BotCommand(command="feedback", description="📩 Отзыв или сообщение о баге"),
+        BotCommand(command="appeal", description="⚖️ Апелляция по блокировке обратной связи"),
     ])
     base_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
     if not base_url:
@@ -293,9 +294,9 @@ async def feedback_command(message: Message):
     raw = (message.text or "").partition(" ")[2].strip()
     if not raw:
         await message.answer(
-            "📩 ОБРАТНАЯ СВЯЗЬ\\n\\n"
-            "Отправь /feedback и текст сообщения. Можно указать категорию: баг, проблема, предложение или другое.\\n"
-            "Фото и видео можно отправить отдельным сообщением — они попадут администратору на ручную проверку.\\n\\n"
+            "📩 ОБРАТНАЯ СВЯЗЬ\n\n"
+            "Отправь /feedback и текст сообщения. Можно указать категорию: баг, проблема, предложение или другое.\n"
+            "Фото и видео можно отправить отдельным сообщением — они попадут администратору на ручную проверку.\n\n"
             "Политические обсуждения, угрозы, оскорбления, травля и разжигание ненависти запрещены. "
             "За повторные подтверждённые нарушения доступ к обратной связи будет заблокирован."
         )
@@ -338,25 +339,25 @@ async def feedback_command(message: Message):
             try:
                 await bot.send_message(
                     int(admin_id),
-                    f"🚨 NEXUS · Нарушение правил обратной связи\\n"
-                    f"Игрок: {player['name'] or 'Безымянный'} · @{message.from_user.username or 'без username'}\\n"
-                    f"Telegram ID: {message.from_user.id}\\n"
-                    f"Нарушение: {violation_reason}\\n"
-                    f"Номер нарушения: {strikes}/3\\n\\n"
-                    f"Текст не опубликован и не добавлен в обычные обращения:\\n{details[:1500]}"
+                    f"🚨 NEXUS · Нарушение правил обратной связи\n"
+                    f"Игрок: {player['name'] or 'Безымянный'} · @{message.from_user.username or 'без username'}\n"
+                    f"Telegram ID: {message.from_user.id}\n"
+                    f"Нарушение: {violation_reason}\n"
+                    f"Номер нарушения: {strikes}/3\n\n"
+                    f"Текст не опубликован и не добавлен в обычные обращения:\n{details[:1500]}"
                 )
             except Exception:
                 logger.exception("Could not notify admin about feedback violation")
         if result["is_banned"]:
             await message.answer(
-                "⛔ ДОСТУП К ОБРАТНОЙ СВЯЗИ ЗАБЛОКИРОВАН.\\n"
-                "После трёх нарушений отправка обращений отключена. Игра, персонаж и сохранение не затронуты.\\n"
+                "⛔ ДОСТУП К ОБРАТНОЙ СВЯЗИ ЗАБЛОКИРОВАН.\n"
+                "После трёх нарушений отправка обращений отключена. Игра, персонаж и сохранение не затронуты.\n"
                 "Если блокировка ошибочна, отправь апелляцию командой /appeal."
             )
         elif strikes == 1:
-            await message.answer(f"⚠️ ПРЕДУПРЕЖДЕНИЕ\\n{violation_reason}.\\nПервое предупреждение. Следующее нарушение приведёт к последнему предупреждению.")
+            await message.answer(f"⚠️ ПРЕДУПРЕЖДЕНИЕ\n{violation_reason}.\nПервое предупреждение. Следующее нарушение приведёт к последнему предупреждению.")
         else:
-            await message.answer(f"⛔ ПОСЛЕДНЕЕ ПРЕДУПРЕЖДЕНИЕ\\n{violation_reason}.\\nЭто второе нарушение. Следующее приведёт к блокировке обратной связи.")
+            await message.answer(f"⛔ ПОСЛЕДНЕЕ ПРЕДУПРЕЖДЕНИЕ\n{violation_reason}.\nЭто второе нарушение. Следующее приведёт к блокировке обратной связи.")
         return
 
     feedback_id = add_feedback(
@@ -372,9 +373,9 @@ async def feedback_command(message: Message):
             username = "@" + message.from_user.username if message.from_user.username else "не указан"
             await bot.send_message(
                 int(admin_id),
-                f"📩 NEXUS · Обратная связь №{feedback_id}\\n"
-                f"Категория: {category}\\nИгрок: {player['name'] or 'Безымянный'}\\n"
-                f"Telegram: {username} · ID {message.from_user.id}\\n\\n{details}"
+                f"📩 NEXUS · Обратная связь №{feedback_id}\n"
+                f"Категория: {category}\nИгрок: {player['name'] or 'Безымянный'}\n"
+                f"Telegram: {username} · ID {message.from_user.id}\n\n{details}"
             )
         except Exception:
             logger.exception("Feedback was stored, but admin notification failed")
