@@ -614,8 +614,6 @@ async def feedback_handler(request):
         return _json_error("feedback_too_short", 400)
     if len(message) > 2000:
         return _json_error("feedback_too_long", 400)
-    if attachment and not attachment:
-        return _json_error("empty_attachment", 400)
 
     telegram_user, player = authenticated
     moderation = await asyncio.to_thread(get_feedback_moderation, telegram_user["id"])
