@@ -350,3 +350,11 @@ footer { padding: 17px 0 4px; text-align: center; color: #697382; font-size: 8px
 .feedback-textarea::placeholder { color: #788292; }
 .feedback-hint { color: var(--muted); font-size: 10px; font-weight: 500; letter-spacing: normal; line-height: 1.5; }
 .feedback-submit { width: 100%; margin-top: 2px; }
+
+
+.guide-intro { color: var(--text); line-height: 1.65; margin: 0 0 14px; }
+.guide-card { padding: 14px; margin: 10px 0; border: 1px solid var(--line); border-radius: 14px; background: rgba(15, 20, 29, .72); }
+.guide-card-title { display: flex; align-items: center; gap: 9px; margin: 0 0 8px; color: var(--gold); font-size: 13px; font-weight: 850; }
+.guide-card-icon { font-size: 18px; }
+.guide-card-text { margin: 0; color: var(--text); font-size: 12px; line-height: 1.65; }
+.guide-tip { margin-top: 14px; padding: 13px; border-left: 3px solid var(--gold); border-radius: 8px; background: rgba(194, 151, 74, .08); color: var(--muted); font-size: 11px; line-height: 1.6; }
