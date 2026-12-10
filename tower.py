@@ -20,8 +20,8 @@ TOWER = {
         "boss": True, "special": "Пламя Бездны", "special_multiplier": 1.7,
         "trait": "burn", "burn_damage": 8, "trait_label": "Пепельное пламя"},
     10: {"name": "Сердце Бездны", "enemy": "👑 Король праха", "hp": 850, "damage": 48, "reward": 2500,
-         "boss": True, "special": "Приговор праха", "special_multiplier": 1.8,
-         "trait": "phase", "phase_threshold": 0.6, "phase_damage_bonus": 16, "trait_label": "Королевская ярость"}
+         "boss": True, "special": "Приговор праха", "special_multiplier": 1.6,
+         "trait": "phase", "phase_threshold": 0.25, "phase_damage_bonus": 4, "trait_label": "Королевская ярость"}
 }
 
 MAX_FLOOR = max(TOWER)
