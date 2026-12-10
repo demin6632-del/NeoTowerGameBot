@@ -292,12 +292,12 @@ async def feedback_command(message: Message):
     raw = (message.text or "").partition(" ")[2].strip()
     if not raw:
         await message.answer(
-            "📩 ОБРАТНАЯ СВЯЗЬ\\n\\n"
-            "Напиши сообщение обычным текстом — оно будет отмечено как «Другое».\\n"
-            "Если хочешь, укажи категорию:\\n"
-            "/feedback баг: после боя не начисляется награда\\n"
-            "/feedback проблема: не открывается инвентарь\\n"
-            "/feedback предложение: добавить больше локаций\\n\\n"
+            "📩 ОБРАТНАЯ СВЯЗЬ\n\n"
+            "Напиши сообщение обычным текстом — оно будет отмечено как «Другое».\n"
+            "Если хочешь, укажи категорию:\n"
+            "/feedback баг: после боя не начисляется награда\n"
+            "/feedback проблема: не открывается инвентарь\n"
+            "/feedback предложение: добавить больше локаций\n\n"
             "Категории: баг, проблема, предложение, другое. "
             "Можно также отправить подробное сообщение в разделе «Связь» Mini App."
         )
@@ -342,9 +342,9 @@ async def feedback_command(message: Message):
             username = "@" + message.from_user.username if message.from_user.username else "не указан"
             await bot.send_message(
                 int(admin_id),
-                f"📩 NEXUS · Обратная связь №{feedback_id}\\n"
-                f"Категория: {category}\\nИгрок: {player['name'] or 'Безымянный'}\\n"
-                f"Telegram: {username} · ID {message.from_user.id}\\n\\n{details}"
+                f"📩 NEXUS · Обратная связь №{feedback_id}\n"
+                f"Категория: {category}\nИгрок: {player['name'] or 'Безымянный'}\n"
+                f"Telegram: {username} · ID {message.from_user.id}\n\n{details}"
             )
         except Exception:
             logger.exception("Feedback was stored, but admin notification failed")
