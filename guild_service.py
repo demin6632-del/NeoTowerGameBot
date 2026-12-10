@@ -151,7 +151,7 @@ def post_guild_message(user_id, message):
         db.close()
 
 
-def trade_offers():
+def trade_offers(user_id=None):
     db = connect()
     try:
         rows = db.execute(
@@ -164,6 +164,7 @@ def trade_offers():
             "seller_name": row["seller_name"], "item_id": row["item_id"],
             "item_name": ITEMS.get(row["item_id"], {}).get("name", row["item_id"]),
             "created_at": row["created_at"],
+            "can_cancel": user_id is not None and int(row["seller_id"]) == int(user_id),
         } for row in rows]
     finally:
         db.close()
@@ -187,12 +188,47 @@ def create_trade_offer(user_id, item_id):
         if item_id in equipment:
             db.rollback()
             return {"ok": False, "error": "item_equipped"}
+        existing = db.execute(
+            "SELECT offer_id FROM trade_offers WHERE seller_id=? AND item_id=? AND status='open' LIMIT 1",
+            (user_id, item_id),
+        ).fetchone()
+        if existing:
+            db.rollback()
+            return {"ok": False, "error": "trade_offer_exists"}
         offer_id = uuid.uuid4().hex[:12].upper()
         now = int(time.time())
         db.execute("INSERT INTO trade_offers(offer_id,seller_id,buyer_id,item_id,status,created_at,updated_at) VALUES(?,?,NULL,?,'open',?,?)",
                    (offer_id, user_id, item_id, now, now))
         db.commit()
         return {"ok": True, "offer_id": offer_id}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+def cancel_trade_offer(user_id, offer_id):
+    offer_id = (offer_id or "").strip().upper()
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        offer = db.execute(
+            "SELECT seller_id,status FROM trade_offers WHERE offer_id=?" + _lock_clause(),
+            (offer_id,),
+        ).fetchone()
+        if not offer or offer["status"] != "open":
+            db.rollback()
+            return {"ok": False, "error": "offer_unavailable"}
+        if int(offer["seller_id"]) != int(user_id):
+            db.rollback()
+            return {"ok": False, "error": "not_offer_owner"}
+        db.execute(
+            "UPDATE trade_offers SET status='cancelled',updated_at=? WHERE offer_id=? AND status='open'",
+            (int(time.time()), offer_id),
+        )
+        db.commit()
+        return {"ok": True, "cancelled": True}
     except Exception:
         db.rollback()
         raise
