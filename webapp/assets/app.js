@@ -292,22 +292,45 @@
   }
 
   function renderQuests(container) {
-    const list = element("div", "quest-list");
-    state.quests.quests.forEach((quest) => {
-      const row = element("div", "quest-row");
-      row.append(element("div", "item-icon", quest.status === "completed" ? "✓" : "▤"));
-      const copy = element("div", "quest-copy");
-      copy.append(element("strong", "", quest.title));
-      copy.append(element("small", "", quest.description));
-      row.append(copy);
-      row.append(element("span", "pill", quest.status === "completed" ? "ЗАВЕРШЕНО" : (quest.status === "active" ? "АКТИВНО" : "ДОСТУПНО")));
-      list.append(row);
-    });
-    container.append(element("p", "battle-meta", "Выполнено: " + state.quests.completed_count + " / " + state.quests.total_count));
-    container.append(list);
-    container.append(element("p", "battle-meta", "Сюжетная сцена: " + state.quests.story_scene + (state.quests.story_completed ? " · История завершена" : "")));
-  }
+    const quests = state.quests.quests || [];
+    const active = quests.filter((quest) => quest.status === "active");
+    const available = quests.filter((quest) => quest.status === "available");
+    const completed = quests.filter((quest) => quest.status === "completed");
+    container.append(element("p", "battle-meta", "Выполнено: " + completed.length + " / " + quests.length +
+      (active.length ? " · Активных поручений: " + active.length : "")));
 
+    function addGroup(title, entries) {
+      if (!entries.length) return;
+      container.append(element("div", "quick-actions-heading quest-group-heading", title));
+      const list = element("div", "quest-list");
+      entries.forEach((quest) => {
+        const row = element("article", "quest-row quest-card quest-" + quest.status);
+        row.append(element("div", "item-icon", quest.icon || "▤"));
+        const copy = element("div", "quest-copy");
+        copy.append(element("strong", "", quest.title));
+        copy.append(element("small", "", quest.category + " · " + quest.description));
+        if (quest.objective) copy.append(element("small", "quest-objective", "Цель: " + quest.objective));
+        if (quest.progress && quest.progress.total > 1) {
+          const progress = element("div", "quest-progress");
+          const bar = element("span");
+          bar.style.width = Math.max(0, Math.min(100, quest.progress.current / quest.progress.total * 100)) + "%";
+          progress.append(bar);
+          copy.append(progress);
+        }
+        if (quest.reward) copy.append(element("small", "quest-reward", "Награда: " + quest.reward));
+        row.append(copy);
+        row.append(element("span", "pill", quest.status === "completed" ? "ЗАВЕРШЕНО" : (quest.status === "active" ? "АКТИВНО" : "ДОСТУПНО")));
+        list.append(row);
+      });
+      container.append(list);
+    }
+    addGroup("АКТИВНЫЕ ПОРУЧЕНИЯ", active);
+    addGroup("ДОСТУПНЫЕ ЗАДАНИЯ", available);
+    addGroup("ЗАВЕРШЁННЫЕ", completed);
+    container.append(element("p", "battle-meta", "Сюжетная сцена: " + state.quests.story_scene +
+      (state.quests.story_completed ? " · История завершена" : "") +
+      ". Задания NPC принимаются при встрече с ними в мире."));
+  }
 
   function renderStory(container) {
     const story = state.story;

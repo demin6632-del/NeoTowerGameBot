@@ -1,0 +1,54 @@
+"""Shared quest journal projection built from existing persistent story flags."""
+
+
+def build_quest_log(player, progress, daily_claim=None, today=None):
+    # sqlite3.Row supports keyed access but not dict.get(); normalize once.
+    player = dict(player)
+    flags = {value for value in progress.get("flags", []) if isinstance(value, str)}
+    scene = int(progress.get("scene", 0) or 0)
+    story_done = bool(progress.get("completed")) or scene >= 3
+    daily_done = bool(today and daily_claim == today)
+    tower_cleared = bool(player.get("tower_cleared"))
+    archive_started = "quest_archive_started" in flags
+    archive_done = "quest_archive_done" in flags
+    archive_found = "world_looted_sunken_archive" in flags
+    if archive_done:
+        archive_status, archive_progress, archive_step = "completed", 2, "Страница возвращена Марте"
+    elif archive_started:
+        archive_status, archive_progress = "active", (1 if archive_found else 0)
+        archive_step = "Вернись к Марте в Пепельную деревню" if archive_found else "Найди страницу в Затонувшем архиве"
+    else:
+        archive_status, archive_progress, archive_step = "available", 0, "Поговори с Мартой в Пепельной деревне"
+
+    floor = int(player.get("floor", 1))
+    credits = int(player.get("credits", 0))
+    quests = [
+        {"id":"archive_help","title":"Страница, пережившая пепел","category":"Поручение NPC","icon":"🧓",
+         "status":archive_status,"description":"Марта просит вернуть страницу с печатью Эйдраса из затонувшего архива.",
+         "objective":archive_step,"progress":{"current":archive_progress,"total":2},"reward":"70 XP · 60 кредитов"},
+        {"id":"story_first_episode","title":"Пепел помнит имя","category":"Основная история","icon":"📖",
+         "status":"completed" if story_done else "available","description":"Заверши первый сюжетный эпизод. Историю можно проходить в любое время.",
+         "objective":"Продолжай историю в разделе «Сюжет».","progress":{"current":3 if story_done else min(scene,2),"total":3},"reward":"Сюжетные открытия"},
+        {"id":"help_traveler","title":"Милосердие среди пепла","category":"Сюжетное поручение","icon":"🩹",
+         "status":"completed" if "help" in flags else "available","description":"Помоги раненому путнику во время сюжетного эпизода.",
+         "objective":"Ищи путника в основной истории.","progress":{"current":1 if "help" in flags else 0,"total":1},"reward":"Сюжетное последствие"},
+        {"id":"ancient_rune","title":"Знак древних","category":"Исследование","icon":"🕯",
+         "status":"completed" if "rune" in flags else "available","description":"Обнаружь и исследуй древнюю руну.",
+         "objective":"Продолжай исследовать сюжетные следы.","progress":{"current":1 if "rune" in flags else 0,"total":1},"reward":"Тайна прошлого"},
+        {"id":"first_victory","title":"Первое испытание","category":"Испытание","icon":"⚔️",
+         "status":"completed" if floor >= 2 or tower_cleared else "available","description":"Одержи первую победу в Башне.",
+         "objective":"Победи противника и открой следующий этаж.","progress":{"current":1 if floor >= 2 or tower_cleared else 0,"total":1},"reward":"Опыт и продвижение по Башне"},
+        {"id":"fourth_floor","title":"Глубже в руины","category":"Испытание","icon":"🏰",
+         "status":"completed" if floor >= 4 or tower_cleared else "available","description":"Доберись до четвёртого этажа Башни.",
+         "objective":"Продвигайся выше по Башне.","progress":{"current":1 if floor >= 4 or tower_cleared else 0,"total":1},"reward":"Доступ к новым испытаниям"},
+        {"id":"daily_reward","title":"Знак нового дня","category":"Ежедневное","icon":"🎁",
+         "status":"completed" if daily_done else "available","description":"Получи сегодняшнюю ежедневную награду.",
+         "objective":"Забери награду командой /daily.","progress":{"current":1 if daily_done else 0,"total":1},"reward":"Ежедневный бонус"},
+        {"id":"five_hundred_credits","title":"Запас на чёрный день","category":"Испытание","icon":"💰",
+         "status":"completed" if credits >= 500 else "available","description":"Накопи не менее 500 кредитов.",
+         "objective":"Исследуй мир, побеждай врагов и торгуй.","progress":{"current":min(500,max(0,credits)),"total":500},"reward":"Испытание"},
+    ]
+    completed_count = sum(q["status"] == "completed" for q in quests)
+    return {"story_scene":scene,"story_completed":bool(progress.get("completed")),
+            "completed_count":completed_count,"total_count":len(quests),
+            "active_count":sum(q["status"] == "active" for q in quests),"quests":quests}

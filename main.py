@@ -10,6 +10,7 @@ from aiohttp import web
 from miniapp import register_miniapp_routes, configure_telegram_menu_button
 from combat_service import battle_locks, execute_battle_action
 from story_service import choose_story
+from quest_service import build_quest_log
 
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
@@ -689,28 +690,24 @@ async def quests_command(message: Message):
         await message.answer("Сначала выбери героя через /start.", reply_markup=heroes_keyboard())
         return
 
-    story = get_story_progress(uid)
-    flags = set(story["flags"])
     from datetime import datetime, timezone
+    progress = get_story_progress(uid)
+    daily_claim = get_daily_claim(uid)
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    daily_claimed = get_daily_claim(uid) == today
-    tower_cleared = bool(player["tower_cleared"])
-
-    tasks = [
-        ("📖 Завершить первый сюжетный эпизод", story["completed"] or story["scene"] >= 3),
-        ("🩹 Помочь раненому путнику", "help" in flags),
-        ("🕯 Исследовать древнюю руну", "rune" in flags),
-        ("⚔️ Победить первого врага", player["floor"] >= 2 or tower_cleared),
-        ("🏰 Открыть четвёртый этаж", player["floor"] >= 4 or tower_cleared),
-        ("🎁 Получить ежедневную награду", daily_claimed),
-        ("💰 Накопить 500 кредитов", player["credits"] >= 500),
-        ("🧓 Вернуть Марте страницу из архива", "quest_archive_done" in flags),
-    ]
-    done = sum(1 for _, complete in tasks if complete)
-    lines = [f"📜 ЖУРНАЛ ЗАДАНИЙ — {done}/{len(tasks)}", ""]
-    lines.extend(("✅ " if complete else "▫️ ") + title for title, complete in tasks)
-    lines.append("\nОсновную историю можно проходить в любое время через /story. Исследование мира доступно отдельно через /explore.")
+    quest_log = build_quest_log(player, progress, daily_claim, today)
+    lines = [f"📜 ЖУРНАЛ ЗАДАНИЙ — {quest_log['completed_count']}/{quest_log['total_count']}"]
+    if quest_log["active_count"]:
+        lines.append(f"⚔️ Активных поручений: {quest_log['active_count']}")
+    lines.append("")
+    for quest in quest_log["quests"]:
+        marker = "✅" if quest["status"] == "completed" else ("🟡" if quest["status"] == "active" else "▫️")
+        lines.append(f"{marker} {quest['title']} · {quest['category']}")
+        if quest["status"] == "active":
+            lines.append(f"   Сейчас: {quest['objective']}")
+    lines.append("\nСюжет необязателен. Свободное исследование доступно отдельно через /explore.")
     await visual_answer(message, "\n".join(lines), main_keyboard())
+
+
 
 
 @dp.callback_query(lambda c: c.data and c.data.startswith("story:"))
