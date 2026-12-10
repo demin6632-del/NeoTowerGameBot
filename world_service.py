@@ -31,7 +31,7 @@ def _next_event_serial(flags, key):
 
 async def perform_world_action(user_id, action, choice=None):
     """Perform one server-validated action at the player's persisted coordinates."""
-    if action not in {"search", "event", "resolve_event", "marta"}:
+    if action not in {"search", "event", "resolve_event", "marta", "scout", "keeper"}:
         return {"ok": False, "error": "invalid_world_action"}
 
     lock = world_action_locks.setdefault(user_id, asyncio.Lock())
@@ -113,28 +113,55 @@ async def perform_world_action(user_id, action, choice=None):
                     "message": f"Твой выбор: {choice_label}. Исследование завершено.",
                     "xp": reward_xp, "credits": reward_credits}
 
-        if (x, y) != (0, 0):
-            return {"ok": False, "error": "marta_not_here"}
-        if "quest_archive_done" in flags:
-            return {"ok": True, "status": "quest_done",
-                    "message": "Марта благодарно кивает. «Некоторые страницы лучше не читать вслух. Но теперь я знаю, что память ещё жива»."}
-        if "quest_archive_started" not in flags:
-            flags.append("quest_archive_started")
+        quests = {
+            "marta": {
+                "position": (0, 0), "name": "Марта", "started": "quest_archive_started",
+                "done": "quest_archive_done", "required": "world_looted_sunken_archive",
+                "xp": 70, "credits": 60,
+                "start": "Марта просит найти страницу с печатью Эйдраса в Затонувшем архиве. Задание принято: «Страница, пережившая пепел».",
+                "waiting": "Марта ждёт страницу. Ищи зал под старой библиотекой, где вода хранит то, что огонь не уничтожил.",
+                "done_text": "Марта узнаёт печать на странице. «Значит, Эйдрас ещё не исчез окончательно». Поручение выполнено.",
+                "repeat": "Марта благодарно кивает. «Некоторые страницы лучше не читать вслух. Но теперь я знаю, что память ещё жива».",
+            },
+            "scout": {
+                "position": (1, 0), "name": "следопыт Рен", "started": "quest_scout_started",
+                "done": "quest_scout_done", "required": "world_found_1_0",
+                "xp": 55, "credits": 45,
+                "start": "Рен показывает карту с вырванным краем. «Найди в чаще метки старого дозора. Без них караваны снова пойдут прямо в туман». Задание принято: «Следы пропавшего дозора».",
+                "waiting": "Рен ждёт карту дозора. Осмотри Шепчущий лес и найди тайник под корнями старого дерева.",
+                "done_text": "Рен сверяет найденные знаки с картой. «Теперь тропа снова видна. Ты спасёшь тех, кто пойдёт за нами». Поручение выполнено.",
+                "repeat": "Рен складывает карту. «Тропа отмечена. На этот раз дозор не исчезнет».",
+            },
+            "keeper": {
+                "position": (0, -1), "name": "смотритель Эдрик", "started": "quest_keeper_started",
+                "done": "quest_keeper_done", "required": "world_found_0_-1",
+                "xp": 65, "credits": 50,
+                "start": "Эдрик касается ладонью безымянной плиты. «Найди печать у старой могилы. Пока она скрыта, мёртвые не могут обрести покой». Задание принято: «Печать последнего имени».",
+                "waiting": "Эдрик ждёт печать. Исследуй Кладбище безымянных и осмотри старую могилу.",
+                "done_text": "Эдрик принимает печать и впервые за долгое время закрывает глаза. «Теперь они смогут забыть». Поручение выполнено.",
+                "repeat": "Эдрик молча склоняет голову. «Некоторые долги наконец погашены».",
+            },
+        }
+        quest = quests[action]
+        if (x, y) != quest["position"]:
+            return {"ok": False, "error": f"{action}_not_here"}
+        if quest["done"] in flags:
+            return {"ok": True, "status": "quest_done", "message": quest["repeat"]}
+        if quest["started"] not in flags:
+            flags.append(quest["started"])
             await asyncio.to_thread(
                 set_story_progress, user_id, progress["scene"], flags,
                 progress["completed"]
             )
-            return {"ok": True, "status": "quest_started",
-                    "message": "Марта просит найти страницу с печатью Эйдраса в Затонувшем архиве. Задание принято: «Страница, пережившая пепел»."}
-        if "world_looted_sunken_archive" not in flags:
-            return {"ok": True, "status": "quest_waiting",
-                    "message": "Марта ждёт страницу. Ищи зал под старой библиотекой, где вода хранит то, что огонь не уничтожил."}
+            return {"ok": True, "status": "quest_started", "message": quest["start"]}
+        if quest["required"] not in flags:
+            return {"ok": True, "status": "quest_waiting", "message": quest["waiting"]}
         granted = await asyncio.to_thread(
-            grant_reward_once, user_id, "quest_archive_done", 70, 60
+            grant_reward_once, user_id, quest["done"], quest["xp"], quest["credits"]
         )
         if not granted:
             return {"ok": True, "status": "quest_done",
                     "message": "Награда за поручение уже получена."}
         return {"ok": True, "status": "quest_completed",
-                "message": "Марта узнаёт печать на странице. «Значит, Эйдрас ещё не исчез окончательно». Поручение выполнено.",
-                "xp": 70, "credits": 60}
+                "message": quest["done_text"], "xp": quest["xp"],
+                "credits": quest["credits"]}

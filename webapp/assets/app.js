@@ -262,13 +262,21 @@
     search.disabled = Boolean(world.searched);
     search.addEventListener("click", () => worldAction("search", search));
     actions.append(explore, search);
-    if (world.marta_available) {
-      const marta = element("button", "item-action-button secondary",
-        world.marta_quest === "completed" ? "МАРТА · ЗАДАНИЕ ВЫПОЛНЕНО" : (world.marta_quest === "active" ? "🧓 ВЕРНУТЬСЯ К МАРТЕ" : "🧓 ПОГОВОРИТЬ С МАРТОЙ"));
-      marta.type = "button";
-      marta.addEventListener("click", () => worldAction("marta", marta));
-      actions.append(marta);
-    }
+    const npcs = Array.isArray(world.npcs) ? world.npcs : (world.marta_available ? [{
+      id: "marta", name: "Марта", icon: "🧓", status: world.marta_quest || "available"
+    }] : []);
+    npcs.forEach((npc) => {
+      const labels = {
+        available: "ПОГОВОРИТЬ",
+        active: "ВЕРНУТЬСЯ",
+        completed: "ЗАДАНИЕ ВЫПОЛНЕНО"
+      };
+      const button = element("button", "item-action-button secondary",
+        npc.icon + " " + labels[npc.status] + " · " + npc.name);
+      button.type = "button";
+      button.addEventListener("click", () => worldAction(npc.id, button));
+      actions.append(button);
+    });
     container.append(actions);
     if (state.worldNotice) container.append(element("p", "battle-meta battle-notice", state.worldNotice));
     const pendingEvent = world.event_pending;

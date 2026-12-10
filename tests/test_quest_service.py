@@ -37,5 +37,26 @@ class QuestJournalTests(unittest.TestCase):
         self.assertEqual(by_id["five_hundred_credits"]["progress"]["current"], 500)
 
 
+    def test_scout_and_keeper_quests_reflect_acceptance_and_world_progress(self):
+        progress = {**self.progress, "flags": [
+            "quest_scout_started", "world_found_1_0",
+            "quest_keeper_started",
+        ]}
+        result = build_quest_log(self.player, progress)
+        by_id = {quest["id"]: quest for quest in result["quests"]}
+        self.assertEqual(by_id["scout_traces"]["status"], "active")
+        self.assertEqual(by_id["scout_traces"]["progress"], {"current": 1, "total": 2})
+        self.assertIn("Вернись к Рену", by_id["scout_traces"]["objective"])
+        self.assertEqual(by_id["keeper_seal"]["status"], "active")
+        self.assertEqual(by_id["keeper_seal"]["progress"], {"current": 0, "total": 2})
+
+    def test_new_npc_quests_show_completed_state_from_existing_flags(self):
+        progress = {**self.progress, "flags": ["quest_scout_done", "quest_keeper_done"]}
+        result = build_quest_log(self.player, progress)
+        by_id = {quest["id"]: quest for quest in result["quests"]}
+        self.assertEqual(by_id["scout_traces"]["status"], "completed")
+        self.assertEqual(by_id["keeper_seal"]["status"], "completed")
+
+
 if __name__ == "__main__":
     unittest.main()
