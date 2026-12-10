@@ -13,6 +13,13 @@
     .optional-help-trigger { border: 0; padding: 5px 8px; border-radius: 9px; color: #d9c39d; background: rgba(196,161,106,.10); font-size: 11px; font-weight: 750; }
     .optional-help-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 18px; background: rgba(3,5,9,.82); }
     .optional-help-backdrop.hidden { display: none; }
+    .optional-help-toc { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:14px 0 18px; padding:12px; border:1px solid rgba(208,177,124,.2); border-radius:13px; background:rgba(7,10,16,.42); }
+    .optional-help-toc a { display:flex; align-items:center; gap:8px; min-height:40px; padding:9px 10px; border:1px solid rgba(208,177,124,.16); border-radius:9px; color:#e4c48f; background:rgba(196,161,106,.055); text-decoration:none; font-size:11px; font-weight:700; line-height:1.35; }
+    .optional-help-toc a:active { background:rgba(196,161,106,.16); }
+    .optional-help-toc a span { color:#9ba3b1; font-size:10px; }
+    .optional-help-panel h3[id] { scroll-margin-top:14px; }
+    .optional-help-section { scroll-margin-top:14px; }
+    @media (max-width:360px) { .optional-help-toc { grid-template-columns:1fr; } }
     .optional-help-panel { width: min(100%, 560px); max-height: min(82vh, 760px); overflow: auto; padding: 20px; border: 1px solid rgba(208,177,124,.38); border-radius: 18px; color: #f1eee8; background: linear-gradient(145deg,#1a1e27,#10131b); box-shadow: 0 20px 70px rgba(0,0,0,.55); }
     .optional-help-head { display:flex; align-items:center; justify-content:space-between; gap:12px; position:sticky; top:-20px; padding:4px 0 12px; background:#191d26; }
     .optional-help-head h2 { margin:0; color:#f0d39a; font:500 22px Georgia,serif; }
@@ -123,7 +130,13 @@
         <button id="optional-help-close" class="optional-help-close" type="button">Закрыть ✕</button>
       </div>
       <p>Эта справка открывается только по твоему нажатию. Она не появляется автоматически и не блокирует исследование, задания или бои.</p>
-      <h3>Как играть</h3>
+      <nav class="optional-help-toc" aria-label="Содержание инструкции">
+        <a href="#help-how-to-play"><span>01</span> Как играть</a>
+        <a href="#help-feedback"><span>02</span> Обратная связь</a>
+        <a href="#help-rules"><span>03</span> Правила</a>
+        <a href="#help-appeals"><span>04</span> Апелляция и команды</a>
+      </nav>
+      <h3 id="help-how-to-play" tabindex="-1">01 · Как играть</h3>
       <ul>
         <li><b>Герой:</b> характеристики, здоровье, уровень и быстрые переходы.</li>
         <li><b>Мир:</b> перемещайся по направлениям, исследуй клетки, обыскивай места и встречай NPC.</li>
@@ -135,7 +148,7 @@
         <li><b>Мастерская:</b> создавай и усиливай экипировку, если хватает материалов.</li>
         <li><b>Гильдия:</b> вступай в гильдии, обменивайся предметами и участвуй в совместных боях.</li>
       </ul>
-      <h3>Обратная связь</h3>
+      <h3 id="help-feedback" tabindex="-1">02 · Обратная связь</h3>
       <p>Вкладка «Связь» предназначена для багов, проблем и предложений. Выбери тему, опиши, что произошло, и укажи ожидаемый результат. Не отправляй пароли, коды входа или другие личные данные.</p>
       <ul>
         <li>Текст через Mini App: от 5 до 2000 символов.</li>
@@ -143,7 +156,7 @@
         <li>В Telegram можно отправить боту команду <b>/feedback</b> с текстом; фото и видео отправляются отдельным сообщением.</li>
         <li>Вложения проверяются администратором вручную. Автоматическое распознавание содержимого фото и видео не подключено.</li>
       </ul>
-      <h3>Правила и предупреждения</h3>
+      <h3 id="help-rules" tabindex="-1">03 · Правила и предупреждения</h3>
       <p>Запрещены политические дискуссии, угрозы, оскорбления, травля, преследование и разжигание ненависти в канале обратной связи. Система проверки текста автоматическая и основана на правилах, поэтому спорные случаи могут требовать ручной проверки.</p>
       <ul>
         <li>Первое подтверждённое нарушение — предупреждение.</li>
@@ -151,7 +164,7 @@
         <li>Третье — блокировка только обратной связи.</li>
       </ul>
       <p class="optional-help-note">Даже если обратная связь заблокирована, игровой аккаунт, персонаж, инвентарь, задания, бои и сохранение остаются доступными.</p>
-      <h3>Апелляция и команды</h3>
+      <h3 id="help-appeals" tabindex="-1">04 · Апелляция и команды</h3>
       <p>Если обратная связь заблокирована ошибочно, отправь <b>/appeal</b> и объясни ситуацию (5–2000 символов), либо открой вкладку «Связь» и отправь апелляцию через форму.</p>
       <p><b>/app</b> — открыть игру · <b>/guide</b> — инструкция игрока · <b>/rules</b> — правила · <b>/feedback</b> — отправить обращение · <b>/appeal</b> — апелляция.</p>
     </section>

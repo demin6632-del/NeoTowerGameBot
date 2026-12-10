@@ -55,6 +55,23 @@
     openButton.focus();
   };
 
+
+  const toc = modal.querySelector(".optional-help-toc");
+  if (toc) {
+    toc.addEventListener("click", (event) => {
+      const link = event.target.closest("a[href^='#help-']");
+      if (!link) return;
+      const target = modal.querySelector(link.getAttribute("href"));
+      if (!target) return;
+      event.preventDefault();
+      const top = target.getBoundingClientRect().top -
+        modal.querySelector(".optional-help-panel").getBoundingClientRect().top +
+        modal.querySelector(".optional-help-panel").scrollTop - 12;
+      modal.querySelector(".optional-help-panel").scrollTo({ top, behavior: "smooth" });
+      target.focus({ preventScroll: true });
+    });
+  }
+
   openButton.addEventListener("click", open);
   closeButton.addEventListener("click", close);
   modal.addEventListener("click", (event) => {
