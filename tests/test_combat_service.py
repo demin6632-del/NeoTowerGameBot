@@ -25,6 +25,15 @@ class CombatServiceTests(unittest.IsolatedAsyncioTestCase):
         from combat_service import battle_locks
         battle_locks.pop(87654, None)
 
+    async def test_manual_and_auto_battles_use_same_floor_material_drop(self):
+        from combat_service import battle_material_drop
+        self.assertEqual(battle_material_drop(1), "scrap_metal")
+        self.assertEqual(battle_material_drop(3), "scrap_metal")
+        self.assertEqual(battle_material_drop(4), "beast_hide")
+        self.assertEqual(battle_material_drop(6), "beast_hide")
+        self.assertEqual(battle_material_drop(7), "abyss_crystal")
+        self.assertEqual(battle_material_drop(10), "abyss_crystal")
+
     async def test_start_creates_shared_persisted_battle(self):
         result = await execute_battle_action(87654, "start")
         self.assertTrue(result["ok"])
