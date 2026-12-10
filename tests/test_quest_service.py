@@ -63,6 +63,29 @@ class QuestJournalTests(unittest.TestCase):
         quest = next(q for q in result["quests"] if q["id"] == "mire_signal")
         self.assertEqual(quest["status"], "completed")
 
+    def test_watchfire_chain_tracks_three_prerequisites_and_report(self):
+        partial = {**self.progress, "flags": ["quest_archive_done", "quest_scout_done"]}
+        result = build_quest_log(self.player, partial)
+        quest = next(q for q in result["quests"] if q["id"] == "watchfire_chain")
+        self.assertEqual(quest["status"], "available")
+        self.assertEqual(quest["progress"], {"current": 2, "total": 4})
+        self.assertIn("поручение Иары", quest["objective"])
+
+        ready = {**self.progress, "flags": [
+            "quest_archive_done", "quest_scout_done", "quest_mire_done"
+        ]}
+        result = build_quest_log(self.player, ready)
+        quest = next(q for q in result["quests"] if q["id"] == "watchfire_chain")
+        self.assertEqual(quest["status"], "active")
+        self.assertEqual(quest["progress"], {"current": 3, "total": 4})
+        self.assertIn("Вернись к Марте", quest["objective"])
+
+        completed = {**ready, "flags": ready["flags"] + ["quest_watchfire_chain_done"]}
+        result = build_quest_log(self.player, completed)
+        quest = next(q for q in result["quests"] if q["id"] == "watchfire_chain")
+        self.assertEqual(quest["status"], "completed")
+        self.assertEqual(quest["progress"], {"current": 4, "total": 4})
+
     def test_new_npc_quests_show_completed_state_from_existing_flags(self):
         progress = {**self.progress, "flags": ["quest_scout_done", "quest_keeper_done"]}
         result = build_quest_log(self.player, progress)

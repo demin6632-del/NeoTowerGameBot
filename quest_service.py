@@ -49,6 +49,19 @@ def build_quest_log(player, progress, daily_claim=None, today=None):
                       "Найди знак сигнального поста в Чёрном болоте" if mire_started else
                       "Поговори с искательницей Иарой у Чёрного болота")
 
+    watchfire_done = "quest_watchfire_chain_done" in flags
+    watchfire_prerequisites = [
+        ("quest_archive_done", "задание Марты"),
+        ("quest_scout_done", "поручение Рена"),
+        ("quest_mire_done", "поручение Иары"),
+    ]
+    watchfire_progress = sum(1 for marker, _label in watchfire_prerequisites if marker in flags)
+    watchfire_missing = [label for marker, label in watchfire_prerequisites if marker not in flags]
+    watchfire_status = "completed" if watchfire_done else ("active" if not watchfire_missing else "available")
+    watchfire_objective = ("Цепочка завершена" if watchfire_done else
+                           "Вернись к Марте и передай три свидетельства" if not watchfire_missing else
+                           "Заверши: " + ", ".join(watchfire_missing))
+
     quests = [
         {"id":"archive_help","title":"Страница, пережившая пепел","category":"Поручение NPC","icon":"🧓",
          "status":archive_status,"description":"Марта просит вернуть страницу с печатью Эйдраса из затонувшего архива.",
@@ -62,6 +75,9 @@ def build_quest_log(player, progress, daily_claim=None, today=None):
         {"id":"mire_signal","title":"Фонарь под трясиной","category":"Поручение NPC","icon":"🕯",
          "status":mire_status,"description":"Помоги искательнице Иаре выяснить, почему погас сигнальный огонь в Чёрном болоте.",
          "objective":mire_objective,"progress":{"current":2 if mire_done else (1 if mire_started and mire_found else 0),"total":2},"reward":"75 XP · 55 кредитов"},
+        {"id":"watchfire_chain","title":"Три огня дозора","category":"Цепочка поручений","icon":"🔥",
+         "status":watchfire_status,"description":"Соедини страницу Эйдраса, карту следопыта Рена и знак Иары, чтобы раскрыть судьбу старого дозора.",
+         "objective":watchfire_objective,"progress":{"current":4 if watchfire_done else watchfire_progress,"total":4},"reward":"90 XP · 80 кредитов"},
         {"id":"story_first_episode","title":"Пепел помнит имя","category":"Основная история","icon":"📖",
          "status":"completed" if story_done else "available","description":"Заверши первый сюжетный эпизод. Историю можно проходить в любое время.",
          "objective":"Продолжай историю в разделе «Сюжет».","progress":{"current":3 if story_done else min(scene,2),"total":3},"reward":"Сюжетные открытия"},

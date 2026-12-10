@@ -155,6 +155,28 @@ async def perform_world_action(user_id, action, choice=None):
         if (x, y) != quest["position"]:
             return {"ok": False, "error": f"{action}_not_here"}
         if quest["done"] in flags:
+            if action == "marta":
+                if "quest_watchfire_chain_done" in flags:
+                    return {"ok": True, "status": "quest_done",
+                            "message": "Марта хранит твой отчёт рядом со страницей Эйдраса. «Три огня снова связаны. Теперь дозор знает, где ждать беды»."}
+                required_reports = {
+                    "quest_archive_done": "страницу из Затонувшего архива",
+                    "quest_scout_done": "метки следопыта Рена",
+                    "quest_mire_done": "знак искательницы Иары",
+                }
+                missing = [description for marker, description in required_reports.items() if marker not in flags]
+                if missing:
+                    return {"ok": True, "status": "quest_waiting",
+                            "message": "Марта раскладывает записи на столе. «Чтобы восстановить цепь сигнальных огней, нужны все три свидетельства: " + ", ".join(missing) + ". Вернись, когда соберёшь их»."}
+                granted = await asyncio.to_thread(
+                    grant_reward_once, user_id, "quest_watchfire_chain_done", 90, 80
+                )
+                if not granted:
+                    return {"ok": True, "status": "quest_done",
+                            "message": "Отчёт о трёх огнях уже принят. Награда за цепочку получена."}
+                return {"ok": True, "status": "quest_completed",
+                        "message": "Марта соединяет страницу Эйдраса, карту Рена и знак Иары. На полях проступает схема трёх сигнальных огней. «Теперь мы знаем, что дозор не исчез — он получил приказ молчать». Цепочка «Три огня дозора» завершена.",
+                        "xp": 90, "credits": 80}
             return {"ok": True, "status": "quest_done", "message": quest["repeat"]}
         if quest["started"] not in flags:
             flags.append(quest["started"])
