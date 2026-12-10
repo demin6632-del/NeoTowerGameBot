@@ -487,7 +487,46 @@ footer { padding: 17px 0 4px; text-align: center; color: #697382; font-size: 8px
 .social-founder-avatar { width:28px; height:28px; flex:0 0 28px; border-radius:50%; object-fit:cover; border:1px solid rgba(240,211,154,.75); box-shadow:0 0 10px rgba(220,164,72,.2); }
 
 
-/* NEXUS game cover */
-.game-cover { position:relative; width:100%; height:clamp(112px, 25vw, 190px); margin:0 0 14px; overflow:hidden; border:1px solid rgba(208,177,124,.32); border-radius:18px; background:#10131b; box-shadow:0 12px 28px rgba(0,0,0,.24); }
-.game-cover img { display:block; width:100%; height:100%; object-fit:cover; object-position:center 42%; }
-.game-cover::after { content:""; position:absolute; inset:45% 0 0; background:linear-gradient(180deg,transparent,rgba(8,10,15,.36)); pointer-events:none; }
+
+/* NEXUS main screen refinement */
+.hero-panel {
+  min-height: 184px;
+  padding: 18px 17px;
+  isolation: isolate;
+  background: linear-gradient(90deg, rgba(43,38,34,.99) 0%, rgba(23,28,38,.97) 58%, rgba(18,24,35,.76) 100%);
+}
+.hero-art {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: 0;
+  display: block;
+  width: auto;
+  height: 100%;
+  max-width: 53%;
+  object-fit: contain;
+  object-position: right bottom;
+  opacity: .72;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.7) 34%, #000 68%);
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.7) 34%, #000 68%);
+}
+.hero-info { max-width: 78%; }
+.hero-identity { gap: 10px; }
+.player-avatar { flex-basis: 50px; width: 50px; height: 50px; }
+.hero-class { margin-top: 10px; margin-left: 60px; }
+.level-line { margin-top: 13px; }
+.resource-grid { gap: 9px; margin-top: 10px; }
+.resource-card { padding: 12px 14px; border-radius: 13px; }
+.stats-grid { gap: 7px; margin-top: 8px; }
+.stats-grid article { padding: 10px 9px; border-radius: 11px; }
+.content-panel { margin-top: 13px; }
+@media (max-width: 390px) {
+  .hero-panel { min-height: 174px; padding: 15px 13px; }
+  .hero-info { max-width: 82%; }
+  .hero-art { max-width: 51%; opacity: .58; }
+  .player-avatar { flex-basis: 46px; width: 46px; height: 46px; }
+  .hero-class { margin-left: 56px; margin-top: 9px; }
+  .hero-info h2 { font-size: 20px; }
+  .resource-card { padding: 11px 10px; }
+}
