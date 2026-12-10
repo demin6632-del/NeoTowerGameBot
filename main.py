@@ -382,6 +382,32 @@ async def feedback_command(message: Message):
     await message.answer(f"✅ Сообщение №{feedback_id} сохранено. Спасибо за помощь в развитии NEXUS!")
 
 
+@dp.message(Command("feedback_violation"))
+async def feedback_violation_admin_command(message: Message):
+    """Allow the configured administrator to confirm a violation found during media review."""
+    admin_id = os.environ.get("FEEDBACK_ADMIN_ID", "").strip()
+    if not admin_id or str(message.from_user.id) != admin_id:
+        return
+    parts = (message.text or "").split(maxsplit=2)
+    if len(parts) < 3 or not parts[1].isdigit() or len(parts[2].strip()) < 3:
+        await message.answer("Формат: /feedback_violation TELEGRAM_ID причина")
+        return
+    target_id = int(parts[1])
+    reason = parts[2].strip()[:300]
+    result = add_feedback_violation(target_id, reason)
+    if result["is_banned"]:
+        notice = "⛔ Доступ к обратной связи заблокирован после третьего подтверждённого нарушения. Игра и сохранение не затронуты. Для апелляции используй /appeal."
+    elif result["violations"] == 1:
+        notice = "⚠️ Предупреждение: нарушение правил обратной связи подтверждено. Следующее нарушение приведёт к последнему предупреждению."
+    else:
+        notice = "⛔ Последнее предупреждение: следующее подтверждённое нарушение приведёт к блокировке обратной связи."
+    try:
+        await bot.send_message(target_id, notice)
+        await message.answer(f"Нарушение №{result['violations']}/3 зафиксировано.")
+    except Exception:
+        await message.answer("Нарушение зафиксировано, но уведомление игроку отправить не удалось.")
+
+
 @dp.message(Command("appeal"))
 async def feedback_appeal_command(message: Message):
     appeal_text = (message.text or "").partition(" ")[2].strip()
@@ -425,6 +451,24 @@ async def feedback_media_message(message: Message):
     caption = (message.caption or "").strip()
     if len(caption) > 1000:
         await message.answer("Подпись к фото или видео не должна превышать 1000 символов.")
+        return
+    violation_reason = inspect_feedback_text(caption)
+    if violation_reason:
+        result = add_feedback_violation(message.from_user.id, violation_reason)
+        try:
+            await bot.send_message(
+                int(admin_id),
+                f"🚨 NEXUS · Нарушение в подписи к медиа\\nИгрок: {player['name'] or 'Безымянный'} · ID {message.from_user.id}\\n"
+                f"Причина: {violation_reason} · Нарушение {result['violations']}/3"
+            )
+        except Exception:
+            logger.exception("Could not notify admin about media caption violation")
+        if result["is_banned"]:
+            await message.answer("⛔ Обратная связь заблокирована после третьего нарушения. Для апелляции используй /appeal.")
+        elif result["violations"] == 1:
+            await message.answer("⚠️ Предупреждение: подпись нарушает правила обратной связи. Следующее нарушение приведёт к последнему предупреждению.")
+        else:
+            await message.answer("⛔ Последнее предупреждение: следующее нарушение приведёт к блокировке обратной связи.")
         return
     try:
         await bot.send_message(
