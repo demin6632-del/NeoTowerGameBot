@@ -7,6 +7,7 @@ import time
 import os
 import logging
 import io
+import warnings
 from datetime import datetime, timezone
 from collections import Counter
 from pathlib import Path
@@ -594,6 +595,9 @@ AVATAR_MAX_COUNT = 5
 def _sanitize_avatar(raw):
     """Decode and re-encode a still image, stripping metadata and oversized dimensions."""
     try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            Image.MAX_IMAGE_PIXELS = 20_000_000
         with Image.open(io.BytesIO(raw)) as source:
             image_format = (source.format or "").upper()
             if image_format not in {"JPEG", "PNG", "WEBP"}:
