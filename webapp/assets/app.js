@@ -55,14 +55,14 @@
     $("player-armor").textContent = p.armor;
     $("player-floor").textContent = p.floor;
     const activeAvatar = state.avatars.find((avatar) => avatar.is_active && state.avatarImages[avatar.id]);
-    const art = document.querySelector(".hero-art");
+    const avatar = $("player-avatar");
     if (activeAvatar) {
-      const image = element("img", "hero-avatar-image");
+      const image = element("img", "player-avatar-image");
       image.src = state.avatarImages[activeAvatar.id];
       image.alt = "Аватар персонажа";
-      art.replaceChildren(image);
-    } else if (!art.querySelector(".hero-shadow")) {
-      art.replaceChildren(element("div", "sigil", "✦"), element("div", "hero-shadow", "N"));
+      avatar.replaceChildren(image);
+    } else if (!avatar.querySelector(".player-avatar-fallback")) {
+      avatar.replaceChildren(element("span", "player-avatar-fallback", "✦"));
     }
   }
 

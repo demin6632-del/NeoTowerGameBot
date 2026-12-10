@@ -60,33 +60,37 @@ main { padding: 17px 0 8px; }
 @keyframes pulse { 50% { opacity: .48; transform: scale(.94); } }
 
 .hero-panel {
-  position: relative; display: flex; align-items: center; gap: 16px; min-height: 174px;
-  padding: 17px; overflow: hidden; border: 1px solid rgba(208,177,124,.34); border-radius: 20px;
-  background: linear-gradient(112deg, rgba(49,43,37,.98), rgba(24,29,39,.98) 58%, rgba(21,27,39,.98));
-  box-shadow: 0 14px 34px rgba(0,0,0,.23), inset 0 1px rgba(255,255,255,.045);
+  position: relative; display: block; min-height: 0;
+  padding: 17px 18px; overflow: hidden; border: 1px solid rgba(208,177,124,.32); border-radius: 18px;
+  background: linear-gradient(112deg, rgba(43,38,34,.97), rgba(23,28,38,.98) 62%, rgba(18,24,35,.98));
+  box-shadow: 0 12px 28px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.045);
 }
 .hero-panel::before {
-  content: ""; position: absolute; width: 230px; height: 230px; right: -105px; top: -128px;
-  border: 1px solid rgba(240,211,154,.17); border-radius: 50%;
-  box-shadow: 0 0 0 18px rgba(240,211,154,.025), 0 0 0 38px rgba(240,211,154,.018);
+  content: ""; position: absolute; width: 210px; height: 210px; right: -118px; top: -138px;
+  border: 1px solid rgba(240,211,154,.15); border-radius: 50%;
+  box-shadow: 0 0 0 17px rgba(240,211,154,.022), 0 0 0 35px rgba(240,211,154,.016);
+  pointer-events: none;
 }
 .hero-panel::after {
-  content: ""; position: absolute; width: 140px; height: 140px; right: 28px; bottom: -105px;
-  border: 1px solid rgba(240,211,154,.12); border-radius: 50%;
+  content: ""; position: absolute; width: 112px; height: 112px; right: 30px; bottom: -88px;
+  border: 1px solid rgba(240,211,154,.1); border-radius: 50%; pointer-events: none;
 }
-.hero-art {
-  position: relative; z-index: 1; flex: 0 0 104px; min-height: 132px; display: grid; place-items: center;
-  border: 1px solid rgba(240,211,154,.25); border-radius: 15px;
-  background: radial-gradient(circle at 50% 40%, rgba(160,119,67,.3), rgba(11,14,21,.78) 72%);
-  overflow: hidden;
+.hero-info { position: relative; z-index: 1; width: 100%; min-width: 0; }
+.hero-identity { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.player-avatar {
+  position: relative; display: grid; place-items: center; flex: 0 0 58px; width: 58px; height: 58px;
+  overflow: hidden; border: 1px solid rgba(240,211,154,.58); border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, rgba(177,137,83,.34), rgba(12,16,24,.96) 72%);
+  box-shadow: 0 0 0 3px rgba(240,211,154,.07), 0 5px 16px rgba(0,0,0,.28);
 }
-.hero-shadow { color: rgba(223,190,139,.25); font: 100px/1 Georgia, serif; }
-.sigil { position: absolute; z-index: 1; color: var(--gold-bright); font-size: 29px; text-shadow: 0 0 22px var(--gold); }
-.hero-info { position: relative; z-index: 2; flex: 1; min-width: 0; align-self: center; }
-.hero-info h2 { margin: 7px 0 5px; font: 500 26px/1.1 Georgia, serif; overflow-wrap: anywhere; }
-.hero-class { color: #c4b79f; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; }
-.level-line { display: flex; justify-content: space-between; gap: 8px; margin-top: 20px; color: var(--gold-bright); font-size: 10px; font-weight: 800; letter-spacing: .08em; }
-.xp-track { height: 6px; margin-top: 8px; overflow: hidden; border-radius: 20px; background: rgba(255,255,255,.1); }
+.player-avatar-fallback { color: var(--gold-bright); font: 27px/1 Georgia, serif; text-shadow: 0 0 16px rgba(240,211,154,.55); }
+.player-avatar-image { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hero-identity-copy { min-width: 0; flex: 1; }
+.hero-identity-copy .eyebrow { margin-bottom: 5px; }
+.hero-info h2 { margin: 0; color: #f4ead7; font: 500 clamp(21px, 5.4vw, 27px)/1.12 Georgia, serif; letter-spacing: .01em; overflow-wrap: anywhere; }
+.hero-class { margin: 13px 0 0 71px; color: #c4b79f; font-size: 10px; font-weight: 750; text-transform: uppercase; letter-spacing: .13em; }
+.level-line { display: flex; justify-content: space-between; gap: 8px; margin-top: 15px; color: var(--gold-bright); font-size: 10px; font-weight: 800; letter-spacing: .08em; }
+.xp-track { height: 5px; margin-top: 7px; overflow: hidden; border-radius: 20px; background: rgba(255,255,255,.1); }
 .xp-track span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8b663c, #f0d39a); box-shadow: 0 0 12px rgba(240,211,154,.35); }
 
 .resource-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
@@ -238,17 +242,18 @@ footer { padding: 17px 0 4px; text-align: center; color: #697382; font-size: 8px
 
 @media (min-width: 560px) {
   .app-shell { padding-left: 22px; padding-right: 22px; }
-  .hero-panel { padding: 20px; }
-  .hero-art { flex-basis: 118px; min-height: 140px; }
+  .hero-panel { padding: 19px 21px; }
+  .player-avatar { flex-basis: 62px; width: 62px; height: 62px; }
+  .hero-class { margin-left: 75px; }
   .content-panel { padding: 21px; }
 }
 @media (max-width: 390px) {
   .app-shell { padding-left: 11px; padding-right: 11px; }
-  .hero-panel { gap: 11px; padding: 12px; min-height: 154px; }
-  .hero-art { flex-basis: 78px; min-height: 116px; }
-  .hero-shadow { font-size: 82px; }
+  .hero-panel { padding: 13px; }
+  .hero-identity { gap: 11px; }
+  .player-avatar { flex-basis: 52px; width: 52px; height: 52px; }
+  .hero-class { margin-left: 63px; font-size: 9px; }
   .hero-info h2 { font-size: 21px; }
-  .hero-class { font-size: 10px; }
   .resource-card { padding: 12px; }
   .resource-value strong { font-size: 22px; }
   .stats-grid article { padding: 10px 7px; }
