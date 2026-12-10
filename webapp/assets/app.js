@@ -2,7 +2,7 @@
   "use strict";
 
   const tg = window.Telegram && window.Telegram.WebApp;
-  const state = { me: null, inventory: [], shop: [], world: null, quests: null, story: null, battle: null, battleNotice: "", worldNotice: "", feedbackNotice: "", tab: "character", inventoryFilter: "all" };
+  const state = { me: null, inventory: [], shop: [], world: null, quests: null, skills: null, story: null, battle: null, battleNotice: "", worldNotice: "", feedbackNotice: "", tab: "character", inventoryFilter: "all" };
   const $ = (id) => document.getElementById(id);
 
   function show(id) {
@@ -83,6 +83,7 @@
     const quick = element("div", "quick-actions");
     quick.append(element("div", "quick-actions-heading", "БЫСТРЫЕ ДЕЙСТВИЯ"));
     const actions = [
+      ["skills", "✧", "РАЗВИТИЕ ГЕРОЯ", "Навыки и специализация"],
       ["world", "⌖", "ИССЛЕДОВАТЬ МИР", "Локации и находки"],
       ["battle", "⚔", "АРЕНА БАШНИ", "Сражения и этажи"],
       ["story", "📖", "ПРОДОЛЖИТЬ СЮЖЕТ", "Выбор и последствия"],
@@ -485,13 +486,71 @@
     container.append(form);
   }
 
+  function renderSkills(container) {
+    const tree = state.skills;
+    const intro = element("div", "skill-tree-intro");
+    intro.append(element("div", "eyebrow", "ПУТЬ " + tree.class_name.toUpperCase()));
+    intro.append(element("h3", "", "Очки развития: " + tree.points_available));
+    intro.append(element("p", "battle-meta", "Каждые два уровня дают одно очко. Навыки открываются последовательно и навсегда усиливают характеристики героя."));
+    container.append(intro);
+    const list = element("div", "skill-tree-list");
+    tree.skills.forEach((skill, index) => {
+      const card = element("article", "skill-node " + skill.status);
+      const top = element("div", "skill-node-top");
+      top.append(element("span", "skill-node-index", "0" + (index + 1)));
+      top.append(element("span", "skill-node-level", "ТРЕБУЕТСЯ УР. " + skill.level));
+      card.append(top);
+      card.append(element("h3", "", skill.name));
+      card.append(element("p", "battle-meta", skill.description));
+      const bonuses = [];
+      if (skill.hp) bonuses.push("+" + skill.hp + " HP");
+      if (skill.damage) bonuses.push("+" + skill.damage + " атаки");
+      if (skill.armor) bonuses.push("+" + skill.armor + " защиты");
+      card.append(element("small", "skill-bonus", bonuses.join(" · ")));
+      if (skill.learned) {
+        card.append(element("span", "skill-status", "✓ ИЗУЧЕНО"));
+      } else {
+        const button = element("button", "primary-button", skill.can_learn ? "ИЗУЧИТЬ НАВЫК" : skill.status === "locked" ? "ЕЩЁ НЕ ДОСТУПЕН" : "НЕТ ОЧКОВ");
+        button.type = "button";
+        button.disabled = !skill.can_learn;
+        button.addEventListener("click", () => learnSkillAction(skill.id, button));
+        card.append(button);
+      }
+      list.append(card);
+    });
+    container.append(list);
+  }
+
+  async function learnSkillAction(skillId, button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const result = await api("/api/v1/skills/learn", { method: "POST", body: { skill: skillId } });
+      state.skills = result.tree;
+      state.me.player = result.player;
+      renderHeader();
+      renderTab("skills");
+    } catch (error) {
+      const messages = {
+        no_skill_points: "Пока нет свободных очков развития.",
+        level_too_low: "Для этого навыка нужен более высокий уровень.",
+        skill_prerequisite: "Сначала изучи предыдущий навык ветки.",
+        skill_already_learned: "Этот навык уже изучен."
+      };
+      const notice = element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось изучить навык. Обнови данные.");
+      $("section-content").prepend(notice);
+      await load();
+      renderTab("skills");
+    }
+  }
+
   function renderTab(tab) {
     state.tab = tab;
-    const titles = { character: "Путник", inventory: "Инвентарь", shop: "Лавка Бездны", world: "Мир Бездны", quests: "Журнал заданий", story: "Хроники Бездны", battle: "Сражение", feedback: "Обратная связь", guide: "Инструкция игрока" };
+    const titles = { character: "Путник", skills: "Дерево навыков", inventory: "Инвентарь", shop: "Лавка Бездны", world: "Мир Бездны", quests: "Журнал заданий", story: "Хроники Бездны", battle: "Сражение", feedback: "Обратная связь", guide: "Инструкция игрока" };
     $("section-title").textContent = titles[tab];
     const container = $("section-content");
     container.replaceChildren();
-    ({ character: renderCharacter, inventory: renderInventory, shop: renderShop, world: renderWorld, quests: renderQuests, story: renderStory, battle: renderBattle, feedback: renderFeedback, guide: renderGuide })[tab](container);
+    ({ character: renderCharacter, skills: renderSkills, inventory: renderInventory, shop: renderShop, world: renderWorld, quests: renderQuests, story: renderStory, battle: renderBattle, feedback: renderFeedback, guide: renderGuide })[tab](container);
     document.querySelectorAll(".nav-button").forEach((button) => {
       button.classList.toggle("active", button.dataset.tab === tab);
     });
@@ -659,12 +718,13 @@
     try {
       tg.ready();
       tg.expand();
-      const [me, inventory, shop, world, quests, story, battle] = await Promise.all([
+      const [me, inventory, shop, world, quests, skills, story, battle] = await Promise.all([
         api("/api/v1/me"),
         api("/api/v1/inventory"),
         api("/api/v1/shop"),
         api("/api/v1/world"),
         api("/api/v1/quests"),
+        api("/api/v1/skills"),
         api("/api/v1/story"),
         api("/api/v1/battle")
       ]);
@@ -673,6 +733,7 @@
       state.shop = shop.catalog;
       state.world = world;
       state.quests = quests;
+      state.skills = skills;
       state.story = story;
       state.battle = battle;
       renderHeader();
