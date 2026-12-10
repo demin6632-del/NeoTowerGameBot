@@ -12,6 +12,7 @@ from combat_service import battle_locks, execute_battle_action
 from story_service import choose_story
 from quest_service import build_quest_log
 from skill_service import build_skill_tree, learn_skill
+from dialogue_service import choose_dialogue
 from world_service import perform_world_action
 
 from aiogram import Bot, Dispatcher
@@ -645,6 +646,18 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         await callback.message.answer(
             f"Ты сделал свой выбор: {label}.\nПолучено: {xp_reward} XP и {credit_reward} кредитов.",
             reply_markup=location_keyboard(location_id, f"world_looted_{location_id}" in flags, flags),
+        )
+        return
+
+    if len(action) == 4 and action[1] == "dialogue":
+        result = choose_dialogue(uid, action[2], action[3])
+        if not result["ok"]:
+            await callback.answer("Персонажа нет поблизости или тема недоступна.", show_alert=True)
+            return
+        await callback.answer("Воспоминание записано." if not result["repeat"] else "Вы уже говорили об этом.")
+        await callback.message.answer(
+            result["message"],
+            reply_markup=tile_keyboard(*position_from_flags(flags), flags),
         )
         return
 
