@@ -228,7 +228,7 @@ async def me_handler(request):
         "founder": {
             "is_founder": is_founder,
             "title": "СОЗДАТЕЛЬ NEXUS" if is_founder else None,
-            "avatar_url": "/app/assets/founder-avatar.svg" if is_founder else None,
+            "avatar_url": "/app/assets/founder-avatar.webp" if is_founder else None,
         },
     })
 
@@ -1059,7 +1059,7 @@ async def social_handler(request):
     for member in data.get("guild", {}).get("members", []):
         member["is_founder"] = int(member.get("user_id", 0)) == 1684930534
         if member["is_founder"]:
-            member["founder_avatar_url"] = "/app/assets/founder-avatar.svg"
+            member["founder_avatar_url"] = "/app/assets/founder-avatar.webp"
     return _json_ok(data)
 
 
