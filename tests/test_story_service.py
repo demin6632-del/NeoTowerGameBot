@@ -23,7 +23,10 @@ class StoryServiceTests(unittest.IsolatedAsyncioTestCase):
     async def test_help_reward_uses_existing_idempotent_reward_operation(self):
         with patch("story_service.get_player", return_value=PLAYER), patch(
             "story_service.get_story_progress",
-            return_value={"scene": 1, "flags": ["road"], "completed": False},
+            side_effect=[
+                {"scene": 1, "flags": ["road"], "completed": False},
+                {"scene": 1, "flags": ["road", "help_rewarded"], "completed": False},
+            ],
         ), patch("story_service.grant_reward_once", return_value=True) as reward, patch(
             "story_service.set_story_progress"
         ) as save:
