@@ -107,6 +107,35 @@ def leave_guild(user_id):
         if not member:
             db.rollback()
             return {"ok": False, "error": "not_in_guild"}
+        # Remove a departing guild member from any unfinished cooperative battle.
+        # Keep the turn pointer aligned so the remaining party cannot become stuck.
+        coop = db.execute(
+            "SELECT battle_id,participants,status FROM coop_battles "
+            "WHERE guild_id=? AND status IN ('recruiting','active') ORDER BY updated_at DESC LIMIT 1" + _lock_clause(),
+            (member["guild_id"],),
+        ).fetchone()
+        if coop:
+            import json
+            state = json.loads(coop["participants"] or "{}")
+            ids = [int(value) for value in state.get("ids", [])]
+            if int(user_id) in ids:
+                removed_index = ids.index(int(user_id))
+                old_turn = int(state.get("turn", 0)) % len(ids) if ids else 0
+                ids.pop(removed_index)
+                if ids:
+                    if removed_index < old_turn:
+                        old_turn -= 1
+                    state["turn"] = old_turn % len(ids)
+                    new_status = coop["status"]
+                else:
+                    state["turn"] = 0
+                    new_status = "abandoned"
+                state["ids"] = ids
+                db.execute(
+                    "UPDATE coop_battles SET participants=?,status=?,updated_at=? WHERE battle_id=?",
+                    (json.dumps(state, separators=(",", ":")), new_status, int(time.time()), coop["battle_id"]),
+                )
+
         count = db.execute("SELECT COUNT(*) AS count FROM guild_members WHERE guild_id=?", (member["guild_id"],)).fetchone()["count"]
         if member["role"] == "leader" and int(count) > 1:
             successor = db.execute(
