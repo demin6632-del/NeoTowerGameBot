@@ -1,11 +1,11 @@
 ITEMS = {
-    "iron_sword": {"name": "⚔️ Железный меч", "type": "weapon", "damage": 10},
-    "steel_sword": {"name": "🗡️ Стальной клинок", "type": "weapon", "damage": 18},
-    "abyss_blade": {"name": "🌑 Клинок Бездны", "type": "weapon", "damage": 28},
-    "steel_armor": {"name": "🛡 Стальная броня", "type": "armor", "armor": 10},
-    "reinforced_armor": {"name": "🛡 Усилённая броня", "type": "armor", "armor": 18},
-    "guardian_armor": {"name": "🛡 Доспех стража", "type": "armor", "armor": 28},
-    "health_potion": {"name": "💊 Зелье здоровья", "type": "consumable", "heal": 30},
+    "iron_sword": {"name": "⚔️ Железный меч", "type": "weapon", "damage": 10, "rarity": "common", "rarity_label": "ОБЫЧНЫЙ"},
+    "steel_sword": {"name": "🗡️ Стальной клинок", "type": "weapon", "damage": 18, "rarity": "uncommon", "rarity_label": "НЕОБЫЧНЫЙ"},
+    "abyss_blade": {"name": "🌑 Клинок Бездны", "type": "weapon", "damage": 28, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ"},
+    "steel_armor": {"name": "🛡 Стальная броня", "type": "armor", "armor": 10, "rarity": "uncommon", "rarity_label": "НЕОБЫЧНЫЙ"},
+    "reinforced_armor": {"name": "🛡 Усилённая броня", "type": "armor", "armor": 18, "rarity": "rare", "rarity_label": "РЕДКИЙ"},
+    "guardian_armor": {"name": "🛡 Доспех стража", "type": "armor", "armor": 28, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ"},
+    "health_potion": {"name": "💊 Зелье здоровья", "type": "consumable", "heal": 30, "rarity": "common", "rarity_label": "ОБЫЧНЫЙ"},
 }
 def starter_inventory():
     return ["iron_sword"]
