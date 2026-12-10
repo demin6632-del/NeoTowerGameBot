@@ -90,7 +90,7 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(start_coop_battle(101)["ok"])
         battle = coop_overview(101)["battle"]
         self.assertTrue(battle["is_participant"])
-        self.assertFalse(battle["is_my_turn"] is False)
+        self.assertTrue(battle["is_my_turn"])
 
 
 if __name__ == "__main__":
