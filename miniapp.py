@@ -12,6 +12,7 @@ from urllib.parse import parse_qsl
 from aiohttp import web
 
 from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item
+from combat_service import execute_battle_action
 from inventory import ITEMS
 from world import generate_tile, position_from_flags
 
@@ -336,19 +337,14 @@ async def quests_handler(request):
     })
 
 
-async def battle_handler(request):
-    authenticated, error = await _authenticated_player(request)
-    if error:
-        return error
-    telegram_user, _player = authenticated
-    state = await asyncio.to_thread(get_battle_session, telegram_user["id"], cleanup_invalid=False)
+def serialize_battle_state(state):
     if not state:
-        return _json_ok({"active": False, "battle": None})
+        return {"active": False, "battle": None}
     enemy = state["enemy"]
     enemy_max_hp = enemy.get("hp")
     if isinstance(enemy_max_hp, bool) or not isinstance(enemy_max_hp, int) or enemy_max_hp < state["enemy_hp"]:
         enemy_max_hp = state["enemy_hp"]
-    return _json_ok({
+    return {
         "active": True,
         "battle": {
             "enemy": {
@@ -363,11 +359,62 @@ async def battle_handler(request):
             "enemy_turns": int(state.get("enemy_turns", 0)),
             "log": state.get("log", [])[-12:],
         },
+    }
+
+
+async def battle_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, _player = authenticated
+    state = await asyncio.to_thread(get_battle_session, telegram_user["id"], cleanup_invalid=False)
+    return _json_ok(serialize_battle_state(state))
+
+
+async def battle_action_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or set(payload) != {"action"}:
+        return _json_error("invalid_battle_action", 400)
+    action = payload.get("action")
+    if action not in {"start", "attack", "skill", "defend", "potion", "escape"}:
+        return _json_error("invalid_action", 400)
+
+    telegram_user, _player = authenticated
+    result = await execute_battle_action(telegram_user["id"], action)
+    if not result["ok"]:
+        statuses = {
+            "player_not_found": 404,
+            "tower_completed": 409,
+            "skill_on_cooldown": 409,
+            "no_potions": 409,
+            "hp_full": 409,
+        }
+        return _json_error(result["error"], statuses.get(result["error"], 400))
+
+    state = result.get("state")
+    return _json_ok({
+        "outcome": result["outcome"],
+        "battle": serialize_battle_state(state),
+        "awarded": result.get("awarded", False),
+        "credits": result.get("reward", 0),
+        "xp": result.get("xp_reward", 0),
+        "enemy_name": result.get("enemy_name"),
+        "floor": result.get("floor"),
     })
 
 
 def register_miniapp_routes(app, bot_token):
-    """Register Mini App read routes and the first authenticated world action."""
+    """Register authenticated Mini App read routes and gameplay actions."""
     app["miniapp_bot_token"] = bot_token
     app.router.add_get("/app", app_handler)
     app.router.add_static(
