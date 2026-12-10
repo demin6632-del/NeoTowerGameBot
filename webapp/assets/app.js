@@ -99,9 +99,19 @@
       row.append(copy);
       if (item.equipped) row.append(element("span", "pill", "НАДЕТО"));
       row.append(element("span", "item-qty", "×" + item.quantity));
+      if (item.type === "weapon" || item.type === "armor") {
+        const action = element("button", "item-action-button", item.equipped ? "НАДЕТО" : "ЭКИПИРОВАТЬ");
+        action.type = "button";
+        action.disabled = item.equipped;
+        action.addEventListener("click", () => changeEquipment("equip", item.id, action));
+        row.append(action);
+      }
       list.append(row);
     });
-    container.append(list);
+    const unequip = element("button", "item-action-button", "СНЯТЬ ВСЁ СНАРЯЖЕНИЕ");
+    unequip.type = "button";
+    unequip.addEventListener("click", () => changeEquipment("unequip", null, unequip));
+    container.append(unequip, list);
   }
 
   function renderWorld(container) {
@@ -176,6 +186,21 @@
     document.querySelectorAll(".nav-button").forEach((button) => {
       button.classList.toggle("active", button.dataset.tab === tab);
     });
+  }
+
+  async function changeEquipment(action, item, button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const body = action === "equip" ? { action, item } : { action };
+      const result = await api("/api/v1/equipment", { method: "POST", body });
+      state.inventory = result.items;
+      renderTab("inventory");
+    } catch (error) {
+      const notice = element("p", "battle-meta", "Не удалось изменить экипировку. Проверь наличие предмета и обнови данные.");
+      $("section-content").append(notice);
+      button.disabled = false;
+    }
   }
 
   async function moveWorld(direction, button) {
