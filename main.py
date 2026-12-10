@@ -655,7 +655,7 @@ async def status_command(message: Message):
         return
     items = get_inventory(message.from_user.id)
     equipped = get_equipment(message.from_user.id)
-    state = active_battles.get(message.from_user.id) or get_battle_session(message.from_user.id)
+    state = get_battle_session(message.from_user.id)
     battle_text = f"{state['enemy']['name']} — {state['enemy_hp']} HP" if state else "нет"
     await visual_answer(message, f"📊 ПОЛНОЕ СОСТОЯНИЕ\n\n🧙 {p['name']}\n❤️ HP: {p['hp']}\n"
         f"⚔️ Урон: {p['damage']}\n🛡 Броня: {p['armor']}\n🏰 Этаж: {p['floor']}\n"
@@ -706,7 +706,7 @@ async def _enemy_command_unlocked(message: Message):
     if not p:
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
         return
-    state = active_battles.get(message.from_user.id) or get_battle_session(message.from_user.id)
+    state = get_battle_session(message.from_user.id)
     if state is None and p["tower_cleared"]:
         await visual_answer(message, "👑 Ты уже прошёл все испытания башни.", main_keyboard())
         return
@@ -732,7 +732,7 @@ async def _auto_command_unlocked(message: Message):
     if not p:
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
         return
-    state = active_battles.get(message.from_user.id) or get_battle_session(message.from_user.id)
+    state = get_battle_session(message.from_user.id)
     if state is None and p["tower_cleared"]:
         await visual_answer(message, "👑 Этот путь уже пройден. Все 10 испытаний позади.", main_keyboard())
         return
@@ -985,7 +985,7 @@ async def next_command(message: Message):
     if not p:
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
         return
-    state = active_battles.get(message.from_user.id) or get_battle_session(message.from_user.id)
+    state = get_battle_session(message.from_user.id)
     if state and state["enemy_hp"] > 0:
         await message.answer("🎯 Следующее действие: /attack\nВ бою сейчас доступна атака.")
     else:
@@ -1014,7 +1014,7 @@ async def language_command(message: Message):
 async def save_command(message: Message):
     uid = message.from_user.id
     # A saved battle can exist in the database even when this process has restarted.
-    state = active_battles.get(uid) or get_battle_session(uid)
+    state = get_battle_session(uid)
     if state:
         save_battle_session(uid, state)
         active_battles[uid] = state
@@ -1097,9 +1097,7 @@ async def _run_fight_unlocked(uid, message):
         )
         return
 
-    state = active_battles.get(uid)
-    if state is None:
-        state = get_battle_session(uid)
+    state = get_battle_session(uid)
 
     if state is None:
         if p["tower_cleared"]:
