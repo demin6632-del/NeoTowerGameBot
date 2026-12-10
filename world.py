@@ -137,3 +137,137 @@ def pending_encounter(flags, location_id):
     prefix = f"world_event_pending_{location_id}_"
     value = _has(flags, prefix)
     return value[len(prefix):] if value else None
+
+
+
+# --- Unbounded coordinate world -------------------------------------------------
+import hashlib
+
+LANDMARKS = {
+    (0, 0): ("ashen_village", "🏚", "Пепельная деревня",
+             "Дома стоят с открытыми дверями. На стене таверны предупреждение: «Не отвечай, если услышишь своё имя». Здесь начинается твой путь."),
+    (1, 0): ("whispering_forest", "🌲", "Шепчущий лес",
+             "Ветки тянутся к путникам, а туман повторяет голоса знакомых людей. На коре проступают свежие имена."),
+    (0, 1): ("sunken_archive", "📚", "Затонувший архив",
+             "Под разрушенной библиотекой скрыт зал чёрной воды. Страницы шепчут даты, которые ещё не наступили."),
+    (-1, 0): ("black_marsh", "🌫", "Чёрное болото",
+              "Вода неподвижна даже под дождём. Из трясины торчат камни с королевскими печатями."),
+    (0, -1): ("forgotten_cemetery", "🪦", "Кладбище безымянных",
+              "Тысячи надгробий стоят без имён. На некоторых выбиты даты из будущего."),
+}
+
+BIOMES = [
+    ("🌲", "Сумрачная чаща", "Под плотными кронами почти не видно неба. Между корнями прячутся старые следы."),
+    ("🌫", "Серая пустошь", "Ветер гонит по земле пепел. Среди камней попадаются остатки давно забытых дорог."),
+    ("🪨", "Разбитое нагорье", "Острые скалы поднимаются над треснувшей землёй. В расщелинах мерцают странные огни."),
+    ("🌾", "Мёртвые поля", "Высокая сухая трава шелестит без ветра. Иногда в ней видны силуэты."),
+    ("🕯", "Земли старых святынь", "Полуразрушенные святилища отмечают места, где когда-то поклонялись неизвестным богам."),
+    ("💧", "Затопленные низины", "Тёмная вода скрывает старые дороги и фундаменты исчезнувших поселений."),
+    ("❄️", "Холодные рубежи", "Земля покрыта инеем, а воздух звенит от далёкого невидимого колокола."),
+]
+
+def coordinate_key(x, y):
+    return f"{int(x)}_{int(y)}"
+
+def position_from_flags(flags):
+    for flag in flags:
+        if flag.startswith("world_pos_"):
+            try:
+                x, y = flag[len("world_pos_"):].split("_", 1)
+                return int(x), int(y)
+            except (TypeError, ValueError):
+                continue
+    return (0, 0)
+
+def position_flag(x, y):
+    return f"world_pos_{int(x)}_{int(y)}"
+
+def set_position(flags, x, y):
+    updated = [f for f in flags if not f.startswith("world_pos_")]
+    updated.append(position_flag(x, y))
+    return updated
+
+def generate_tile(x, y):
+    x, y = int(x), int(y)
+    landmark = LANDMARKS.get((x, y))
+    if landmark:
+        key, icon, name, description = landmark
+        return {"x": x, "y": y, "key": key, "icon": icon,
+                "name": name, "description": description, "landmark": True}
+    digest = hashlib.sha256(f"chronicles-of-the-abyss:{x}:{y}".encode("utf-8")).digest()
+    biome = BIOMES[int.from_bytes(digest[:2], "big") % len(BIOMES)]
+    features = [
+        "Вдали виднеется силуэт заброшенной башни.",
+        "На земле лежат следы недавнего лагеря.",
+        "Из-под камней доносится тихий металлический звон.",
+        "Среди развалин виден вход, которого нет ни на одной карте.",
+        "На дереве висит выцветшая лента с незнакомым знаком.",
+        "Ветер приносит запах дыма, хотя вокруг никого не видно.",
+    ]
+    feature = features[digest[2] % len(features)]
+    return {"x": x, "y": y, "key": f"wild_{x}_{y}", "icon": biome[0],
+            "name": biome[1], "description": f"{biome[2]} {feature}",
+            "landmark": False}
+
+def coordinate_map_keyboard(flags):
+    x, y = position_from_flags(flags)
+    tile = generate_tile(x, y)
+    rows = [[InlineKeyboardButton(
+        text=f"{tile['icon']} {tile['name']}  [{x}, {y}]",
+        callback_data=f"world:here:{x}:{y}")]]
+    rows.extend([
+        [InlineKeyboardButton(text="⬆️ Север", callback_data=f"world:move:{x}:{y-1}")],
+        [InlineKeyboardButton(text="⬅️ Запад", callback_data=f"world:move:{x-1}:{y}"),
+         InlineKeyboardButton(text="➡️ Восток", callback_data=f"world:move:{x+1}:{y}")],
+        [InlineKeyboardButton(text="⬇️ Юг", callback_data=f"world:move:{x}:{y+1}")],
+    ])
+    rows.append([InlineKeyboardButton(text="📍 Где я нахожусь", callback_data=f"world:here:{x}:{y}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+def tile_keyboard(x, y, flags):
+    x, y = int(x), int(y)
+    key = coordinate_key(x, y)
+    found = f"world_found_{key}" in flags
+    rows = [[InlineKeyboardButton(
+        text="🔎 Осмотреть найденное место" if not found else "🔎 Осмотреть ещё раз",
+        callback_data=f"world:search_at:{x}:{y}")]]
+    rows.append([InlineKeyboardButton(text="🎲 Событие этой местности",
+                                      callback_data=f"world:encounter_at:{x}:{y}")])
+    rows.extend([
+        [InlineKeyboardButton(text="⬆️ Север", callback_data=f"world:move:{x}:{y-1}")],
+        [InlineKeyboardButton(text="⬅️ Запад", callback_data=f"world:move:{x-1}:{y}"),
+         InlineKeyboardButton(text="➡️ Восток", callback_data=f"world:move:{x+1}:{y}")],
+        [InlineKeyboardButton(text="⬇️ Юг", callback_data=f"world:move:{x}:{y+1}")],
+        [InlineKeyboardButton(text="🧭 Карта мира", callback_data="world:map")],
+    ])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+def tile_text(x, y, flags):
+    tile = generate_tile(x, y)
+    found = f"world_found_{coordinate_key(x, y)}" in flags
+    status = "Ты уже забрал всё, что удалось обнаружить здесь." if found else "Местность ещё не исследована."
+    risk = "Это известное место, связанное с историей Эйдраса." if tile["landmark"] else "Здесь может скрываться что угодно. Опасность не закрывает тебе путь."
+    return (f"{tile['icon']} {tile['name'].upper()}\\nКоординаты: {x}, {y}\\n\\n"
+            f"{tile['description']}\\n\\n{risk}\\n{status}")
+
+def coordinate_search_reward(x, y):
+    digest = hashlib.sha256(f"loot:{int(x)}:{int(y)}".encode("utf-8")).digest()
+    return {"xp": 12 + digest[0] % 19, "credits": 8 + digest[1] % 28}
+
+COORDINATE_EVENTS = [
+    ("🧳 На обочине лежит дорожный мешок. Внутри слышится слабый стук.", "Осторожно открыть", 18, 12),
+    ("🕯 Между камнями горит одинокая свеча. Рядом оставлена старая монета.", "Забрать монету", 12, 20),
+    ("👣 Следы ведут к развалинам и внезапно обрываются у стены.", "Изучить следы", 24, 5),
+    ("🧑‍🌾 Путник просит немного припасов и обещает поделиться слухом.", "Помочь путнику", 20, 15),
+    ("🪦 Из-под земли доносится тихий голос, называющий твоё имя.", "Прислушаться", 28, 0),
+]
+
+def coordinate_event(x, y):
+    digest = hashlib.sha256(f"event:{int(x)}:{int(y)}".encode("utf-8")).digest()
+    return COORDINATE_EVENTS[digest[0] % len(COORDINATE_EVENTS)]
+
+def coordinate_event_keyboard(x, y, event_index, label):
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text=f"➡️ {label}", callback_data=f"world:resolve_at:{x}:{y}:{event_index}")
+    ], [InlineKeyboardButton(text="🧭 Карта мира", callback_data="world:map")]])
+

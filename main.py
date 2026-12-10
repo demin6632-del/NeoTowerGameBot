@@ -27,7 +27,7 @@ from battle import start_battle, battle_turn
 from tower import MAX_FLOOR
 from error_handler import setup_error_handler
 from story import story_keyboard, story_text, story_image_url
-from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter)
+from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_search_reward, coordinate_event, coordinate_event_keyboard, COORDINATE_EVENTS, coordinate_key)
 
 active_battles = {}
 battle_locks = {}
@@ -268,9 +268,9 @@ async def explore_command(message: Message):
     state = get_story_progress(uid)
     await message.answer(
         "🧭 СВОБОДНОЕ ИССЛЕДОВАНИЕ\n\n"
-        "Ни один путь не обязателен. Выбирай место, возвращайся когда захочешь "
-        "и открывай мир в собственном темпе. Основная история никуда не исчезнет.",
-        reply_markup=world_map_keyboard(state["flags"]),
+        "Мир не заканчивается за краем карты. Выбирай направление — новые земли будут открываться по мере путешествия. "
+        "Основная история необязательна и никуда не исчезнет.",
+        reply_markup=coordinate_map_keyboard(state["flags"]),
     )
 
 
@@ -287,6 +287,113 @@ async def world_choice(callback: CallbackQuery):
 
     def save_flags():
         set_story_progress(uid, state["scene"], flags, state["completed"])
+
+    # Coordinate-based free-roam: movement is unlimited in all four directions.
+    if len(action) == 2 and action[1] == "map":
+        await callback.answer()
+        await callback.message.answer(
+            "🧭 КАРТА ОТКРЫТОГО МИРА\nНикаких границ: каждый шаг открывает новую территорию.",
+            reply_markup=coordinate_map_keyboard(flags),
+        )
+        return
+
+    if len(action) == 4 and action[1] in {"move", "here"}:
+        try:
+            x, y = int(action[2]), int(action[3])
+        except ValueError:
+            await callback.answer("Неверные координаты.", show_alert=True)
+            return
+        current_x, current_y = position_from_flags(flags)
+        if action[1] == "move" and abs(x-current_x) + abs(y-current_y) != 1:
+            await callback.answer("Можно переместиться только на соседнюю клетку.", show_alert=True)
+            return
+        if action[1] == "move":
+            flags = set_position(flags, x, y)
+            save_flags()
+            await callback.answer("Ты отправился дальше.")
+        else:
+            if (x, y) != (current_x, current_y):
+                await callback.answer("Это уже не твоё текущее местоположение.", show_alert=True)
+                return
+            await callback.answer()
+        await callback.message.answer(tile_text(x, y, flags), reply_markup=tile_keyboard(x, y, flags))
+        return
+
+    if len(action) == 4 and action[1] == "search_at":
+        try:
+            x, y = int(action[2]), int(action[3])
+        except ValueError:
+            await callback.answer("Неверные координаты.", show_alert=True)
+            return
+        if (x, y) != position_from_flags(flags):
+            await callback.answer("Сначала вернись в эту местность.", show_alert=True)
+            return
+        key = coordinate_key(x, y)
+        reward_flag = f"world_found_{key}"
+        if reward_flag in flags:
+            await callback.answer("Ты уже исследовал это место.")
+            await callback.message.answer("Здесь больше нет найденных припасов. Но можно отправиться дальше.", reply_markup=tile_keyboard(x, y, flags))
+            return
+        reward = coordinate_search_reward(x, y)
+        add_reward(uid, reward["xp"], reward["credits"])
+        flags.append(reward_flag)
+        if (x, y) == (0, 1):
+            flags.append("world_looted_sunken_archive")
+        save_flags()
+        await callback.answer("Находка записана.")
+        await callback.message.answer(
+            f"🔎 Ты тщательно исследовал местность и обнаружил тайник.\n\nПолучено: {reward['xp']} XP и {reward['credits']} кредитов.",
+            reply_markup=tile_keyboard(x, y, flags),
+        )
+        return
+
+    if len(action) == 4 and action[1] == "encounter_at":
+        try:
+            x, y = int(action[2]), int(action[3])
+        except ValueError:
+            await callback.answer("Неверные координаты.", show_alert=True)
+            return
+        if (x, y) != position_from_flags(flags):
+            await callback.answer("Событие доступно только в текущей местности.", show_alert=True)
+            return
+        event = coordinate_event(x, y)
+        event_index = COORDINATE_EVENTS.index(event)
+        pending = f"world_pending_{coordinate_key(x, y)}_{event_index}"
+        if pending not in flags:
+            flags = [f for f in flags if not f.startswith(f"world_pending_{coordinate_key(x, y)}_")]
+            flags.append(pending)
+            save_flags()
+        await callback.answer()
+        await callback.message.answer(
+            event[0],
+            reply_markup=coordinate_event_keyboard(x, y, event_index, event[1]),
+        )
+        return
+
+    if len(action) == 5 and action[1] == "resolve_at":
+        try:
+            x, y, event_index = int(action[2]), int(action[3]), int(action[4])
+        except ValueError:
+            await callback.answer("Неверное событие.", show_alert=True)
+            return
+        if (x, y) != position_from_flags(flags) or not 0 <= event_index < len(COORDINATE_EVENTS):
+            await callback.answer("Событие больше недоступно.", show_alert=True)
+            return
+        pending = f"world_pending_{coordinate_key(x, y)}_{event_index}"
+        if pending not in flags:
+            await callback.answer("Это событие уже завершено.", show_alert=True)
+            return
+        event = COORDINATE_EVENTS[event_index]
+        add_reward(uid, event[2], event[3])
+        flags = [f for f in flags if f != pending]
+        flags.append(f"world_event_seen_{coordinate_key(x, y)}_{event_index}")
+        save_flags()
+        await callback.answer("Решение принято.")
+        await callback.message.answer(
+            f"Ты завершил событие: {event[1]}.\nПолучено: {event[2]} XP и {event[3]} кредитов.",
+            reply_markup=tile_keyboard(x, y, flags),
+        )
+        return
 
     if len(action) == 2 and action[1] == "map":
         await callback.answer()
@@ -450,7 +557,7 @@ async def story_choice(callback: CallbackQuery):
 
     if choice == "restart":
         # Keep reward markers so replaying a chapter cannot farm items, XP, or coins.
-        flags = [flag for flag in flags if flag.endswith("_rewarded") or flag.startswith("world_looted_")]
+        flags = [flag for flag in flags if flag.endswith("_rewarded") or flag.startswith("world_") or flag.startswith("quest_")]
         set_story_progress(uid, 0, flags, False)
         await callback.answer()
         await send_story_scene(callback.message, 0, flags)
