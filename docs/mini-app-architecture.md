@@ -237,3 +237,12 @@ The Mini App is not ready to release until all of the following are true:
 - No change to the live Render service configuration, secrets, environment variables, or deploy branch.
 - No merge to `main` and no production deployment.
 - The Mini App shell and authenticated gameplay APIs are implemented on the feature branch, but it is not deployed or yet launchable from the live bot.
+
+
+## Mini App world actions
+
+- The World screen exposes coordinate search, deterministic local events, and the existing Marta archive quest at the starting village.
+- Actions derive coordinates from the authenticated player's persisted world position; clients cannot choose a different coordinate or submit reward amounts.
+- Search rewards and event completion use the same persistent reward markers as Telegram exploration. The Marta quest reuses the existing `quest_archive_started`, `world_looted_sunken_archive`, and `quest_archive_done` flags.
+- Event resolution requires a server-recorded pending event and uses the existing atomic `grant_reward_once` operation.
+- World actions are serialized per user within one process. This is not a distributed lock across multiple hosting instances.
