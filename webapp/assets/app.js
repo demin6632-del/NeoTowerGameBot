@@ -103,8 +103,14 @@
       form.append("avatar", file);
       send.disabled = true;
       try {
-        await api("/api/v1/avatars", { method: "POST", body: form });
-        state.avatarNotice = "🛡 Изображение отправлено на проверку. После решения ты получишь сообщение от бота.";
+        const uploadResult = await api("/api/v1/avatars", { method: "POST", body: form });
+        if (uploadResult.status === "approved") {
+          state.avatarNotice = "✅ Аватарка прошла автоматическую проверку и добавлена в коллекцию.";
+        } else if (uploadResult.status === "rejected") {
+          state.avatarNotice = "❌ Аватарка отклонена автоматически: " + (uploadResult.reason || "нарушение правил");
+        } else {
+          state.avatarNotice = "🛡 Изображение отправлено на дополнительную проверку.";
+        }
         await loadAvatars();
       } catch (error) {
         const messages = {
