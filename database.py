@@ -326,6 +326,85 @@ def spend_credits(user_id, amount):
         db.close()
 
 
+
+def buy_item(user_id, item, price):
+    """Atomically charge credits and add one purchased item."""
+    if item not in ITEMS or price < 0:
+        return False
+
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        lock_clause = " FOR UPDATE" if DATABASE_URL else ""
+        player = db.execute(
+            "SELECT credits, inventory FROM players WHERE id=?" + lock_clause,
+            (user_id,),
+        ).fetchone()
+        if not player:
+            db.rollback()
+            return False
+
+        items = [value for value in (player["inventory"] or "").split(",") if value]
+        if item in items and item != "health_potion":
+            db.rollback()
+            return False
+        if player["credits"] < price:
+            db.rollback()
+            return False
+
+        items.append(item)
+        db.execute(
+            "UPDATE players SET credits=credits-?, inventory=? WHERE id=?",
+            (price, ",".join(items), user_id),
+        )
+        db.commit()
+        return True
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+def sell_item(user_id, item, price):
+    """Atomically remove one owned item and credit its sale proceeds."""
+    if item not in ITEMS or price < 0:
+        return False
+
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        lock_clause = " FOR UPDATE" if DATABASE_URL else ""
+        player = db.execute(
+            "SELECT inventory, equipment FROM players WHERE id=?" + lock_clause,
+            (user_id,),
+        ).fetchone()
+        if not player:
+            db.rollback()
+            return False
+
+        items = [value for value in (player["inventory"] or "").split(",") if value]
+        if item not in items:
+            db.rollback()
+            return False
+        items.remove(item)
+
+        equipment = [value for value in (player["equipment"] or "").split(",") if value]
+        if item in equipment:
+            equipment.remove(item)
+
+        db.execute(
+            "UPDATE players SET inventory=?, equipment=?, credits=credits+? WHERE id=?",
+            (",".join(items), ",".join(equipment), price, user_id),
+        )
+        db.commit()
+        return True
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
 def add_item(user_id, item):
     if item not in ITEMS:
         return False
