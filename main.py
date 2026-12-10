@@ -180,7 +180,7 @@ async def on_cleanup(app: web.Application):
 
 
 def create_app() -> web.Application:
-    app = web.Application()
+    app = web.Application(client_max_size=11 * 1024 * 1024)
     app.router.add_get("/", health_handler)
     app.router.add_get("/health", health_handler)
     app.router.add_get("/diagnostics", diagnostics_handler)
