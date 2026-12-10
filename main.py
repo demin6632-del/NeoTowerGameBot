@@ -273,7 +273,7 @@ async def help_command(message: Message):
         "/achievements — достижения\n/rating — рейтинг\n/top — топ игроков\n"
         "/daily — ежедневная награда\n/bonus — бонусы\n/next — следующее действие\n"
         "/guide — гайд\n/settings — настройки\n/language — язык\n/save — сохранить бой\n"
-        "/about — об игре\n/support — помощь"
+        "/about — об игре\n/support — помощь\n/feedback — отправить баг или предложение"
     )
 
 
@@ -283,10 +283,10 @@ async def feedback_command(message: Message):
     raw = (message.text or "").partition(" ")[2].strip()
     if not raw:
         await message.answer(
-            "📩 ОБРАТНАЯ СВЯЗЬ\\n\\n"
-            "Отправь сообщение в формате:\\n"
-            "/feedback баг: после боя не начисляется награда\\n\\n"
-            "Категории: баг, проблема, предложение, другое.\\n"
+            "📩 ОБРАТНАЯ СВЯЗЬ\n\n"
+            "Отправь сообщение в формате:\n"
+            "/feedback баг: после боя не начисляется награда\n\n"
+            "Категории: баг, проблема, предложение, другое.\n"
             "Можно также отправить подробное сообщение в разделе «Обратная связь» Mini App."
         )
         return
@@ -301,7 +301,7 @@ async def feedback_command(message: Message):
     details = details.strip()
     if not separator or not category or len(details) < 5 or len(details) > 2000:
         await message.answer(
-            "Не удалось разобрать сообщение. Пример:\\n"
+            "Не удалось разобрать сообщение. Пример:\n"
             "/feedback предложение: добавить больше локаций и событий"
         )
         return
