@@ -43,7 +43,9 @@ def guild_overview(user_id):
 
 
 def create_guild(user_id, name):
-    name = " ".join((name or "").split())
+    if not isinstance(name, str):
+        return {"ok": False, "error": "invalid_guild_name"}
+    name = " ".join(name.split())
     if not 3 <= len(name) <= 24 or not re.fullmatch(r"[A-Za-zА-Яа-яЁё0-9 _-]+", name):
         return {"ok": False, "error": "invalid_guild_name"}
     guild_id = uuid.uuid4().hex[:8].upper()
@@ -72,7 +74,9 @@ def create_guild(user_id, name):
 
 
 def join_guild(user_id, guild_id):
-    guild_id = (guild_id or "").strip().upper()
+    if not isinstance(guild_id, str):
+        return {"ok": False, "error": "guild_not_found"}
+    guild_id = guild_id.strip().upper()
     db = connect()
     try:
         db.execute("BEGIN IMMEDIATE")
@@ -130,7 +134,9 @@ def leave_guild(user_id):
 
 
 def post_guild_message(user_id, message):
-    message = (message or "").strip()
+    if not isinstance(message, str):
+        return {"ok": False, "error": "invalid_message"}
+    message = message.strip()
     if not message or len(message) > 500:
         return {"ok": False, "error": "invalid_message"}
     db = connect()
@@ -170,7 +176,7 @@ def trade_offers():
 
 
 def create_trade_offer(user_id, item_id):
-    if item_id not in ITEMS:
+    if not isinstance(item_id, str) or item_id not in ITEMS:
         return {"ok": False, "error": "unknown_item"}
     db = connect()
     try:
@@ -201,6 +207,8 @@ def create_trade_offer(user_id, item_id):
 
 
 def accept_trade(user_id, offer_id):
+    if not isinstance(offer_id, str) or not 1 <= len(offer_id) <= 64:
+        return {"ok": False, "error": "offer_unavailable"}
     db = connect()
     try:
         db.execute("BEGIN IMMEDIATE")
