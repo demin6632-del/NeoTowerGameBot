@@ -64,6 +64,21 @@ class GameplayTests(unittest.TestCase):
         self.assertEqual(player["armor"], initial["armor"] + 3)
         self.assertIsNone(database.get_battle_session(12345))
 
+    def test_battle_material_drop_is_saved_and_not_duplicated_on_retry(self):
+        item = "scrap_metal"
+        self.assertTrue(database.complete_battle_victory(
+            12345, "battle-material-once", 1, 10, 100, 50, item
+        ))
+        self.assertFalse(database.complete_battle_victory(
+            12345, "battle-material-once", 1, 10, 100, 50, item
+        ))
+
+        inventory = database.get_inventory(12345)
+        self.assertEqual(inventory.count(item), 1)
+        player = database.get_player(12345)
+        self.assertEqual(player["xp"], 100)
+        self.assertEqual(player["credits"], 50)
+
     def test_level_up_increases_combat_stats(self):
         database.add_reward(12345, 500, 100)
         player = database.get_player(12345)
