@@ -4,12 +4,15 @@ import hmac
 import json
 import asyncio
 import time
+import os
+import logging
 from datetime import datetime, timezone
 from collections import Counter
 from pathlib import Path
 from urllib.parse import parse_qsl
 
 from aiohttp import web
+from aiogram import Bot
 
 from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, buy_item, sell_item, add_feedback
 from combat_service import execute_battle_action
@@ -698,4 +701,5 @@ def register_miniapp_routes(app, bot_token):
     app.router.add_get("/api/v1/story", story_handler)
     app.router.add_post("/api/v1/story/choice", story_choice_handler)
     app.router.add_get("/api/v1/battle", battle_handler)
-    app.router.add_post("/api/v1/battle/action", battle_action_handler)\n    app.router.add_post("/api/v1/feedback", feedback_handler)
+    app.router.add_post("/api/v1/battle/action", battle_action_handler)
+    app.router.add_post("/api/v1/feedback", feedback_handler)
