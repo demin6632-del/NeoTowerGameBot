@@ -49,6 +49,15 @@ def build_quest_log(player, progress, daily_claim=None, today=None):
                       "Найди знак сигнального поста в Чёрном болоте" if mire_started else
                       "Поговори с искательницей Иарой у Чёрного болота")
 
+    observatory_started = "quest_observatory_started" in flags
+    observatory_done = "quest_observatory_done" in flags
+    observatory_found = "world_found_2_0" in flags
+    observatory_status = "completed" if observatory_done else ("active" if observatory_started else "available")
+    observatory_objective = ("Поручение выполнено" if observatory_done else
+                             "Вернись к Севиру у Старой обсерватории" if observatory_started and observatory_found else
+                             "Найди звёздную пластину в Старой обсерватории" if observatory_started else
+                             "Поговори с картографом Севиром у Старой обсерватории")
+
     watchfire_done = "quest_watchfire_chain_done" in flags
     watchfire_prerequisites = [
         ("quest_archive_done", "задание Марты"),
@@ -75,6 +84,9 @@ def build_quest_log(player, progress, daily_claim=None, today=None):
         {"id":"mire_signal","title":"Фонарь под трясиной","category":"Поручение NPC","icon":"🕯",
          "status":mire_status,"description":"Помоги искательнице Иаре выяснить, почему погас сигнальный огонь в Чёрном болоте.",
          "objective":mire_objective,"progress":{"current":2 if mire_done else (1 if mire_started and mire_found else 0),"total":2},"reward":"75 XP · 55 кредитов"},
+        {"id":"observatory_map","title":"Карта звёзд без неба","category":"Поручение NPC","icon":"🔭",
+         "status":observatory_status,"description":"Помоги картографу Севиру восстановить созвездие, исчезнувшее с небосвода.",
+         "objective":observatory_objective,"progress":{"current":2 if observatory_done else (1 if observatory_started and observatory_found else 0),"total":2},"reward":"85 XP · 65 кредитов"},
         {"id":"watchfire_chain","title":"Три огня дозора","category":"Цепочка поручений","icon":"🔥",
          "status":watchfire_status,"description":"Соедини страницу Эйдраса, карту следопыта Рена и знак Иары, чтобы раскрыть судьбу старого дозора.",
          "objective":watchfire_objective,"progress":{"current":4 if watchfire_done else watchfire_progress,"total":4},"reward":"90 XP · 80 кредитов"},
