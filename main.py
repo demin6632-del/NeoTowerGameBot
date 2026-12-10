@@ -457,7 +457,13 @@ async def _auto_command_unlocked(message: Message):
     save_battle_session(message.from_user.id, state)
     steps = 0
     while state["player_hp"] > 0 and state["enemy_hp"] > 0 and steps < 500:
-        auto_action = "skill" if int(state.get("skill_cooldown", 0)) == 0 else "attack"
+        # Автобой бережёт зелья: использует одно только при критически низком HP.
+        has_potion = "health_potion" in get_inventory(message.from_user.id)
+        low_health = state["player_hp"] <= max(1, int(p["hp"] * 0.4))
+        if has_potion and low_health and remove_item(message.from_user.id, "health_potion"):
+            auto_action = "potion"
+        else:
+            auto_action = "skill" if int(state.get("skill_cooldown", 0)) == 0 else "attack"
         state = battle_turn(p, state, auto_action)
         steps += 1
     if state["enemy_hp"] <= 0:
@@ -796,8 +802,9 @@ async def _run_fight_unlocked(uid, message):
         f"⚔️ БОЙ — этаж {p['floor']}\n\n"
         f"👤 {p['name']}\n"
         f"❤️ Герой: {state['player_hp']} HP\n"
-        f"🤖 {state['enemy']['name']}: {state['enemy_hp']} HP\n\n"
-        "Выбери действие внизу:",
+        f"🤖 {state['enemy']['name']}: {state['enemy_hp']} HP\n"
+        + (f"✨ Навык: перезарядка {state.get('skill_cooldown', 0)} ход.\n\n" if state.get("skill_cooldown", 0) else "✨ Навык готов!\n\n")
+        + "Выбери действие внизу:",
         battle_keyboard()
     )
 

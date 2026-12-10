@@ -81,6 +81,30 @@ class BattleTurnTests(unittest.TestCase):
             battle_turn(player, state, "skill")
         self.assertEqual(state["player_hp"], 60)
 
+    def test_ninja_skill_can_critically_hit(self):
+        player = player_record()
+        player["hero"] = "ninja"
+        state = start_battle(player, 1)
+        with patch("battle.player_attack", return_value=20), patch(
+            "battle.enemy_attack", return_value=5
+        ), patch("battle.random.random", return_value=0.01):
+            battle_turn(player, state, "skill")
+        self.assertEqual(state["enemy_hp"], 44)
+        self.assertTrue(any("Критический выстрел" in line for line in state["log"]))
+
+    def test_skill_damage_is_class_specific(self):
+        expected = {"cyborg": 66, "ninja": 72, "psionic": 73}
+        for hero, enemy_hp in expected.items():
+            with self.subTest(hero=hero):
+                player = player_record()
+                player["hero"] = hero
+                state = start_battle(player, 1)
+                with patch("battle.player_attack", return_value=20), patch(
+                    "battle.enemy_attack", return_value=5
+                ), patch("battle.random.random", return_value=0.99):
+                    battle_turn(player, state, "skill")
+                self.assertEqual(state["enemy_hp"], enemy_hp)
+
 
 if __name__ == "__main__":
     unittest.main()
