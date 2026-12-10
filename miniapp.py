@@ -1,0 +1,283 @@
+"""Read-only Telegram Mini App API with server-side initData validation."""
+import hashlib
+import hmac
+import json
+import logging
+import time
+from collections import Counter
+from pathlib import Path
+from urllib.parse import parse_qsl
+
+from aiohttp import web
+
+from database import get_battle_session, get_equipment, get_inventory, get_player, get_story_progress
+from inventory import ITEMS
+from world import generate_tile, position_from_flags
+
+LOGGER = logging.getLogger("neotower.miniapp")
+WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
+MAX_INIT_DATA_AGE_SECONDS = 600
+MAX_FUTURE_AUTH_SKEW_SECONDS = 60
+MAX_INIT_DATA_LENGTH = 8192
+
+
+class InitDataError(ValueError):
+    """Raised when Telegram Web App initData is missing, invalid, or expired."""
+
+
+def validate_init_data(init_data, bot_token, now=None):
+    """Validate Telegram initData using the official bot-token HMAC procedure.
+
+    Returns the authenticated Telegram user object. The client-supplied user ID
+    is never accepted separately from this validated payload.
+    """
+    if not isinstance(init_data, str) or not init_data or len(init_data) > MAX_INIT_DATA_LENGTH:
+        raise InitDataError("invalid_init_data")
+
+    try:
+        pairs = parse_qsl(init_data, keep_blank_values=True, strict_parsing=True)
+    except ValueError as exc:
+        raise InitDataError("malformed_init_data") from exc
+
+    values = {}
+    for key, value in pairs:
+        if key in values:
+            raise InitDataError("duplicate_init_data_field")
+        values[key] = value
+
+    supplied_hash = values.pop("hash", None)
+    # "signature" is used by Telegram's third-party validation flow. Bot-token
+    # validation is based on the hash field and excludes only hash.
+    values.pop("signature", None)
+    if not supplied_hash or len(supplied_hash) != 64:
+        raise InitDataError("missing_hash")
+
+    data_check_string = "\n".join(f"{key}={values[key]}" for key in sorted(values))
+    secret_key = hmac.new(
+        b"WebAppData",
+        bot_token.encode("utf-8"),
+        hashlib.sha256,
+    ).digest()
+    expected_hash = hmac.new(
+        secret_key,
+        data_check_string.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+    if not hmac.compare_digest(expected_hash, supplied_hash.lower()):
+        raise InitDataError("invalid_hash")
+
+    try:
+        auth_date = int(values["auth_date"])
+        user = json.loads(values["user"])
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise InitDataError("missing_or_invalid_identity") from exc
+
+    if not isinstance(user, dict):
+        raise InitDataError("missing_or_invalid_identity")
+    user_id = user.get("id")
+    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
+        raise InitDataError("missing_or_invalid_identity")
+
+    current_time = int(time.time() if now is None else now)
+    if auth_date > current_time + MAX_FUTURE_AUTH_SKEW_SECONDS:
+        raise InitDataError("auth_date_in_future")
+    if current_time - auth_date > MAX_INIT_DATA_AGE_SECONDS:
+        raise InitDataError("init_data_expired")
+
+    return user
+
+
+def _json_ok(data):
+    return web.json_response({"ok": True, "data": data, "error": None})
+
+
+def _json_error(code, status):
+    return web.json_response(
+        {"ok": False, "data": None, "error": {"code": code}},
+        status=status,
+    )
+
+
+def _auth_user(request):
+    authorization = request.headers.get("Authorization", "")
+    if not authorization.startswith("tma "):
+        raise InitDataError("missing_authorization")
+    return validate_init_data(authorization[4:], request.app["miniapp_bot_token"])
+
+
+async def _authenticated_player(request):
+    try:
+        telegram_user = _auth_user(request)
+    except InitDataError as exc:
+        return None, _json_error(str(exc), 401)
+
+    player = await __import__("asyncio").to_thread(get_player, telegram_user["id"])
+    if not player:
+        return None, _json_error("player_not_found", 404)
+    return (telegram_user, player), None
+
+
+def serialize_player(player):
+    return {
+        "name": player["name"] or "Безымянный",
+        "hero": player["hero"] or "unknown",
+        "hp": int(player["hp"] or 0),
+        "damage": int(player["damage"] or 0),
+        "armor": int(player["armor"] or 0),
+        "level": int(player["level"] or 1),
+        "xp": int(player["xp"] or 0),
+        "floor": int(player["floor"] or 1),
+        "credits": int(player["credits"] or 0),
+        "tower_cleared": bool(player["tower_cleared"]) if "tower_cleared" in player.keys() else False,
+    }
+
+
+def serialize_inventory(items, equipment):
+    equipped = {item for item in (equipment or "").split(",") if item}
+    counts = Counter(item for item in items if item in ITEMS)
+    result = []
+    for item_id, quantity in counts.items():
+        item = ITEMS[item_id]
+        result.append({
+            "id": item_id,
+            "name": item["name"],
+            "type": item["type"],
+            "quantity": quantity,
+            "equipped": item_id in equipped,
+            "damage": item.get("damage"),
+            "armor": item.get("armor"),
+            "heal": item.get("heal"),
+        })
+    return result
+
+
+async def app_handler(request):
+    response = web.FileResponse(WEBAPP_DIR / "index.html")
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "script-src 'self' https://telegram.org; "
+        "style-src 'self'; "
+        "img-src 'self' data:; "
+        "connect-src 'self'; "
+        "base-uri 'none'; frame-ancestors https://web.telegram.org https://*.telegram.org"
+    )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+async def me_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, player = authenticated
+    return _json_ok({
+        "telegram": {
+            "first_name": telegram_user.get("first_name", ""),
+            "username": telegram_user.get("username", ""),
+        },
+        "player": serialize_player(player),
+    })
+
+
+async def inventory_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, _player = authenticated
+    user_id = telegram_user["id"]
+    items, equipment = await __import__("asyncio").gather(
+        __import__("asyncio").to_thread(get_inventory, user_id),
+        __import__("asyncio").to_thread(get_equipment, user_id),
+    )
+    return _json_ok({"items": serialize_inventory(items, equipment)})
+
+
+async def world_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, _player = authenticated
+    progress = await __import__("asyncio").to_thread(get_story_progress, telegram_user["id"])
+    x, y = position_from_flags(progress["flags"])
+    tile = generate_tile(x, y)
+    return _json_ok({
+        "position": {"x": x, "y": y},
+        "location": {
+            "name": tile["name"],
+            "icon": tile["icon"],
+            "description": tile["description"],
+            "landmark": tile["landmark"],
+        },
+    })
+
+
+async def quests_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, _player = authenticated
+    progress = await __import__("asyncio").to_thread(get_story_progress, telegram_user["id"])
+    flags = progress["flags"]
+    archive_done = "quest_archive_done" in flags
+    quests = [{
+        "id": "archive_help",
+        "title": "Следы затонувшего архива",
+        "status": "completed" if archive_done else "active",
+        "description": (
+            "Ты помог Марте и завершил её поручение."
+            if archive_done
+            else "В Пепельной деревне Марта просит помочь разобраться с тайной архива."
+        ),
+    }]
+    return _json_ok({
+        "story_scene": progress["scene"],
+        "story_completed": progress["completed"],
+        "quests": quests,
+    })
+
+
+async def battle_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, _player = authenticated
+    state = await __import__("asyncio").to_thread(get_battle_session, telegram_user["id"])
+    if not state:
+        return _json_ok({"active": False, "battle": None})
+    enemy = state["enemy"]
+    return _json_ok({
+        "active": True,
+        "battle": {
+            "enemy": {
+                "name": enemy["name"],
+                "hp": int(state["enemy_hp"]),
+                "max_hp": int(enemy.get("hp", state["enemy_hp"])),
+                "damage": int(enemy["damage"]),
+                "boss": bool(enemy.get("boss", False)),
+            },
+            "player_hp": int(state["player_hp"]),
+            "skill_cooldown": int(state.get("skill_cooldown", 0)),
+            "enemy_turns": int(state.get("enemy_turns", 0)),
+            "log": state.get("log", [])[-12:],
+        },
+    })
+
+
+def register_miniapp_routes(app, bot_token):
+    """Register the read-only Mini App routes on the existing aiohttp app."""
+    app["miniapp_bot_token"] = bot_token
+    app.router.add_get("/app", app_handler)
+    app.router.add_static(
+        "/app/assets/",
+        WEBAPP_DIR / "assets",
+        show_index=False,
+        append_version=True,
+    )
+    app.router.add_get("/api/v1/me", me_handler)
+    app.router.add_get("/api/v1/inventory", inventory_handler)
+    app.router.add_get("/api/v1/world", world_handler)
+    app.router.add_get("/api/v1/quests", quests_handler)
+    app.router.add_get("/api/v1/battle", battle_handler)
