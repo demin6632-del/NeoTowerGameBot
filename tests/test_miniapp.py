@@ -96,6 +96,8 @@ class MiniAppRouteTests(unittest.TestCase):
         self.assertIn(("POST", "/api/v1/battle/action"), routes)
         self.assertIn(("GET", "/api/v1/shop"), routes)
         self.assertIn(("POST", "/api/v1/shop/action"), routes)
+        self.assertIn(("GET", "/api/v1/story"), routes)
+        self.assertIn(("POST", "/api/v1/story/choice"), routes)
 
 
 if __name__ == "__main__":
