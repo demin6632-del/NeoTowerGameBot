@@ -78,10 +78,8 @@ def battle_turn(player, state, action):
         state["enemy_hp"] = max(0, state["enemy_hp"] - damage)
         log.append(f"⚔️ Ты нанёс {damage} урона")
 
-    elif action == "defend":
-        damage = max(enemy_attack(state["enemy"]["damage"], effective_armor) // 2, 1)
-        state["player_hp"] = max(0, state["player_hp"] - damage)
-        log.append(f"🛡 Защита! Получено {damage} урона")
+    # Defending is resolved during enemy retaliation below, so it consumes
+    # one enemy turn and applies the reduced damage exactly once.
 
     elif action == "potion":
         max_hp = player["hp"]
