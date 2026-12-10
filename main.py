@@ -8,6 +8,7 @@ from pathlib import Path
 from aiohttp import web
 
 from miniapp import register_miniapp_routes
+from combat_service import battle_locks, execute_battle_action
 
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
@@ -32,7 +33,6 @@ from story import story_keyboard, story_text, story_image_url
 from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_search_reward, coordinate_event, coordinate_event_keyboard, COORDINATE_EVENTS, coordinate_key, coordinate_event_was_seen)
 
 active_battles = {}
-battle_locks = {}
 world_locks = {}
 
 # Fantasy illustrations will be added as curated chapter assets. Never show unrelated sci-fi photos.
@@ -1132,110 +1132,66 @@ async def run_fight(uid, message):
 
 
 async def _process_battle_action_unlocked(uid, message, action):
-    # Reject stale or malformed callback actions without consuming a turn.
-    if action not in {"attack", "skill", "defend", "potion", "escape"}:
-        await message.answer("❌ Неизвестное действие. Выбери кнопку боя или используй /help.")
+    result = await execute_battle_action(uid, action)
+    if not result["ok"]:
+        errors = {
+            "invalid_action": "❌ Неизвестное действие.",
+            "player_not_found": "Сначала выбери героя через /start.",
+            "tower_completed": "👑 Этот путь уже пройден. Все 10 испытаний позади.",
+            "skill_on_cooldown": "⏳ Навык ещё перезаряжается.",
+            "no_potions": "❌ Зелий здоровья нет в рюкзаке. Купи его в /shop.",
+            "hp_full": "❤️ HP уже полностью восстановлено.",
+        }
+        await message.answer(errors.get(result["error"], "Не удалось выполнить действие."))
         return
 
-    p = get_player(uid)
-
-    if not p:
-        await visual_answer(
-            message,
-            "Сначала выбери героя через /start",
-            heroes_keyboard()
-        )
-        return
-
-    state = active_battles.get(uid)
-    if state is None:
-        state = get_battle_session(uid)
-
-    if state is None:
-        if p["tower_cleared"]:
-            await visual_answer(message, "👑 Этот путь уже пройден. Все 10 испытаний позади.", main_keyboard())
-            return
-        state = start_battle(p, p["floor"])
-
-    state = ensure_battle_id(state)
-    save_battle_session(uid, state)
-    active_battles[uid] = state
-
-    if action == "potion":
-        if "health_potion" not in get_inventory(uid):
-            await message.answer("❌ Зелий здоровья нет в рюкзаке. Купи его в /shop.")
-            return
-        if state["player_hp"] >= p["hp"]:
-            await message.answer("❤️ HP уже полностью восстановлено.")
-            return
-        if not remove_item(uid, "health_potion"):
-            await message.answer("❌ Зелье уже отсутствует в рюкзаке. Проверь /inventory.")
-            return
-
-    if action == "escape":
+    outcome = result["outcome"]
+    state = result.get("state")
+    if outcome == "escaped":
         active_battles.pop(uid, None)
-        delete_battle_session(uid)
         await visual_answer(message, "🏃 Побег из боя.", main_keyboard())
         return
 
-    state = battle_turn(p, state, action)
-    active_battles[uid] = state
-
-    if state["enemy_hp"] <= 0:
-        enemy_name = state["enemy"]["name"]
-        defeated_floor = p["floor"]
-        reward = state["enemy"].get("reward", 100)
-        xp_reward = 100 + defeated_floor * 25
-        awarded = complete_battle_victory(
-            uid, state["battle_id"], defeated_floor, MAX_FLOOR, xp_reward, reward
-        )
+    if outcome == "victory":
         active_battles.pop(uid, None)
-
-        if awarded and defeated_floor >= MAX_FLOOR:
-            result_text = (
-                f"👑 ВЕРШИНА ПОКОРЕНА!\n\n👹 Побеждён враг: {enemy_name}\n🏰 Этаж: {defeated_floor}\n"
-                f"💰 Награда: +{reward} кредитов\n⭐ XP: +{xp_reward}\n🏰 Ты прошёл все 10 этажей Хроники Бездны!"
+        if result["awarded"] and result["floor"] >= MAX_FLOOR:
+            text = (
+                f"👑 ВЕРШИНА ПОКОРЕНА!\n\n👹 Побеждён враг: {result['enemy_name']}\n"
+                f"🏰 Этаж: {result['floor']}\n💰 Награда: +{result['reward']} кредитов\n"
+                f"⭐ XP: +{result['xp_reward']}\n🏰 Ты прошёл все 10 этажей Хроники Бездны!"
             )
-        elif awarded:
-            result_text = (
-                f"🏆 ПОБЕДА!\n\n👹 Побеждён враг: {enemy_name}\n🏰 Этаж: {defeated_floor}\n"
-                f"💰 Награда: +{reward} кредитов\n⭐ XP: +{xp_reward}\n⬆️ Следующий этаж открыт."
+        elif result["awarded"]:
+            text = (
+                f"🏆 ПОБЕДА!\n\n👹 Побеждён враг: {result['enemy_name']}\n"
+                f"🏰 Этаж: {result['floor']}\n💰 Награда: +{result['reward']} кредитов\n"
+                f"⭐ XP: +{result['xp_reward']}\n⬆️ Следующий этаж открыт."
             )
         else:
-            result_text = "ℹ️ Эта победа уже была засчитана. Награды повторно не начислены."
+            text = "ℹ️ Эта победа уже была засчитана. Награды повторно не начислены."
+        await visual_answer(message, text, main_keyboard())
+        return
 
-        await visual_answer(message, result_text, main_keyboard())
-
-    elif state["player_hp"] <= 0:
+    if outcome == "defeat":
         active_battles.pop(uid, None)
-        delete_battle_session(uid)
+        await visual_answer(message, "💀 ПОРАЖЕНИЕ\n\nГерой восстановится перед следующим боем.", main_keyboard())
+        return
 
-        await visual_answer(
-            message,
-            "💀 ПОРАЖЕНИЕ\n\n"
-            "Герой восстановится перед следующим боем.",
-            main_keyboard()
-        )
-
-    else:
-        save_battle_session(uid, state)
-        await visual_answer(
-            message,
-            f"⚔️ БОЙ ПРОДОЛЖАЕТСЯ — этаж {p['floor']}\n\n"
-            f"❤️ Герой: {state['player_hp']} HP\n"
-            f"🤖 {state['enemy']['name']}: {state['enemy_hp']} HP\n"
-            + (f"💀 БОСС: {state['enemy'].get('special', 'Особая атака')} — усиленный удар каждые 3 хода.\n" if state['enemy'].get("boss") else "")
-            + (f"✨ Навык: перезарядка {state.get('skill_cooldown', 0)} ход.\n\n" if state.get("skill_cooldown", 0) else "✨ Навык готов!\n\n")
-            + "Выбери действие внизу:",
-            battle_keyboard()
-        )
+    active_battles[uid] = state
+    player = await asyncio.to_thread(get_player, uid)
+    await visual_answer(
+        message,
+        f"⚔️ БОЙ ПРОДОЛЖАЕТСЯ — этаж {player['floor']}\n\n"
+        f"❤️ Герой: {state['player_hp']} HP\n"
+        f"🤖 {state['enemy']['name']}: {state['enemy_hp']} HP\n"
+        + (f"💀 БОСС: {state['enemy'].get('special', 'Особая атака')} — усиленный удар каждые 3 хода.\n" if state['enemy'].get("boss") else "")
+        + (f"✨ Навык: перезарядка {state.get('skill_cooldown', 0)} ход.\n\n" if state.get("skill_cooldown", 0) else "✨ Навык готов!\n\n")
+        + "Выбери действие внизу:",
+        battle_keyboard()
+    )
 
 
 async def process_battle_action(uid, message, action):
-    """Serialize turns per player so rapid duplicate taps cannot award a fight twice."""
-    lock = battle_locks.setdefault(uid, asyncio.Lock())
-    async with lock:
-        await _process_battle_action_unlocked(uid, message, action)
+    await _process_battle_action_unlocked(uid, message, action)
 
 
 @dp.callback_query(lambda c: c.data and c.data.startswith("battle_"))
