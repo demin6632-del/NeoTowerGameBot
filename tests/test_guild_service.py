@@ -83,6 +83,15 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertEqual(get_player(102)["credits"], 400)
         self.assertEqual(coop_overview(101)["battle"], None)
 
+    def test_coop_overview_marks_creator_as_party_member(self):
+        from guild_service import start_coop_battle
+        created = create_guild(101, "Дозор перевала")
+        self.assertTrue(created["ok"])
+        self.assertTrue(start_coop_battle(101)["ok"])
+        battle = coop_overview(101)["battle"]
+        self.assertTrue(battle["is_participant"])
+        self.assertFalse(battle["is_my_turn"] is False)
+
 
 if __name__ == "__main__":
     unittest.main()
