@@ -2,6 +2,8 @@ import random
 
 from tower import TOWER
 from inventory import ITEMS
+from database import get_story_progress
+from crafting_service import equipment_upgrade_levels
 
 
 def create_enemy(floor):
@@ -13,14 +15,32 @@ def create_enemy(floor):
     return enemy
 
 
-def get_equipment_bonus(player):
-    equipment = player["equipment"] if "equipment" in player.keys() else ""
-    return sum(ITEMS.get(item, {}).get("damage", 0) for item in (equipment or "").split(","))
+def _equipment_upgrade_flags(player):
+    try:
+        user_id = player["id"]
+    except (KeyError, IndexError, TypeError):
+        return {}
+    if not user_id:
+        return {}
+    return equipment_upgrade_levels(get_story_progress(user_id)["flags"])
 
 
-def get_equipment_armor_bonus(player):
+def get_equipment_bonus(player, upgrade_levels=None):
     equipment = player["equipment"] if "equipment" in player.keys() else ""
-    return sum(ITEMS.get(item, {}).get("armor", 0) for item in (equipment or "").split(","))
+    levels = upgrade_levels if upgrade_levels is not None else _equipment_upgrade_flags(player)
+    return sum(
+        ITEMS.get(item, {}).get("damage", 0) + levels.get(item, 0) * 3
+        for item in (equipment or "").split(",") if item in ITEMS
+    )
+
+
+def get_equipment_armor_bonus(player, upgrade_levels=None):
+    equipment = player["equipment"] if "equipment" in player.keys() else ""
+    levels = upgrade_levels if upgrade_levels is not None else _equipment_upgrade_flags(player)
+    return sum(
+        ITEMS.get(item, {}).get("armor", 0) + levels.get(item, 0) * 3
+        for item in (equipment or "").split(",") if item in ITEMS
+    )
 
 
 def player_attack(damage, bonus=0):
@@ -59,8 +79,9 @@ def battle_turn(player, state, action):
     if action not in {"attack", "defend", "potion", "skill"}:
         raise ValueError(f"Unsupported battle action: {action!r}")
 
-    attack_bonus = get_equipment_bonus(player)
-    armor_bonus = get_equipment_armor_bonus(player)
+    upgrade_levels = _equipment_upgrade_flags(player)
+    attack_bonus = get_equipment_bonus(player, upgrade_levels)
+    armor_bonus = get_equipment_armor_bonus(player, upgrade_levels)
     effective_armor = player["armor"] + armor_bonus
     log = state["log"]
     enemy = state["enemy"]

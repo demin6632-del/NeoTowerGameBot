@@ -78,8 +78,8 @@ class MiniAppShopApiTests(unittest.IsolatedAsyncioTestCase):
         with patch("miniapp.get_player", side_effect=[original, updated]), patch(
             "miniapp.get_inventory", side_effect=[["iron_sword"], ["iron_sword", "steel_armor"]]
         ), patch("miniapp.get_equipment", return_value="iron_sword"), patch(
-            "miniapp.buy_item", return_value=True
-        ) as buy:
+            "miniapp.get_story_progress", return_value={"scene": 0, "flags": [], "completed": False}
+        ), patch("miniapp.buy_item", return_value=True) as buy:
             response = await self.client.post(
                 "/api/v1/shop/action",
                 headers=self.headers,

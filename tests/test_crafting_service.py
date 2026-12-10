@@ -1,6 +1,14 @@
 import unittest
 
-from crafting_service import RECIPES, build_crafting_catalog
+from crafting_service import (
+    MAX_UPGRADE_LEVEL,
+    RECIPES,
+    UPGRADE_RECIPES,
+    build_crafting_catalog,
+    build_upgrade_catalog,
+    equipment_upgrade_levels,
+)
+from battle import get_equipment_bonus, get_equipment_armor_bonus
 
 
 class CraftingCatalogTests(unittest.TestCase):
@@ -26,6 +34,54 @@ class CraftingCatalogTests(unittest.TestCase):
         steel = next(recipe for recipe in catalog if recipe["id"] == "steel_sword")
         self.assertEqual(steel["owned"], 1)
         self.assertFalse(steel["can_craft"])
+
+    def test_upgrade_levels_are_parsed_and_bounded(self):
+        levels = equipment_upgrade_levels([
+            "equipment_upgrade:steel_sword:1",
+            "equipment_upgrade:steel_sword:2",
+            "equipment_upgrade:guardian_armor:3",
+            "equipment_upgrade:iron_sword:99",
+            "equipment_upgrade:unknown:2",
+            "equipment_upgrade:steel_sword:nope",
+        ])
+        self.assertEqual(levels, {"steel_sword": 2, "guardian_armor": 3})
+        self.assertEqual(MAX_UPGRADE_LEVEL, 3)
+
+    def test_upgrade_catalog_shows_next_stats_and_materials(self):
+        catalog = build_upgrade_catalog(
+            ["steel_sword", "scrap_metal", "scrap_metal", "beast_hide"],
+            ["equipment_upgrade:steel_sword:1"],
+        )
+        sword = next(item for item in catalog if item["id"] == "steel_sword")
+        self.assertEqual(sword["level"], 1)
+        self.assertEqual(sword["next_level"], 2)
+        self.assertEqual(sword["current_stat"], 21)
+        self.assertEqual(sword["next_stat"], 24)
+        self.assertEqual(sword["materials"][0]["required"], 2)
+        self.assertFalse(sword["can_upgrade"])
+
+    def test_max_level_item_cannot_be_upgraded_again(self):
+        catalog = build_upgrade_catalog(
+            ["guardian_armor"],
+            ["equipment_upgrade:guardian_armor:1",
+             "equipment_upgrade:guardian_armor:2",
+             "equipment_upgrade:guardian_armor:3"],
+        )
+        armor = catalog[0]
+        self.assertTrue(armor["maxed"])
+        self.assertFalse(armor["can_upgrade"])
+        self.assertIsNone(armor["next_level"])
+
+    def test_only_owned_weapon_and_armor_are_upgrade_candidates(self):
+        catalog = build_upgrade_catalog(
+            ["health_potion", "scrap_metal", "iron_sword", "steel_armor"], []
+        )
+        self.assertEqual({item["id"] for item in catalog}, {"iron_sword", "steel_armor"})
+
+    def test_upgrades_increase_equipped_combat_stats(self):
+        player = {"equipment": "steel_sword,guardian_armor"}
+        self.assertEqual(get_equipment_bonus(player, {"steel_sword": 2}), 24)
+        self.assertEqual(get_equipment_armor_bonus(player, {"guardian_armor": 3}), 37)
 
 
 if __name__ == "__main__":
