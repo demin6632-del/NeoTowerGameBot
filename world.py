@@ -307,7 +307,19 @@ def coordinate_event_was_seen(flags, x, y, event_index):
     return coordinate_event_seen_flag(x, y, event_index) in flags
 
 def coordinate_event_keyboard(x, y, event_index, label):
-    return InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text=f"➡️ {label}", callback_data=f"world:resolve_at:{x}:{y}:{event_index}")
-    ], [InlineKeyboardButton(text="🧭 Карта мира", callback_data="world:map")]])
+    options = COORDINATE_EVENT_CHOICES.get(event_index, [])
+    rows = [
+        [InlineKeyboardButton(
+            text=choice_label,
+            callback_data=f"world:resolve_at:{x}:{y}:{event_index}:{choice_id}",
+        )]
+        for choice_id, choice_label, _xp, _credits in options
+    ]
+    if not rows:
+        rows.append([InlineKeyboardButton(
+            text=f"➡️ {label}",
+            callback_data=f"world:resolve_at:{x}:{y}:{event_index}",
+        )])
+    rows.append([InlineKeyboardButton(text="🧭 Карта мира", callback_data="world:map")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
