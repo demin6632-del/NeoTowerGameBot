@@ -367,8 +367,11 @@ def attack_coop_battle(user_id):
             return {"ok": False, "error": "coop_battle_not_active"}
         state = json.loads(row["participants"] or "{}")
         ids = [int(value) for value in state.get("ids", [])]
+        if not ids:
+            db.rollback()
+            return {"ok": False, "error": "coop_party_empty"}
         turn = int(state.get("turn", 0)) % len(ids)
-        if not ids or ids[turn] != int(user_id):
+        if ids[turn] != int(user_id):
             db.rollback()
             return {"ok": False, "error": "not_your_coop_turn"}
         player = db.execute("SELECT damage,equipment FROM players WHERE id=?" + _lock_clause(), (user_id,)).fetchone()
