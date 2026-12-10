@@ -99,6 +99,7 @@ async def on_startup(app: web.Application):
     await bot.set_my_commands([
         BotCommand(command="start", description="🎮 Запуск"),
         BotCommand(command="app", description="🎮 Открыть NEXUS"),
+        BotCommand(command="rules", description="📜 Правила игры"),
         BotCommand(command="help", description="📚 Все команды"),
         BotCommand(command="menu", description="📖 Мир Бездны"),
         BotCommand(command="story", description="📜 Продолжить историю"),
@@ -225,6 +226,34 @@ def command_arg(message: Message) -> str:
     return parts[1].strip().lower() if len(parts) > 1 else ""
 
 
+GAME_RULES_TEXT = (
+    "📜 ПРАВИЛА NEXUS: TOWER OF ABYSS\n\n"
+    "1. Твой герой и сохранение. Выбери класс: Рыцарь, Ассасин или Маг. Прогресс хранится за твоим Telegram-аккаунтом. Не передавай доступ к аккаунту другим людям.\n\n"
+    "2. Единый игровой интерфейс. Кнопка NEXUS в меню Telegram или команда /app открывает Mini App. Бот и Mini App используют одного персонажа и одно сохранение.\n\n"
+    "3. Открытый мир. В разделе «Мир» можно свободно перемещаться и исследовать новые территории. Для исследования не требуется проходить основную историю.\n\n"
+    "4. Случайные события. Во время путешествия встречаются находки, странники, следы и другие события. Читай описание и выбирай вариант: решения могут давать разные награды. Не каждое место содержит добычу.\n\n"
+    "5. Сюжет. Основная история необязательна. Её можно начать, продолжить или отложить в любой момент. Сюжет и свободное исследование существуют параллельно.\n\n"
+    "6. Бои и Башня. В бою выбирай действие на каждом ходу: атакуй, используй навык, защищайся, выпей зелье или отступи. Следи за здоровьем и особенностями противника. Победа открывает дальнейшее испытание.\n\n"
+    "7. Предметы и экипировка. Найденные и купленные предметы хранятся в рюкзаке. Оружие влияет на урон, броня — на защиту. Сравнивай характеристики и редкость перед экипировкой.\n\n"
+    "8. Кредиты и награды. Кредиты и опыт выдаются за игровые действия и события. Награда за одно событие не должна начисляться повторно.\n\n"
+    "9. Честная игра. Не используй ошибки игры, повторные запросы или сторонние способы для получения непредусмотренных наград и не вмешивайся в чужие сохранения.\n\n"
+    "10. Играй в своём темпе. Исследуй мир, проходи Башню или следуй сюжету тогда, когда сам этого хочешь. Не всякая тайна раскрывается сразу.\n\n"
+    "Полезные команды: /app — Mini App, /explore — исследование, /story — сюжет, /battle — бой, /backpack — рюкзак, /equipment — экипировка."
+)
+
+
+def welcome_keyboard():
+    base_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+    rows = []
+    if base_url:
+        rows.append([InlineKeyboardButton(
+            text="🎮 Открыть NEXUS",
+            web_app=WebAppInfo(url=base_url + "/app"),
+        )])
+    rows.append([InlineKeyboardButton(text="📜 Прочитать правила", callback_data="show_rules")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
 def require_player(message: Message):
     return get_player(message.from_user.id)
 
@@ -233,7 +262,7 @@ def require_player(message: Message):
 async def help_command(message: Message):
     await message.answer(
         "📚 ХРОНИКИ БЕЗДНЫ — КОМАНДЫ\n\n"
-        "/start — начать игру\n/app — открыть игровой интерфейс NEXUS\n/menu — мир Бездны\n/explore — свободно исследовать мир\n/story — основная история (необязательно)\n/quests — журнал заданий\n/profile — профиль\n/status — полное состояние\n"
+        "/start — начать игру\n/app — открыть игровой интерфейс NEXUS\n/rules — правила игры\n/menu — мир Бездны\n/explore — свободно исследовать мир\n/story — основная история (необязательно)\n/quests — журнал заданий\n/profile — профиль\n/status — полное состояние\n"
         "/stats — характеристики\n/hero — герой\n/tower — башня\n/floor — этаж\n"
         "/battle — начать бой\n/continue — продолжить бой\n/attack — атака\n/defend — защита\n"
         "/potion — зелье\n/escape — побег\n/enemy — текущий враг\n/auto — авто-бой\n"
@@ -246,6 +275,17 @@ async def help_command(message: Message):
         "/guide — гайд\n/settings — настройки\n/language — язык\n/save — сохранить бой\n"
         "/about — об игре\n/support — помощь"
     )
+
+
+@dp.message(Command("rules"))
+async def rules_command(message: Message):
+    await message.answer(GAME_RULES_TEXT)
+
+
+@dp.callback_query(lambda c: c.data == "show_rules")
+async def show_rules_callback(callback: CallbackQuery):
+    await callback.answer()
+    await callback.message.answer(GAME_RULES_TEXT)
 
 
 @dp.message(Command("app"))
@@ -1000,20 +1040,20 @@ async def support_command(message: Message):
 @dp.message(Command("start"))
 async def start(message: Message):
     player = get_player(message.from_user.id)
-
+    await message.answer(
+        "📖 ХРОНИКИ БЕЗДНЫ\n\n"
+        "Добро пожаловать в NEXUS: TOWER OF ABYSS.\n"
+        "🎮 Игровой Mini App уже доступен: нажми «Открыть NEXUS» ниже "
+        "или кнопку NEXUS в меню Telegram.\n\n"
+        "Коротко: открой раздел «Мир» и нажми «Исследовать мир», чтобы отправиться в путь; "
+        "выбирай варианты событий, а сражения и предметы доступны в соответствующих разделах.\n\n"
+        "📜 Перед началом обязательно прочитай правила игры — нажми кнопку ниже или введи /rules.",
+        reply_markup=welcome_keyboard(),
+    )
     if player:
-        await visual_answer(
-            message,
-            "📖 ХРОНИКИ БЕЗДНЫ\n\nС возвращением. Бездна ждёт.",
-            main_keyboard()
-        )
+        await message.answer("С возвращением. Твой персонаж и сохранение на месте.", reply_markup=main_keyboard())
     else:
-        await visual_answer(
-            message,
-            "📖 ХРОНИКИ БЕЗДНЫ\n\nВыбери свой путь перед лицом Бездны:",
-            heroes_keyboard()
-        )
-
+        await message.answer("Сначала выбери класс героя:", reply_markup=heroes_keyboard())
 
 @dp.callback_query(lambda c: c.data and c.data.startswith("hero_"))
 async def choose_hero(callback: CallbackQuery):
