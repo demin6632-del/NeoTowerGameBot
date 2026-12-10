@@ -143,7 +143,8 @@ async def on_startup(app: web.Application):
         BotCommand(command="language", description="🌐 Язык"),
         BotCommand(command="save", description="💾 Сохранить бой"),
         BotCommand(command="about", description="ℹ️ Об игре"),
-        BotCommand(command="support", description="🆘 Помощь"),\n        BotCommand(command="feedback", description="📩 Отзыв или сообщение о баге"),
+        BotCommand(command="support", description="🆘 Помощь"),
+        BotCommand(command="feedback", description="📩 Отзыв или сообщение о баге"),
     ])
     base_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
     if not base_url:
@@ -322,9 +323,9 @@ async def feedback_command(message: Message):
             username = "@" + message.from_user.username if message.from_user.username else "не указан"
             await bot.send_message(
                 int(admin_id),
-                f"📩 NEXUS · Обратная связь №{feedback_id}\\n"
-                f"Категория: {category}\\nИгрок: {player['name'] or 'Безымянный'}\\n"
-                f"Telegram: {username} · ID {message.from_user.id}\\n\\n{details}"
+                f"📩 NEXUS · Обратная связь №{feedback_id}\n"
+                f"Категория: {category}\nИгрок: {player['name'] or 'Безымянный'}\n"
+                f"Telegram: {username} · ID {message.from_user.id}\n\n{details}"
             )
         except Exception:
             logger.exception("Feedback was stored, but admin notification failed")
