@@ -11,7 +11,7 @@ from urllib.parse import parse_qsl
 
 from aiohttp import web
 
-from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress
+from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position
 from inventory import ITEMS
 from world import generate_tile, position_from_flags
 
@@ -212,6 +212,47 @@ async def world_handler(request):
     })
 
 
+async def move_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or set(payload) != {"direction", "x", "y"}:
+        return _json_error("invalid_move", 400)
+
+    direction = payload.get("direction")
+    x, y = payload.get("x"), payload.get("y")
+    if direction not in {"north", "south", "east", "west"}:
+        return _json_error("invalid_direction", 400)
+    if any(isinstance(value, bool) or not isinstance(value, int) for value in (x, y)):
+        return _json_error("invalid_coordinates", 400)
+
+    telegram_user, _player = authenticated
+    position = await asyncio.to_thread(
+        move_world_position, telegram_user["id"], x, y, direction
+    )
+    if position is None:
+        return _json_error("stale_position_or_move_rejected", 409)
+
+    tile = generate_tile(position["x"], position["y"])
+    return _json_ok({
+        "position": position,
+        "location": {
+            "name": tile["name"],
+            "icon": tile["icon"],
+            "description": tile["description"],
+            "landmark": tile["landmark"],
+        },
+    })
+
+
 async def quests_handler(request):
     authenticated, error = await _authenticated_player(request)
     if error:
@@ -289,7 +330,7 @@ async def battle_handler(request):
 
 
 def register_miniapp_routes(app, bot_token):
-    """Register the read-only Mini App routes on the existing aiohttp app."""
+    """Register Mini App read routes and the first authenticated world action."""
     app["miniapp_bot_token"] = bot_token
     app.router.add_get("/app", app_handler)
     app.router.add_static(
