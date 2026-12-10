@@ -1304,18 +1304,18 @@ async def menu(message: Message):
         return
     p = get_player(message.from_user.id)
 
-    if message.text == "📖 ИСТОРИЯ":
+    if message.text == "📖 СЮЖЕТ":
         await story_command(message)
-    elif message.text == "🧭 ИССЛЕДОВАТЬ":
+    elif message.text == "🧭 МИР":
         await explore_command(message)
-    elif message.text == "🏰 РУИНЫ":
+    elif message.text == "🏰 БАШНЯ":
         await tower_command(message)
-    elif message.text == "🛒 ЛАВКА":
+    elif message.text == "🛒 ТОРГОВЛЯ":
         await shop_command(message)
-    elif message.text == "🛡 СНАРЯЖЕНИЕ":
-        await equipment_command(message)
-    elif message.text == "🏆 РЕЙТИНГ":
-        await rating_command(message)
+    elif message.text == "🎒 ИНВЕНТАРЬ":
+        await backpack_command(message)
+    elif message.text == "🧙 ПЕРСОНАЖ":
+        await profile_command(message)
     elif message.text == "📜 ЗАДАНИЯ":
         await quests_command(message)
     elif message.text == "⚔️ БОЙ":
