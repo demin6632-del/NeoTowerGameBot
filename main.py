@@ -13,6 +13,7 @@ from story_service import choose_story
 from quest_service import build_quest_log
 from skill_service import build_skill_tree, learn_skill
 from dialogue_service import choose_dialogue
+from crafting_service import build_upgrade_catalog, upgrade_equipment
 from world_service import perform_world_action
 
 from aiogram import Bot, Dispatcher
@@ -130,6 +131,7 @@ async def on_startup(app: web.Application):
         BotCommand(command="backpack", description="🎒 Рюкзак"),
         BotCommand(command="inventory", description="📦 Предметы"),
         BotCommand(command="equipment", description="🛡 Экипировка"),
+        BotCommand(command="forge", description="⚒ Мастерская и улучшение снаряжения"),
         BotCommand(command="equip", description="⚙️ Экипировать"),
         BotCommand(command="unequip", description="❌ Снять экипировку"),
         BotCommand(command="items", description="📦 Все предметы"),
@@ -277,7 +279,7 @@ async def help_command(message: Message):
         "/stats — характеристики\n/hero — герой\n/tower — башня\n/floor — этаж\n"
         "/battle — начать бой\n/continue — продолжить бой\n/attack — атака\n/defend — защита\n"
         "/potion — зелье\n/escape — побег\n/enemy — текущий враг\n/auto — авто-бой\n"
-        "/backpack — рюкзак\n/inventory — предметы\n/equipment — экипировка\n"
+        "/backpack — рюкзак\n/inventory — предметы\n/equipment — экипировка\n/forge — улучшить оружие и броню\n"
         "/equip <item> — экипировать\n/unequip — снять\n/items — все предметы\n"
         "/shop — магазин\n/buy <item> — купить\n/sell <item> — продать\n"
         "/coins — кредиты\n/balance — баланс\n/level — уровень\n/xp — опыт\n"
@@ -1110,6 +1112,69 @@ async def equipment_command(message: Message):
         return
     items = get_inventory(message.from_user.id)
     await visual_answer(message, equipment_text(items, get_equipment(message.from_user.id)), equipment_keyboard(items))
+
+
+def _forge_view(user_id):
+    items = get_inventory(user_id)
+    progress = get_story_progress(user_id)
+    upgrades = build_upgrade_catalog(items, progress["flags"])
+    if not upgrades:
+        return ("⚒ МАСТЕРСКАЯ БЕЗДНЫ\n\n"
+                "Пока нечего улучшать. Найди оружие или броню в Башне либо создай предмет в Mini App.\n"
+                "Материалы для закалки: металлолом, шкуры чудовищ и кристаллы Бездны."), None
+    lines = ["⚒ МАСТЕРСКАЯ БЕЗДНЫ", "",
+             "Улучшения сохраняются в общем персонаже и усиливают экипировку в бою."]
+    rows = []
+    for item in upgrades:
+        lines.extend([
+            "",
+            f"✦ {item['name']}",
+            f"Уровень: {item['level']}/3",
+            f"{item['stat_name']}: {item['current_stat']}" +
+            (f" → {item['next_stat']}" if not item["maxed"] else " · максимум"),
+        ])
+        if item["materials"]:
+            lines.append("Материалы: " + ", ".join(
+                f"{material['name']} {material['owned']}/{material['required']}"
+                for material in item["materials"]
+            ))
+        if item["can_upgrade"]:
+            rows.append([InlineKeyboardButton(
+                text=f"✦ Усилить: {item['name']} → {item['next_level']}",
+                callback_data="forge:upgrade:" + item["id"],
+            )])
+        elif item["maxed"]:
+            lines.append("✓ Достигнут максимальный уровень.")
+        else:
+            lines.append("Не хватает материалов.")
+    return "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
+
+
+@dp.message(Command("forge"))
+async def forge_command(message: Message):
+    player = require_player(message)
+    if not player:
+        await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
+        return
+    text, keyboard = _forge_view(message.from_user.id)
+    await message.answer(text, reply_markup=keyboard)
+
+
+@dp.callback_query(lambda c: c.data and c.data.startswith("forge:upgrade:"))
+async def forge_upgrade_callback(callback: CallbackQuery):
+    item_id = callback.data.split(":", 2)[2]
+    result = await asyncio.to_thread(upgrade_equipment, callback.from_user.id, item_id)
+    if not result["ok"]:
+        messages = {
+            "materials_missing": "Не хватает материалов для следующего уровня.",
+            "equipment_not_owned": "Эта экипировка больше не находится в рюкзаке.",
+            "upgrade_max_level": "Уже достигнут максимальный уровень.",
+        }
+        await callback.answer(messages.get(result["error"], "Не удалось улучшить экипировку."), show_alert=True)
+        return
+    await callback.answer("Экипировка усилена до уровня " + str(result["level"]) + "!")
+    text, keyboard = _forge_view(callback.from_user.id)
+    await callback.message.answer(text, reply_markup=keyboard)
 
 
 @dp.message(Command("equip"))
