@@ -299,3 +299,40 @@ footer { padding: 17px 0 4px; text-align: center; color: #697382; font-size: 8px
   margin: 8px 2px 0; color: var(--muted); font-size: 9px;
   font-weight: 800; letter-spacing: .12em;
 }
+
+
+.equipment-overview {
+  display: grid; gap: 8px; margin: 12px 0 8px; padding: 12px;
+  border: 1px solid rgba(196,161,106,.25); border-radius: 14px;
+  background: linear-gradient(145deg, rgba(199,164,106,.08), rgba(15,19,28,.62));
+}
+.equipment-overview-title {
+  color: var(--gold); font-size: 9px; font-weight: 850; letter-spacing: .15em;
+}
+.equipment-slot {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-width: 0; padding: 10px; border: 1px solid rgba(255,255,255,.065);
+  border-radius: 10px; background: rgba(0,0,0,.16);
+}
+.equipment-slot-copy { display: grid; gap: 4px; min-width: 0; }
+.equipment-slot-copy span { color: var(--muted); font-size: 8px; font-weight: 850; letter-spacing: .12em; }
+.equipment-slot-copy strong { font-size: 12px; overflow-wrap: anywhere; }
+.equipment-slot-copy small { color: var(--gold); font-size: 9px; }
+.equipment-slot-mark { color: var(--gold-bright); font-size: 18px; }
+.rarity-row { border-left-width: 3px; }
+.rarity-common { border-left-color: #8b929d; }
+.rarity-uncommon { border-left-color: #78a982; }
+.rarity-rare { border-left-color: #6f9bd2; }
+.rarity-epic { border-left-color: #b28ad9; }
+.rarity-label {
+  display: inline-block; margin-top: 5px; font-size: 8px; font-weight: 900;
+  letter-spacing: .1em;
+}
+.rarity-label-common { color: #aeb5bf; }
+.rarity-label-uncommon { color: #8fc69a; }
+.rarity-label-rare { color: #8db6ed; }
+.rarity-label-epic { color: #c4a0ed; }
+@media (max-width: 390px) {
+  .equipment-overview { padding: 10px; }
+  .equipment-slot { padding: 9px; }
+}
