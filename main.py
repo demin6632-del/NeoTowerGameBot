@@ -333,7 +333,7 @@ async def world_choice(callback: CallbackQuery):
 
     await callback.answer("Место исследовано.")
     await callback.message.answer(
-        location["search_text"] + "\\n\\n" + reward_text,
+        location["search_text"] + "\n\n" + reward_text,
         reply_markup=location_keyboard(location_id, success),
     )
 
@@ -1133,6 +1133,8 @@ async def menu(message: Message):
 
     if message.text == "📖 ИСТОРИЯ":
         await story_command(message)
+    elif message.text == "🧭 ИССЛЕДОВАТЬ":
+        await explore_command(message)
     elif message.text == "🏰 РУИНЫ":
         await tower_command(message)
     elif message.text == "🛒 ЛАВКА":
