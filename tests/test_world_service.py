@@ -35,17 +35,41 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["error"], "event_unavailable")
         reward.assert_not_called()
 
-    async def test_event_can_be_started_and_resolved(self):
-        event = __import__("world").coordinate_event(0, 0)
-        event_index = __import__("world").COORDINATE_EVENTS.index(event)
-        pending = f"world_pending_0_0_{event_index}"
+    async def test_explore_starts_a_random_event_and_persists_it(self):
+        from world import COORDINATE_EVENTS
+        event_index = 2
+        with patch("world_service.get_story_progress", return_value=PLAYER_PROGRESS), patch(
+            "world_service.random.randrange", return_value=event_index
+        ), patch("world_service.set_story_progress") as save:
+            result = await perform_world_action(42, "event")
+        self.assertEqual(result["status"], "event")
+        self.assertEqual(result["message"], COORDINATE_EVENTS[event_index][0])
+        saved_flags = save.call_args.args[2]
+        self.assertIn(f"world_pending_0_0_{event_index}_0", saved_flags)
+
+    async def test_random_event_can_be_resolved_and_rewarded_once(self):
+        from world import COORDINATE_EVENTS
+        event_index = 2
+        pending = f"world_pending_0_0_{event_index}_0"
         progress = {**PLAYER_PROGRESS, "flags": [pending]}
         with patch("world_service.get_story_progress", return_value=progress), patch(
             "world_service.grant_reward_once", return_value=True
         ) as reward:
             result = await perform_world_action(42, "resolve_event")
         self.assertEqual(result["status"], "event_resolved")
-        self.assertEqual(reward.call_args.args[1], f"world_event_seen_0_0_{event_index}")
+        self.assertEqual(result["xp"], COORDINATE_EVENTS[event_index][2])
+        self.assertEqual(reward.call_args.args[1], "world_event_seen_0_0_0")
+        self.assertEqual(reward.call_args.kwargs["remove_flags"], [pending])
+
+    async def test_new_random_event_is_available_after_previous_event(self):
+        flags = ["world_event_seen_0_0_0"]
+        progress = {**PLAYER_PROGRESS, "flags": flags}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.random.randrange", return_value=4
+        ), patch("world_service.set_story_progress") as save:
+            result = await perform_world_action(42, "event")
+        self.assertEqual(result["status"], "event")
+        self.assertIn("world_pending_0_0_4_1", save.call_args.args[2])
 
     async def test_marta_starts_and_completes_existing_archive_quest(self):
         with patch("world_service.get_story_progress", return_value=PLAYER_PROGRESS), patch(
