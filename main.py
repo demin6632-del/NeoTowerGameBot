@@ -26,7 +26,7 @@ from database import (
     init_db, get_player, create_player, add_reward, next_floor,
     get_inventory, get_equipment, equip_item, unequip_item,
     get_battle_session, save_battle_session, delete_battle_session,
-    add_item, remove_item, spend_credits, buy_item, sell_item, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory, grant_reward_once, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal
+    add_item, remove_item, spend_credits, buy_item, sell_item, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory, grant_reward_once, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, review_player_avatar
 )
 from keyboards import (
     heroes_keyboard, main_keyboard, battle_keyboard, equipment_keyboard
@@ -408,6 +408,54 @@ async def feedback_violation_admin_command(message: Message):
         await message.answer(f"Нарушение №{result['violations']}/3 зафиксировано.")
     except Exception:
         await message.answer("Нарушение зафиксировано, но уведомление игроку отправить не удалось.")
+
+
+def _avatar_admin_id():
+    return (os.environ.get("AVATAR_ADMIN_ID") or os.environ.get("FEEDBACK_ADMIN_ID") or "").strip()
+
+
+@dp.message(Command("avatar_approve"))
+async def avatar_approve_command(message: Message):
+    admin_id = _avatar_admin_id()
+    if not admin_id or str(message.from_user.id) != admin_id:
+        return
+    parts = (message.text or "").split()
+    if len(parts) != 2 or not parts[1].isdigit():
+        await message.answer("Формат: /avatar_approve ID")
+        return
+    result = review_player_avatar(int(parts[1]), "approved")
+    if not result or not result.get("ok"):
+        await message.answer("Аватар не найден, уже рассмотрен или превышен лимит одобренных изображений.")
+        return
+    try:
+        await bot.send_message(result["user_id"], "✅ Твоя аватарка одобрена и добавлена в коллекцию. Теперь её можно выбрать в Mini App.")
+    except Exception:
+        logger.exception("Could not notify player about approved avatar")
+    await message.answer(f"✅ Аватар №{parts[1]} одобрен для игрока {result['user_id']}.")
+
+
+@dp.message(Command("avatar_reject"))
+async def avatar_reject_command(message: Message):
+    admin_id = _avatar_admin_id()
+    if not admin_id or str(message.from_user.id) != admin_id:
+        return
+    parts = (message.text or "").split(maxsplit=2)
+    if len(parts) < 3 or not parts[1].isdigit() or len(parts[2].strip()) < 3:
+        await message.answer("Формат: /avatar_reject ID причина. Укажи понятную причину отказа.")
+        return
+    reason = parts[2].strip()[:300]
+    result = review_player_avatar(int(parts[1]), "rejected", reason)
+    if not result or not result.get("ok"):
+        await message.answer("Аватар не найден или уже рассмотрен.")
+        return
+    try:
+        await bot.send_message(
+            result["user_id"],
+            f"❌ Аватарка №{parts[1]} не одобрена. Причина: {reason}\n\nТы можешь загрузить другое изображение. Текущая аватарка и игровой прогресс не изменены."
+        )
+    except Exception:
+        logger.exception("Could not notify player about rejected avatar")
+    await message.answer(f"❌ Аватар №{parts[1]} отклонён. Игроку отправлена причина.")
 
 
 @dp.message(Command("appeal"))

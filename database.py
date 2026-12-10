@@ -235,6 +235,23 @@ def init_db():
         cursor.execute("ALTER TABLE feedback_appeals ALTER COLUMN id SET DEFAULT nextval('feedback_appeals_id_seq')")
         cursor.execute("SELECT setval('feedback_appeals_id_seq', COALESCE((SELECT MAX(id) FROM feedback_appeals), 0) + 1, false)")
     cursor.execute("""
+    CREATE TABLE IF NOT EXISTS player_avatars(
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        image_data BYTEA NOT NULL,
+        mime_type TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        rejection_reason TEXT,
+        is_active INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        reviewed_at INTEGER
+    )
+    """)
+    if DATABASE_URL:
+        cursor.execute("CREATE SEQUENCE IF NOT EXISTS player_avatars_id_seq")
+        cursor.execute("ALTER TABLE player_avatars ALTER COLUMN id SET DEFAULT nextval('player_avatars_id_seq')")
+        cursor.execute("SELECT setval('player_avatars_id_seq', COALESCE((SELECT MAX(id) FROM player_avatars), 0) + 1, false)")
+    cursor.execute("""
     CREATE TABLE IF NOT EXISTS story_progress(
         user_id INTEGER PRIMARY KEY,
         scene INTEGER NOT NULL DEFAULT 0,
@@ -1113,5 +1130,141 @@ def set_story_progress(user_id, scene, flags, completed=False):
                    scene=excluded.scene, flags=excluded.flags, completed=excluded.completed""",
                 (user_id, max(0, min(int(scene), 3)), payload, int(bool(completed))),
             )
+    finally:
+        db.close()
+
+
+
+def add_player_avatar(user_id, image_data, mime_type, max_slots=5):
+    """Store an unapproved avatar; pending images never become visible in profiles."""
+    db = connect()
+    try:
+        with db:
+            count = db.execute(
+                "SELECT COUNT(*) AS count FROM player_avatars WHERE user_id=? AND status IN ('pending','approved')",
+                (int(user_id),),
+            ).fetchone()["count"]
+            if int(count) >= int(max_slots):
+                return {"ok": False, "error": "avatar_limit"}
+            params = (int(user_id), image_data, str(mime_type), int(time.time()))
+            if DATABASE_URL:
+                row = db.execute(
+                    """INSERT INTO player_avatars (user_id,image_data,mime_type,status,created_at)
+                       VALUES(?,?,?,'pending',?) RETURNING id""", params
+                ).fetchone()
+                avatar_id = row["id"]
+            else:
+                cur = db.execute(
+                    """INSERT INTO player_avatars (user_id,image_data,mime_type,status,created_at)
+                       VALUES(?,?,?,'pending',?)""", params
+                )
+                avatar_id = cur.lastrowid
+            return {"ok": True, "avatar_id": int(avatar_id)}
+    finally:
+        db.close()
+
+
+def list_player_avatars(user_id):
+    """Return only metadata; image bytes are served by an authenticated endpoint."""
+    db = connect()
+    try:
+        rows = db.execute(
+            """SELECT id,status,rejection_reason,is_active,created_at
+               FROM player_avatars WHERE user_id=? AND status IN ('pending','approved','rejected')
+               ORDER BY created_at DESC,id DESC""",
+            (int(user_id),),
+        ).fetchall()
+        return [{
+            "id": int(row["id"]),
+            "status": row["status"],
+            "rejection_reason": row["rejection_reason"],
+            "is_active": bool(row["is_active"]),
+            "created_at": int(row["created_at"]),
+        } for row in rows]
+    finally:
+        db.close()
+
+
+def get_player_avatar_image(user_id, avatar_id):
+    db = connect()
+    try:
+        return db.execute(
+            """SELECT image_data,mime_type FROM player_avatars
+               WHERE id=? AND user_id=? AND status='approved'""",
+            (int(avatar_id), int(user_id)),
+        ).fetchone()
+    finally:
+        db.close()
+
+
+def select_player_avatar(user_id, avatar_id):
+    db = connect()
+    try:
+        with db:
+            row = db.execute(
+                "SELECT id FROM player_avatars WHERE id=? AND user_id=? AND status='approved'",
+                (int(avatar_id), int(user_id)),
+            ).fetchone()
+            if not row:
+                return False
+            db.execute("UPDATE player_avatars SET is_active=0 WHERE user_id=?", (int(user_id),))
+            db.execute(
+                "UPDATE player_avatars SET is_active=1 WHERE id=? AND user_id=?",
+                (int(avatar_id), int(user_id)),
+            )
+            return True
+    finally:
+        db.close()
+
+
+def review_player_avatar(avatar_id, status, reason=None):
+    """Approve or reject one pending avatar; return owner for notification."""
+    if status not in {"approved", "rejected"}:
+        return None
+    reason = str(reason or "").strip()[:300]
+    if status == "rejected" and len(reason) < 3:
+        return None
+    db = connect()
+    try:
+        with db:
+            row = db.execute(
+                "SELECT id,user_id,status FROM player_avatars WHERE id=?",
+                (int(avatar_id),),
+            ).fetchone()
+            if not row or row["status"] != "pending":
+                return None
+            if status == "approved":
+                count = db.execute(
+                    "SELECT COUNT(*) AS count FROM player_avatars WHERE user_id=? AND status='approved'",
+                    (int(row["user_id"]),),
+                ).fetchone()["count"]
+                if int(count) >= 5:
+                    return {"ok": False, "error": "avatar_limit"}
+            db.execute(
+                """UPDATE player_avatars SET status=?,rejection_reason=?,reviewed_at=?
+                   WHERE id=? AND status='pending'""",
+                (status, reason if status == "rejected" else None, int(time.time()), int(avatar_id)),
+            )
+            if status == "approved":
+                active = db.execute(
+                    "SELECT COUNT(*) AS count FROM player_avatars WHERE user_id=? AND is_active=1",
+                    (int(row["user_id"]),),
+                ).fetchone()["count"]
+                if int(active) == 0:
+                    db.execute("UPDATE player_avatars SET is_active=1 WHERE id=?", (int(avatar_id),))
+            return {"ok": True, "user_id": int(row["user_id"]), "status": status, "reason": reason}
+    finally:
+        db.close()
+
+
+def delete_pending_player_avatar(avatar_id, user_id):
+    """Remove a pending upload if delivery to the moderation queue failed."""
+    db = connect()
+    try:
+        db.execute(
+            "DELETE FROM player_avatars WHERE id=? AND user_id=? AND status='pending'",
+            (int(avatar_id), int(user_id)),
+        )
+        db.commit()
     finally:
         db.close()

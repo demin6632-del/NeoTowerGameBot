@@ -2,7 +2,7 @@
   "use strict";
 
   const tg = window.Telegram && window.Telegram.WebApp;
-  const state = { me: null, inventory: [], shop: [], world: null, quests: null, skills: null, crafting: null, upgrades: [], social: null, story: null, battle: null, battleNotice: "", worldNotice: "", feedbackNotice: "", feedbackStatus: null, feedbackStatusLoading: false, tab: "character", inventoryFilter: "all" };
+  const state = { me: null, avatars: [], avatarImages: {}, avatarNotice: "", inventory: [], shop: [], world: null, quests: null, skills: null, crafting: null, upgrades: [], social: null, story: null, battle: null, battleNotice: "", worldNotice: "", feedbackNotice: "", feedbackStatus: null, feedbackStatusLoading: false, tab: "character", inventoryFilter: "all" };
   const $ = (id) => document.getElementById(id);
 
   function show(id) {
@@ -54,6 +54,108 @@
     $("player-damage").textContent = p.damage;
     $("player-armor").textContent = p.armor;
     $("player-floor").textContent = p.floor;
+    const activeAvatar = state.avatars.find((avatar) => avatar.is_active && state.avatarImages[avatar.id]);
+    const art = document.querySelector(".hero-art");
+    if (activeAvatar) {
+      const image = element("img", "hero-avatar-image");
+      image.src = state.avatarImages[activeAvatar.id];
+      image.alt = "Аватар персонажа";
+      art.replaceChildren(image);
+    } else if (!art.querySelector(".hero-shadow")) {
+      art.replaceChildren(element("div", "sigil", "✦"), element("div", "hero-shadow", "N"));
+    }
+  }
+
+  async function loadAvatars() {
+    const result = await api("/api/v1/avatars");
+    state.avatars = result.avatars || [];
+    const images = {};
+    await Promise.all(state.avatars.filter((avatar) => avatar.status === "approved").map(async (avatar) => {
+      try {
+        const response = await fetch("/api/v1/avatars/" + avatar.id + "/image", {
+          headers: { "Authorization": "tma " + tg.initData },
+          credentials: "same-origin", cache: "no-store"
+        });
+        if (response.ok) images[avatar.id] = URL.createObjectURL(await response.blob());
+      } catch (_) {}
+    }));
+    Object.values(state.avatarImages).forEach((url) => URL.revokeObjectURL(url));
+    state.avatarImages = images;
+  }
+
+  function renderAvatarManager(container) {
+    const panel = element("section", "avatar-manager");
+    panel.append(element("div", "quick-actions-heading", "АВАТАР ПУТНИКА"));
+    panel.append(element("p", "avatar-description", "Загрузи до 5 изображений. Каждое сначала проверяет администратор; до одобрения оно не появится в профиле."));
+    if (state.avatarNotice) panel.append(element("p", "battle-meta battle-notice", state.avatarNotice));
+    const upload = element("input", "avatar-file-input");
+    upload.type = "file";
+    upload.accept = "image/jpeg,image/png,image/webp";
+    upload.setAttribute("aria-label", "Выбрать аватарку");
+    const send = element("button", "primary-button avatar-upload-button", "ОТПРАВИТЬ НА ПРОВЕРКУ");
+    send.type = "button";
+    send.disabled = state.avatars.filter((avatar) => avatar.status !== "rejected").length >= 5;
+    send.addEventListener("click", async () => {
+      const file = upload.files && upload.files[0];
+      if (!file) { state.avatarNotice = "Сначала выбери изображение."; renderTab("character"); return; }
+      if (file.size > 2 * 1024 * 1024) { state.avatarNotice = "Файл больше 2 МБ. Выбери изображение меньшего размера."; renderTab("character"); return; }
+      const form = new FormData();
+      form.append("avatar", file);
+      send.disabled = true;
+      try {
+        await api("/api/v1/avatars", { method: "POST", body: form });
+        state.avatarNotice = "🛡 Изображение отправлено на проверку. После решения ты получишь сообщение от бота.";
+        await loadAvatars();
+      } catch (error) {
+        const messages = {
+          avatar_limit: "Достигнут лимит: не более 5 ожидающих проверки и одобренных аватарок.",
+          avatar_too_large: "Файл больше 2 МБ.",
+          unsupported_avatar_format: "Поддерживаются только JPG, PNG и WebP.",
+          animated_avatar_not_allowed: "Анимированные изображения не принимаются.",
+          invalid_avatar_image: "Файл повреждён или не является изображением.",
+          avatar_review_unavailable: "Проверка сейчас недоступна. Попробуй позже.",
+          avatar_review_delivery_failed: "Не удалось передать изображение на проверку. Попробуй позже."
+        };
+        state.avatarNotice = messages[error.message] || "Не удалось загрузить изображение. Попробуй позже.";
+      }
+      renderTab("character");
+    });
+    panel.append(upload, send);
+    const list = element("div", "avatar-list");
+    state.avatars.forEach((avatar) => {
+      const row = element("div", "avatar-row");
+      if (avatar.status === "approved" && state.avatarImages[avatar.id]) {
+        const image = element("img", "avatar-thumb");
+        image.src = state.avatarImages[avatar.id];
+        image.alt = "Аватарка";
+        row.append(image);
+      } else {
+        row.append(element("div", "avatar-thumb avatar-placeholder", avatar.status === "pending" ? "…" : "N"));
+      }
+      const details = element("div", "avatar-copy");
+      const status = avatar.status === "approved" ? (avatar.is_active ? "Выбрана" : "Одобрена") : avatar.status === "pending" ? "На проверке" : "Отклонена";
+      details.append(element("strong", "", "Аватар №" + avatar.id), element("small", "", status));
+      if (avatar.status === "rejected" && avatar.rejection_reason) details.append(element("small", "avatar-rejection", "Причина: " + avatar.rejection_reason));
+      row.append(details);
+      if (avatar.status === "approved" && !avatar.is_active) {
+        const choose = element("button", "avatar-select-button", "ВЫБРАТЬ");
+        choose.type = "button";
+        choose.addEventListener("click", async () => {
+          try {
+            await api("/api/v1/avatars/select", { method: "POST", body: { avatar_id: avatar.id } });
+            await loadAvatars();
+            state.avatarNotice = "Аватарка изменена.";
+            renderHeader();
+            renderTab("character");
+          } catch (_) { state.avatarNotice = "Не удалось выбрать аватарку."; renderTab("character"); }
+        });
+        row.append(choose);
+      }
+      list.append(row);
+    });
+    if (!state.avatars.length) list.append(element("p", "avatar-description", "Пока нет загруженных аватарок."));
+    panel.append(list);
+    container.append(panel);
   }
 
   function addDetailGrid(entries) {
@@ -68,6 +170,7 @@
 
   function renderCharacter(container) {
     const p = state.me.player;
+    renderAvatarManager(container);
     container.append(addDetailGrid([
       ["ИМЯ ПЕРСОНАЖА", p.name],
       ["КЛАСС", heroClassName(p.hero)],
@@ -1156,6 +1259,7 @@
       state.social = social;
       state.story = story;
       state.battle = battle;
+      await loadAvatars();
       renderHeader();
       show("game");
       renderTab(state.tab);
