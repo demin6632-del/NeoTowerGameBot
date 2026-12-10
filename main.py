@@ -11,6 +11,7 @@ from miniapp import register_miniapp_routes, configure_telegram_menu_button
 from combat_service import battle_locks, execute_battle_action
 from story_service import choose_story
 from quest_service import build_quest_log
+from world_service import perform_world_action
 
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
@@ -645,29 +646,28 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         return
 
     if len(action) == 3 and action[1] == "npc" and action[2] == "marta":
-        if "quest_archive_done" in flags:
-            await callback.answer("Марте больше нечего поручить.")
-            await callback.message.answer("🧓 Марта благодарно кивает. «Некоторые страницы лучше не читать вслух. Но теперь я знаю, что память ещё жива».")
+        result = await perform_world_action(uid, "marta")
+        if not result["ok"]:
+            messages = {
+                "marta_not_here": "Марты здесь нет. Вернись в Пепельную деревню.",
+                "invalid_world_action": "Это поручение сейчас недоступно.",
+            }
+            await callback.answer(messages.get(result["error"], "Не удалось поговорить с Мартой."), show_alert=True)
             return
-        if "quest_archive_started" not in flags:
-            flags.append("quest_archive_started")
-            save_flags()
-            await callback.answer()
-            await callback.message.answer(
-                "🧓 Марта, бывшая хранительница деревенского архива, просит найти в Затонувшем архиве страницу с печатью Эйдраса.\n\nЗадание принято: «Страница, пережившая пепел». Найди тайник в Затонувшем архиве и вернись к Марте."
-            )
-            return
-        if "world_looted_sunken_archive" not in flags:
+        status = result.get("status")
+        if status == "quest_started":
+            await callback.answer("Новое задание принято.")
+        elif status == "quest_completed":
+            await callback.answer("Задание выполнено!")
+        elif status == "quest_waiting":
             await callback.answer("Марта ждёт страницу из архива.")
-            await callback.message.answer("🧓 «Ищи зал под старой библиотекой. Там вода хранит то, что огонь не смог уничтожить».")
-            return
-        if not grant_reward_once(uid, "quest_archive_done", 70, 60):
-            await callback.answer("Награда за задание уже получена.", show_alert=True)
-            return
-        flags.append("quest_archive_done")
-        await callback.answer("Задание выполнено!")
+        else:
+            await callback.answer("Марта благодарит тебя.")
         await callback.message.answer(
-            "🧓 Марта узнаёт печать на найденной странице и впервые за долгие годы улыбается. «Значит, Эйдрас ещё не исчез окончательно».\n\nЗадание выполнено: «Страница, пережившая пепел». Получено: 70 XP и 60 кредитов."
+            "🧓 " + result["message"] +
+            (f"\n\nПолучено: {result['xp']} XP и {result['credits']} кредитов."
+             if result.get("xp") or result.get("credits") else ""),
+            reply_markup=tile_keyboard(*position_from_flags(flags), flags),
         )
         return
 
