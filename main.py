@@ -32,7 +32,7 @@ from battle import start_battle, battle_turn
 from tower import MAX_FLOOR
 from error_handler import setup_error_handler
 from story import story_keyboard, story_text, story_image_url
-from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_search_reward, coordinate_event, coordinate_event_keyboard, COORDINATE_EVENTS, coordinate_key, coordinate_event_was_seen)
+from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_search_reward, coordinate_event, coordinate_event_keyboard, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, coordinate_key, coordinate_event_was_seen)
 
 world_locks = {}
 
@@ -406,7 +406,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         )
         return
 
-    if len(action) == 5 and action[1] == "resolve_at":
+    if len(action) in {5, 6} and action[1] == "resolve_at":
         try:
             x, y, event_index = int(action[2]), int(action[3]), int(action[4])
         except ValueError:
@@ -419,10 +419,24 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         if coordinate_event_was_seen(flags, x, y, event_index) or pending not in flags:
             await callback.answer("Это событие уже завершено.", show_alert=True)
             return
+
         event = COORDINATE_EVENTS[event_index]
+        options = COORDINATE_EVENT_CHOICES.get(event_index, [])
+        selected_id = action[5] if len(action) == 6 else None
+        selected = next((option for option in options if option[0] == selected_id), None)
+        if selected is None and selected_id is None:
+            selected = next(
+                (option for option in options if option[2:] == (event[2], event[3])),
+                None,
+            )
+        if selected is None:
+            await callback.answer("Этот вариант выбора недоступен.", show_alert=True)
+            return
+
+        _choice_id, choice_label, reward_xp, reward_credits = selected
         event_flag = f"world_event_seen_{coordinate_key(x, y)}_{event_index}"
         if not grant_reward_once(
-            uid, event_flag, event[2], event[3], remove_flags=[pending]
+            uid, event_flag, reward_xp, reward_credits, remove_flags=[pending]
         ):
             await callback.answer("Награда за это событие уже получена.", show_alert=True)
             return
@@ -430,7 +444,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         flags.append(event_flag)
         await callback.answer("Решение принято.")
         await callback.message.answer(
-            f"Ты завершил событие: {event[1]}.\nПолучено: {event[2]} XP и {event[3]} кредитов.",
+            f"Твой выбор: {choice_label}.\nПолучено: {reward_xp} XP и {reward_credits} кредитов.",
             reply_markup=tile_keyboard(x, y, flags),
         )
         return
