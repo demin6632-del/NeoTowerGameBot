@@ -25,6 +25,7 @@ from world_service import perform_world_action
 from quest_service import build_quest_log
 from skill_service import build_skill_tree, learn_skill
 from crafting_service import build_crafting_catalog, craft_item
+from dialogue_service import dialogue_for_location, choose_dialogue
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
 logger = logging.getLogger("neotower.feedback")
@@ -236,6 +237,25 @@ async def world_handler(request):
                              "choices": [{"id": item[0], "label": item[1]} for item in COORDINATE_EVENT_CHOICES.get(event_index, [])]}
         except (ValueError, IndexError):
             pending_event = None
+    npcs = [
+        {
+            "id": npc_id, "name": name, "icon": icon,
+            "status": "completed" if done_flag in flags else ("active" if started_flag in flags else "available"),
+            "kind": "quest",
+        }
+        for (npc_x, npc_y), npc_id, name, icon, started_flag, done_flag in [
+            ((0, 0), "marta", "Марта", "🧓", "quest_archive_started", "quest_archive_done"),
+            ((1, 0), "scout", "Следопыт Рен", "🧭", "quest_scout_started", "quest_scout_done"),
+            ((0, -1), "keeper", "Смотритель Эдрик", "🪦", "quest_keeper_started", "quest_keeper_done"),
+            ((-1, 0), "mire", "Искательница Иара", "🕯", "quest_mire_started", "quest_mire_done"),
+            ((2, 0), "cartographer", "Картограф Севир", "🔭", "quest_observatory_started", "quest_observatory_done"),
+        ]
+        if (x, y) == (npc_x, npc_y)
+    ]
+    dialogue = dialogue_for_location(x, y)
+    if dialogue:
+        npcs.append({"id": dialogue["id"], "name": dialogue["name"], "icon": "💬",
+                     "kind": "dialogue", "choices": dialogue["choices"]})
     return _json_ok({
         "position": {"x": x, "y": y},
         "location": {
@@ -248,20 +268,7 @@ async def world_handler(request):
         "event_pending": pending_event,
         "marta_available": (x, y) == (0, 0),
         "marta_quest": "completed" if "quest_archive_done" in flags else ("active" if "quest_archive_started" in flags else "available"),
-        "npcs": [
-            {
-                "id": npc_id, "name": name, "icon": icon,
-                "status": "completed" if done_flag in flags else ("active" if started_flag in flags else "available"),
-            }
-            for (npc_x, npc_y), npc_id, name, icon, started_flag, done_flag in [
-                ((0, 0), "marta", "Марта", "🧓", "quest_archive_started", "quest_archive_done"),
-                ((1, 0), "scout", "Следопыт Рен", "🧭", "quest_scout_started", "quest_scout_done"),
-                ((0, -1), "keeper", "Смотритель Эдрик", "🪦", "quest_keeper_started", "quest_keeper_done"),
-                ((-1, 0), "mire", "Искательница Иара", "🕯", "quest_mire_started", "quest_mire_done"),
-                ((2, 0), "cartographer", "Картограф Севир", "🔭", "quest_observatory_started", "quest_observatory_done"),
-            ]
-            if (x, y) == (npc_x, npc_y)
-        ],
+        "npcs": npcs
     })
 
 
@@ -324,13 +331,19 @@ async def world_action_handler(request):
     choice = payload.get("choice")
     if not isinstance(action, str) or (choice is not None and not isinstance(choice, str)):
         return _json_error("invalid_world_action", 400)
-    if "choice" in payload and action != "resolve_event":
+    if "choice" in payload and action not in {"resolve_event", "dialogue"}:
         return _json_error("invalid_world_action", 400)
     telegram_user, _player = authenticated
-    result = await perform_world_action(telegram_user["id"], action, choice=choice)
+    if action == "dialogue":
+        if not isinstance(choice, str) or ":" not in choice:
+            return _json_error("invalid_dialogue_choice", 400)
+        npc_id, topic_id = choice.split(":", 1)
+        result = await asyncio.to_thread(choose_dialogue, telegram_user["id"], npc_id, topic_id)
+    else:
+        result = await perform_world_action(telegram_user["id"], action, choice=choice)
     if not result["ok"]:
         statuses = {"event_unavailable": 409, "event_already_rewarded": 409,
-                    "marta_not_here": 409, "scout_not_here": 409, "keeper_not_here": 409, "mire_not_here": 409, "cartographer_not_here": 409}
+                    "marta_not_here": 409, "scout_not_here": 409, "keeper_not_here": 409, "mire_not_here": 409, "cartographer_not_here": 409, "npc_not_here": 409, "dialogue_unavailable": 409}
         return _json_error(result["error"], statuses.get(result["error"], 400))
     player = await asyncio.to_thread(get_player, telegram_user["id"])
     return _json_ok({"result": result, "player": serialize_player(player)})

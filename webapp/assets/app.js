@@ -269,6 +269,16 @@
       id: "marta", name: "Марта", icon: "🧓", status: world.marta_quest || "available"
     }] : []);
     npcs.forEach((npc) => {
+      if (npc.kind === "dialogue") {
+        actions.append(element("div", "quick-actions-heading", npc.icon + " " + npc.name));
+        (npc.choices || []).forEach((topic) => {
+          const button = element("button", "item-action-button secondary", "💬 " + topic.label);
+          button.type = "button";
+          button.addEventListener("click", () => worldAction("dialogue", button, npc.id + ":" + topic.id));
+          actions.append(button);
+        });
+        return;
+      }
       const labels = {
         available: "ПОГОВОРИТЬ",
         active: "ВЕРНУТЬСЯ",
@@ -729,7 +739,9 @@
         event_unavailable: "Это событие уже завершено или недоступно.",
         marta_not_here: "Марты здесь нет.",
         invalid_world_action: "Это действие недоступно.",
-        invalid_event_choice: "Такой вариант выбора больше недоступен."
+        invalid_event_choice: "Такой вариант выбора больше недоступен.",
+        npc_not_here: "Этот персонаж находится в другой области.",
+        dialogue_unavailable: "Эта тема разговора больше недоступна."
       };
       state.worldNotice = messages[error.message] || "Не удалось выполнить действие. Обнови данные и попробуй снова.";
       await load();
