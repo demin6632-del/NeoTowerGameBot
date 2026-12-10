@@ -739,7 +739,9 @@
         event_unavailable: "Это событие уже завершено или недоступно.",
         marta_not_here: "Марты здесь нет.",
         invalid_world_action: "Это действие недоступно.",
-        invalid_event_choice: "Такой вариант выбора больше недоступен."
+        invalid_event_choice: "Такой вариант выбора больше недоступен.",
+        npc_not_here: "Этот персонаж находится в другой области.",
+        dialogue_unavailable: "Эта тема разговора больше недоступна."
       };
       state.worldNotice = messages[error.message] || "Не удалось выполнить действие. Обнови данные и попробуй снова.";
       await load();
