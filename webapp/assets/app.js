@@ -747,7 +747,17 @@
       guildPanel.append(element("p", "battle-meta", "Код приглашения: " + guild.guild.id + " · " + (guild.guild.role === "leader" ? "Глава" : "Участник")));
       const members = element("div", "social-members");
       guild.members.forEach((member) => {
-        members.append(element("div", "social-member", (member.role === "leader" ? "♛ " : "♙ ") + member.name + " · ур. " + member.level + " · этаж " + member.floor));
+        const row = element("div", "social-member" + (member.is_founder ? " social-member-founder" : ""));
+        if (member.is_founder) {
+          const emblem = element("img", "social-founder-avatar");
+          emblem.src = member.founder_avatar_url || "/app/assets/founder-avatar.svg";
+          emblem.alt = "Создатель NEXUS";
+          emblem.decoding = "async";
+          row.append(emblem);
+        }
+        row.append(element("span", "", (member.role === "leader" ? "♛ " : "♙ ") + member.name +
+          (member.is_founder ? " · FOUNDER" : "") + " · ур. " + member.level + " · этаж " + member.floor));
+        members.append(row);
       });
       guildPanel.append(members);
       const board = element("div", "social-board");
