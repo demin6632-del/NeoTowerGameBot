@@ -126,6 +126,25 @@
       });
       toolbar.append(button);
     });
+
+    const equippedPanel = element("div", "equipment-overview");
+    equippedPanel.append(element("div", "equipment-overview-title", "АКТИВНОЕ СНАРЯЖЕНИЕ"));
+    [["weapon", "⚔ ОРУЖИЕ"], ["armor", "⛨ БРОНЯ"]].forEach(([type, label]) => {
+      const current = state.inventory.find((item) => item.type === type && item.equipped);
+      const slot = element("div", "equipment-slot");
+      const details = element("div", "equipment-slot-copy");
+      details.append(element("span", "", label));
+      details.append(element("strong", "", current ? current.name : "Пусто"));
+      if (current) {
+        const stat = type === "weapon" ? "Урон +" + current.damage : "Защита +" + current.armor;
+        details.append(element("small", "", current.rarity_label + " · " + stat));
+      } else {
+        details.append(element("small", "", "Выбери предмет ниже"));
+      }
+      slot.append(details, element("span", "equipment-slot-mark", current ? "✓" : "—"));
+      equippedPanel.append(slot);
+    });
+
     const visibleItems = state.inventoryFilter === "all"
       ? state.inventory
       : state.inventory.filter((item) => item.type === state.inventoryFilter);
@@ -136,14 +155,21 @@
       list.append(element("div", "battle-empty", state.inventory.length ? "В этой категории пока нет предметов." : "Инвентарь пока пуст."));
     }
     visibleItems.forEach((item) => {
-      const row = element("div", "item-row");
+      const row = element("div", "item-row rarity-row rarity-" + (item.rarity || "common"));
       row.append(element("div", "item-icon", itemIcon(item.type)));
       const copy = element("div", "item-copy");
       copy.append(element("strong", "", item.name));
+      copy.append(element("span", "rarity-label rarity-label-" + (item.rarity || "common"), item.rarity_label || "ОБЫЧНЫЙ"));
       const traits = [];
       if (item.damage !== null) traits.push("Урон +" + item.damage);
       if (item.armor !== null) traits.push("Защита +" + item.armor);
       if (item.heal !== null) traits.push("Лечение " + item.heal + " HP");
+      if (!item.equipped && item.damage_diff !== null && item.damage_diff !== undefined) {
+        traits.push("К текущему: " + (item.damage_diff >= 0 ? "+" : "") + item.damage_diff + " урона");
+      }
+      if (!item.equipped && item.armor_diff !== null && item.armor_diff !== undefined) {
+        traits.push("К текущему: " + (item.armor_diff >= 0 ? "+" : "") + item.armor_diff + " защиты");
+      }
       copy.append(element("small", "", traits.join(" · ") || item.type));
       row.append(copy);
       if (item.equipped) row.append(element("span", "pill", "НАДЕТО"));
@@ -160,7 +186,7 @@
     const unequip = element("button", "item-action-button", "СНЯТЬ ВСЁ СНАРЯЖЕНИЕ");
     unequip.type = "button";
     unequip.addEventListener("click", () => changeEquipment("unequip", null, unequip));
-    container.append(toolbar, summary, unequip, list);
+    container.append(toolbar, equippedPanel, summary, unequip, list);
   }
 
 
