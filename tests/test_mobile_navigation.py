@@ -1,0 +1,31 @@
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class MobileNavigationSourceTests(unittest.TestCase):
+    def test_all_game_sections_have_a_navigation_button(self):
+        html = (ROOT / "webapp" / "index.html").read_text(encoding="utf-8")
+        expected = (
+            "character", "skills", "social", "crafting", "inventory", "shop",
+            "world", "quests", "story", "battle", "feedback",
+        )
+        for tab in expected:
+            with self.subTest(tab=tab):
+                self.assertIn(f'data-tab="{tab}"', html)
+
+    def test_mobile_navigation_is_touch_scrollable_and_keeps_active_tab_visible(self):
+        css = (ROOT / "webapp" / "assets" / "app.css").read_text(encoding="utf-8")
+        js = (ROOT / "webapp" / "assets" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("overflow-x: auto", css)
+        self.assertIn("-webkit-overflow-scrolling: touch", css)
+        self.assertIn("scroll-snap-type: x proximity", css)
+        self.assertIn("min-height: 52px", css)
+        self.assertIn('button.setAttribute("aria-current", "page")', js)
+        self.assertIn('button.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" })', js)
+
+
+if __name__ == "__main__":
+    unittest.main()
