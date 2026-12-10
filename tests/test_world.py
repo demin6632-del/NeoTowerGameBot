@@ -23,7 +23,7 @@ class FreeRoamTests(unittest.TestCase):
 
     def test_location_can_be_explored_without_story_progress(self):
         text = world_text("whispering_forest", [])
-        self.assertIn("Шепчущий лес", text)
+        self.assertIn("ШЕПЧУЩИЙ ЛЕС", text)
         self.assertIn("неизвестные тайны", text)
         self.assertIn("Осмотреть", " ".join(
             button.text for row in location_keyboard("whispering_forest", False).inline_keyboard
