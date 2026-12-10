@@ -237,3 +237,181 @@ def accept_trade(user_id, offer_id):
         raise
     finally:
         db.close()
+
+
+
+def coop_overview(user_id):
+    import json
+    db = connect()
+    try:
+        membership = db.execute("SELECT guild_id FROM guild_members WHERE user_id=?", (user_id,)).fetchone()
+        if not membership:
+            return {"available": False, "battle": None}
+        row = db.execute(
+            "SELECT * FROM coop_battles WHERE guild_id=? AND status IN ('recruiting','active') ORDER BY updated_at DESC LIMIT 1",
+            (membership["guild_id"],),
+        ).fetchone()
+        if not row:
+            return {"available": True, "battle": None}
+        state = json.loads(row["participants"] or "{}")
+        ids = state.get("ids", [])
+        members = db.execute(
+            "SELECT id,name,level,hp,damage,armor FROM players WHERE id IN (" +
+            ",".join("?" for _ in ids) + ")",
+            tuple(ids),
+        ).fetchall() if ids else []
+        names = {int(member["id"]): member["name"] for member in members}
+        return {
+            "available": True,
+            "battle": {
+                "id": row["battle_id"], "floor": row["floor"],
+                "enemy_hp": row["enemy_hp"], "max_hp": row["max_hp"],
+                "status": row["status"], "participants": [
+                    {"id": int(uid), "name": names.get(int(uid), "Путник")} for uid in ids
+                ],
+                "turn_name": names.get(int(ids[state.get("turn", 0)]), "—") if ids else "—",
+                "is_my_turn": bool(ids and int(ids[state.get("turn", 0)]) == int(user_id)),
+            },
+        }
+    finally:
+        db.close()
+
+
+def start_coop_battle(user_id):
+    import json
+    from tower import TOWER, MAX_FLOOR
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        member = db.execute("SELECT guild_id FROM guild_members WHERE user_id=?" + _lock_clause(), (user_id,)).fetchone()
+        player = db.execute("SELECT floor FROM players WHERE id=?", (user_id,)).fetchone()
+        if not member or not player:
+            db.rollback()
+            return {"ok": False, "error": "not_in_guild"}
+        active = db.execute("SELECT battle_id FROM coop_battles WHERE guild_id=? AND status IN ('recruiting','active')",
+                            (member["guild_id"],)).fetchone()
+        if active:
+            db.rollback()
+            return {"ok": False, "error": "coop_battle_exists"}
+        floor = max(1, min(int(player["floor"]), MAX_FLOOR))
+        max_hp = int(TOWER[floor]["hp"] * 3)
+        battle_id = uuid.uuid4().hex
+        state = json.dumps({"ids": [int(user_id)], "turn": 0}, separators=(",", ":"))
+        db.execute(
+            "INSERT INTO coop_battles(battle_id,guild_id,floor,enemy_hp,max_hp,status,participants,updated_at) VALUES(?,?,?,?,?,'recruiting',?,?)",
+            (battle_id, member["guild_id"], floor, max_hp, max_hp, state, int(time.time())),
+        )
+        db.commit()
+        return {"ok": True, "battle_id": battle_id}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+def join_coop_battle(user_id):
+    import json
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        member = db.execute("SELECT guild_id FROM guild_members WHERE user_id=?" + _lock_clause(), (user_id,)).fetchone()
+        if not member:
+            db.rollback()
+            return {"ok": False, "error": "not_in_guild"}
+        row = db.execute(
+            "SELECT * FROM coop_battles WHERE guild_id=? AND status='recruiting' ORDER BY updated_at DESC LIMIT 1" + _lock_clause(),
+            (member["guild_id"],),
+        ).fetchone()
+        if not row:
+            db.rollback()
+            return {"ok": False, "error": "coop_battle_not_found"}
+        state = json.loads(row["participants"] or "{}")
+        ids = [int(value) for value in state.get("ids", [])]
+        if int(user_id) in ids:
+            db.rollback()
+            return {"ok": False, "error": "already_joined"}
+        if len(ids) >= 4:
+            db.rollback()
+            return {"ok": False, "error": "coop_party_full"}
+        ids.append(int(user_id))
+        state["ids"] = ids
+        db.execute("UPDATE coop_battles SET participants=?,status=?,updated_at=? WHERE battle_id=?",
+                   (json.dumps(state, separators=(",", ":")), "active" if len(ids) >= 2 else "recruiting",
+                    int(time.time()), row["battle_id"]))
+        db.commit()
+        return {"ok": True, "started": len(ids) >= 2}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+def attack_coop_battle(user_id):
+    import json
+    from inventory import ITEMS
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        member = db.execute("SELECT guild_id FROM guild_members WHERE user_id=?" + _lock_clause(), (user_id,)).fetchone()
+        if not member:
+            db.rollback()
+            return {"ok": False, "error": "not_in_guild"}
+        row = db.execute(
+            "SELECT * FROM coop_battles WHERE guild_id=? AND status='active' ORDER BY updated_at DESC LIMIT 1" + _lock_clause(),
+            (member["guild_id"],),
+        ).fetchone()
+        if not row:
+            db.rollback()
+            return {"ok": False, "error": "coop_battle_not_active"}
+        state = json.loads(row["participants"] or "{}")
+        ids = [int(value) for value in state.get("ids", [])]
+        turn = int(state.get("turn", 0)) % len(ids)
+        if not ids or ids[turn] != int(user_id):
+            db.rollback()
+            return {"ok": False, "error": "not_your_coop_turn"}
+        player = db.execute("SELECT damage,equipment FROM players WHERE id=?" + _lock_clause(), (user_id,)).fetchone()
+        if not player:
+            db.rollback()
+            return {"ok": False, "error": "player_not_found"}
+        bonus = sum(ITEMS.get(item, {}).get("damage", 0)
+                    for item in (player["equipment"] or "").split(","))
+        damage = max(1, int(player["damage"]) + bonus)
+        enemy_hp = max(0, int(row["enemy_hp"]) - damage)
+        state["turn"] = (turn + 1) % len(ids)
+        now = int(time.time())
+        if enemy_hp <= 0:
+            from tower import TOWER
+            floor = int(row["floor"])
+            xp_reward = 200 + floor * 50
+            credit_reward = int(TOWER[floor].get("reward", 100)) * 2
+            for participant_id in ids:
+                participant = db.execute(
+                    "SELECT xp,level,hp,damage,armor,credits FROM players WHERE id=?" + _lock_clause(),
+                    (participant_id,),
+                ).fetchone()
+                if not participant:
+                    continue
+                new_xp = int(participant["xp"]) + xp_reward
+                new_level = max(1, 1 + new_xp // 500)
+                levels = max(0, new_level - int(participant["level"]))
+                db.execute(
+                    "UPDATE players SET xp=?,level=?,credits=credits+?,hp=hp+?,damage=damage+?,armor=armor+? WHERE id=?",
+                    (new_xp, new_level, credit_reward, 20 * levels, 5 * levels, 3 * levels, participant_id),
+                )
+            db.execute("UPDATE coop_battles SET enemy_hp=0,status='won',participants=?,updated_at=? WHERE battle_id=?",
+                       (json.dumps(state, separators=(",", ":")), now, row["battle_id"]))
+            outcome = "victory"
+        else:
+            db.execute("UPDATE coop_battles SET enemy_hp=?,participants=?,updated_at=? WHERE battle_id=?",
+                       (enemy_hp, json.dumps(state, separators=(",", ":")), now, row["battle_id"]))
+            outcome = "active"
+        db.commit()
+        return {"ok": True, "outcome": outcome, "damage": damage, "enemy_hp": enemy_hp,
+                "max_hp": int(row["max_hp"]), "floor": int(row["floor"])}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
