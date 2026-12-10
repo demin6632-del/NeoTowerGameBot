@@ -22,10 +22,34 @@ def build_quest_log(player, progress, daily_claim=None, today=None):
 
     floor = int(player.get("floor", 1))
     credits = int(player.get("credits", 0))
+    scout_started = "quest_scout_started" in flags
+    scout_done = "quest_scout_done" in flags
+    scout_found = "world_found_1_0" in flags
+    scout_status = "completed" if scout_done else ("active" if scout_started else "available")
+    scout_objective = ("Поручение выполнено" if scout_done else
+                       "Вернись к Рену в Шепчущий лес" if scout_started and scout_found else
+                       "Найди метки старого дозора в Шепчущем лесу" if scout_started else
+                       "Поговори со следопытом Реном в Шепчущем лесу")
+
+    keeper_started = "quest_keeper_started" in flags
+    keeper_done = "quest_keeper_done" in flags
+    keeper_found = "world_found_0_-1" in flags
+    keeper_status = "completed" if keeper_done else ("active" if keeper_started else "available")
+    keeper_objective = ("Поручение выполнено" if keeper_done else
+                        "Вернись к Эдрику на Кладбище безымянных" if keeper_started and keeper_found else
+                        "Исследуй старую могилу на Кладбище безымянных" if keeper_started else
+                        "Поговори со смотрителем Эдриком на Кладбище безымянных")
+
     quests = [
         {"id":"archive_help","title":"Страница, пережившая пепел","category":"Поручение NPC","icon":"🧓",
          "status":archive_status,"description":"Марта просит вернуть страницу с печатью Эйдраса из затонувшего архива.",
          "objective":archive_step,"progress":{"current":archive_progress,"total":2},"reward":"70 XP · 60 кредитов"},
+        {"id":"scout_traces","title":"Следы пропавшего дозора","category":"Поручение NPC","icon":"🧭",
+         "status":scout_status,"description":"Помоги следопыту Рену восстановить безопасную тропу через Шепчущий лес.",
+         "objective":scout_objective,"progress":{"current":2 if scout_done else (1 if scout_started and scout_found else 0),"total":2},"reward":"55 XP · 45 кредитов"},
+        {"id":"keeper_seal","title":"Печать последнего имени","category":"Поручение NPC","icon":"🪦",
+         "status":keeper_status,"description":"Помоги смотрителю Эдрику вернуть покой безымянной могиле.",
+         "objective":keeper_objective,"progress":{"current":2 if keeper_done else (1 if keeper_started and keeper_found else 0),"total":2},"reward":"65 XP · 50 кредитов"},
         {"id":"story_first_episode","title":"Пепел помнит имя","category":"Основная история","icon":"📖",
          "status":"completed" if story_done else "available","description":"Заверши первый сюжетный эпизод. Историю можно проходить в любое время.",
          "objective":"Продолжай историю в разделе «Сюжет».","progress":{"current":3 if story_done else min(scene,2),"total":3},"reward":"Сюжетные открытия"},
