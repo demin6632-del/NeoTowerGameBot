@@ -15,7 +15,7 @@ from database import get_battle_session, get_daily_claim, get_equipment, get_inv
 from combat_service import execute_battle_action
 from inventory import ITEMS
 from shop_catalog import SHOP_PRICES, serialize_shop_catalog
-from world import generate_tile, position_from_flags
+from world import generate_tile, position_from_flags, coordinate_event, coordinate_event_was_seen, COORDINATE_EVENTS
 from story import story_keyboard, story_text, story_image_url
 from story_service import choose_story
 from world_service import perform_world_action
@@ -206,6 +206,7 @@ async def world_handler(request):
     flags = [flag for flag in progress["flags"] if isinstance(flag, str)]
     x, y = position_from_flags(flags)
     tile = generate_tile(x, y)
+    event_index = COORDINATE_EVENTS.index(coordinate_event(x, y))
     return _json_ok({
         "position": {"x": x, "y": y},
         "location": {
@@ -214,6 +215,10 @@ async def world_handler(request):
             "description": tile["description"],
             "landmark": tile["landmark"],
         },
+        "searched": f"world_found_{x}_{y}" in flags,
+        "event_seen": coordinate_event_was_seen(flags, x, y, event_index),
+        "marta_available": (x, y) == (0, 0),
+        "marta_quest": "completed" if "quest_archive_done" in flags else ("active" if "quest_archive_started" in flags else "available"),
     })
 
 
