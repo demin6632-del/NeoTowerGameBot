@@ -2,7 +2,7 @@
   "use strict";
 
   const tg = window.Telegram && window.Telegram.WebApp;
-  const state = { me: null, inventory: [], shop: [], world: null, quests: null, story: null, battle: null, battleNotice: "", worldNotice: "", tab: "character", inventoryFilter: "all" };
+  const state = { me: null, inventory: [], shop: [], world: null, quests: null, story: null, battle: null, battleNotice: "", worldNotice: "", feedbackNotice: "", tab: "character", inventoryFilter: "all" };
   const $ = (id) => document.getElementById(id);
 
   function show(id) {
@@ -88,7 +88,7 @@
       ["story", "📖", "ПРОДОЛЖИТЬ СЮЖЕТ", "Выбор и последствия"],
       ["inventory", "⚒", "ОТКРЫТЬ СУМКУ", "Экипировка и предметы"],
       ["shop", "◈", "ТОРГОВАТЬ", "Покупка и продажа"],
-      ["quests", "▤", "МОИ ЗАДАНИЯ", "Цели и награды"]
+      ["quests", "▤", "МОИ ЗАДАНИЯ", "Цели и награды"],\n      ["feedback", "✉", "ОБРАТНАЯ СВЯЗЬ", "Баги и предложения"]
     ];
     const grid = element("div", "quick-actions-grid");
     actions.forEach(([tab, icon, label, hint]) => {
@@ -372,13 +372,68 @@
     container.append(card);
   }
 
+  function renderFeedback(container) {
+    container.append(element("p", "battle-meta", "Нашёл ошибку, столкнулся с проблемой или хочешь предложить улучшение? Напиши разработчикам. Сообщение сохранится вместе с категорией и данными твоего игрового профиля."));
+    if (state.feedbackNotice) {
+      container.append(element("p", "battle-meta battle-notice", state.feedbackNotice));
+    }
+    const form = element("div", "feedback-form");
+    const categoryLabel = element("label", "feedback-label", "ТЕМА СООБЩЕНИЯ");
+    const category = element("select", "feedback-select");
+    category.append(
+      new Option("🐛 Баг", "bug"),
+      new Option("⚠️ Проблема", "problem"),
+      new Option("💡 Предложение", "idea"),
+      new Option("✉️ Другое", "other")
+    );
+    categoryLabel.append(category);
+    const messageLabel = element("label", "feedback-label", "ОПИШИ СИТУАЦИЮ");
+    const message = element("textarea", "feedback-textarea");
+    message.maxLength = 2000;
+    message.rows = 6;
+    message.placeholder = "Что произошло? Что ты ожидал увидеть? Если это баг, напиши, как его повторить.";
+    const hint = element("div", "feedback-hint", "От 5 до 2000 символов. Не отправляй пароли и личные данные.");
+    messageLabel.append(message, hint);
+    const submit = element("button", "primary-button feedback-submit", "ОТПРАВИТЬ СООБЩЕНИЕ");
+    submit.type = "button";
+    submit.addEventListener("click", async () => {
+      if (submit.disabled) return;
+      const text = message.value.trim();
+      if (text.length < 5) {
+        state.feedbackNotice = "Добавь немного больше подробностей (минимум 5 символов).";
+        renderTab("feedback");
+        return;
+      }
+      submit.disabled = true;
+      submit.textContent = "ОТПРАВКА…";
+      try {
+        const result = await api("/api/v1/feedback", {
+          method: "POST",
+          body: { category: category.value, message: text }
+        });
+        state.feedbackNotice = "✓ Сообщение №" + result.feedback_id + " принято. Спасибо! Оно сохранено.";
+        renderTab("feedback");
+      } catch (error) {
+        const messages = {
+          feedback_too_short: "Сообщение слишком короткое.",
+          feedback_too_long: "Сообщение превышает 2000 символов.",
+          invalid_feedback_category: "Выбери категорию сообщения."
+        };
+        state.feedbackNotice = messages[error.message] || "Не удалось отправить сообщение. Проверь соединение и попробуй снова.";
+        renderTab("feedback");
+      }
+    });
+    form.append(categoryLabel, messageLabel, submit);
+    container.append(form);
+  }
+
   function renderTab(tab) {
     state.tab = tab;
-    const titles = { character: "Путник", inventory: "Инвентарь", shop: "Лавка Бездны", world: "Мир Бездны", quests: "Журнал заданий", story: "Хроники Бездны", battle: "Сражение" };
+    const titles = { character: "Путник", inventory: "Инвентарь", shop: "Лавка Бездны", world: "Мир Бездны", quests: "Журнал заданий", story: "Хроники Бездны", battle: "Сражение", feedback: "Обратная связь" };
     $("section-title").textContent = titles[tab];
     const container = $("section-content");
     container.replaceChildren();
-    ({ character: renderCharacter, inventory: renderInventory, shop: renderShop, world: renderWorld, quests: renderQuests, story: renderStory, battle: renderBattle })[tab](container);
+    ({ character: renderCharacter, inventory: renderInventory, shop: renderShop, world: renderWorld, quests: renderQuests, story: renderStory, battle: renderBattle, feedback: renderFeedback })[tab](container);
     document.querySelectorAll(".nav-button").forEach((button) => {
       button.classList.toggle("active", button.dataset.tab === tab);
     });
