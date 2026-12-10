@@ -98,6 +98,43 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertEqual(get_player(102)["credits"], 400)
         self.assertEqual(coop_overview(101)["battle"], None)
 
+    def test_leaving_guild_removes_player_from_active_coop_turn_order(self):
+        from database import update_stats
+        from guild_service import start_coop_battle, join_coop_battle, attack_coop_battle
+        created = create_guild(101, "Сломанный строй")
+        self.assertTrue(created["ok"])
+        self.assertTrue(join_guild(102, created["guild_id"])["ok"])
+        update_stats(101, damage=200)
+        update_stats(102, damage=200)
+        self.assertTrue(start_coop_battle(101)["ok"])
+        self.assertTrue(join_coop_battle(102)["ok"])
+        self.assertTrue(leave_guild(101)["ok"])
+        battle = coop_overview(102)["battle"]
+        self.assertEqual([p["id"] for p in battle["participants"]], [102])
+        self.assertTrue(battle["is_participant"])
+        self.assertTrue(battle["is_my_turn"])
+        first = attack_coop_battle(102)
+        self.assertTrue(first["ok"])
+        self.assertEqual(first["outcome"], "active")
+        second = attack_coop_battle(102)
+        self.assertTrue(second["ok"])
+        self.assertEqual(second["outcome"], "victory")
+
+    def test_leaving_last_guild_member_abandons_unstarted_coop_battle(self):
+        from guild_service import start_coop_battle
+        created = create_guild(101, "Последний дозор")
+        self.assertTrue(created["ok"])
+        self.assertTrue(start_coop_battle(101)["ok"])
+        self.assertTrue(leave_guild(101)["ok"])
+        db = database.connect()
+        try:
+            row = db.execute("SELECT status,participants FROM coop_battles WHERE guild_id=?",
+                             (created["guild_id"],)).fetchone()
+            self.assertEqual(row["status"], "abandoned")
+            self.assertEqual(row["participants"], '{"ids":[],"turn":0}')
+        finally:
+            db.close()
+
     def test_coop_overview_marks_creator_as_party_member(self):
         from guild_service import start_coop_battle
         created = create_guild(101, "Дозор перевала")
