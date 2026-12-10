@@ -6,16 +6,18 @@ import asyncio
 import time
 import os
 import logging
+import io
 from datetime import datetime, timezone
 from collections import Counter
 from pathlib import Path
+from PIL import Image, ImageOps, UnidentifiedImageError
 from urllib.parse import parse_qsl
 
 from aiohttp import web
 from aiogram import Bot
 from aiogram.types import BufferedInputFile
 
-from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, buy_item, sell_item, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal
+from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, buy_item, sell_item, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, add_player_avatar, list_player_avatars, get_player_avatar_image, select_player_avatar
 from feedback_moderation import inspect_feedback_text
 from combat_service import execute_battle_action
 from inventory import ITEMS
@@ -584,6 +586,130 @@ def serialize_battle_state(state):
     }
 
 
+AVATAR_MAX_BYTES = 2 * 1024 * 1024
+AVATAR_MAX_DIMENSION = 512
+AVATAR_MAX_COUNT = 5
+
+
+def _sanitize_avatar(raw):
+    """Decode and re-encode a still image, stripping metadata and oversized dimensions."""
+    try:
+        with Image.open(io.BytesIO(raw)) as source:
+            image_format = (source.format or "").upper()
+            if image_format not in {"JPEG", "PNG", "WEBP"}:
+                return None, None, "unsupported_avatar_format"
+            if getattr(source, "n_frames", 1) != 1:
+                return None, None, "animated_avatar_not_allowed"
+            source.verify()
+        with Image.open(io.BytesIO(raw)) as source:
+            image = ImageOps.exif_transpose(source)
+            image.thumbnail((AVATAR_MAX_DIMENSION, AVATAR_MAX_DIMENSION))
+            if image_format == "PNG":
+                image = image.convert("RGBA")
+                output_format, mime_type = "PNG", "image/png"
+            else:
+                image = image.convert("RGB")
+                output_format, mime_type = "JPEG", "image/jpeg"
+            output = io.BytesIO()
+            image.save(output, format=output_format, optimize=True, quality=88)
+            return output.getvalue(), mime_type, None
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        return None, None, "invalid_avatar_image"
+
+
+async def avatars_list_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, _player = authenticated
+    avatars = await asyncio.to_thread(list_player_avatars, telegram_user["id"])
+    return _json_ok({"avatars": avatars, "max_count": AVATAR_MAX_COUNT})
+
+
+async def avatar_upload_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, player = authenticated
+    if request.content_length is not None and request.content_length > AVATAR_MAX_BYTES + 128 * 1024:
+        return _json_error("avatar_too_large", 413)
+    if not request.content_type.startswith("multipart/form-data"):
+        return _json_error("multipart_required", 415)
+    raw = None
+    try:
+        reader = await request.multipart()
+        async for part in reader:
+            if part.name == "avatar":
+                raw = await part.read(decode=False)
+                break
+    except Exception:
+        logger.exception("Could not parse avatar upload")
+        return _json_error("invalid_avatar_upload", 400)
+    if not raw:
+        return _json_error("avatar_missing", 400)
+    if len(raw) > AVATAR_MAX_BYTES:
+        return _json_error("avatar_too_large", 413)
+    clean_image, mime_type, image_error = await asyncio.to_thread(_sanitize_avatar, raw)
+    if image_error:
+        return _json_error(image_error, 415 if image_error in {"unsupported_avatar_format", "animated_avatar_not_allowed"} else 400)
+
+    admin_id = (os.environ.get("AVATAR_ADMIN_ID") or os.environ.get("FEEDBACK_ADMIN_ID") or "").strip()
+    if not admin_id:
+        return _json_error("avatar_review_unavailable", 503)
+    result = await asyncio.to_thread(add_player_avatar, telegram_user["id"], clean_image, mime_type, AVATAR_MAX_COUNT)
+    if not result["ok"]:
+        return _json_error(result["error"], 409)
+    avatar_id = result["avatar_id"]
+    admin_bot = Bot(token=request.app["miniapp_bot_token"])
+    try:
+        caption = (
+            f"🛡 NEXUS · АВАТАР НА ПРОВЕРКЕ №{avatar_id}\n"
+            f"Игрок: {player['name'] or 'Безымянный'} · ID {telegram_user['id']}\n"
+            f"Формат: {mime_type} · метаданные изображения удалены\n\n"
+            f"Одобрить: /avatar_approve {avatar_id}\n"
+            f"Отклонить: /avatar_reject {avatar_id} причина"
+        )
+        await admin_bot.send_photo(int(admin_id), BufferedInputFile(clean_image, filename=f"avatar-{avatar_id}.png"), caption=caption)
+    except Exception:
+        logger.exception("Could not deliver avatar to moderation administrator")
+        return _json_error("avatar_review_delivery_failed", 502)
+    finally:
+        await admin_bot.session.close()
+    return _json_ok({"avatar_id": avatar_id, "status": "pending"})
+
+
+async def avatar_select_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, _player = authenticated
+    try:
+        payload = await request.json()
+        avatar_id = int(payload.get("avatar_id", 0))
+    except (ValueError, TypeError, AttributeError):
+        return _json_error("invalid_avatar", 400)
+    selected = await asyncio.to_thread(select_player_avatar, telegram_user["id"], avatar_id)
+    if not selected:
+        return _json_error("avatar_not_approved_or_not_owned", 404)
+    return _json_ok({"selected": avatar_id})
+
+
+async def avatar_image_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, _player = authenticated
+    try:
+        avatar_id = int(request.match_info["avatar_id"])
+    except (ValueError, TypeError):
+        return _json_error("invalid_avatar", 400)
+    row = await asyncio.to_thread(get_player_avatar_image, telegram_user["id"], avatar_id)
+    if not row:
+        return web.Response(status=404, text="Not found")
+    return web.Response(body=bytes(row["image_data"]), content_type=row["mime_type"],
+                        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+
+
 async def feedback_handler(request):
     authenticated, error = await _authenticated_player(request)
     if error:
@@ -1089,6 +1215,10 @@ def register_miniapp_routes(app, bot_token):
         append_version=True,
     )
     app.router.add_get("/api/v1/me", me_handler)
+    app.router.add_get("/api/v1/avatars", avatars_list_handler)
+    app.router.add_post("/api/v1/avatars", avatar_upload_handler)
+    app.router.add_post("/api/v1/avatars/select", avatar_select_handler)
+    app.router.add_get("/api/v1/avatars/{avatar_id}/image", avatar_image_handler)
     app.router.add_get("/api/v1/inventory", inventory_handler)
     app.router.add_post("/api/v1/equipment", equipment_handler)
     app.router.add_get("/api/v1/shop", shop_handler)
