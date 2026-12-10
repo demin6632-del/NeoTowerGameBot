@@ -119,7 +119,7 @@
       copy.append(element("strong", "", quest.title));
       copy.append(element("small", "", quest.description));
       row.append(copy);
-      row.append(element("span", "pill", quest.status === "completed" ? "ЗАВЕРШЕНО" : "АКТИВНО"));
+      row.append(element("span", "pill", quest.status === "completed" ? "ЗАВЕРШЕНО" : (quest.status === "active" ? "АКТИВНО" : "ДОСТУПНО")));
       list.append(row);
     });
     container.append(list);
