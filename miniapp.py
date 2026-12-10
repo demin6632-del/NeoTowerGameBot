@@ -629,11 +629,11 @@ async def feedback_handler(request):
             try:
                 await admin_bot.send_message(
                     int(admin_id),
-                    f"🚨 NEXUS · Нарушение правил обратной связи\\n"
-                    f"Игрок: {player['name'] or 'Безымянный'} · ID {telegram_user['id']}\\n"
-                    f"Нарушение: {violation_reason}\\n"
-                    f"Номер нарушения: {result['violations']}/3\\n\\n"
-                    f"Текст не опубликован:\\n{message[:1500]}"
+                    f"🚨 NEXUS · Нарушение правил обратной связи\n"
+                    f"Игрок: {player['name'] or 'Безымянный'} · ID {telegram_user['id']}\n"
+                    f"Нарушение: {violation_reason}\n"
+                    f"Номер нарушения: {result['violations']}/3\n\n"
+                    f"Текст не опубликован:\n{message[:1500]}"
                 )
             except Exception:
                 logger.exception("Could not notify admin about Mini App feedback violation")
@@ -652,11 +652,11 @@ async def feedback_handler(request):
             username = "@" + telegram_user["username"] if telegram_user.get("username") else "не указан"
             await admin_bot.send_message(
                 int(admin_id),
-                f"🛡 NEXUS · МЕДИА НА РУЧНОЙ ПРОВЕРКЕ\\n"
-                f"Категория: {FEEDBACK_CATEGORIES[category]}\\n"
-                f"Игрок: {player['name'] or 'Безымянный'}\\n"
-                f"Telegram: {username} · ID {telegram_user['id']}\\n"
-                f"Подпись: {message or 'не указана'}\\n\\n"
+                f"🛡 NEXUS · МЕДИА НА РУЧНОЙ ПРОВЕРКЕ\n"
+                f"Категория: {FEEDBACK_CATEGORIES[category]}\n"
+                f"Игрок: {player['name'] or 'Безымянный'}\n"
+                f"Telegram: {username} · ID {telegram_user['id']}\n"
+                f"Подпись: {message or 'не указана'}\n\n"
                 f"Вложение не считается обычным обращением до проверки."
             )
             filename = "feedback-video.mp4" if attachment_type == "video/mp4" else "feedback-image"
@@ -685,10 +685,10 @@ async def feedback_handler(request):
         try:
             username = "@" + telegram_user["username"] if telegram_user.get("username") else "не указан"
             notice = (
-                f"📩 NEXUS · Обратная связь №{feedback_id}\\n"
-                f"Категория: {FEEDBACK_CATEGORIES[category]}\\n"
-                f"Игрок: {player['name'] or 'Безымянный'}\\n"
-                f"Telegram: {username} · ID {telegram_user['id']}\\n\\n"
+                f"📩 NEXUS · Обратная связь №{feedback_id}\n"
+                f"Категория: {FEEDBACK_CATEGORIES[category]}\n"
+                f"Игрок: {player['name'] or 'Безымянный'}\n"
+                f"Telegram: {username} · ID {telegram_user['id']}\n\n"
                 f"{message}"
             )
             await admin_bot.send_message(int(admin_id), notice)
@@ -734,9 +734,9 @@ async def feedback_appeal_handler(request):
         try:
             await admin_bot.send_message(
                 int(admin_id),
-                f"⚖️ NEXUS · Апелляция №{appeal_id}\\n"
-                f"Игрок: {player['name'] or 'Безымянный'} · ID {telegram_user['id']}\\n"
-                f"Нарушений: {status['violations']}/3\\n\\n{message.strip()}"
+                f"⚖️ NEXUS · Апелляция №{appeal_id}\n"
+                f"Игрок: {player['name'] or 'Безымянный'} · ID {telegram_user['id']}\n"
+                f"Нарушений: {status['violations']}/3\n\n{message.strip()}"
             )
         except Exception:
             logger.exception("Could not notify admin about Mini App appeal")
