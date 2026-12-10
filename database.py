@@ -230,6 +230,10 @@ def init_db():
         created_at INTEGER NOT NULL
     )
     """)
+    if DATABASE_URL:
+        cursor.execute("CREATE SEQUENCE IF NOT EXISTS feedback_appeals_id_seq")
+        cursor.execute("ALTER TABLE feedback_appeals ALTER COLUMN id SET DEFAULT nextval('feedback_appeals_id_seq')")
+        cursor.execute("SELECT setval('feedback_appeals_id_seq', COALESCE((SELECT MAX(id) FROM feedback_appeals), 0) + 1, false)")
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS story_progress(
         user_id INTEGER PRIMARY KEY,
