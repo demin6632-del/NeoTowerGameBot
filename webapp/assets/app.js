@@ -6,9 +6,9 @@
   const $ = (id) => document.getElementById(id);
 
   function show(id) {
-    ["loading", "outside", "error", "game", "navigation"].forEach((key) => $(key).classList.add("hidden"));
+    ["loading", "outside", "error", "game", "navigation", "nav-scroll-hint"].forEach((key) => $(key).classList.add("hidden"));
     $(id).classList.remove("hidden");
-    if (id === "game") $("navigation").classList.remove("hidden");
+    if (id === "game") { $("navigation").classList.remove("hidden"); $("nav-scroll-hint").classList.remove("hidden"); }
   }
 
   function element(tag, className, text) {
