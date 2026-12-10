@@ -1,6 +1,6 @@
 # NEXUS: TOWER OF ABYSS — Telegram Mini App architecture
 
-Status: authenticated Mini App client with read APIs, world movement, equipment actions, and shared battle actions. No database migration, environment change, merge, or deployment is included.
+Status: authenticated Mini App client with player/inventory/world/quest/battle APIs, world movement, equipment, shared combat, and atomic shop actions. No database migration, environment change, merge, or deployment is included.
 
 Reviewed source revision: `60d4853b0dcc220e56eaf7339ba508152ec921c3` on `fix/stability-world-combat-2026-12-10`.
 
@@ -95,7 +95,7 @@ Suggested route groups:
 - `GET /api/v1/battle` — current persisted battle snapshot, if any.
 - `POST /api/v1/world/move` — atomically update one coordinate from the last displayed position.
 - `POST /api/v1/equipment` — equip an owned weapon/armor item or unequip all.
-- `POST /api/v1/battle/action` — start/resume, attack, skill, defend, use a potion, or escape.
+- `POST /api/v1/battle/action` — start/resume, attack, skill, defend, use a potion, or escape.\n- `GET /api/v1/shop` — existing shop catalogue, canonical server prices, sale prices, owned counts, and current credit balance.\n- `POST /api/v1/shop/action` — buy or sell one allowlisted item; the server selects the price and calls the existing atomic database operation.
 
 Use JSON responses with a stable envelope, for example:
 
@@ -200,7 +200,7 @@ Phase 2 — shared gameplay services:
 - Extract domain operations from Telegram handlers without changing bot behavior.
 - Make bot and HTTP handlers call the same service functions.
 - Add tests for each service and duplicate/retry behavior.
-- Add mutation endpoints incrementally, starting with safe, bounded actions.
+- Add remaining mutation endpoints incrementally, starting with story choices and explicit world interactions.
 
 Phase 3 — full interface:
 - Complete the world, character, inventory, quest, story, tower, trade, and battle screens.
@@ -234,4 +234,4 @@ The Mini App is not ready to release until all of the following are true:
 - No rewrite of the Telegram bot.
 - No change to the live Render service configuration, secrets, environment variables, or deploy branch.
 - No merge to `main` and no production deployment.
-- The first read-only Mini App shell and API are implemented on the feature branch, but it is not deployed or yet launchable from the live bot.
+- The Mini App shell and authenticated gameplay APIs are implemented on the feature branch, but it is not deployed or yet launchable from the live bot.
