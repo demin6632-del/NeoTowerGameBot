@@ -1,4 +1,4 @@
-"""Class-specific skill trees with persistent, one-time passive upgrades."""
+"""Class-specific skill trees with permanent specializations and passive upgrades."""
 import json
 
 from database import connect, get_player, get_story_progress
@@ -12,6 +12,16 @@ SKILL_TREES = {
             {"id": "knight_heart", "name": "Сердце бастиона", "level": 4, "description": "Увеличивает запас здоровья.", "armor": 0, "hp": 25, "damage": 0},
             {"id": "knight_crush", "name": "Сокрушительный удар", "level": 6, "description": "Усиливает физическую атаку.", "armor": 0, "hp": 0, "damage": 5},
         ],
+        "specializations": [
+            {"id": "vanguard", "name": "Авангард", "description": "Несокрушимый защитник передовой.", "skills": [
+                {"id": "knight_vanguard", "name": "Несокрушимый бастион", "level": 8, "description": "Укрепляет стойкость и запас здоровья.", "armor": 5, "hp": 20, "damage": 0},
+                {"id": "knight_last_stand", "name": "Последний рубеж", "level": 10, "description": "Закаляет тело и усиливает защиту.", "armor": 5, "hp": 30, "damage": 0},
+            ]},
+            {"id": "juggernaut", "name": "Разрушитель", "description": "Тяжёлый боец, сокрушающий врагов.", "skills": [
+                {"id": "knight_juggernaut", "name": "Таран Бездны", "level": 8, "description": "Значительно усиливает атаку.", "armor": 0, "hp": 0, "damage": 8},
+                {"id": "knight_annihilation", "name": "Абсолютное сокрушение", "level": 10, "description": "Превращает силу в разрушительный урон.", "armor": 0, "hp": 10, "damage": 10},
+            ]},
+        ],
     },
     "ninja": {
         "class_name": "Ассасин",
@@ -19,6 +29,16 @@ SKILL_TREES = {
             {"id": "assassin_precision", "name": "Смертельная точность", "level": 2, "description": "Повышает урон быстрых атак.", "armor": 0, "hp": 0, "damage": 5},
             {"id": "assassin_shadow", "name": "Теневая поступь", "level": 4, "description": "Укрепляет защиту и выживаемость.", "armor": 2, "hp": 20, "damage": 0},
             {"id": "assassin_execution", "name": "Искусство казни", "level": 6, "description": "Значительно усиливает атаку.", "armor": 0, "hp": 0, "damage": 6},
+        ],
+        "specializations": [
+            {"id": "phantom", "name": "Фантом", "description": "Скорость, уклонение и точные удары.", "skills": [
+                {"id": "assassin_phantom", "name": "Шаг сквозь тень", "level": 8, "description": "Повышает защиту и силу точечных атак.", "armor": 3, "hp": 0, "damage": 5},
+                {"id": "assassin_afterimage", "name": "Призрачный след", "level": 10, "description": "Совершенствует смертоносную технику.", "armor": 2, "hp": 10, "damage": 7},
+            ]},
+            {"id": "executioner", "name": "Палач", "description": "Максимальный урон по опасным целям.", "skills": [
+                {"id": "assassin_executioner", "name": "Метka палача", "level": 8, "description": "Усиливает атаки по отмеченной цели.", "armor": 0, "hp": 0, "damage": 9},
+                {"id": "assassin_final_cut", "name": "Последний разрез", "level": 10, "description": "Увеличивает урон и запас здоровья.", "armor": 0, "hp": 15, "damage": 9},
+            ]},
         ],
     },
     "psionic": {
@@ -28,42 +48,77 @@ SKILL_TREES = {
             {"id": "mage_ward", "name": "Рунный барьер", "level": 4, "description": "Создаёт дополнительную защиту.", "armor": 3, "hp": 0, "damage": 0},
             {"id": "mage_vitality", "name": "Живой источник", "level": 6, "description": "Увеличивает жизненную силу.", "armor": 0, "hp": 25, "damage": 0},
         ],
+        "specializations": [
+            {"id": "arcanist", "name": "Арканист", "description": "Мастер разрушительной энергии Бездны.", "skills": [
+                {"id": "mage_arcanist", "name": "Сфера распада", "level": 8, "description": "Усиливает магический урон.", "armor": 0, "hp": 0, "damage": 9},
+                {"id": "mage_cataclysm", "name": "Катаклизм", "level": 10, "description": "Увеличивает силу и жизненный резерв.", "armor": 0, "hp": 15, "damage": 10},
+            ]},
+            {"id": "warden", "name": "Хранитель рун", "description": "Защитная магия и устойчивость.", "skills": [
+                {"id": "mage_warden", "name": "Печать хранителя", "level": 8, "description": "Укрепляет рунный барьер и здоровье.", "armor": 5, "hp": 15, "damage": 0},
+                {"id": "mage_aegis", "name": "Эгида Бездны", "level": 10, "description": "Создаёт мощную защиту и запас сил.", "armor": 6, "hp": 25, "damage": 0},
+            ]},
+        ],
     },
 }
+
+
+def _skill_status(skill, learned, can_learn):
+    return "learned" if learned else "available" if can_learn else "locked"
 
 
 def build_skill_tree(player, progress):
     player = dict(player)
     tree = SKILL_TREES.get(player.get("hero"), SKILL_TREES["cyborg"])
     flags = set(progress.get("flags", []))
-    learned = [skill for skill in tree["skills"] if "skill:" + skill["id"] in flags]
+    chosen = next((spec for spec in tree["specializations"]
+                   if "specialization:" + spec["id"] in flags), None)
+    learned_count = sum(1 for skill in tree["skills"] if "skill:" + skill["id"] in flags)
+    if chosen:
+        learned_count += sum(1 for skill in chosen["skills"] if "skill:" + skill["id"] in flags)
     points_total = max(0, int(player.get("level", 1)) // 2)
-    points_available = max(0, points_total - len(learned))
-    previous_learned = True
+    points_available = max(0, points_total - learned_count)
+    core_complete = all("skill:" + skill["id"] in flags for skill in tree["skills"])
     skills = []
-    for skill in tree["skills"]:
-        is_learned = "skill:" + skill["id"] in flags
-        unlocked = int(player.get("level", 1)) >= skill["level"] and previous_learned
-        skills.append({
-            **skill,
-            "learned": is_learned,
-            "unlocked": unlocked,
-            "can_learn": unlocked and not is_learned and points_available > 0,
-            "status": "learned" if is_learned else "available" if unlocked and points_available > 0 else "locked",
-        })
-        previous_learned = is_learned
+    for index, skill in enumerate(tree["skills"]):
+        learned = "skill:" + skill["id"] in flags
+        prerequisite = index == 0 or "skill:" + tree["skills"][index - 1]["id"] in flags
+        can_learn = (not learned and prerequisite and int(player.get("level", 1)) >= skill["level"]
+                     and points_available > 0)
+        skills.append({**skill, "branch": "core", "learned": learned,
+                       "can_learn": can_learn, "status": _skill_status(skill, learned, can_learn)})
+
+    for spec in tree["specializations"]:
+        for index, skill in enumerate(spec["skills"]):
+            learned = "skill:" + skill["id"] in flags
+            spec_selected = chosen and chosen["id"] == spec["id"]
+            prerequisite = core_complete if index == 0 else (
+                bool(spec_selected) and "skill:" + spec["skills"][index - 1]["id"] in flags
+            )
+            branch_available = (chosen is None and index == 0) or bool(spec_selected)
+            can_learn = (not learned and prerequisite and branch_available
+                         and int(player.get("level", 1)) >= skill["level"] and points_available > 0)
+            skills.append({**skill, "branch": spec["id"], "specialization_name": spec["name"],
+                           "learned": learned, "can_learn": can_learn,
+                           "status": _skill_status(skill, learned, can_learn)})
+
     return {
         "class_name": tree["class_name"],
         "level": int(player.get("level", 1)),
         "points_total": points_total,
-        "points_spent": len(learned),
+        "points_spent": learned_count,
         "points_available": points_available,
+        "core_complete": core_complete,
+        "chosen_specialization": chosen["id"] if chosen else None,
+        "specializations": [{"id": spec["id"], "name": spec["name"],
+                             "description": spec["description"],
+                             "selected": bool(chosen and chosen["id"] == spec["id"])}
+                            for spec in tree["specializations"]],
         "skills": skills,
     }
 
 
 def learn_skill(user_id, skill_id):
-    """Atomically spend one earned skill point and apply its passive stats once."""
+    """Atomically spend one earned skill point and permanently select a specialization."""
     db = connect()
     try:
         db.execute("BEGIN IMMEDIATE")
@@ -76,7 +131,13 @@ def learn_skill(user_id, skill_id):
         if not tree:
             db.rollback()
             return {"ok": False, "error": "unknown_class"}
-        skill = next((entry for entry in tree["skills"] if entry["id"] == skill_id), None)
+        all_skills = list(tree["skills"])
+        spec_by_skill = {}
+        for spec in tree["specializations"]:
+            for index, skill in enumerate(spec["skills"]):
+                all_skills.append(skill)
+                spec_by_skill[skill["id"]] = (spec, index)
+        skill = next((entry for entry in all_skills if entry["id"] == skill_id), None)
         if not skill:
             db.rollback()
             return {"ok": False, "error": "unknown_skill"}
@@ -95,17 +156,42 @@ def learn_skill(user_id, skill_id):
         if marker in flags:
             db.rollback()
             return {"ok": False, "error": "skill_already_learned"}
-        tree_state = build_skill_tree(player, {"flags": flags})
+        state = build_skill_tree(player, {"flags": flags})
+        if not state["points_available"]:
+            db.rollback()
+            return {"ok": False, "error": "no_skill_points"}
         if int(player["level"]) < int(skill["level"]):
             db.rollback()
             return {"ok": False, "error": "level_too_low"}
-        if not tree_state["points_available"]:
+
+        specialization = spec_by_skill.get(skill_id)
+        if skill_id in {entry["id"] for entry in tree["skills"]}:
+            index = next(i for i, entry in enumerate(tree["skills"]) if entry["id"] == skill_id)
+            if index and "skill:" + tree["skills"][index - 1]["id"] not in flags:
+                db.rollback()
+                return {"ok": False, "error": "skill_prerequisite"}
+        elif specialization:
+            spec, index = specialization
+            selected = next((entry for entry in tree["specializations"]
+                             if "specialization:" + entry["id"] in flags), None)
+            if selected and selected["id"] != spec["id"]:
+                db.rollback()
+                return {"ok": False, "error": "specialization_locked"}
+            if not all("skill:" + entry["id"] in flags for entry in tree["skills"]):
+                db.rollback()
+                return {"ok": False, "error": "skill_prerequisite"}
+            if index and "skill:" + spec["skills"][index - 1]["id"] not in flags:
+                db.rollback()
+                return {"ok": False, "error": "skill_prerequisite"}
+            if not selected:
+                if index:
+                    db.rollback()
+                    return {"ok": False, "error": "skill_prerequisite"}
+                flags.append("specialization:" + spec["id"])
+        else:
             db.rollback()
-            return {"ok": False, "error": "no_skill_points"}
-        index = next(i for i, entry in enumerate(tree["skills"]) if entry["id"] == skill_id)
-        if index and ("skill:" + tree["skills"][index - 1]["id"]) not in flags:
-            db.rollback()
-            return {"ok": False, "error": "skill_prerequisite"}
+            return {"ok": False, "error": "unknown_skill"}
+
         flags.append(marker)
         db.execute(
             "UPDATE players SET hp=hp+?, damage=damage+?, armor=armor+? WHERE id=?",
