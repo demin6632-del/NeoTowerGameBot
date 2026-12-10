@@ -85,7 +85,7 @@
         });
         if (!response.ok) return;
         const blob = await response.blob();
-        if (!blob.size || !/^image\\/(jpeg|png|webp)$/i.test(blob.type)) return;
+        if (!blob.size || !["image/jpeg", "image/png", "image/webp"].includes(String(blob.type).toLowerCase())) return;
         const dataUrl = await new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
