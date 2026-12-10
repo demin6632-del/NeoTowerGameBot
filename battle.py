@@ -39,6 +39,7 @@ def start_battle(player, floor):
         "enemy_hp": enemy["hp"],
         "log": [],
         "skill_cooldown": 0,
+        "enemy_turns": 0,
     }
 
 
@@ -88,13 +89,22 @@ def battle_turn(player, state, action):
         state["player_hp"] = min(max_hp, old_hp + 30)
         log.append(f"💊 Восстановлено {state['player_hp'] - old_hp} HP")
 
-    if action != "defend" and state["enemy_hp"] > 0:
-        damage = enemy_attack(state["enemy"]["damage"], effective_armor)
+    if state["enemy_hp"] > 0:
+        state["enemy_turns"] = int(state.get("enemy_turns", 0)) + 1
+        enemy = state["enemy"]
+        is_boss_special = bool(enemy.get("boss")) and state["enemy_turns"] % 3 == 0
+        if is_boss_special:
+            raw_damage = int(enemy["damage"] * float(enemy.get("special_multiplier", 1.5)))
+            damage = max(raw_damage - effective_armor, 1)
+            log.append(f"💥 БОСС: {enemy.get('special', 'Особая атака')}!")
+        else:
+            damage = enemy_attack(enemy["damage"], effective_armor)
+        if action == "defend":
+            damage = max(damage // 2, 1)
+            log.append(f"🛡 Защита! Получено {damage} урона")
+        else:
+            log.append(f"🤖 Враг нанёс {damage} урона")
         state["player_hp"] = max(0, state["player_hp"] - damage)
-        log.append(f"🤖 Враг нанёс {damage} урона")
-    elif action == "defend":
-        # Defend already includes the enemy's attack at half damage.
-        pass
 
     if action != "skill" and int(state.get("skill_cooldown", 0)) > 0:
         state["skill_cooldown"] -= 1

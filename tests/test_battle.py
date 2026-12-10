@@ -116,6 +116,29 @@ class BattleTurnTests(unittest.TestCase):
         from battle import get_equipment_bonus
         self.assertEqual(get_equipment_bonus(player), 38)
 
+    def test_boss_uses_special_attack_every_third_enemy_turn(self):
+        player = player_record(hp=200, armor=0)
+        state = start_battle(player, 3)
+        with patch("battle.player_attack", return_value=1), patch(
+            "battle.enemy_attack", return_value=10
+        ):
+            battle_turn(player, state, "attack")
+            battle_turn(player, state, "attack")
+            before = state["player_hp"]
+            battle_turn(player, state, "attack")
+        self.assertEqual(state["player_hp"], before - int(20 * 1.6))
+        self.assertTrue(any("Костяной шквал" in line for line in state["log"]))
+
+    def test_non_boss_does_not_use_boss_special(self):
+        player = player_record(hp=200)
+        state = start_battle(player, 1)
+        with patch("battle.player_attack", return_value=1), patch(
+            "battle.enemy_attack", return_value=10
+        ):
+            for _ in range(3):
+                battle_turn(player, state, "attack")
+        self.assertFalse(any("БОСС:" in line for line in state["log"]))
+
 
 if __name__ == "__main__":
     unittest.main()

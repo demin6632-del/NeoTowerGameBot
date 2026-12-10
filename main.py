@@ -936,8 +936,10 @@ async def _process_battle_action_unlocked(uid, message, action):
             message,
             f"⚔️ БОЙ ПРОДОЛЖАЕТСЯ — этаж {p['floor']}\n\n"
             f"❤️ Герой: {state['player_hp']} HP\n"
-            f"🤖 {state['enemy']['name']}: {state['enemy_hp']} HP\n\n"
-            "Выбери действие внизу:",
+            f"🤖 {state['enemy']['name']}: {state['enemy_hp']} HP\n"
+            + (f"💀 БОСС: {state['enemy'].get('special', 'Особая атака')} — усиленный удар каждые 3 хода.\n" if state['enemy'].get("boss") else "")
+            + (f"✨ Навык: перезарядка {state.get('skill_cooldown', 0)} ход.\n\n" if state.get("skill_cooldown", 0) else "✨ Навык готов!\n\n")
+            + "Выбери действие внизу:",
             battle_keyboard()
         )
 
@@ -952,7 +954,7 @@ async def process_battle_action(uid, message, action):
 @dp.callback_query(lambda c: c.data and c.data.startswith("battle_"))
 async def battle_action_callback(callback: CallbackQuery):
     action = callback.data.replace("battle_", "", 1)
-    if action not in {"attack", "defend", "potion", "escape"}:
+    if action not in {"attack", "skill", "defend", "potion", "escape"}:
         await callback.answer("Действие недоступно", show_alert=True)
         return
     # Stop Telegram's loading indicator before performing database/message work.
