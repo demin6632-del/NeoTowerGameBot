@@ -2,7 +2,7 @@
   "use strict";
 
   const tg = window.Telegram && window.Telegram.WebApp;
-  const state = { me: null, inventory: [], shop: [], world: null, quests: null, skills: null, crafting: null, social: null, story: null, battle: null, battleNotice: "", worldNotice: "", feedbackNotice: "", tab: "character", inventoryFilter: "all" };
+  const state = { me: null, inventory: [], shop: [], world: null, quests: null, skills: null, crafting: null, social: null, story: null, battle: null, battleNotice: "", worldNotice: "", feedbackNotice: "", feedbackStatus: null, feedbackStatusLoading: false, tab: "character", inventoryFilter: "all" };
   const $ = (id) => document.getElementById(id);
 
   function show(id) {
@@ -21,11 +21,12 @@
   async function api(path, options = {}) {
     const method = options.method || "GET";
     const headers = { "Authorization": "tma " + tg.initData, "Accept": "application/json" };
-    if (options.body !== undefined) headers["Content-Type"] = "application/json";
+    const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
+    if (options.body !== undefined && !isFormData) headers["Content-Type"] = "application/json";
     const response = await fetch(path, {
       method,
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.body === undefined ? undefined : (isFormData ? options.body : JSON.stringify(options.body)),
       credentials: "same-origin",
       cache: "no-store"
     });
@@ -445,57 +446,102 @@
   }
 
   function renderFeedback(container) {
-    container.append(element("p", "battle-meta", "Нашёл ошибку, столкнулся с проблемой или хочешь предложить улучшение? Напиши разработчикам. Сообщение сохранится вместе с категорией и данными твоего игрового профиля."));
-    if (state.feedbackNotice) {
-      container.append(element("p", "battle-meta battle-notice", state.feedbackNotice));
+    container.append(element("p", "battle-meta", "Обратная связь предназначена для ошибок, проблем и предложений по игре. Политические обсуждения, угрозы, оскорбления, травля и разжигание ненависти запрещены."));
+    if (state.feedbackNotice) container.append(element("p", "battle-meta battle-notice", state.feedbackNotice));
+    if (!state.feedbackStatus) {
+      if (!state.feedbackStatusLoading) {
+        state.feedbackStatusLoading = true;
+        api("/api/v1/feedback/status").then((status) => {
+          state.feedbackStatus = status;
+          state.feedbackStatusLoading = false;
+          renderTab("feedback");
+        }).catch(() => { state.feedbackStatusLoading = false; });
+      }
+      container.append(element("p", "feedback-hint", "Проверяем статус обратной связи…"));
+      return;
+    }
+    if (state.feedbackStatus.is_banned) {
+      container.append(element("h3", "panel-title", "⛔ Обратная связь заблокирована"));
+      container.append(element("p", "battle-meta", "Блокировка касается только отправки обращений. Игра, персонаж и сохранение работают как обычно. Если блокировка ошибочна, отправь апелляцию администратору."));
+      const appeal = element("textarea", "feedback-textarea");
+      appeal.maxLength = 2000;
+      appeal.rows = 5;
+      appeal.placeholder = "Опиши, почему блокировку нужно пересмотреть (от 5 до 2000 символов).";
+      const sendAppeal = element("button", "primary-button feedback-submit", "ОТПРАВИТЬ АПЕЛЛЯЦИЮ");
+      sendAppeal.type = "button";
+      sendAppeal.addEventListener("click", async () => {
+        const text = appeal.value.trim();
+        if (text.length < 5) { state.feedbackNotice = "Добавь подробности к апелляции (минимум 5 символов)."; renderTab("feedback"); return; }
+        sendAppeal.disabled = true;
+        try {
+          await api("/api/v1/feedback/appeal", { method: "POST", body: { message: text } });
+          state.feedbackNotice = "✓ Апелляция отправлена администратору.";
+          renderTab("feedback");
+        } catch (error) {
+          state.feedbackNotice = error.message === "feedback_not_banned" ? "Сейчас блокировка не активна." : "Не удалось отправить апелляцию. Попробуй позже.";
+          renderTab("feedback");
+        }
+      });
+      container.append(appeal, sendAppeal);
+      return;
     }
     const form = element("div", "feedback-form");
     const categoryLabel = element("label", "feedback-label", "ТЕМА СООБЩЕНИЯ");
     const category = element("select", "feedback-select");
-    category.append(
-      new Option("🐛 Баг", "bug"),
-      new Option("⚠️ Проблема", "problem"),
-      new Option("💡 Предложение", "idea"),
-      new Option("✉️ Другое", "other")
-    );
+    category.append(new Option("🐛 Баг", "bug"), new Option("⚠️ Проблема", "problem"), new Option("💡 Предложение", "idea"), new Option("✉️ Другое", "other"));
     categoryLabel.append(category);
-    const messageLabel = element("label", "feedback-label", "ОПИШИ СИТУАЦИЮ");
+    const messageLabel = element("label", "feedback-label");
+    messageLabel.append(document.createTextNode("ОПИШИ СИТУАЦИЮ"));
     const message = element("textarea", "feedback-textarea");
     message.maxLength = 2000;
     message.rows = 6;
     message.placeholder = "Что произошло? Что ты ожидал увидеть? Если это баг, напиши, как его повторить.";
-    const hint = element("div", "feedback-hint", "От 5 до 2000 символов. Не отправляй пароли и личные данные.");
-    messageLabel.append(message, hint);
+    messageLabel.append(message, element("div", "feedback-hint", "От 5 до 2000 символов. Не отправляй пароли и личные данные."));
+    const attachmentLabel = element("label", "feedback-label");
+    attachmentLabel.append(document.createTextNode("ФОТО ИЛИ ВИДЕО (НЕОБЯЗАТЕЛЬНО)"));
+    const attachment = element("input", "feedback-select");
+    attachment.type = "file";
+    attachment.accept = "image/jpeg,image/png,image/webp,video/mp4";
+    attachmentLabel.append(attachment, element("div", "feedback-hint", "До 10 МБ. Вложения поступают администратору на ручную проверку и не публикуются автоматически."));
     const submit = element("button", "primary-button feedback-submit", "ОТПРАВИТЬ СООБЩЕНИЕ");
     submit.type = "button";
     submit.addEventListener("click", async () => {
       if (submit.disabled) return;
       const text = message.value.trim();
-      if (text.length < 5) {
-        state.feedbackNotice = "Добавь немного больше подробностей (минимум 5 символов).";
-        renderTab("feedback");
-        return;
-      }
+      const file = attachment.files && attachment.files[0];
+      if (!file && text.length < 5) { state.feedbackNotice = "Напиши сообщение (минимум 5 символов) или прикрепи фото/видео."; renderTab("feedback"); return; }
+      if (file && file.size > 10 * 1024 * 1024) { state.feedbackNotice = "Файл превышает лимит 10 МБ."; renderTab("feedback"); return; }
       submit.disabled = true;
       submit.textContent = "ОТПРАВКА…";
       try {
-        const result = await api("/api/v1/feedback", {
-          method: "POST",
-          body: { category: category.value, message: text }
-        });
-        state.feedbackNotice = "✓ Сообщение №" + result.feedback_id + " принято. Спасибо! Оно сохранено.";
+        let body;
+        if (file) {
+          body = new FormData();
+          body.append("category", category.value);
+          body.append("message", text);
+          body.append("attachment", file);
+        } else body = { category: category.value, message: text };
+        const result = await api("/api/v1/feedback", { method: "POST", body });
+        state.feedbackNotice = result.pending_review ? "🛡 Вложение передано администратору на ручную проверку." : "✓ Сообщение №" + result.feedback_id + " принято. Спасибо!";
         renderTab("feedback");
       } catch (error) {
         const messages = {
-          feedback_too_short: "Сообщение слишком короткое.",
+          feedback_too_short: "Добавь больше подробностей.",
           feedback_too_long: "Сообщение превышает 2000 символов.",
-          invalid_feedback_category: "Выбери категорию сообщения."
+          invalid_feedback_category: "Выбери категорию сообщения.",
+          feedback_banned: "⛔ Обратная связь заблокирована. Открой раздел «Связь», чтобы отправить апелляцию.",
+          feedback_warning_1: "⚠️ Предупреждение: сообщение не отправлено, поскольку нарушает правила обратной связи.",
+          feedback_warning_2: "⛔ Последнее предупреждение: следующее подтверждённое нарушение приведёт к блокировке.",
+          attachment_review_unavailable: "Приём вложений временно недоступен. Попробуй позже."
         };
         state.feedbackNotice = messages[error.message] || "Не удалось отправить сообщение. Проверь соединение и попробуй снова.";
+        if (["feedback_banned", "feedback_warning_1", "feedback_warning_2"].includes(error.message)) {
+          try { state.feedbackStatus = await api("/api/v1/feedback/status"); } catch (_) {}
+        }
         renderTab("feedback");
       }
     });
-    form.append(categoryLabel, messageLabel, submit);
+    form.append(categoryLabel, messageLabel, attachmentLabel, submit);
     container.append(form);
   }
 
