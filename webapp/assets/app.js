@@ -819,7 +819,8 @@
         no_skill_points: "Пока нет свободных очков развития.",
         level_too_low: "Для этого навыка нужен более высокий уровень.",
         skill_prerequisite: "Сначала изучи предыдущий навык ветки.",
-        skill_already_learned: "Этот навык уже изучен."
+        skill_already_learned: "Этот навык уже изучен.",
+        specialization_locked: "Ты уже выбрал другую специализацию. Изменить путь нельзя."
       };
       const notice = element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось изучить навык. Обнови данные.");
       $("section-content").prepend(notice);
