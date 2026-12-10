@@ -1,0 +1,88 @@
+import json
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import database
+
+
+class WorldMovementTransactionTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.temp_dir.name) / "world.sqlite3"
+        connection = sqlite3.connect(self.db_path)
+        connection.executescript(
+            """
+            CREATE TABLE players (id INTEGER PRIMARY KEY);
+            INSERT INTO players VALUES (42);
+            CREATE TABLE story_progress (
+                user_id INTEGER PRIMARY KEY,
+                scene INTEGER NOT NULL DEFAULT 0,
+                flags TEXT NOT NULL DEFAULT '[]',
+                completed INTEGER NOT NULL DEFAULT 0
+            );
+            INSERT INTO story_progress VALUES (
+                42, 2,
+                '["help","quest_archive_started","world_pos_5_-3","world_looted_sunken_archive"]',
+                0
+            );
+            """
+        )
+        connection.commit()
+        connection.close()
+
+        def connect_test_db():
+            connection = sqlite3.connect(self.db_path, timeout=30)
+            connection.row_factory = sqlite3.Row
+            return connection
+
+        self.connect_patch = patch("database.connect", side_effect=connect_test_db)
+        self.connect_patch.start()
+        self.addCleanup(self.connect_patch.stop)
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def read_progress(self):
+        connection = sqlite3.connect(self.db_path)
+        try:
+            return connection.execute(
+                "SELECT scene, flags, completed FROM story_progress WHERE user_id=42"
+            ).fetchone()
+        finally:
+            connection.close()
+
+    def test_move_updates_one_tile_and_preserves_other_progress(self):
+        position = database.move_world_position(42, 5, -3, "east")
+        self.assertEqual(position, {"x": 6, "y": -3})
+        scene, raw_flags, completed = self.read_progress()
+        flags = json.loads(raw_flags)
+        self.assertEqual(scene, 2)
+        self.assertEqual(completed, 0)
+        self.assertIn("help", flags)
+        self.assertIn("quest_archive_started", flags)
+        self.assertIn("world_looted_sunken_archive", flags)
+        self.assertIn("world_pos_6_-3", flags)
+        self.assertNotIn("world_pos_5_-3", flags)
+
+    def test_stale_position_is_rejected_without_overwriting_progress(self):
+        self.assertIsNone(database.move_world_position(42, 4, -3, "east"))
+        self.assertEqual(self.read_progress()[1], '["help","quest_archive_started","world_pos_5_-3","world_looted_sunken_archive"]')
+
+    def test_invalid_direction_and_boolean_coordinates_are_rejected(self):
+        self.assertIsNone(database.move_world_position(42, 5, -3, "diagonal"))
+        self.assertIsNone(database.move_world_position(42, True, -3, "east"))
+        self.assertIn("world_pos_5_-3", json.loads(self.read_progress()[1]))
+
+    def test_missing_progress_row_is_initialized_without_player_reset(self):
+        connection = sqlite3.connect(self.db_path)
+        connection.execute("INSERT INTO players VALUES (43)")
+        connection.commit()
+        connection.close()
+        self.assertEqual(database.move_world_position(43, 0, 0, "north"), {"x": 0, "y": -1})
+
+
+if __name__ == "__main__":
+    unittest.main()
