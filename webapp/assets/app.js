@@ -2,7 +2,7 @@
   "use strict";
 
   const tg = window.Telegram && window.Telegram.WebApp;
-  const state = { me: null, inventory: [], world: null, quests: null, battle: null, tab: "character" };
+  const state = { me: null, inventory: [], world: null, quests: null, battle: null, battleNotice: "", tab: "character" };
   const $ = (id) => document.getElementById(id);
 
   function show(id) {
@@ -156,8 +156,13 @@
 
   function renderBattle(container) {
     const battle = state.battle;
+    if (state.battleNotice) container.append(element("p", "battle-meta battle-notice", state.battleNotice));
     if (!battle.active) {
-      container.append(element("div", "battle-empty", "Сейчас нет сохранённого активного боя. Начни сражение в Telegram-боте — состояние появится здесь автоматически."));
+      container.append(element("div", "battle-empty", "Нет активного боя. Начни сражение на текущем этаже башни. Состояние боя общее с Telegram-ботом."));
+      const startButton = element("button", "primary-button", "⚔ НАЧАТЬ БОЙ");
+      startButton.type = "button";
+      startButton.addEventListener("click", () => battleAction("start", startButton));
+      container.append(startButton);
       return;
     }
     const card = element("div", "battle-card");
@@ -173,6 +178,21 @@
     const log = element("ol", "log-list");
     battle.battle.log.forEach((line) => log.append(element("li", "", line)));
     card.append(log);
+    const controls = element("div", "battle-controls");
+    [
+      ["attack", "⚔ АТАКА"],
+      ["skill", battle.battle.skill_cooldown ? "⏳ НАВЫК" : "✨ НАВЫК"],
+      ["defend", "🛡 ЗАЩИТА"],
+      ["potion", "💊 ЗЕЛЬЕ"],
+      ["escape", "↩ ПОБЕГ"]
+    ].forEach(([action, label]) => {
+      const button = element("button", "battle-action-button", label);
+      button.type = "button";
+      button.disabled = action === "skill" && battle.battle.skill_cooldown > 0;
+      button.addEventListener("click", () => battleAction(action, button));
+      controls.append(button);
+    });
+    card.append(controls);
     container.append(card);
   }
 
@@ -186,6 +206,39 @@
     document.querySelectorAll(".nav-button").forEach((button) => {
       button.classList.toggle("active", button.dataset.tab === tab);
     });
+  }
+
+  async function battleAction(action, button) {
+    if (button.disabled) return;
+    document.querySelectorAll(".battle-action-button, .primary-button").forEach((item) => { item.disabled = true; });
+    state.battleNotice = "";
+    try {
+      const result = await api("/api/v1/battle/action", {
+        method: "POST",
+        body: { action }
+      });
+      const messages = {
+        active: "Ход выполнен. Состояние боя сохранено.",
+        victory: result.awarded
+          ? "Победа! Получено " + result.credits + " кредитов и " + result.xp + " XP."
+          : "Победа уже была засчитана ранее.",
+        defeat: "Поражение. Бой завершён.",
+        escaped: "Ты покинул сражение."
+      };
+      state.battleNotice = messages[result.outcome] || "";
+      await load();
+    } catch (error) {
+      const messages = {
+        skill_on_cooldown: "Навык ещё перезаряжается.",
+        no_potions: "В инвентаре нет зелий здоровья.",
+        hp_full: "Здоровье уже полностью восстановлено.",
+        tower_completed: "Башня уже пройдена.",
+        stale_position_or_move_rejected: "Состояние изменилось. Обнови данные."
+      };
+      state.battleNotice = messages[error.message] || "Не удалось выполнить действие. Обнови данные и попробуй снова.";
+      await load();
+      renderTab("battle");
+    }
   }
 
   async function changeEquipment(action, item, button) {
