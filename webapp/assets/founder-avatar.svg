@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+ <radialGradient id="bg"><stop stop-color="#39204b"/><stop offset=".58" stop-color="#100f1c"/><stop offset="1" stop-color="#05070c"/></radialGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff0b0"/><stop offset=".35" stop-color="#e7ad45"/><stop offset=".72" stop-color="#8d4e16"/><stop offset="1" stop-color="#f8d77c"/></linearGradient>
+ <linearGradient id="cloak" x2="1" y2="1"><stop stop-color="#33303d"/><stop offset=".5" stop-color="#090b13"/><stop offset="1" stop-color="#3d101b"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<circle cx="256" cy="256" r="252" fill="url(#bg)"/>
+<circle cx="256" cy="256" r="226" fill="none" stroke="url(#gold)" stroke-width="5"/>
+<circle cx="256" cy="256" r="207" fill="none" stroke="#9e6c32" stroke-width="1.5" stroke-dasharray="3 11"/>
+<path d="M75 390 120 175 190 96 256 38 322 96 392 175 437 390 380 465H132Z" fill="#17131d" stroke="url(#gold)" stroke-width="5"/>
+<path d="M124 390 159 168 211 116 256 72 301 116 353 168 388 390 340 449H172Z" fill="url(#cloak)" stroke="#bd873b" stroke-width="4"/>
+<path d="M164 172 208 95 256 128 304 95 348 172 320 205 256 180 192 205Z" fill="url(#gold)" stroke="#fff0b0" stroke-width="3"/>
+<path d="M184 176 215 137 256 154 297 137 328 176 305 221 256 198 207 221Z" fill="#090a12" stroke="#c38a35" stroke-width="3"/>
+<path d="M203 246 245 233 256 245 267 233 309 246 289 266 256 260 223 266Z" fill="#07070c"/>
+<path d="M204 244 246 238 234 255 207 263Z M308 244 266 238 278 255 305 263Z" fill="#ff263e" filter="url(#glow)"/>
+<path d="M256 64 270 105 256 132 242 105Z" fill="#e72b3d" stroke="#ffe2a0" stroke-width="3" filter="url(#glow)"/>
+<path d="M125 356 185 322 210 365 256 386 302 365 327 322 387 356 352 426 256 466 160 426Z" fill="#090b12" stroke="url(#gold)" stroke-width="4"/>
+<path d="M256 300 279 339 256 379 233 339Z" fill="#e5aa3c" stroke="#fff0b0" stroke-width="3"/>
+<path d="M256 312 264 339 256 365 248 339Z" fill="#a90d29"/>
+<g fill="none" stroke="#e9b957" stroke-width="3" opacity=".9"><path d="M80 256h42m268 0h42M256 80v35m0 302v35"/><path d="m105 155 18 18m266 166 18 18m0-202-18 18M123 339l-18 18"/></g>
+<path d="M166 475h180" stroke="url(#gold)" stroke-width="4"/>
+<text x="256" y="498" text-anchor="middle" fill="#ffe2a0" font-family="Georgia,serif" font-size="18" letter-spacing="5">FOUNDER</text>
+</svg>
