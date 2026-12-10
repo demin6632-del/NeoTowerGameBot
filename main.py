@@ -27,10 +27,11 @@ from battle import start_battle, battle_turn
 from tower import MAX_FLOOR
 from error_handler import setup_error_handler
 from story import story_keyboard, story_text, story_image_url
-from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_search_reward, coordinate_event, coordinate_event_keyboard, COORDINATE_EVENTS, coordinate_key)
+from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_search_reward, coordinate_event, coordinate_event_keyboard, COORDINATE_EVENTS, coordinate_key, coordinate_event_was_seen)
 
 active_battles = {}
 battle_locks = {}
+world_locks = {}
 
 # Fantasy illustrations will be added as curated chapter assets. Never show unrelated sci-fi photos.
 def image_for_text(text: str) -> str | None:
@@ -274,8 +275,7 @@ async def explore_command(message: Message):
     )
 
 
-@dp.callback_query(lambda c: c.data and c.data.startswith("world:"))
-async def world_choice(callback: CallbackQuery):
+async def _world_choice_unlocked(callback: CallbackQuery):
     uid = callback.from_user.id
     if not get_player(uid):
         await callback.answer("Сначала создай героя через /start.", show_alert=True)
@@ -358,6 +358,13 @@ async def world_choice(callback: CallbackQuery):
             return
         event = coordinate_event(x, y)
         event_index = COORDINATE_EVENTS.index(event)
+        if coordinate_event_was_seen(flags, x, y, event_index):
+            await callback.answer("Это событие в этой местности уже завершено.")
+            await callback.message.answer(
+                "Ты уже исследовал эту встречу. Можешь продолжить путь.",
+                reply_markup=tile_keyboard(x, y, flags),
+            )
+            return
         pending = f"world_pending_{coordinate_key(x, y)}_{event_index}"
         if pending not in flags:
             flags = [f for f in flags if not f.startswith(f"world_pending_{coordinate_key(x, y)}_")]
@@ -380,7 +387,7 @@ async def world_choice(callback: CallbackQuery):
             await callback.answer("Событие больше недоступно.", show_alert=True)
             return
         pending = f"world_pending_{coordinate_key(x, y)}_{event_index}"
-        if pending not in flags:
+        if coordinate_event_was_seen(flags, x, y, event_index) or pending not in flags:
             await callback.answer("Это событие уже завершено.", show_alert=True)
             return
         event = COORDINATE_EVENTS[event_index]
@@ -508,6 +515,14 @@ async def world_choice(callback: CallbackQuery):
         return
 
     await callback.answer("Это действие больше недоступно.", show_alert=True)
+
+
+@dp.callback_query(lambda c: c.data and c.data.startswith("world:"))
+async def world_choice(callback: CallbackQuery):
+    """Serialize per-player world actions to prevent duplicate reward callbacks."""
+    lock = world_locks.setdefault(callback.from_user.id, asyncio.Lock())
+    async with lock:
+        await _world_choice_unlocked(callback)
 
 
 @dp.message(Command("quests"))
