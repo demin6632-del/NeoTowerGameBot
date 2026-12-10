@@ -271,7 +271,7 @@ def coop_overview(user_id):
             "battle": {
                 "id": row["battle_id"], "floor": row["floor"],
                 "enemy_hp": row["enemy_hp"], "max_hp": row["max_hp"],
-                "status": row["status"], "participants": [
+                "status": row["status"], "is_participant": int(user_id) in [int(value) for value in ids], "participants": [
                     {"id": int(uid), "name": names.get(int(uid), "Путник")} for uid in ids
                 ],
                 "turn_name": names.get(int(ids[state.get("turn", 0)]), "—") if ids else "—",
