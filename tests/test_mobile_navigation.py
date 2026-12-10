@@ -26,6 +26,12 @@ class MobileNavigationSourceTests(unittest.TestCase):
         self.assertIn('button.setAttribute("aria-current", "page")', js)
         self.assertIn('button.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" })', js)
 
+    def test_mobile_navigation_shows_a_clear_horizontal_scroll_hint(self):
+        css = (ROOT / "webapp" / "assets" / "app.css").read_text(encoding="utf-8")
+        self.assertIn('.bottom-nav::before', css)
+        self.assertIn('content: "ЛИСТАЙТЕ РАЗДЕЛЫ  ←  →"', css)
+        self.assertIn("pointer-events: none", css)
+
     def test_mobile_item_actions_and_inventory_filters_have_comfortable_touch_targets(self):
         css = (ROOT / "webapp" / "assets" / "app.css").read_text(encoding="utf-8")
         self.assertIn(".item-action-button {\n  flex: 0 0 auto; min-height: 44px", css)
