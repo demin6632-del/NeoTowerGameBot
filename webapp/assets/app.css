@@ -389,3 +389,14 @@ footer { padding: 17px 0 4px; text-align: center; color: #697382; font-size: 8px
 .craft-materials { display: grid; gap: 6px; margin-top: 12px; }
 .craft-material { padding: 8px 10px; border: 1px solid rgba(211,110,106,.22); border-radius: 9px; color: #d7aaa5; background: rgba(211,110,106,.045); font-size: 10px; }
 .craft-material.enough { border-color: rgba(142,178,139,.28); color: #b0c9a7; background: rgba(142,178,139,.05); }
+
+.social-panel { margin-top: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 15px; background: linear-gradient(145deg, rgba(25,31,43,.96), rgba(16,20,29,.96)); }
+.social-panel h3 { margin: 8px 0; font: 500 22px Georgia, serif; }
+.social-input { display: block; width: 100%; min-height: 44px; margin-top: 10px; padding: 11px 12px; border: 1px solid var(--line-cool); border-radius: 10px; color: var(--text); background: rgba(0,0,0,.24); font: inherit; font-size: 12px; }
+.social-input::placeholder { color: var(--muted); }
+.social-panel .primary-button { width: 100%; margin-top: 9px; }
+.social-members, .social-board, .social-offers { display: grid; gap: 8px; margin-top: 14px; }
+.social-member, .social-message, .social-offer { padding: 10px 11px; border: 1px solid var(--line-cool); border-radius: 10px; background: rgba(255,255,255,.025); font-size: 11px; line-height: 1.55; }
+.social-message { margin: 0; color: #c9c4ba; }
+.social-offer { display: flex; align-items: center; gap: 10px; }
+.social-offer .item-copy { flex: 1; }
