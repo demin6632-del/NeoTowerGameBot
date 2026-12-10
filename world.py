@@ -139,9 +139,49 @@ def pending_encounter(flags, location_id):
     return value[len(prefix):] if value else None
 
 
-
 # --- Unbounded coordinate world -------------------------------------------------
 import hashlib
+
+# Named regions are broad geographic zones, not movement boundaries. The world
+# remains open: players can cross every border without a level gate.
+REGIONS = {
+    "ashen_reach": {
+        "name": "Пепельные земли", "description": "Сердце павшего Эйдраса: деревни, леса и затонувшие архивы.",
+        "threat": 1, "threat_label": "Низкая",
+    },
+    "forgotten_mires": {
+        "name": "Топи забвения", "description": "Западные болота и погребённые королевские святилища.",
+        "threat": 2, "threat_label": "Умеренная",
+    },
+    "sunfractured_frontier": {
+        "name": "Рубеж расколотого солнца", "description": "Восточные крепости, выжженные равнины и старые военные дороги.",
+        "threat": 3, "threat_label": "Высокая",
+    },
+    "northern_wastes": {
+        "name": "Северные пустоши", "description": "Холодные перевалы, ледяные руины и забытые дозорные башни.",
+        "threat": 3, "threat_label": "Высокая",
+    },
+    "drowned_coast": {
+        "name": "Затонувшее побережье", "description": "Прибрежные низины, затопленные гавани и следы исчезнувшего флота.",
+        "threat": 2, "threat_label": "Умеренная",
+    },
+}
+
+def region_for_coordinates(x, y):
+    """Return a stable region definition for any world coordinate."""
+    x, y = int(x), int(y)
+    if x <= -3:
+        key = "forgotten_mires"
+    elif x >= 3:
+        key = "sunfractured_frontier"
+    elif y <= -3:
+        key = "northern_wastes"
+    elif y >= 3:
+        key = "drowned_coast"
+    else:
+        key = "ashen_reach"
+    return {"id": key, **REGIONS[key]}
+
 
 LANDMARKS = {
     (0, 0): ("ashen_village", "🏚", "Пепельная деревня",
@@ -156,6 +196,14 @@ LANDMARKS = {
               "Тысячи надгробий стоят без имён. На некоторых выбиты даты из будущего."),
     (2, 0): ("old_observatory", "🔭", "Старая обсерватория",
              "Купол расколот, а бронзовые линзы смотрят в небо, которого больше нет. На полу выцарапана карта созвездий."),
+    (-4, 0): ("king_sarcophagus", "⚰️", "Склеп королей",
+              "Под чёрным холмом стоят саркофаги правителей Эйдраса. На крышках нет имён, но один из камней тёплый, словно внутри кто-то дышит."),
+    (4, 0): ("sunfractured_keep", "🏰", "Крепость расколотого солнца",
+             "Золотые стены расколоты ударом изнутри. Над воротами застыл солнечный диск, рассечённый надвое; за бойницами движутся тени."),
+    (0, -4): ("northwatch_pass", "🏔️", "Северный дозорный перевал",
+              "Узкая дорога уходит в ледяные облака. На сторожевой башне горит огонь, хотя дозор давно считается погибшим."),
+    (0, 4): ("drowned_harbor", "⚓", "Затонувшая гавань",
+             "Мачты кораблей торчат из серой воды, как надгробия. Под пирсом слышен размеренный стук, будто кто-то подаёт сигнал из глубины."),
 }
 
 BIOMES = [
@@ -191,25 +239,32 @@ def set_position(flags, x, y):
 
 def generate_tile(x, y):
     x, y = int(x), int(y)
+    region = region_for_coordinates(x, y)
     landmark = LANDMARKS.get((x, y))
     if landmark:
         key, icon, name, description = landmark
-        return {"x": x, "y": y, "key": key, "icon": icon,
+        tile = {"x": x, "y": y, "key": key, "icon": icon,
                 "name": name, "description": description, "landmark": True}
-    digest = hashlib.sha256(f"chronicles-of-the-abyss:{x}:{y}".encode("utf-8")).digest()
-    biome = BIOMES[int.from_bytes(digest[:2], "big") % len(BIOMES)]
-    features = [
-        "Вдали виднеется силуэт заброшенной башни.",
-        "На земле лежат следы недавнего лагеря.",
-        "Из-под камней доносится тихий металлический звон.",
-        "Среди развалин виден вход, которого нет ни на одной карте.",
-        "На дереве висит выцветшая лента с незнакомым знаком.",
-        "Ветер приносит запах дыма, хотя вокруг никого не видно.",
-    ]
-    feature = features[digest[2] % len(features)]
-    return {"x": x, "y": y, "key": f"wild_{x}_{y}", "icon": biome[0],
-            "name": biome[1], "description": f"{biome[2]} {feature}",
-            "landmark": False}
+    else:
+        digest = hashlib.sha256(f"chronicles-of-the-abyss:{x}:{y}".encode("utf-8")).digest()
+        biome = BIOMES[int.from_bytes(digest[:2], "big") % len(BIOMES)]
+        features = [
+            "Вдали виднеется силуэт заброшенной башни.",
+            "На земле лежат следы недавнего лагеря.",
+            "Из-под камней доносится тихий металлический звон.",
+            "Среди развалин виден вход, которого нет ни на одной карте.",
+            "На дереве висит выцветшая лента с незнакомым знаком.",
+            "Ветер приносит запах дыма, хотя вокруг никого не видно.",
+        ]
+        feature = features[digest[2] % len(features)]
+        tile = {"x": x, "y": y, "key": f"wild_{x}_{y}", "icon": biome[0],
+                "name": biome[1], "description": f"{biome[2]} {feature}",
+                "landmark": False}
+    tile["region"] = region
+    tile["threat"] = region["threat"]
+    tile["threat_label"] = region["threat_label"]
+    tile["description"] += f"\n\nРегион: {region['name']}. Угроза: {region['threat_label'].lower()}."
+    return tile
 
 def coordinate_map_keyboard(flags):
     x, y = position_from_flags(flags)
@@ -259,8 +314,9 @@ def tile_text(x, y, flags):
     found = f"world_found_{coordinate_key(x, y)}" in flags
     status = "Ты уже забрал всё, что удалось обнаружить здесь." if found else "Местность ещё не исследована."
     risk = "Это известное место, связанное с историей Эйдраса." if tile["landmark"] else "Здесь может скрываться что угодно. Опасность не закрывает тебе путь."
-    return (f"{tile['icon']} {tile['name'].upper()}\nКоординаты: {x}, {y}\n\n"
-            f"{tile['description']}\n\n{risk}\n{status}")
+    return (f"{tile['icon']} {tile['name'].upper()}\n"
+            f"Регион: {tile['region']['name']} · Угроза: {tile['threat_label']}\n"
+            f"Координаты: {x}, {y}\n\n{tile['description']}\n\n{risk}\n{status}")
 
 def coordinate_search_reward(x, y):
     digest = hashlib.sha256(f"loot:{int(x)}:{int(y)}".encode("utf-8")).digest()
@@ -273,7 +329,7 @@ COORDINATE_EVENTS = [
     ("🧑‍🌾 Путник просит немного припасов и обещает поделиться слухом.", "Помочь путнику", 20, 15),
     ("🪦 Из-под земли доносится тихий голос, называющий твоё имя.", "Прислушаться", 28, 0),
 ]
- 
+
 # Несколько реальных решений для каждого случайного события.
 # Первый вариант сохраняет прежнюю награду для совместимости со старой версией.
 COORDINATE_EVENT_CHOICES = {
@@ -334,4 +390,3 @@ def coordinate_event_keyboard(x, y, event_index, label):
         )])
     rows.append([InlineKeyboardButton(text="🧭 Карта мира", callback_data="world:map")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
-
