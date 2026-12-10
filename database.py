@@ -198,6 +198,17 @@ def init_db():
     )
     """)
     cursor.execute("""
+    CREATE TABLE IF NOT EXISTS player_feedback(
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        username TEXT,
+        player_name TEXT,
+        category TEXT NOT NULL,
+        message TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+    )
+    """)
+    cursor.execute("""
     CREATE TABLE IF NOT EXISTS story_progress(
         user_id INTEGER PRIMARY KEY,
         scene INTEGER NOT NULL DEFAULT 0,
@@ -243,6 +254,23 @@ def database_diagnostics():
     finally:
         if db is not None:
             db.close()
+
+def add_feedback(user_id, username, player_name, category, message):
+    """Store player feedback independently from gameplay and character progress."""
+    db = connect()
+    try:
+        cursor = db.execute(
+            """INSERT INTO player_feedback
+               (user_id, username, player_name, category, message, created_at)
+               VALUES(?,?,?,?,?,?)""",
+            (int(user_id), username or None, player_name or None, category, message, int(time.time())),
+        )
+        feedback_id = cursor.lastrowid
+        db.commit()
+        return int(feedback_id)
+    finally:
+        db.close()
+
 
 def get_player(user_id):
     db = connect()
