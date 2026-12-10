@@ -40,6 +40,15 @@ def build_quest_log(player, progress, daily_claim=None, today=None):
                         "Исследуй старую могилу на Кладбище безымянных" if keeper_started else
                         "Поговори со смотрителем Эдриком на Кладбище безымянных")
 
+    mire_started = "quest_mire_started" in flags
+    mire_done = "quest_mire_done" in flags
+    mire_found = "world_found_-1_0" in flags
+    mire_status = "completed" if mire_done else ("active" if mire_started else "available")
+    mire_objective = ("Поручение выполнено" if mire_done else
+                      "Вернись к Иаре у Чёрного болота" if mire_started and mire_found else
+                      "Найди знак сигнального поста в Чёрном болоте" if mire_started else
+                      "Поговори с искательницей Иарой у Чёрного болота")
+
     quests = [
         {"id":"archive_help","title":"Страница, пережившая пепел","category":"Поручение NPC","icon":"🧓",
          "status":archive_status,"description":"Марта просит вернуть страницу с печатью Эйдраса из затонувшего архива.",
@@ -50,6 +59,9 @@ def build_quest_log(player, progress, daily_claim=None, today=None):
         {"id":"keeper_seal","title":"Печать последнего имени","category":"Поручение NPC","icon":"🪦",
          "status":keeper_status,"description":"Помоги смотрителю Эдрику вернуть покой безымянной могиле.",
          "objective":keeper_objective,"progress":{"current":2 if keeper_done else (1 if keeper_started and keeper_found else 0),"total":2},"reward":"65 XP · 50 кредитов"},
+        {"id":"mire_signal","title":"Фонарь под трясиной","category":"Поручение NPC","icon":"🕯",
+         "status":mire_status,"description":"Помоги искательнице Иаре выяснить, почему погас сигнальный огонь в Чёрном болоте.",
+         "objective":mire_objective,"progress":{"current":2 if mire_done else (1 if mire_started and mire_found else 0),"total":2},"reward":"75 XP · 55 кредитов"},
         {"id":"story_first_episode","title":"Пепел помнит имя","category":"Основная история","icon":"📖",
          "status":"completed" if story_done else "available","description":"Заверши первый сюжетный эпизод. Историю можно проходить в любое время.",
          "objective":"Продолжай историю в разделе «Сюжет».","progress":{"current":3 if story_done else min(scene,2),"total":3},"reward":"Сюжетные открытия"},
