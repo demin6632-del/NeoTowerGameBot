@@ -56,7 +56,9 @@ async def choose_story(user_id, choice):
             flags = [flag for flag in flags if flag not in {"help", "leave"}]
             flags.append(choice)
             if choice == "help" and "help_rewarded" not in flags:
-                if await asyncio.to_thread(grant_reward_once, user_id, "help_rewarded", item="health_potion"):
+                await asyncio.to_thread(grant_reward_once, user_id, "help_rewarded", item="health_potion")
+                latest = await asyncio.to_thread(get_story_progress, user_id)
+                if "help_rewarded" in latest["flags"]:
                     flags.append("help_rewarded")
             scene = 2
         elif choice in {"rune", "bypass"}:
@@ -64,9 +66,11 @@ async def choose_story(user_id, choice):
             flags.append(choice)
             if "chapter_rewarded" not in flags:
                 reward_xp, reward_credits = (50, 0) if choice == "rune" else (0, 25)
-                if await asyncio.to_thread(
+                await asyncio.to_thread(
                     grant_reward_once, user_id, "chapter_rewarded", reward_xp, reward_credits
-                ):
+                )
+                latest = await asyncio.to_thread(get_story_progress, user_id)
+                if "chapter_rewarded" in latest["flags"]:
                     flags.append("chapter_rewarded")
             scene = 3
 
