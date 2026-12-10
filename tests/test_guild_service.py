@@ -37,7 +37,7 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(leave_guild(101)["ok"])
         self.assertEqual(guild_overview(102)["guild"]["role"], "leader")
         self.assertTrue(post_guild_message(102, "Всем привет!")["ok"])
-        self.assertEqual(guild_overview(101)["messages"][0]["message"], "Всем привет!")
+        self.assertEqual(guild_overview(102)["messages"][0]["message"], "Всем привет!")
         self.assertTrue(leave_guild(102)["ok"])
         self.assertIsNone(guild_overview(102)["guild"])
 
