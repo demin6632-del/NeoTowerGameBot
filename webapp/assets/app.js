@@ -44,7 +44,10 @@
 
   function renderHeader() {
     const p = state.me.player;
-    $("player-name").textContent = p.name;
+    const founder = state.me.founder && state.me.founder.is_founder;
+    $("player-name").textContent = p.name + (founder ? " · FOUNDER" : "");
+    $("player-name").classList.toggle("founder-name", Boolean(founder));
+    $("player-name").title = founder ? "Создатель NEXUS: TOWER OF ABYSS" : "";
     $("player-hero").textContent = heroClassName(p.hero);
     $("player-level").textContent = "УРОВЕНЬ " + p.level;
     $("player-xp").textContent = p.xp + " XP";
@@ -54,9 +57,17 @@
     $("player-damage").textContent = p.damage;
     $("player-armor").textContent = p.armor;
     $("player-floor").textContent = p.floor;
+    const founder = state.me.founder && state.me.founder.is_founder;
     const activeAvatar = state.avatars.find((avatar) => avatar.is_active && state.avatarImages[avatar.id]);
     const avatar = $("player-avatar");
-    if (activeAvatar) {
+    if (founder) {
+      const image = element("img", "player-avatar-image founder-avatar-image");
+      image.src = state.me.founder.avatar_url;
+      image.alt = "Символ Создателя NEXUS";
+      image.decoding = "async";
+      avatar.replaceChildren(image);
+      avatar.setAttribute("aria-label", "Аватар Создателя NEXUS");
+    } else if (activeAvatar) {
       const image = element("img", "player-avatar-image");
       image.src = state.avatarImages[activeAvatar.id];
       image.alt = "Аватар персонажа";
