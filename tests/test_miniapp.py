@@ -3,10 +3,11 @@ import hmac
 import json
 import time
 import unittest
+from unittest.mock import AsyncMock
 from urllib.parse import urlencode
 
 from aiohttp import web
-from miniapp import InitDataError, register_miniapp_routes, serialize_inventory, serialize_player, validate_init_data
+from miniapp import InitDataError, configure_telegram_menu_button, register_miniapp_routes, serialize_inventory, serialize_player, validate_init_data
 
 
 BOT_TOKEN = "123456:TEST_TOKEN_FOR_UNIT_TESTS_ONLY"
@@ -84,6 +85,16 @@ class MiniAppSerializationTests(unittest.TestCase):
         data = serialize_player(player)
         self.assertEqual(data["hp"], 240)
         self.assertNotIn("max_hp", data)
+
+
+class MiniAppMenuButtonTests(unittest.IsolatedAsyncioTestCase):
+    async def test_menu_button_opens_authenticated_mini_app(self):
+        bot = type("FakeBot", (), {"set_chat_menu_button": AsyncMock()})()
+        await configure_telegram_menu_button(bot, "https://example.test/")
+        bot.set_chat_menu_button.assert_awaited_once()
+        menu = bot.set_chat_menu_button.await_args.kwargs["menu_button"]
+        self.assertEqual(menu.text, "NEXUS")
+        self.assertEqual(menu.web_app.url, "https://example.test/app")
 
 
 class MiniAppRouteTests(unittest.TestCase):
