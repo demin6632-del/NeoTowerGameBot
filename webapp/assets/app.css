@@ -385,3 +385,7 @@ footer { padding: 17px 0 4px; text-align: center; color: #697382; font-size: 8px
 .skill-bonus { display: block; margin-top: 12px; color: var(--gold-bright); font-size: 11px; font-weight: 750; }
 .skill-node .primary-button { width: 100%; }
 .skill-status { display: inline-block; margin-top: 14px; color: #b0c9a7; font-size: 10px; font-weight: 850; letter-spacing: .1em; }
+
+.craft-materials { display: grid; gap: 6px; margin-top: 12px; }
+.craft-material { padding: 8px 10px; border: 1px solid rgba(211,110,106,.22); border-radius: 9px; color: #d7aaa5; background: rgba(211,110,106,.045); font-size: 10px; }
+.craft-material.enough { border-color: rgba(142,178,139,.28); color: #b0c9a7; background: rgba(142,178,139,.05); }
