@@ -183,6 +183,38 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(completed["status"], "quest_completed")
         reward.assert_called_once_with(42, "quest_keeper_done", 65, 50)
 
+    async def test_mire_quest_requires_bog_search_and_rewards_once(self):
+        progress = {**PLAYER_PROGRESS, "flags": ["world_pos_-1_0"]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.set_story_progress"
+        ) as save:
+            started = await perform_world_action(42, "mire")
+        self.assertEqual(started["status"], "quest_started")
+        self.assertIn("quest_mire_started", save.call_args.args[2])
+
+        active = {**PLAYER_PROGRESS, "flags": ["world_pos_-1_0", "quest_mire_started"]}
+        with patch("world_service.get_story_progress", return_value=active), patch(
+            "world_service.grant_reward_once"
+        ) as reward:
+            waiting = await perform_world_action(42, "mire")
+        self.assertEqual(waiting["status"], "quest_waiting")
+        reward.assert_not_called()
+
+        found = {**PLAYER_PROGRESS, "flags": ["world_pos_-1_0", "quest_mire_started", "world_found_-1_0"]}
+        with patch("world_service.get_story_progress", return_value=found), patch(
+            "world_service.grant_reward_once", return_value=True
+        ) as reward:
+            completed = await perform_world_action(42, "mire")
+        self.assertEqual(completed["status"], "quest_completed")
+        reward.assert_called_once_with(42, "quest_mire_done", 75, 55)
+
+    async def test_mire_npc_is_only_available_at_bog_landmark(self):
+        progress = {**PLAYER_PROGRESS, "flags": ["world_pos_0_0"]}
+        with patch("world_service.get_story_progress", return_value=progress):
+            result = await perform_world_action(42, "mire")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "mire_not_here")
+
     async def test_new_npcs_are_only_available_at_their_landmarks(self):
         for npc, position in (("scout", "world_pos_0_0"), ("keeper", "world_pos_1_0")):
             progress = {**PLAYER_PROGRESS, "flags": [position]}
