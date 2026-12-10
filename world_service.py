@@ -74,7 +74,11 @@ async def perform_world_action(user_id, action):
             if not pending:
                 return {"ok": False, "error": "event_unavailable"}
             try:
-                event_index, serial = map(int, pending[len(pending_prefix):].split("_", 1))
+                pending_parts = pending[len(pending_prefix):].split("_", 1)
+                event_index = int(pending_parts[0])
+                serial = int(pending_parts[1]) if len(pending_parts) > 1 else sum(
+                    1 for flag in flags if flag.startswith(f"world_event_seen_{key}_")
+                )
                 event = COORDINATE_EVENTS[event_index]
             except (TypeError, ValueError, IndexError):
                 return {"ok": False, "error": "event_unavailable"}
