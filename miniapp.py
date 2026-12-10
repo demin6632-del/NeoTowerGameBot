@@ -18,6 +18,7 @@ from shop_catalog import SHOP_PRICES, serialize_shop_catalog
 from world import generate_tile, position_from_flags
 from story import story_keyboard, story_text, story_image_url
 from story_service import choose_story
+from world_service import perform_world_action
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
 MAX_INIT_DATA_AGE_SECONDS = 600
@@ -255,6 +256,33 @@ async def move_handler(request):
             "landmark": tile["landmark"],
         },
     })
+
+
+async def world_action_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or set(payload) != {"action"}:
+        return _json_error("invalid_world_action", 400)
+    action = payload.get("action")
+    if not isinstance(action, str):
+        return _json_error("invalid_world_action", 400)
+    telegram_user, _player = authenticated
+    result = await perform_world_action(telegram_user["id"], action)
+    if not result["ok"]:
+        statuses = {"event_unavailable": 409, "event_already_rewarded": 409,
+                    "marta_not_here": 409}
+        return _json_error(result["error"], statuses.get(result["error"], 400))
+    player = await asyncio.to_thread(get_player, telegram_user["id"])
+    return _json_ok({"result": result, "player": serialize_player(player)})
 
 
 async def equipment_handler(request):
@@ -568,6 +596,7 @@ def register_miniapp_routes(app, bot_token):
     app.router.add_post("/api/v1/shop/action", shop_action_handler)
     app.router.add_get("/api/v1/world", world_handler)
     app.router.add_post("/api/v1/world/move", move_handler)
+    app.router.add_post("/api/v1/world/action", world_action_handler)
     app.router.add_get("/api/v1/quests", quests_handler)
     app.router.add_get("/api/v1/story", story_handler)
     app.router.add_post("/api/v1/story/choice", story_choice_handler)
