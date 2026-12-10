@@ -183,8 +183,8 @@ Phase 0 — architecture and safety: complete.
 - Confirmed same-origin hosting on the existing aiohttp service.
 - Added `docs/mini-app-architecture.md`.
 
-Phase 1 — static shell and read API: implemented.
-- Added Telegram initData validation and same-origin read endpoints.
+Phase 1 — static shell and authenticated API: implemented.
+- Added Telegram initData validation and same-origin read endpoints, then extended the API with bounded gameplay actions.
 
 Phase 2 — first gameplay actions: implemented on the feature branch.
 - Added a shared `combat_service.py` action layer used by both Telegram combat callbacks and Mini App HTTP actions.
@@ -194,18 +194,18 @@ Phase 2 — first gameplay actions: implemented on the feature branch.
 - Bot battle resumption reads the persisted snapshot so Mini App and Telegram do not diverge through stale in-memory snapshots.
 - Added the `webapp/` shell and registered it on the existing aiohttp application at `/app`.
 - Added server-side Telegram initData HMAC validation, duplicate-field rejection, a 10-minute maximum age, and a 60-second future-clock tolerance.
-- Added read-only endpoints for player, inventory/equipment, current world tile, the existing eight-item quest checklist, and persisted battle state.
-- Added tests for valid/tampered/expired/future/duplicate/missing authentication data and safe player/inventory serialization.
-- No mutation endpoints, Telegram menu button, database migration, or deployment have been added.
+- Added authenticated endpoints for player, inventory/equipment, current world tile, the existing eight-item quest checklist, persisted battle state, shop catalogue/actions, and story scenes/choices.
+- Added a shared `story_service.py` used by Telegram callbacks and Mini App, preserving existing chapter choices and reward idempotency.
+- Added tests for Telegram initData validation, safe serialization, shop pricing/transactions, story choice validation, chapter progression, and replay behavior.
+- Telegram menu button, database migration, and deployment have not been added.
 
 Phase 2 — shared gameplay services:
-- Extract domain operations from Telegram handlers without changing bot behavior.
-- Make bot and HTTP handlers call the same service functions.
-- Add tests for each service and duplicate/retry behavior.
-- Add remaining mutation endpoints incrementally, focusing on explicit world encounters, NPC dialogue, and quest actions.
+- Shared combat and story services are implemented and used by both Telegram and Mini App.
+- Shop mutations reuse the existing atomic database operations; world movement and equipment reuse existing database rules.
+- Continue with explicit world encounters, NPC dialogue, and quest actions, with tests for stale choices and duplicate/retry behavior.
 
 Phase 3 — full interface:
-- Complete the world, character, inventory, quest, story, tower, trade, and battle screens.
+- Complete the world, character, inventory, quest, story, tower, trade, and battle screens; add richer NPC and encounter presentation.
 - Add Telegram menu-button launch configuration only after the hosted page is ready.
 - Test on Telegram Android and desktop, including viewport changes, reopen/resume, slow network, and invalid/expired auth.
 
