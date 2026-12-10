@@ -821,6 +821,76 @@ def delete_battle_session(user_id):
 
 
 
+def move_world_position(user_id, expected_x, expected_y, direction):
+    """Atomically move one tile from the expected position without touching other progress."""
+    directions = {
+        "north": (0, -1),
+        "south": (0, 1),
+        "west": (-1, 0),
+        "east": (1, 0),
+    }
+    for value in (expected_x, expected_y):
+        if isinstance(value, bool) or not isinstance(value, int) or abs(value) > 1_000_000_000:
+            return None
+    if direction not in directions:
+        return None
+
+    dx, dy = directions[direction]
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            "INSERT INTO story_progress(user_id, scene, flags, completed) "
+            "VALUES(?, 0, '[]', 0) ON CONFLICT(user_id) DO NOTHING",
+            (user_id,),
+        )
+        lock_clause = " FOR UPDATE" if DATABASE_URL else ""
+        row = db.execute(
+            "SELECT flags FROM story_progress WHERE user_id=?" + lock_clause,
+            (user_id,),
+        ).fetchone()
+        if not row:
+            db.rollback()
+            return None
+
+        try:
+            flags = json.loads(row["flags"] or "[]")
+        except (TypeError, ValueError):
+            db.rollback()
+            return None
+        if not isinstance(flags, list) or not all(isinstance(flag, str) for flag in flags):
+            db.rollback()
+            return None
+
+        current_x, current_y = 0, 0
+        for flag in flags:
+            if flag.startswith("world_pos_"):
+                try:
+                    current_x, current_y = map(int, flag[len("world_pos_"):].split("_", 1))
+                    break
+                except (TypeError, ValueError):
+                    continue
+        if (current_x, current_y) != (expected_x, expected_y):
+            db.rollback()
+            return None
+
+        new_x, new_y = current_x + dx, current_y + dy
+        if abs(new_x) > 1_000_000_000 or abs(new_y) > 1_000_000_000:
+            db.rollback()
+            return None
+        flags = [flag for flag in flags if not flag.startswith("world_pos_")]
+        flags.append(f"world_pos_{new_x}_{new_y}")
+        payload = json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":"))
+        db.execute("UPDATE story_progress SET flags=? WHERE user_id=?", (payload, user_id))
+        db.commit()
+        return {"x": new_x, "y": new_y}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
 def get_story_progress(user_id):
     """Return a player's saved story chapter state, or a fresh first-chapter state."""
     db = connect()
