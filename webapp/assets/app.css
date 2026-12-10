@@ -99,3 +99,10 @@ footer { padding: 17px 0 4px; text-align: center; color: #71685d; font-size: 8px
   .hero-info h2 { font-size: 21px; }
   .resource-value strong { font-size: 22px; }
 }
+
+
+.world-controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.world-move-button { min-height: 44px; padding: 10px 6px; border: 1px solid var(--line); background: rgba(199,164,106,.09); color: var(--gold-bright); font-size: 11px; }
+.world-move-button:disabled { opacity: .45; }
+.world-move-button:first-child { grid-column: 2; }
+.world-move-button:last-child { grid-column: 2; }
