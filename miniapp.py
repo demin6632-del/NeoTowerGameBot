@@ -668,24 +668,26 @@ async def battle_action_handler(request):
 
 
 
-async def social_handler(request):
-    authenticated, error = await _authenticated_player(request)
-    if error:
-        return error
-    telegram_user, _player = authenticated
-    user_id = telegram_user["id"]
-    guild = await asyncio.to_thread(guild_overview, user_id)
-    offers = await asyncio.to_thread(trade_offers)
-    inventory, equipment = await asyncio.gather(
-        asyncio.to_thread(get_inventory, user_id),
-        asyncio.to_thread(get_equipment, user_id),
-    )
+def _social_data(user_id):
+    guild = guild_overview(user_id)
+    offers = trade_offers()
+    inventory = get_inventory(user_id)
+    equipment = get_equipment(user_id)
     equipped = set((equipment or "").split(","))
     tradeable = [{"id": item, "name": ITEMS[item]["name"]}
                  for item in inventory if item in ITEMS and item not in equipped]
     for offer in offers:
         offer["can_accept"] = int(offer["seller_id"]) != int(user_id)
-    return _json_ok({"guild": guild, "offers": offers, "tradeable_items": tradeable})
+    return {"guild": guild, "offers": offers, "tradeable_items": tradeable}
+
+
+async def social_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, _player = authenticated
+    data = await asyncio.to_thread(_social_data, telegram_user["id"])
+    return _json_ok(data)
 
 
 async def guild_action_handler(request):
@@ -753,14 +755,9 @@ async def trade_action_handler(request):
         asyncio.to_thread(get_inventory, uid),
         asyncio.to_thread(get_equipment, uid),
     )
-    social = await social_handler(request)
-    # Return fresh social data and inventory in a single response.
-    if isinstance(social, web.Response):
-        social_data = await social.json()
-    else:
-        social_data = {}
+    social_data = await asyncio.to_thread(_social_data, uid)
     return _json_ok({"trade": result, "items": serialize_inventory(inventory, equipment),
-                     "social": social_data.get("data", {})})
+                     "social": social_data})
 
 
 async def crafting_handler(request):
