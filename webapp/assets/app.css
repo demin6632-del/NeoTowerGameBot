@@ -136,7 +136,7 @@ footer { padding: 17px 0 4px; text-align: center; color: #71685d; font-size: 8px
 .story-panel h3 { margin: 8px 0 16px; color: var(--gold-bright); font: 500 23px Georgia, serif; }
 .story-narrative { color: var(--text); font: 14px/1.75 Georgia, serif; white-space: pre-wrap; }
 .story-choices { display: grid; gap: 9px; margin-top: 20px; }
-.story-choice-button { width: 100%; padding: 14px 13px; border: 1px solid rgba(199,164,106,.45); background: rgba(199,164,106,.08); color: var(--gold-bright); text-align: left; font: 600 12px/1.5 inherit; cursor: pointer; }
+.story-choice-button { width: 100%; padding: 14px 13px; border: 1px solid rgba(199,164,106,.45); background: rgba(199,164,106,.08); color: var(--gold-bright); text-align: left; font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1.5; cursor: pointer; }
 .story-choice-button:disabled { opacity: .45; }
 .story-complete { margin: 18px 0 0; color: var(--gold-bright); font-size: 10px; font-weight: 800; letter-spacing: .1em; }
 @media (max-width: 420px) {
