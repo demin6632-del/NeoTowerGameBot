@@ -141,5 +141,56 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["error"], "marta_not_here")
 
 
+    async def test_scout_quest_requires_forest_search_and_rewards_once(self):
+        progress = {**PLAYER_PROGRESS, "flags": ["world_pos_1_0"]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.set_story_progress"
+        ) as save:
+            started = await perform_world_action(42, "scout")
+        self.assertEqual(started["status"], "quest_started")
+        self.assertIn("quest_scout_started", save.call_args.args[2])
+
+        active = {**PLAYER_PROGRESS, "flags": ["world_pos_1_0", "quest_scout_started"]}
+        with patch("world_service.get_story_progress", return_value=active), patch(
+            "world_service.grant_reward_once"
+        ) as reward:
+            waiting = await perform_world_action(42, "scout")
+        self.assertEqual(waiting["status"], "quest_waiting")
+        reward.assert_not_called()
+
+        found = {**PLAYER_PROGRESS, "flags": ["world_pos_1_0", "quest_scout_started", "world_found_1_0"]}
+        with patch("world_service.get_story_progress", return_value=found), patch(
+            "world_service.grant_reward_once", return_value=True
+        ) as reward:
+            completed = await perform_world_action(42, "scout")
+        self.assertEqual(completed["status"], "quest_completed")
+        reward.assert_called_once_with(42, "quest_scout_done", 55, 45)
+
+    async def test_keeper_quest_requires_cemetery_search(self):
+        progress = {**PLAYER_PROGRESS, "flags": ["world_pos_0_-1", "quest_keeper_started"]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.grant_reward_once"
+        ) as reward:
+            waiting = await perform_world_action(42, "keeper")
+        self.assertEqual(waiting["status"], "quest_waiting")
+        reward.assert_not_called()
+
+        found = {**PLAYER_PROGRESS, "flags": ["world_pos_0_-1", "quest_keeper_started", "world_found_0_-1"]}
+        with patch("world_service.get_story_progress", return_value=found), patch(
+            "world_service.grant_reward_once", return_value=True
+        ) as reward:
+            completed = await perform_world_action(42, "keeper")
+        self.assertEqual(completed["status"], "quest_completed")
+        reward.assert_called_once_with(42, "quest_keeper_done", 65, 50)
+
+    async def test_new_npcs_are_only_available_at_their_landmarks(self):
+        for npc, position in (("scout", "world_pos_0_0"), ("keeper", "world_pos_1_0")):
+            progress = {**PLAYER_PROGRESS, "flags": [position]}
+            with patch("world_service.get_story_progress", return_value=progress):
+                result = await perform_world_action(42, npc)
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["error"], f"{npc}_not_here")
+
+
 if __name__ == "__main__":
     unittest.main()
