@@ -26,8 +26,9 @@ def heroes_keyboard():
 def battle_keyboard():
     return ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text="⚔️ АТАКА"), KeyboardButton(text="🛡 ЗАЩИТА")],
-            [KeyboardButton(text="💊 ЗЕЛЬЕ"), KeyboardButton(text="🏃 ПОБЕГ")]
+            [KeyboardButton(text="⚔️ АТАКА"), KeyboardButton(text="✨ НАВЫК")],
+            [KeyboardButton(text="🛡 ЗАЩИТА"), KeyboardButton(text="💊 ЗЕЛЬЕ")],
+            [KeyboardButton(text="🏃 ПОБЕГ")]
         ],
         resize_keyboard=True,
         input_field_placeholder="Выбери действие в бою..."

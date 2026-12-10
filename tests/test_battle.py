@@ -10,6 +10,7 @@ def player_record(hp=100, damage=20, armor=0, equipment=""):
         "damage": damage,
         "armor": armor,
         "equipment": equipment,
+        "hero": "cyborg",
     }
 
 
@@ -56,6 +57,29 @@ class BattleTurnTests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             battle_turn(player, state, "dance")
+
+    def test_skill_damage_and_cooldown(self):
+        player = player_record()
+        state = start_battle(player, 1)
+        with patch("battle.player_attack", return_value=20), patch("battle.enemy_attack", return_value=5):
+            battle_turn(player, state, "skill")
+        self.assertEqual(state["enemy_hp"], 66)
+        self.assertEqual(state["skill_cooldown"], 2)
+        with self.assertRaises(ValueError):
+            battle_turn(player, state, "skill")
+        with patch("battle.enemy_attack", return_value=5):
+            battle_turn(player, state, "attack")
+            battle_turn(player, state, "attack")
+        self.assertEqual(state["skill_cooldown"], 0)
+
+    def test_psionic_skill_heals(self):
+        player = player_record()
+        player["hero"] = "psionic"
+        state = start_battle(player, 1)
+        state["player_hp"] = 50
+        with patch("battle.player_attack", return_value=20), patch("battle.enemy_attack", return_value=5):
+            battle_turn(player, state, "skill")
+        self.assertEqual(state["player_hp"], 60)
 
 
 if __name__ == "__main__":

@@ -409,6 +409,7 @@ async def battle_command(message: Message):
 
 
 @dp.message(Command("attack"))
+@dp.message(Command("skill"))
 @dp.message(Command("defend"))
 @dp.message(Command("potion"))
 @dp.message(Command("escape"))
@@ -456,7 +457,8 @@ async def _auto_command_unlocked(message: Message):
     save_battle_session(message.from_user.id, state)
     steps = 0
     while state["player_hp"] > 0 and state["enemy_hp"] > 0 and steps < 500:
-        state = battle_turn(p, state, "attack")
+        auto_action = "skill" if int(state.get("skill_cooldown", 0)) == 0 else "attack"
+        state = battle_turn(p, state, auto_action)
         steps += 1
     if state["enemy_hp"] <= 0:
         enemy_name = state["enemy"]["name"]
@@ -809,7 +811,7 @@ async def run_fight(uid, message):
 
 async def _process_battle_action_unlocked(uid, message, action):
     # Reject stale or malformed callback actions without consuming a turn.
-    if action not in {"attack", "defend", "potion", "escape"}:
+    if action not in {"attack", "skill", "defend", "potion", "escape"}:
         await message.answer("❌ Неизвестное действие. Выбери кнопку боя или используй /help.")
         return
 
@@ -1028,6 +1030,9 @@ async def menu(message: Message):
 
     elif message.text == "⚔️ АТАКА":
         await process_battle_action(message.from_user.id, message, "attack")
+
+    elif message.text == "✨ НАВЫК":
+        await process_battle_action(message.from_user.id, message, "skill")
 
     elif message.text == "🛡 ЗАЩИТА":
         await process_battle_action(message.from_user.id, message, "defend")

@@ -48,12 +48,13 @@ def start_battle(player, floor):
         "enemy": enemy,
         "player_hp": player["hp"],
         "enemy_hp": enemy["hp"],
-        "log": []
+        "log": [],
+        "skill_cooldown": 0,
     }
 
 
 def battle_turn(player, state, action):
-    if action not in {"attack", "defend", "potion"}:
+    if action not in {"attack", "defend", "potion", "skill"}:
         raise ValueError(f"Unsupported battle action: {action!r}")
 
     attack_bonus = get_equipment_bonus(player)
@@ -61,7 +62,28 @@ def battle_turn(player, state, action):
     effective_armor = player["armor"] + armor_bonus
     log = state["log"]
 
-    if action == "attack":
+    if action == "skill":
+        cooldown = int(state.get("skill_cooldown", 0))
+        if cooldown > 0:
+            raise ValueError(f"Skill is on cooldown for {cooldown} more turn(s)")
+        hero = player["hero"] if "hero" in player.keys() else "cyborg"
+        skill_names = {"cyborg": "Сокрушительный удар", "ninja": "Меткий выстрел", "psionic": "Импульс Бездны"}
+        multiplier = {"cyborg": 1.7, "ninja": 1.4, "psionic": 1.35}.get(hero, 1.7)
+        damage = max(1, int(player_attack(player["damage"], attack_bonus) * multiplier))
+        if hero == "ninja" and random.random() < 0.25:
+            damage *= 2
+            log.append("🎯 Критический выстрел!")
+        state["enemy_hp"] = max(0, state["enemy_hp"] - damage)
+        log.append(f"✨ {skill_names.get(hero, skill_names['cyborg'])}: нанесено {damage} урона")
+        if hero == "psionic":
+            old_hp = state["player_hp"]
+            state["player_hp"] = min(player["hp"], old_hp + 15)
+            healed = state["player_hp"] - old_hp
+            if healed:
+                log.append(f"🔮 Импульс восстановил {healed} HP")
+        state["skill_cooldown"] = 2
+
+    elif action == "attack":
         damage = player_attack(player["damage"], attack_bonus)
         state["enemy_hp"] = max(0, state["enemy_hp"] - damage)
         log.append(f"⚔️ Ты нанёс {damage} урона")
@@ -85,6 +107,9 @@ def battle_turn(player, state, action):
         # Defend already includes the enemy's attack at half damage.
         pass
 
+    if action != "skill" and int(state.get("skill_cooldown", 0)) > 0:
+        state["skill_cooldown"] -= 1
+
     return state
 
 
@@ -92,7 +117,8 @@ def fight(player, floor):
     state = start_battle(player, floor)
 
     while state["player_hp"] > 0 and state["enemy_hp"] > 0:
-        state = battle_turn(player, state, "attack")
+        action = "skill" if int(state.get("skill_cooldown", 0)) == 0 else "attack"
+        state = battle_turn(player, state, action)
 
     return {
         "win": state["player_hp"] > 0,
