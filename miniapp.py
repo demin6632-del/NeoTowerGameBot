@@ -398,11 +398,13 @@ async def equipment_handler(request):
     else:
         return _json_error("invalid_equipment_action", 400)
 
-    items, equipment = await asyncio.gather(
+    items, equipment, progress = await asyncio.gather(
         asyncio.to_thread(get_inventory, user_id),
         asyncio.to_thread(get_equipment, user_id),
+        asyncio.to_thread(get_story_progress, user_id),
     )
-    return _json_ok({"items": serialize_inventory(items, equipment)})
+    upgrades = equipment_upgrade_levels(progress["flags"])
+    return _json_ok({"items": serialize_inventory(items, equipment, upgrades)})
 
 
 async def quests_handler(request):
@@ -542,14 +544,16 @@ async def shop_action_handler(request):
             return _json_error("item_not_owned", 409)
         return _json_error("shop_action_rejected", 409)
 
-    player, inventory, equipment = await asyncio.gather(
+    player, inventory, equipment, progress = await asyncio.gather(
         asyncio.to_thread(get_player, user_id),
         asyncio.to_thread(get_inventory, user_id),
         asyncio.to_thread(get_equipment, user_id),
+        asyncio.to_thread(get_story_progress, user_id),
     )
+    upgrades = equipment_upgrade_levels(progress["flags"])
     return _json_ok({
         "player": serialize_player(player),
-        "items": serialize_inventory(inventory, equipment),
+        "items": serialize_inventory(inventory, equipment, upgrades),
         "catalog": serialize_shop_catalog(inventory),
     })
 
@@ -799,12 +803,14 @@ async def trade_action_handler(request):
                     "item_equipped": 409, "item_no_longer_owned": 409,
                     "buyer_already_owns_item": 409, "item_not_owned": 409}
         return _json_error(result["error"], statuses.get(result["error"], 400))
-    inventory, equipment = await asyncio.gather(
+    inventory, equipment, progress = await asyncio.gather(
         asyncio.to_thread(get_inventory, uid),
         asyncio.to_thread(get_equipment, uid),
+        asyncio.to_thread(get_story_progress, uid),
     )
+    upgrades = equipment_upgrade_levels(progress["flags"])
     social_data = await asyncio.to_thread(_social_data, uid)
-    return _json_ok({"trade": result, "items": serialize_inventory(inventory, equipment),
+    return _json_ok({"trade": result, "items": serialize_inventory(inventory, equipment, upgrades),
                      "social": social_data})
 
 
