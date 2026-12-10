@@ -2,7 +2,7 @@
   "use strict";
 
   const tg = window.Telegram && window.Telegram.WebApp;
-  const state = { me: null, inventory: [], shop: [], world: null, quests: null, story: null, battle: null, battleNotice: "", worldNotice: "", tab: "character" };
+  const state = { me: null, inventory: [], shop: [], world: null, quests: null, story: null, battle: null, battleNotice: "", worldNotice: "", tab: "character", inventoryFilter: "all" };
   const $ = (id) => document.getElementById(id);
 
   function show(id) {
@@ -110,11 +110,32 @@
   }
 
   function renderInventory(container) {
+    const filters = [
+      ["all", "ВСЁ"],
+      ["weapon", "ОРУЖИЕ"],
+      ["armor", "БРОНЯ"],
+      ["consumable", "РАСХОДНИКИ"]
+    ];
+    const toolbar = element("div", "inventory-filters");
+    filters.forEach(([key, label]) => {
+      const button = element("button", "inventory-filter-button" + (state.inventoryFilter === key ? " active" : ""), label);
+      button.type = "button";
+      button.addEventListener("click", () => {
+        state.inventoryFilter = key;
+        renderTab("inventory");
+      });
+      toolbar.append(button);
+    });
+    const visibleItems = state.inventoryFilter === "all"
+      ? state.inventory
+      : state.inventory.filter((item) => item.type === state.inventoryFilter);
+    const totalQuantity = visibleItems.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+    const summary = element("div", "inventory-summary", "ПРЕДМЕТОВ: " + totalQuantity);
     const list = element("div", "item-list");
-    if (!state.inventory.length) {
-      list.append(element("div", "battle-empty", "Инвентарь пока пуст."));
+    if (!visibleItems.length) {
+      list.append(element("div", "battle-empty", state.inventory.length ? "В этой категории пока нет предметов." : "Инвентарь пока пуст."));
     }
-    state.inventory.forEach((item) => {
+    visibleItems.forEach((item) => {
       const row = element("div", "item-row");
       row.append(element("div", "item-icon", itemIcon(item.type)));
       const copy = element("div", "item-copy");
@@ -139,7 +160,7 @@
     const unequip = element("button", "item-action-button", "СНЯТЬ ВСЁ СНАРЯЖЕНИЕ");
     unequip.type = "button";
     unequip.addEventListener("click", () => changeEquipment("unequip", null, unequip));
-    container.append(unequip, list);
+    container.append(toolbar, summary, unequip, list);
   }
 
 
