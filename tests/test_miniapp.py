@@ -31,7 +31,7 @@ class MiniAppAuthTests(unittest.TestCase):
         self.assertEqual(user["first_name"], "Test")
 
     def test_modified_payload_is_rejected(self):
-        payload = make_init_data().replace("first_name", "last_name")
+        payload = make_init_data().replace("AAE-test-query", "AAE-forged-query")
         with self.assertRaises(InitDataError):
             validate_init_data(payload, BOT_TOKEN)
 
