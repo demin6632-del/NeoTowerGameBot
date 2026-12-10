@@ -115,8 +115,8 @@
     send.disabled = choose.disabled;
     send.addEventListener("click", async () => {
       const file = upload.files && upload.files[0];
-      if (!file) { state.avatarNotice = "Сначала выбери изображение."; renderTab("character"); return; }
-      if (file.size > 2 * 1024 * 1024) { state.avatarNotice = "Файл больше 2 МБ. Выбери изображение меньшего размера."; renderTab("character"); return; }
+      if (!file) { state.avatarNotice = "Сначала выбери изображение."; renderAvatarManager($("avatar-modal-content")); return; }
+      if (file.size > 2 * 1024 * 1024) { state.avatarNotice = "Файл больше 2 МБ. Выбери изображение меньшего размера."; renderAvatarManager($("avatar-modal-content")); return; }
       const form = new FormData();
       form.append("avatar", file);
       send.disabled = true;
@@ -132,6 +132,7 @@
           state.avatarNotice = "Изображение отправлено на дополнительную проверку.";
         }
         await loadAvatars();
+        renderHeader();
       } catch (error) {
         const messages = {
           avatar_limit: "Достигнут лимит: не более 5 ожидающих проверки и одобренных аватарок.",
@@ -144,7 +145,7 @@
         };
         state.avatarNotice = messages[error.message] || "Не удалось загрузить изображение. Попробуй позже.";
       }
-      renderTab("character");
+      renderAvatarManager($("avatar-modal-content"));
     });
     panel.append(send);
 
@@ -173,8 +174,8 @@
             await loadAvatars();
             state.avatarNotice = "Аватар персонажа обновлён.";
             renderHeader();
-            renderTab("character");
-          } catch (_) { state.avatarNotice = "Не удалось выбрать аватарку."; renderTab("character"); }
+            renderAvatarManager($("avatar-modal-content"));
+          } catch (_) { state.avatarNotice = "Не удалось выбрать аватарку."; renderAvatarManager($("avatar-modal-content")); }
         });
         row.append(chooseAvatar);
       }
@@ -183,6 +184,23 @@
     if (!state.avatars.length) list.append(element("p", "avatar-empty", "Коллекция пока пуста — добавь первое изображение."));
     panel.append(list);
     container.append(panel);
+  }
+
+  function openAvatarManager() {
+    const modal = $("avatar-modal");
+    renderAvatarManager($("avatar-modal-content"));
+    modal.classList.remove("hidden");
+    modal.setAttribute("aria-hidden", "false");
+    document.body.classList.add("avatar-modal-open");
+    $("avatar-modal-close").focus();
+  }
+
+  function closeAvatarManager() {
+    const modal = $("avatar-modal");
+    modal.classList.add("hidden");
+    modal.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("avatar-modal-open");
+    $("player-avatar").focus();
   }
 
   function addDetailGrid(entries) {
@@ -197,7 +215,6 @@
 
   function renderCharacter(container) {
     const p = state.me.player;
-    renderAvatarManager(container);
     container.append(addDetailGrid([
       ["ИМЯ ПЕРСОНАЖА", p.name],
       ["КЛАСС", heroClassName(p.hero)],
@@ -1300,6 +1317,14 @@
 
   document.querySelectorAll(".nav-button").forEach((button) => {
     button.addEventListener("click", () => renderTab(button.dataset.tab));
+  });
+  $("player-avatar").addEventListener("click", openAvatarManager);
+  $("avatar-modal-close").addEventListener("click", closeAvatarManager);
+  $("avatar-modal").addEventListener("click", (event) => {
+    if (event.target === $("avatar-modal")) closeAvatarManager();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !$("avatar-modal").classList.contains("hidden")) closeAvatarManager();
   });
   $("retry").addEventListener("click", load);
   if (tg) {
