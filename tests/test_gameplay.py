@@ -140,6 +140,29 @@ class GameplayTests(unittest.TestCase):
             connection.close()
         self.assertIsNone(row)
 
+
+    def test_read_only_battle_lookup_does_not_delete_corrupted_session(self):
+        connection = database.connect()
+        try:
+            connection.execute(
+                "INSERT INTO battle_sessions(user_id, state, updated_at) VALUES(?,?,?)",
+                (12345, "{not-valid-json", 1),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        self.assertIsNone(database.get_battle_session(12345, cleanup_invalid=False))
+        connection = database.connect()
+        try:
+            row = connection.execute(
+                "SELECT user_id FROM battle_sessions WHERE user_id=?",
+                (12345,),
+            ).fetchone()
+        finally:
+            connection.close()
+        self.assertIsNotNone(row)
+
     def test_incomplete_battle_session_is_not_resumed(self):
         database.save_battle_session(12345, {"player_hp": 100, "enemy_hp": 50})
         self.assertIsNone(database.get_battle_session(12345))
