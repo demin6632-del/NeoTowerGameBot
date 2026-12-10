@@ -109,10 +109,15 @@ def leave_guild(user_id):
             return {"ok": False, "error": "not_in_guild"}
         count = db.execute("SELECT COUNT(*) AS count FROM guild_members WHERE guild_id=?", (member["guild_id"],)).fetchone()["count"]
         if member["role"] == "leader" and int(count) > 1:
-            db.rollback()
-            return {"ok": False, "error": "leader_must_transfer"}
+            successor = db.execute(
+                "SELECT user_id FROM guild_members WHERE guild_id=? AND user_id<>? ORDER BY joined_at,user_id LIMIT 1" + _lock_clause(),
+                (member["guild_id"], user_id),
+            ).fetchone()
+            if successor:
+                db.execute("UPDATE guild_members SET role='leader' WHERE user_id=?", (successor["user_id"],))
+                db.execute("UPDATE guilds SET leader_id=? WHERE guild_id=?", (successor["user_id"], member["guild_id"]))
         db.execute("DELETE FROM guild_members WHERE user_id=?", (user_id,))
-        if member["role"] == "leader":
+        if member["role"] == "leader" and int(count) == 1:
             db.execute("DELETE FROM guilds WHERE guild_id=?", (member["guild_id"],))
             db.execute("DELETE FROM guild_messages WHERE guild_id=?", (member["guild_id"],))
         db.commit()
