@@ -2,7 +2,7 @@
   "use strict";
 
   const tg = window.Telegram && window.Telegram.WebApp;
-  const state = { me: null, inventory: [], shop: [], world: null, quests: null, battle: null, battleNotice: "", tab: "character" };
+  const state = { me: null, inventory: [], shop: [], world: null, quests: null, story: null, battle: null, battleNotice: "", tab: "character" };
   const $ = (id) => document.getElementById(id);
 
   function show(id) {
@@ -191,6 +191,30 @@
     container.append(element("p", "battle-meta", "Сюжетная сцена: " + state.quests.story_scene + (state.quests.story_completed ? " · История завершена" : "")));
   }
 
+
+  function renderStory(container) {
+    const story = state.story;
+    const panel = element("div", "story-panel");
+    panel.append(element("div", "eyebrow", "ХРОНИКИ БЕЗДНЫ"));
+    panel.append(element("h3", "", story.title));
+    const narrative = element("div", "story-narrative");
+    narrative.textContent = story.text;
+    panel.append(narrative);
+    if (story.completed) panel.append(element("p", "story-complete", "ЭПИЗОД ЗАВЕРШЁН · ИССЛЕДОВАНИЕ МИРА ОСТАЁТСЯ СВОБОДНЫМ"));
+    const choices = element("div", "story-choices");
+    if (!story.choices.length) {
+      choices.append(element("p", "battle-meta", "На этом этапе новых решений нет. Ты можешь продолжить исследование или вернуться к главе позже."));
+    }
+    story.choices.forEach((choice) => {
+      const button = element("button", "story-choice-button", choice.label);
+      button.type = "button";
+      button.addEventListener("click", () => storyChoice(choice.id, button));
+      choices.append(button);
+    });
+    panel.append(choices);
+    container.append(panel);
+  }
+
   function renderBattle(container) {
     const battle = state.battle;
     if (state.battleNotice) container.append(element("p", "battle-meta battle-notice", state.battleNotice));
@@ -235,11 +259,11 @@
 
   function renderTab(tab) {
     state.tab = tab;
-    const titles = { character: "Путник", inventory: "Инвентарь", shop: "Лавка Бездны", world: "Мир Бездны", quests: "Журнал заданий", battle: "Сражение" };
+    const titles = { character: "Путник", inventory: "Инвентарь", shop: "Лавка Бездны", world: "Мир Бездны", quests: "Журнал заданий", story: "Хроники Бездны", battle: "Сражение" };
     $("section-title").textContent = titles[tab];
     const container = $("section-content");
     container.replaceChildren();
-    ({ character: renderCharacter, inventory: renderInventory, shop: renderShop, world: renderWorld, quests: renderQuests, battle: renderBattle })[tab](container);
+    ({ character: renderCharacter, inventory: renderInventory, shop: renderShop, world: renderWorld, quests: renderQuests, story: renderStory, battle: renderBattle })[tab](container);
     document.querySelectorAll(".nav-button").forEach((button) => {
       button.classList.toggle("active", button.dataset.tab === tab);
     });
@@ -278,6 +302,35 @@
     }
   }
 
+
+
+  async function storyChoice(choice, button) {
+    if (button.disabled) return;
+    document.querySelectorAll(".story-choice-button").forEach((choiceButton) => { choiceButton.disabled = true; });
+    try {
+      const result = await api("/api/v1/story/choice", {
+        method: "POST",
+        body: { choice }
+      });
+      state.story = result.story;
+      state.me.player = result.player;
+      if (result.battle) {
+        state.battle = result.battle;
+        state.tab = "battle";
+      }
+      renderHeader();
+      renderTab(state.tab);
+    } catch (error) {
+      const messages = {
+        choice_unavailable: "Этот выбор уже сделан или больше недоступен.",
+        tower_completed: "Башня уже пройдена.",
+        player_not_found: "Персонаж не найден."
+      };
+      const notice = element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось сохранить выбор. Обнови данные и попробуй снова.");
+      $("section-content").prepend(notice);
+      document.querySelectorAll(".story-choice-button").forEach((choiceButton) => { choiceButton.disabled = false; });
+    }
+  }
 
   async function shopAction(action, item, button) {
     if (button.disabled) return;
@@ -353,12 +406,13 @@
     try {
       tg.ready();
       tg.expand();
-      const [me, inventory, shop, world, quests, battle] = await Promise.all([
+      const [me, inventory, shop, world, quests, story, battle] = await Promise.all([
         api("/api/v1/me"),
         api("/api/v1/inventory"),
         api("/api/v1/shop"),
         api("/api/v1/world"),
         api("/api/v1/quests"),
+        api("/api/v1/story"),
         api("/api/v1/battle")
       ]);
       state.me = me;
@@ -366,6 +420,7 @@
       state.shop = shop.catalog;
       state.world = world;
       state.quests = quests;
+      state.story = story;
       state.battle = battle;
       renderHeader();
       show("game");
