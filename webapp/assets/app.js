@@ -746,15 +746,43 @@
     const intro = element("div", "skill-tree-intro");
     intro.append(element("div", "eyebrow", "ПУТЬ " + tree.class_name.toUpperCase()));
     intro.append(element("h3", "", "Очки развития: " + tree.points_available));
-    intro.append(element("p", "battle-meta", "Каждые два уровня дают одно очко. Навыки открываются последовательно и навсегда усиливают характеристики героя."));
+    intro.append(element("p", "battle-meta", "Каждые два уровня дают одно очко. Сначала открой базовую ветвь, затем на 8 уровне выбери одну из двух специализаций. Выбор постоянный."));
     container.append(intro);
+
+    if (tree.core_complete) {
+      const specPanel = element("div", "specialization-panel");
+      specPanel.append(element("div", "eyebrow", "ПУТЬ СПЕЦИАЛИСТА"));
+      const selected = (tree.specializations || []).find((spec) => spec.selected);
+      if (selected) {
+        specPanel.append(element("h3", "", "✦ " + selected.name));
+        specPanel.append(element("p", "battle-meta", selected.description + " · Специализация выбрана и закреплена."));
+      } else {
+        specPanel.append(element("h3", "", "Выбери свою специализацию"));
+        specPanel.append(element("p", "battle-meta", "Первый изученный навык специализации закрепит этот путь. Вторую ветвь после выбора открыть нельзя."));
+        (tree.specializations || []).forEach((spec) => {
+          const option = element("div", "specialization-option");
+          option.append(element("strong", "", spec.name));
+          option.append(element("small", "", spec.description));
+          specPanel.append(option);
+        });
+      }
+      container.append(specPanel);
+    }
+
     const list = element("div", "skill-tree-list");
-    tree.skills.forEach((skill, index) => {
-      const card = element("article", "skill-node " + skill.status);
+    const selected = tree.chosen_specialization;
+    const visibleSkills = tree.skills.filter((skill) => {
+      if (skill.branch === "core") return true;
+      if (selected) return skill.branch === selected;
+      return skill.level === 8;
+    });
+    visibleSkills.forEach((skill, index) => {
+      const card = element("article", "skill-node " + skill.status + (skill.branch !== "core" ? " specialization-node" : ""));
       const top = element("div", "skill-node-top");
       top.append(element("span", "skill-node-index", "0" + (index + 1)));
       top.append(element("span", "skill-node-level", "ТРЕБУЕТСЯ УР. " + skill.level));
       card.append(top);
+      if (skill.specialization_name) card.append(element("div", "eyebrow", "СПЕЦИАЛИЗАЦИЯ · " + skill.specialization_name.toUpperCase()));
       card.append(element("h3", "", skill.name));
       card.append(element("p", "battle-meta", skill.description));
       const bonuses = [];
@@ -765,7 +793,8 @@
       if (skill.learned) {
         card.append(element("span", "skill-status", "✓ ИЗУЧЕНО"));
       } else {
-        const button = element("button", "primary-button", skill.can_learn ? "ИЗУЧИТЬ НАВЫК" : skill.status === "locked" ? "ЕЩЁ НЕ ДОСТУПЕН" : "НЕТ ОЧКОВ");
+        const label = skill.branch !== "core" && !selected && skill.can_learn ? "ВЫБРАТЬ ПУТЬ" : "ИЗУЧИТЬ НАВЫК";
+        const button = element("button", "primary-button", skill.can_learn ? label : skill.status === "locked" ? "ЕЩЁ НЕ ДОСТУПЕН" : "НЕТ ОЧКОВ");
         button.type = "button";
         button.disabled = !skill.can_learn;
         button.addEventListener("click", () => learnSkillAction(skill.id, button));
