@@ -269,6 +269,16 @@
       id: "marta", name: "Марта", icon: "🧓", status: world.marta_quest || "available"
     }] : []);
     npcs.forEach((npc) => {
+      if (npc.kind === "dialogue") {
+        actions.append(element("div", "quick-actions-heading", npc.icon + " " + npc.name));
+        (npc.choices || []).forEach((topic) => {
+          const button = element("button", "item-action-button secondary", "💬 " + topic.label);
+          button.type = "button";
+          button.addEventListener("click", () => worldAction("dialogue", button, npc.id + ":" + topic.id));
+          actions.append(button);
+        });
+        return;
+      }
       const labels = {
         available: "ПОГОВОРИТЬ",
         active: "ВЕРНУТЬСЯ",
