@@ -74,5 +74,41 @@ class FreeRoamTests(unittest.TestCase):
         ))
 
 
+    def test_coordinate_world_is_unbounded_and_deterministic(self):
+        from world import generate_tile
+        far_a = generate_tile(987654, -123456)
+        far_b = generate_tile(987654, -123456)
+        self.assertEqual(far_a, far_b)
+        self.assertFalse(far_a["landmark"])
+        self.assertTrue(far_a["name"])
+
+    def test_five_original_landmarks_remain_at_starting_coordinates(self):
+        from world import generate_tile
+        self.assertEqual(generate_tile(0, 0)["name"], "Пепельная деревня")
+        self.assertEqual(generate_tile(1, 0)["name"], "Шепчущий лес")
+        self.assertEqual(generate_tile(0, 1)["name"], "Затонувший архив")
+        self.assertEqual(generate_tile(-1, 0)["name"], "Чёрное болото")
+        self.assertEqual(generate_tile(0, -1)["name"], "Кладбище безымянных")
+
+    def test_position_is_saved_without_dropping_other_progress(self):
+        from world import position_from_flags, set_position
+        original = ["help", "quest_archive_started", "world_looted_sunken_archive"]
+        updated = set_position(original, 1200, -450)
+        self.assertEqual(position_from_flags(updated), (1200, -450))
+        self.assertTrue(set(original).issubset(set(updated)))
+
+    def test_map_exposes_four_unbounded_directions(self):
+        from world import coordinate_map_keyboard
+        found = callbacks(coordinate_map_keyboard(["world_pos_500_700"]))
+        self.assertIn("world:move:500:699", found)
+        self.assertIn("world:move:499:700", found)
+        self.assertIn("world:move:501:700", found)
+        self.assertIn("world:move:500:701", found)
+
+    def test_search_rewards_are_stable_per_coordinate(self):
+        from world import coordinate_search_reward
+        self.assertEqual(coordinate_search_reward(123, -456), coordinate_search_reward(123, -456))
+
+
 if __name__ == "__main__":
     unittest.main()

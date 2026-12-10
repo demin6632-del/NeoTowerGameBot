@@ -247,8 +247,8 @@ def tile_text(x, y, flags):
     found = f"world_found_{coordinate_key(x, y)}" in flags
     status = "Ты уже забрал всё, что удалось обнаружить здесь." if found else "Местность ещё не исследована."
     risk = "Это известное место, связанное с историей Эйдраса." if tile["landmark"] else "Здесь может скрываться что угодно. Опасность не закрывает тебе путь."
-    return (f"{tile['icon']} {tile['name'].upper()}\\nКоординаты: {x}, {y}\\n\\n"
-            f"{tile['description']}\\n\\n{risk}\\n{status}")
+    return (f"{tile['icon']} {tile['name'].upper()}\nКоординаты: {x}, {y}\n\n"
+            f"{tile['description']}\n\n{risk}\n{status}")
 
 def coordinate_search_reward(x, y):
     digest = hashlib.sha256(f"loot:{int(x)}:{int(y)}".encode("utf-8")).digest()
