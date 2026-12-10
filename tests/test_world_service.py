@@ -134,6 +134,41 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "quest_done")
         reward.assert_not_called()
 
+    async def test_marta_watchfire_chain_requires_all_three_reports(self):
+        progress = {**PLAYER_PROGRESS, "flags": [
+            "world_pos_0_0", "quest_archive_done", "quest_scout_done"
+        ]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.grant_reward_once"
+        ) as reward:
+            waiting = await perform_world_action(42, "marta")
+        self.assertEqual(waiting["status"], "quest_waiting")
+        self.assertIn("поручение Иары", waiting["message"])
+        reward.assert_not_called()
+
+        ready = {**PLAYER_PROGRESS, "flags": [
+            "world_pos_0_0", "quest_archive_done", "quest_scout_done", "quest_mire_done"
+        ]}
+        with patch("world_service.get_story_progress", return_value=ready), patch(
+            "world_service.grant_reward_once", return_value=True
+        ) as reward:
+            completed = await perform_world_action(42, "marta")
+        self.assertEqual(completed["status"], "quest_completed")
+        self.assertEqual((completed["xp"], completed["credits"]), (90, 80))
+        reward.assert_called_once_with(42, "quest_watchfire_chain_done", 90, 80)
+
+    async def test_marta_watchfire_chain_cannot_pay_twice(self):
+        progress = {**PLAYER_PROGRESS, "flags": [
+            "world_pos_0_0", "quest_archive_done", "quest_scout_done",
+            "quest_mire_done", "quest_watchfire_chain_done"
+        ]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.grant_reward_once"
+        ) as reward:
+            result = await perform_world_action(42, "marta")
+        self.assertEqual(result["status"], "quest_done")
+        reward.assert_not_called()
+
     async def test_marta_is_only_available_at_starting_village(self):
         progress = {**PLAYER_PROGRESS, "flags": ["world_pos_2_1"]}
         with patch("world_service.get_story_progress", return_value=progress):
