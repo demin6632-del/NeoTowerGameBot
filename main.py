@@ -13,7 +13,7 @@ from story_service import choose_story
 
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
-from aiogram.types import Message, CallbackQuery, BotCommand, Update
+from aiogram.types import Message, CallbackQuery, BotCommand, Update, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
 
 from config import BOT_TOKEN
 from database import (
@@ -98,6 +98,7 @@ async def on_startup(app: web.Application):
     init_db()
     await bot.set_my_commands([
         BotCommand(command="start", description="🎮 Запуск"),
+        BotCommand(command="app", description="🎮 Открыть NEXUS"),
         BotCommand(command="help", description="📚 Все команды"),
         BotCommand(command="menu", description="📖 Мир Бездны"),
         BotCommand(command="story", description="📜 Продолжить историю"),
@@ -232,7 +233,7 @@ def require_player(message: Message):
 async def help_command(message: Message):
     await message.answer(
         "📚 ХРОНИКИ БЕЗДНЫ — КОМАНДЫ\n\n"
-        "/start — начать игру\n/menu — мир Бездны\n/explore — свободно исследовать мир\n/story — основная история (необязательно)\n/quests — журнал заданий\n/profile — профиль\n/status — полное состояние\n"
+        "/start — начать игру\n/app — открыть игровой интерфейс NEXUS\n/menu — мир Бездны\n/explore — свободно исследовать мир\n/story — основная история (необязательно)\n/quests — журнал заданий\n/profile — профиль\n/status — полное состояние\n"
         "/stats — характеристики\n/hero — герой\n/tower — башня\n/floor — этаж\n"
         "/battle — начать бой\n/continue — продолжить бой\n/attack — атака\n/defend — защита\n"
         "/potion — зелье\n/escape — побег\n/enemy — текущий враг\n/auto — авто-бой\n"
@@ -244,6 +245,26 @@ async def help_command(message: Message):
         "/daily — ежедневная награда\n/bonus — бонусы\n/next — следующее действие\n"
         "/guide — гайд\n/settings — настройки\n/language — язык\n/save — сохранить бой\n"
         "/about — об игре\n/support — помощь"
+    )
+
+
+@dp.message(Command("app"))
+async def app_command(message: Message):
+    """Send a direct Telegram Web App launch button when the menu button is hidden."""
+    base_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+    if not base_url:
+        await message.answer("Игровой интерфейс временно недоступен. Попробуй позже.")
+        return
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(
+            text="🎮 Открыть NEXUS",
+            web_app=WebAppInfo(url=base_url + "/app"),
+        )
+    ]])
+    await message.answer(
+        "🏰 NEXUS: TOWER OF ABYSS\n\nОткрой единый игровой интерфейс. "
+        "Твой существующий персонаж и сохранение останутся прежними.",
+        reply_markup=keyboard,
     )
 
 
