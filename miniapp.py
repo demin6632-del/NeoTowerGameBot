@@ -15,7 +15,7 @@ from database import get_battle_session, get_daily_claim, get_equipment, get_inv
 from combat_service import execute_battle_action
 from inventory import ITEMS
 from shop_catalog import SHOP_PRICES, serialize_shop_catalog
-from world import generate_tile, position_from_flags, coordinate_event, coordinate_event_was_seen, COORDINATE_EVENTS
+from world import generate_tile, position_from_flags, coordinate_event, coordinate_event_was_seen, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES
 from story import story_keyboard, story_text, story_image_url
 from story_service import choose_story
 from world_service import perform_world_action
@@ -213,7 +213,8 @@ async def world_handler(request):
         try:
             event_index = int(pending_flag[len(pending_prefix):].split("_", 1)[0])
             event = COORDINATE_EVENTS[event_index]
-            pending_event = {"message": event[0], "choice_label": event[1]}
+            pending_event = {"message": event[0], "choice_label": event[1],
+                             "choices": [{"id": item[0], "label": item[1]} for item in COORDINATE_EVENT_CHOICES.get(event_index, [])]}
         except (ValueError, IndexError):
             pending_event = None
     return _json_ok({
@@ -284,13 +285,16 @@ async def world_action_handler(request):
         payload = await request.json()
     except (ValueError, json.JSONDecodeError):
         return _json_error("invalid_json", 400)
-    if not isinstance(payload, dict) or set(payload) != {"action"}:
+    if not isinstance(payload, dict) or set(payload) not in ({"action"}, {"action", "choice"}):
         return _json_error("invalid_world_action", 400)
     action = payload.get("action")
-    if not isinstance(action, str):
+    choice = payload.get("choice")
+    if not isinstance(action, str) or (choice is not None and not isinstance(choice, str)):
+        return _json_error("invalid_world_action", 400)
+    if "choice" in payload and action != "resolve_event":
         return _json_error("invalid_world_action", 400)
     telegram_user, _player = authenticated
-    result = await perform_world_action(telegram_user["id"], action)
+    result = await perform_world_action(telegram_user["id"], action, choice=choice)
     if not result["ok"]:
         statuses = {"event_unavailable": 409, "event_already_rewarded": 409,
                     "marta_not_here": 409}

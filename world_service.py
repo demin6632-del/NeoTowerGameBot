@@ -10,6 +10,7 @@ from world import (
     coordinate_event_was_seen,
     coordinate_key,
     coordinate_search_reward,
+    COORDINATE_EVENT_CHOICES,
     position_from_flags,
 )
 
@@ -28,7 +29,7 @@ def _next_event_serial(flags, key):
     return max(serials, default=-1) + 1
 
 
-async def perform_world_action(user_id, action):
+async def perform_world_action(user_id, action, choice=None):
     """Perform one server-validated action at the player's persisted coordinates."""
     if action not in {"search", "event", "resolve_event", "marta"}:
         return {"ok": False, "error": "invalid_world_action"}
@@ -69,7 +70,8 @@ async def perform_world_action(user_id, action):
                     if 0 <= event_index < len(COORDINATE_EVENTS):
                         event = COORDINATE_EVENTS[event_index]
                         return {"ok": True, "status": "event",
-                                "message": event[0], "choice_label": event[1]}
+                                "message": event[0], "choice_label": event[1],
+                                "choices": [{"id": item[0], "label": item[1]} for item in COORDINATE_EVENT_CHOICES.get(event_index, [])]}
                 event_index = random.randrange(len(COORDINATE_EVENTS))
                 event = COORDINATE_EVENTS[event_index]
                 serial = _next_event_serial(flags, key)
@@ -81,7 +83,8 @@ async def perform_world_action(user_id, action):
                     progress["completed"]
                 )
                 return {"ok": True, "status": "event",
-                        "message": event[0], "choice_label": event[1]}
+                        "message": event[0], "choice_label": event[1],
+                        "choices": [{"id": item[0], "label": item[1]} for item in COORDINATE_EVENT_CHOICES.get(event_index, [])]}
             pending = next((flag for flag in flags if flag.startswith(pending_prefix)), None)
             if not pending:
                 return {"ok": False, "error": "event_unavailable"}
@@ -92,16 +95,23 @@ async def perform_world_action(user_id, action):
                 event = COORDINATE_EVENTS[event_index]
             except (TypeError, ValueError, IndexError):
                 return {"ok": False, "error": "event_unavailable"}
+            options = COORDINATE_EVENT_CHOICES.get(event_index, [])
+            selected = next((item for item in options if item[0] == choice), None) if choice else None
+            if selected is None and choice is None:
+                selected = next((item for item in options if item[2:] == (event[2], event[3])), None)
+            if selected is None:
+                return {"ok": False, "error": "invalid_event_choice"}
+            choice_id, choice_label, reward_xp, reward_credits = selected
             reward_flag = f"world_event_seen_{key}_{serial}"
             granted = await asyncio.to_thread(
-                grant_reward_once, user_id, reward_flag, event[2], event[3],
+                grant_reward_once, user_id, reward_flag, reward_xp, reward_credits,
                 remove_flags=[pending]
             )
             if not granted:
                 return {"ok": False, "error": "event_already_rewarded"}
             return {"ok": True, "status": "event_resolved",
-                    "message": f"Исследование завершено: {event[1]}.",
-                    "xp": event[2], "credits": event[3]}
+                    "message": f"Твой выбор: {choice_label}. Исследование завершено.",
+                    "xp": reward_xp, "credits": reward_credits}
 
         if (x, y) != (0, 0):
             return {"ok": False, "error": "marta_not_here"}
