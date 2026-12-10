@@ -24,7 +24,7 @@ from story_service import choose_story
 from world_service import perform_world_action
 from quest_service import build_quest_log
 from skill_service import build_skill_tree, learn_skill
-from crafting_service import build_crafting_catalog, craft_item
+from crafting_service import (build_crafting_catalog, build_upgrade_catalog, craft_item, upgrade_equipment, equipment_upgrade_levels)
 from dialogue_service import dialogue_for_location, choose_dialogue
 from guild_service import (guild_overview, create_guild, join_guild, leave_guild,
                            post_guild_message, trade_offers, create_trade_offer, accept_trade,
@@ -147,7 +147,8 @@ def serialize_player(player):
     }
 
 
-def serialize_inventory(items, equipment):
+def serialize_inventory(items, equipment, upgrade_levels=None):
+    upgrade_levels = upgrade_levels or {}
     equipped = {item for item in (equipment or "").split(",") if item in ITEMS}
     equipped_by_type = {
         ITEMS[item]["type"]: ITEMS[item]
@@ -158,24 +159,37 @@ def serialize_inventory(items, equipment):
     result = []
     for item_id, quantity in counts.items():
         item = ITEMS[item_id]
+        level = int(upgrade_levels.get(item_id, 0))
         current = equipped_by_type.get(item["type"]) if item["type"] in ("weapon", "armor") else None
+        damage = item.get("damage")
+        armor = item.get("armor")
+        if damage is not None:
+            damage += level * 3
+        if armor is not None:
+            armor += level * 3
+        current_level = int(upgrade_levels.get(next(
+            (equipped_id for equipped_id in equipped
+             if ITEMS[equipped_id]["type"] == item["type"]), ""), 0))
+        current_damage = current.get("damage", 0) + current_level * 3 if current else 0
+        current_armor = current.get("armor", 0) + current_level * 3 if current else 0
         result.append({
             "id": item_id,
             "name": item["name"],
             "type": item["type"],
             "quantity": quantity,
             "equipped": item_id in equipped,
-            "damage": item.get("damage"),
-            "armor": item.get("armor"),
+            "damage": damage,
+            "armor": armor,
             "heal": item.get("heal"),
             "rarity": item.get("rarity", "common"),
             "rarity_label": item.get("rarity_label", "ОБЫЧНЫЙ"),
+            "upgrade_level": level,
+            "upgrade_max_level": 3,
             "equipped_item_name": current["name"] if current else None,
-            "damage_diff": (item.get("damage", 0) - current.get("damage", 0)) if current and item["type"] == "weapon" else None,
-            "armor_diff": (item.get("armor", 0) - current.get("armor", 0)) if current and item["type"] == "armor" else None,
+            "damage_diff": (damage or 0) - current_damage if current and item["type"] == "weapon" else None,
+            "armor_diff": (armor or 0) - current_armor if current and item["type"] == "armor" else None,
         })
     return result
-
 
 async def app_handler(request):
     response = web.FileResponse(WEBAPP_DIR / "index.html")
@@ -213,11 +227,13 @@ async def inventory_handler(request):
         return error
     telegram_user, _player = authenticated
     user_id = telegram_user["id"]
-    items, equipment = await asyncio.gather(
+    items, equipment, progress = await asyncio.gather(
         asyncio.to_thread(get_inventory, user_id),
         asyncio.to_thread(get_equipment, user_id),
+        asyncio.to_thread(get_story_progress, user_id),
     )
-    return _json_ok({"items": serialize_inventory(items, equipment)})
+    upgrades = equipment_upgrade_levels(progress["flags"])
+    return _json_ok({"items": serialize_inventory(items, equipment, upgrades)})
 
 
 async def world_handler(request):
@@ -797,8 +813,13 @@ async def crafting_handler(request):
     if error:
         return error
     telegram_user, _player = authenticated
-    items = await asyncio.to_thread(get_inventory, telegram_user["id"])
-    return _json_ok({"recipes": build_crafting_catalog(items)})
+    user_id = telegram_user["id"]
+    items, progress = await asyncio.gather(
+        asyncio.to_thread(get_inventory, user_id),
+        asyncio.to_thread(get_story_progress, user_id),
+    )
+    return _json_ok({"recipes": build_crafting_catalog(items),
+                     "upgrades": build_upgrade_catalog(items, progress["flags"])})
 
 
 async def craft_action_handler(request):
@@ -823,10 +844,51 @@ async def craft_action_handler(request):
     if not result["ok"]:
         statuses = {"player_not_found": 404, "materials_missing": 409, "already_owned": 409}
         return _json_error(result["error"], statuses.get(result["error"], 400))
-    items = await asyncio.to_thread(get_inventory, telegram_user["id"])
-    equipment = await asyncio.to_thread(get_equipment, telegram_user["id"])
+    items, equipment, progress = await asyncio.gather(
+        asyncio.to_thread(get_inventory, telegram_user["id"]),
+        asyncio.to_thread(get_equipment, telegram_user["id"]),
+        asyncio.to_thread(get_story_progress, telegram_user["id"]),
+    )
+    upgrades = equipment_upgrade_levels(progress["flags"])
     return _json_ok({"item": result["item"]["name"], "recipes": build_crafting_catalog(items),
-                     "items": serialize_inventory(items, equipment)})
+                     "upgrades": build_upgrade_catalog(items, progress["flags"]),
+                     "items": serialize_inventory(items, equipment, upgrades)})
+
+
+async def upgrade_equipment_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or set(payload) != {"item"}:
+        return _json_error("invalid_upgrade_request", 400)
+    item_id = payload.get("item")
+    if not isinstance(item_id, str) or len(item_id) > 64:
+        return _json_error("invalid_upgrade_request", 400)
+    telegram_user, _player = authenticated
+    user_id = telegram_user["id"]
+    result = await asyncio.to_thread(upgrade_equipment, user_id, item_id)
+    if not result["ok"]:
+        statuses = {"player_not_found": 404, "equipment_not_owned": 409,
+                    "materials_missing": 409, "upgrade_max_level": 409}
+        return _json_error(result["error"], statuses.get(result["error"], 400))
+    items, equipment, progress = await asyncio.gather(
+        asyncio.to_thread(get_inventory, user_id),
+        asyncio.to_thread(get_equipment, user_id),
+        asyncio.to_thread(get_story_progress, user_id),
+    )
+    upgrades = equipment_upgrade_levels(progress["flags"])
+    return _json_ok({"item": item_id, "level": result["level"],
+                     "recipes": build_crafting_catalog(items),
+                     "upgrades": build_upgrade_catalog(items, progress["flags"]),
+                     "items": serialize_inventory(items, equipment, upgrades)})
 
 
 async def skills_handler(request):
@@ -905,6 +967,7 @@ def register_miniapp_routes(app, bot_token):
     app.router.add_post("/api/v1/coop/action", coop_action_handler)
     app.router.add_get("/api/v1/crafting", crafting_handler)
     app.router.add_post("/api/v1/crafting/craft", craft_action_handler)
+    app.router.add_post("/api/v1/crafting/upgrade", upgrade_equipment_handler)
     app.router.add_post("/api/v1/skills/learn", learn_skill_handler)
     app.router.add_get("/api/v1/story", story_handler)
     app.router.add_post("/api/v1/story/choice", story_choice_handler)
