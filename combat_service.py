@@ -76,6 +76,7 @@ async def execute_battle_action(user_id, action):
                 complete_battle_victory,
                 user_id, state["battle_id"], defeated_floor,
                 MAX_FLOOR, xp_reward, reward,
+                "scrap_metal" if defeated_floor <= 3 else "beast_hide" if defeated_floor <= 6 else "abyss_crystal",
             )
             return {
                 "ok": True, "outcome": "victory", "state": state,
