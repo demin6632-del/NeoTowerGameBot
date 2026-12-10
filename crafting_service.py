@@ -1,7 +1,8 @@
-"""Transactional crafting recipes for permanent equipment."""
+"""Transactional crafting and equipment upgrades for the NEXUS forge."""
 from collections import Counter
+import json
 
-from database import connect, get_inventory
+from database import connect, get_story_progress
 from inventory import ITEMS
 
 
@@ -28,6 +29,42 @@ RECIPES = {
     },
 }
 
+MAX_UPGRADE_LEVEL = 3
+UPGRADE_RECIPES = {
+    1: {"scrap_metal": 2, "beast_hide": 1},
+    2: {"scrap_metal": 2, "abyss_crystal": 2},
+    3: {"abyss_crystal": 3, "beast_hide": 2},
+}
+
+
+def equipment_upgrade_levels(flags):
+    levels = {}
+    for flag in flags or []:
+        if not isinstance(flag, str) or not flag.startswith("equipment_upgrade:"):
+            continue
+        parts = flag.split(":")
+        if len(parts) != 3 or parts[1] not in ITEMS:
+            continue
+        try:
+            level = int(parts[2])
+        except ValueError:
+            continue
+        if 1 <= level <= MAX_UPGRADE_LEVEL:
+            levels[parts[1]] = max(levels.get(parts[1], 0), level)
+    return levels
+
+
+def get_equipment_upgrade_level(user_id, item_id):
+    return equipment_upgrade_levels(get_story_progress(user_id)["flags"]).get(item_id, 0)
+
+
+def _material_rows(materials, counts):
+    return [
+        {"id": material, "name": ITEMS[material]["name"], "required": amount,
+         "owned": counts.get(material, 0)}
+        for material, amount in materials.items()
+    ]
+
 
 def build_crafting_catalog(items):
     counts = Counter(item for item in items if item in ITEMS)
@@ -37,11 +74,7 @@ def build_crafting_catalog(items):
             "id": item_id,
             "name": recipe["name"],
             "description": recipe["description"],
-            "materials": [
-                {"id": material, "name": ITEMS[material]["name"],
-                 "required": amount, "owned": counts.get(material, 0)}
-                for material, amount in recipe["materials"].items()
-            ],
+            "materials": _material_rows(recipe["materials"], counts),
             "owned": counts.get(item_id, 0),
             "can_craft": counts.get(item_id, 0) == 0 and all(
                 counts.get(material, 0) >= amount
@@ -53,6 +86,47 @@ def build_crafting_catalog(items):
             },
         })
     return result
+
+
+def build_upgrade_catalog(items, flags):
+    counts = Counter(item for item in items if item in ITEMS)
+    levels = equipment_upgrade_levels(flags)
+    result = []
+    for item_id, quantity in counts.items():
+        item = ITEMS[item_id]
+        if item.get("type") not in ("weapon", "armor"):
+            continue
+        level = levels.get(item_id, 0)
+        next_level = level + 1
+        materials = UPGRADE_RECIPES.get(next_level, {})
+        result.append({
+            "id": item_id,
+            "name": item["name"],
+            "type": item["type"],
+            "quantity": quantity,
+            "level": level,
+            "next_level": next_level if next_level <= MAX_UPGRADE_LEVEL else None,
+            "current_stat": item.get("damage", item.get("armor", 0)) + level * 3,
+            "stat_name": "Урон" if item["type"] == "weapon" else "Защита",
+            "next_stat": item.get("damage", item.get("armor", 0)) + next_level * 3
+                          if next_level <= MAX_UPGRADE_LEVEL else None,
+            "materials": _material_rows(materials, counts),
+            "maxed": level >= MAX_UPGRADE_LEVEL,
+            "can_upgrade": level < MAX_UPGRADE_LEVEL and all(
+                counts.get(material, 0) >= amount for material, amount in materials.items()
+            ),
+        })
+    return result
+
+
+def _remove_materials(inventory, materials):
+    for material, amount in materials.items():
+        if inventory.count(material) < amount:
+            return False
+    for material, amount in materials.items():
+        for _ in range(amount):
+            inventory.remove(material)
+    return True
 
 
 def craft_item(user_id, item_id):
@@ -68,25 +142,70 @@ def craft_item(user_id, item_id):
             db.rollback()
             return {"ok": False, "error": "player_not_found"}
         inventory = [value for value in (player["inventory"] or "").split(",") if value]
-        counts = Counter(inventory)
-        if item_id in counts:
+        if item_id in inventory:
             db.rollback()
             return {"ok": False, "error": "already_owned"}
-        missing = {
-            material: amount - counts.get(material, 0)
-            for material, amount in recipe["materials"].items()
-            if counts.get(material, 0) < amount
-        }
-        if missing:
+        if not _remove_materials(inventory, recipe["materials"]):
             db.rollback()
             return {"ok": False, "error": "materials_missing"}
-        for material, amount in recipe["materials"].items():
-            for _ in range(amount):
-                inventory.remove(material)
         inventory.append(item_id)
         db.execute("UPDATE players SET inventory=? WHERE id=?", (",".join(inventory), user_id))
         db.commit()
         return {"ok": True, "item": ITEMS[item_id], "inventory": inventory}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+def upgrade_equipment(user_id, item_id):
+    if item_id not in ITEMS or ITEMS[item_id].get("type") not in ("weapon", "armor"):
+        return {"ok": False, "error": "unknown_equipment"}
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        lock = " FOR UPDATE" if __import__("database").DATABASE_URL else ""
+        player = db.execute("SELECT inventory FROM players WHERE id=?" + lock, (user_id,)).fetchone()
+        if not player:
+            db.rollback()
+            return {"ok": False, "error": "player_not_found"}
+        inventory = [value for value in (player["inventory"] or "").split(",") if value]
+        if item_id not in inventory:
+            db.rollback()
+            return {"ok": False, "error": "equipment_not_owned"}
+
+        db.execute(
+            "INSERT INTO story_progress(user_id, scene, flags, completed) VALUES(?,0,'[]',0) ON CONFLICT(user_id) DO NOTHING",
+            (user_id,),
+        )
+        progress = db.execute("SELECT scene, flags, completed FROM story_progress WHERE user_id=?" + lock,
+                               (user_id,)).fetchone()
+        try:
+            flags = json.loads(progress["flags"] or "[]")
+        except (TypeError, ValueError):
+            flags = []
+        if not isinstance(flags, list):
+            flags = []
+        level = equipment_upgrade_levels(flags).get(item_id, 0)
+        if level >= MAX_UPGRADE_LEVEL:
+            db.rollback()
+            return {"ok": False, "error": "upgrade_max_level"}
+        next_level = level + 1
+        materials = UPGRADE_RECIPES[next_level]
+        if not _remove_materials(inventory, materials):
+            db.rollback()
+            return {"ok": False, "error": "materials_missing"}
+        flags = [flag for flag in flags if not (
+            isinstance(flag, str) and flag.startswith("equipment_upgrade:" + item_id + ":")
+        )]
+        flags.append(f"equipment_upgrade:{item_id}:{next_level}")
+        db.execute("UPDATE players SET inventory=? WHERE id=?", (",".join(inventory), user_id))
+        db.execute("UPDATE story_progress SET flags=? WHERE user_id=?",
+                   (json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":")), user_id))
+        db.commit()
+        return {"ok": True, "item": item_id, "level": next_level, "inventory": inventory,
+                "flags": flags}
     except Exception:
         db.rollback()
         raise
