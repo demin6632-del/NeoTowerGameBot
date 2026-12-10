@@ -37,7 +37,11 @@
     return payload.data;
   }
 
-  function heroClassName(hero) {\n    return ({ cyborg: "🛡️ Рыцарь", ninja: "🗡️ Ассасин", psionic: "🔮 Маг" })[hero] || hero;\n  }\n\n  function renderHeader() {
+  function heroClassName(hero) {
+    return ({ cyborg: "🛡️ Рыцарь", ninja: "🗡️ Ассасин", psionic: "🔮 Маг" })[hero] || hero;
+  }
+
+  function renderHeader() {
     const p = state.me.player;
     $("player-name").textContent = p.name;
     $("player-hero").textContent = heroClassName(p.hero);
