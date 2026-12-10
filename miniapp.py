@@ -584,6 +584,19 @@ async def battle_action_handler(request):
     })
 
 
+
+async def configure_telegram_menu_button(bot, base_url):
+    """Expose the authenticated Mini App through Telegram's persistent menu."""
+    from aiogram.types import MenuButtonWebApp, WebAppInfo
+
+    await bot.set_chat_menu_button(
+        menu_button=MenuButtonWebApp(
+            text="NEXUS",
+            web_app=WebAppInfo(url=base_url.rstrip("/") + "/app"),
+        )
+    )
+
+
 def register_miniapp_routes(app, bot_token):
     """Register authenticated Mini App read routes and gameplay actions."""
     app["miniapp_bot_token"] = bot_token
