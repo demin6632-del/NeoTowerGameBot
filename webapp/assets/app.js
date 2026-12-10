@@ -1236,7 +1236,7 @@
     try {
       tg.ready();
       tg.expand();
-      const [me, inventory, shop, world, quests, skills, crafting, social, story, battle, avatars] = await Promise.all([
+      const [me, inventory, shop, world, quests, skills, crafting, social, story, battle] = await Promise.all([
         api("/api/v1/me"),
         api("/api/v1/inventory"),
         api("/api/v1/shop"),
@@ -1246,10 +1246,8 @@
         api("/api/v1/crafting"),
         api("/api/v1/social"),
         api("/api/v1/story"),
-        api("/api/v1/battle"),
-        api("/api/v1/avatars")
+        api("/api/v1/battle")
       ]);
-      state.avatars = avatars.avatars || [];
       state.me = me;
       state.inventory = inventory.items;
       state.shop = shop.catalog;
