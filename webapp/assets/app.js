@@ -571,11 +571,13 @@
       fill.style.width = Math.max(0, Math.min(100, battle.enemy_hp / battle.max_hp * 100)) + "%";
       track.append(fill);
       coopPanel.append(track);
-      if (battle.status === "recruiting") {
+      if (battle.status === "recruiting" && !battle.is_participant) {
         const join = element("button", "primary-button", "ПРИСОЕДИНИТЬСЯ К ОТРЯДУ");
         join.type = "button";
         join.addEventListener("click", () => coopAction("join", join));
         coopPanel.append(join);
+      } else if (battle.status === "recruiting") {
+        coopPanel.append(element("p", "battle-meta", "Отряд набирается. Пригласи ещё одного участника, чтобы начать бой."));
       } else if (battle.is_my_turn) {
         const attack = element("button", "primary-button", "АТАКОВАТЬ БОССА");
         attack.type = "button";
