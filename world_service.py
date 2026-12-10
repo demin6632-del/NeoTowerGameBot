@@ -1,5 +1,6 @@
 """Shared, idempotent actions for the coordinate world in the Mini App."""
 import asyncio
+import random
 
 from database import get_story_progress, grant_reward_once, set_story_progress
 from world import (
@@ -45,33 +46,47 @@ async def perform_world_action(user_id, action):
                     "xp": reward["xp"], "credits": reward["credits"]}
 
         if action in {"event", "resolve_event"}:
-            event = coordinate_event(x, y)
-            event_index = COORDINATE_EVENTS.index(event)
-            pending_flag = f"world_pending_{key}_{event_index}"
-            reward_flag = coordinate_event_seen_flag(x, y, event_index)
+            pending_prefix = f"world_pending_{key}_"
             if action == "event":
-                if coordinate_event_was_seen(flags, x, y, event_index):
-                    return {"ok": True, "status": "already_seen",
-                            "message": "Событие в этой местности уже завершено."}
-                if pending_flag not in flags:
-                    flags = [flag for flag in flags if not flag.startswith(f"world_pending_{key}_")]
-                    flags.append(pending_flag)
-                    await asyncio.to_thread(
-                        set_story_progress, user_id, progress["scene"], flags,
-                        progress["completed"]
-                    )
+                pending = next((flag for flag in flags if flag.startswith(pending_prefix)), None)
+                if pending:
+                    try:
+                        event_index = int(pending[len(pending_prefix):].split("_", 1)[0])
+                    except (TypeError, ValueError):
+                        event_index = -1
+                    if 0 <= event_index < len(COORDINATE_EVENTS):
+                        event = COORDINATE_EVENTS[event_index]
+                        return {"ok": True, "status": "event",
+                                "message": event[0], "choice_label": event[1]}
+                event_index = random.randrange(len(COORDINATE_EVENTS))
+                event = COORDINATE_EVENTS[event_index]
+                serial = sum(1 for flag in flags if flag.startswith(f"world_event_seen_{key}_"))
+                pending_flag = f"{pending_prefix}{event_index}_{serial}"
+                flags = [flag for flag in flags if not flag.startswith(pending_prefix)]
+                flags.append(pending_flag)
+                await asyncio.to_thread(
+                    set_story_progress, user_id, progress["scene"], flags,
+                    progress["completed"]
+                )
                 return {"ok": True, "status": "event",
                         "message": event[0], "choice_label": event[1]}
-            if coordinate_event_was_seen(flags, x, y, event_index) or pending_flag not in flags:
+            pending = next((flag for flag in flags if flag.startswith(pending_prefix)), None)
+            if not pending:
                 return {"ok": False, "error": "event_unavailable"}
+            try:
+                event_index, serial = map(int, pending[len(pending_prefix):].split("_", 1))
+                event = COORDINATE_EVENTS[event_index]
+            except (TypeError, ValueError, IndexError):
+                return {"ok": False, "error": "event_unavailable"}
+            reward_flag = f"world_event_seen_{key}_{serial}"
             granted = await asyncio.to_thread(
                 grant_reward_once, user_id, reward_flag, event[2], event[3],
-                remove_flags=[pending_flag]
+                remove_flags=[pending]
             )
             if not granted:
                 return {"ok": False, "error": "event_already_rewarded"}
             return {"ok": True, "status": "event_resolved",
-                    "message": f"Событие завершено: {event[1]}.",
+                    "message": f"Исследование завершено: {event[1]}.",
                     "xp": event[2], "credits": event[3]}
 
         if (x, y) != (0, 0):
