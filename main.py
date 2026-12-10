@@ -32,7 +32,6 @@ from error_handler import setup_error_handler
 from story import story_keyboard, story_text, story_image_url
 from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_search_reward, coordinate_event, coordinate_event_keyboard, COORDINATE_EVENTS, coordinate_key, coordinate_event_was_seen)
 
-active_battles = {}
 world_locks = {}
 
 # Fantasy illustrations will be added as curated chapter assets. Never show unrelated sci-fi photos.
@@ -757,7 +756,6 @@ async def _auto_command_unlocked(message: Message):
         awarded = complete_battle_victory(
             message.from_user.id, state["battle_id"], defeated_floor, MAX_FLOOR, xp_reward, reward
         )
-        active_battles.pop(message.from_user.id, None)
         if awarded:
             result_text = (
                 f"🤖 АВТО-БОЙ\n\n🏆 Победа!\n👹 Побеждён враг: {enemy_name}\n🏰 Этаж: {defeated_floor}\n"
@@ -770,12 +768,10 @@ async def _auto_command_unlocked(message: Message):
     else:
         if state["player_hp"] <= 0:
             delete_battle_session(message.from_user.id)
-            active_battles.pop(message.from_user.id, None)
-            await visual_answer(message, "🤖 АВТО-БОЙ\n\n💀 Поражение.\n❤️ Герой восстановится перед следующим боем.", main_keyboard())
+                await visual_answer(message, "🤖 АВТО-БОЙ\n\n💀 Поражение.\n❤️ Герой восстановится перед следующим боем.", main_keyboard())
         else:
             save_battle_session(message.from_user.id, state)
-            active_battles[message.from_user.id] = state
-            await visual_answer(message, f"🤖 АВТО-БОЙ — этаж {p['floor']}\n\n⏸ Бой не завершён.\n❤️ Осталось: {state['player_hp']} HP\n🤖 {state['enemy']['name']}: {state['enemy_hp']} HP", battle_keyboard())
+                await visual_answer(message, f"🤖 АВТО-БОЙ — этаж {p['floor']}\n\n⏸ Бой не завершён.\n❤️ Осталось: {state['player_hp']} HP\n🤖 {state['enemy']['name']}: {state['enemy_hp']} HP", battle_keyboard())
 
 
 @dp.message(Command("auto"))
@@ -1017,7 +1013,6 @@ async def save_command(message: Message):
     state = get_battle_session(uid)
     if state:
         save_battle_session(uid, state)
-        active_battles[uid] = state
         await message.answer("💾 Бой сохранён. Прогресс текущего боя записан.")
     else:
         await message.answer("ℹ️ Активного боя нет. Начни через /battle.")
@@ -1146,12 +1141,10 @@ async def _process_battle_action_unlocked(uid, message, action):
     outcome = result["outcome"]
     state = result.get("state")
     if outcome == "escaped":
-        active_battles.pop(uid, None)
         await visual_answer(message, "🏃 Побег из боя.", main_keyboard())
         return
 
     if outcome == "victory":
-        active_battles.pop(uid, None)
         if result["awarded"] and result["floor"] >= MAX_FLOOR:
             text = (
                 f"👑 ВЕРШИНА ПОКОРЕНА!\n\n👹 Побеждён враг: {result['enemy_name']}\n"
@@ -1170,7 +1163,6 @@ async def _process_battle_action_unlocked(uid, message, action):
         return
 
     if outcome == "defeat":
-        active_battles.pop(uid, None)
         await visual_answer(message, "💀 ПОРАЖЕНИЕ\n\nГерой восстановится перед следующим боем.", main_keyboard())
         return
 
