@@ -89,7 +89,8 @@
       ["inventory", "⚒", "ОТКРЫТЬ СУМКУ", "Экипировка и предметы"],
       ["shop", "◈", "ТОРГОВАТЬ", "Покупка и продажа"],
       ["quests", "▤", "МОИ ЗАДАНИЯ", "Цели и награды"],
-      ["feedback", "✉", "ОБРАТНАЯ СВЯЗЬ", "Баги и предложения"]
+      ["feedback", "✉", "ОБРАТНАЯ СВЯЗЬ", "Баги и предложения"],
+      ["guide", "❔", "КАК ИГРАТЬ", "Инструкция для новичка"]
     ];
     const grid = element("div", "quick-actions-grid");
     actions.forEach(([tab, icon, label, hint]) => {
@@ -373,6 +374,31 @@
     container.append(card);
   }
 
+  function renderGuide(container) {
+    const intro = element("p", "guide-intro", "Добро пожаловать в NEXUS. Здесь можно исследовать мир в своём темпе, проходить сюжет, сражаться в Башне и собирать экипировку. Начни с этих простых шагов.");
+    container.append(intro);
+    const chapters = [
+      ["🎮", "1. Открой игру", "Нажми NEXUS в меню Telegram или отправь боту /app. Все разделы игры находятся в нижнем меню."],
+      ["🧙", "2. Создай героя", "При первом запуске выбери класс. Рыцарь — стойкий боец, Ассасин — ловкий боец, Маг — мастер мистической силы. Проверяй здоровье и характеристики во вкладке «Герой»."],
+      ["🧭", "3. Исследуй мир", "Открой «Мир», перемещайся по направлениям и нажимай «Исследовать мир». Случайные встречи могут привести к находкам, следам, странникам или опасностям. Читай описание и выбирай один из вариантов."],
+      ["📖", "4. Проходи сюжет, когда захочешь", "Вкладка «Сюжет» — отдельная история с решениями. Она необязательна: можно сначала исследовать мир, а к сюжету вернуться позже."],
+      ["⚔️", "5. Сражайся в Башне", "В бою выбирай атаку, навык, защиту, зелье или отступление. Следи за здоровьем. Навык может перезаряжаться, а зелья расходуются."],
+      ["🎒", "6. Проверяй сумку", "В «Сумке» есть фильтры для оружия, брони и расходников. Сравнивай характеристики с надетыми предметами: оружие влияет на урон, броня — на защиту. Экипируй подходящие вещи."],
+      ["◈", "7. Используй лавку и задания", "В «Лавке» покупай и продавай предметы за игровые кредиты. В «Заданиях» следи за целями и наградами. За игровые действия можно получать опыт и повышать уровень."],
+      ["✉️", "8. Сообщай о проблемах", "Открой «Связь», выбери категорию и подробно опиши баг или идею. Либо напиши боту: /feedback баг: что произошло. Не отправляй пароли и личные данные."],
+      ["💾", "9. Твоё сохранение", "Прогресс привязан к Telegram-аккаунту. Бот и Mini App используют одного героя. Не передавай доступ к своему аккаунту."]
+    ];
+    chapters.forEach(([icon, title, description]) => {
+      const card = element("article", "guide-card");
+      const heading = element("h3", "guide-card-title");
+      heading.append(element("span", "guide-card-icon", icon), document.createTextNode(title));
+      card.append(heading, element("p", "guide-card-text", description));
+      container.append(card);
+    });
+    const commands = element("div", "guide-tip", "Полезные команды: /app — открыть игру · /guide — инструкция · /rules — правила · /feedback — обратная связь.");
+    container.append(commands);
+  }
+
   function renderFeedback(container) {
     container.append(element("p", "battle-meta", "Нашёл ошибку, столкнулся с проблемой или хочешь предложить улучшение? Напиши разработчикам. Сообщение сохранится вместе с категорией и данными твоего игрового профиля."));
     if (state.feedbackNotice) {
@@ -430,11 +456,11 @@
 
   function renderTab(tab) {
     state.tab = tab;
-    const titles = { character: "Путник", inventory: "Инвентарь", shop: "Лавка Бездны", world: "Мир Бездны", quests: "Журнал заданий", story: "Хроники Бездны", battle: "Сражение", feedback: "Обратная связь" };
+    const titles = { character: "Путник", inventory: "Инвентарь", shop: "Лавка Бездны", world: "Мир Бездны", quests: "Журнал заданий", story: "Хроники Бездны", battle: "Сражение", feedback: "Обратная связь", guide: "Инструкция игрока" };
     $("section-title").textContent = titles[tab];
     const container = $("section-content");
     container.replaceChildren();
-    ({ character: renderCharacter, inventory: renderInventory, shop: renderShop, world: renderWorld, quests: renderQuests, story: renderStory, battle: renderBattle, feedback: renderFeedback })[tab](container);
+    ({ character: renderCharacter, inventory: renderInventory, shop: renderShop, world: renderWorld, quests: renderQuests, story: renderStory, battle: renderBattle, feedback: renderFeedback, guide: renderGuide })[tab](container);
     document.querySelectorAll(".nav-button").forEach((button) => {
       button.classList.toggle("active", button.dataset.tab === tab);
     });
