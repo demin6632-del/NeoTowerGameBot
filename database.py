@@ -238,7 +238,7 @@ def init_db():
     CREATE TABLE IF NOT EXISTS player_avatars(
         id INTEGER PRIMARY KEY,
         user_id INTEGER NOT NULL,
-        image_data BLOB NOT NULL,
+        image_data BYTEA NOT NULL,
         mime_type TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'pending',
         rejection_reason TEXT,
