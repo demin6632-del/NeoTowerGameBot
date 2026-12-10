@@ -63,6 +63,19 @@ class QuestJournalTests(unittest.TestCase):
         quest = next(q for q in result["quests"] if q["id"] == "mire_signal")
         self.assertEqual(quest["status"], "completed")
 
+    def test_observatory_quest_tracks_acceptance_search_and_completion(self):
+        active = {**self.progress, "flags": ["quest_observatory_started", "world_found_2_0"]}
+        result = build_quest_log(self.player, active)
+        quest = next(q for q in result["quests"] if q["id"] == "observatory_map")
+        self.assertEqual(quest["status"], "active")
+        self.assertEqual(quest["progress"], {"current": 1, "total": 2})
+        self.assertIn("Вернись к Севиру", quest["objective"])
+
+        completed = {**self.progress, "flags": ["quest_observatory_done"]}
+        result = build_quest_log(self.player, completed)
+        quest = next(q for q in result["quests"] if q["id"] == "observatory_map")
+        self.assertEqual(quest["status"], "completed")
+
     def test_watchfire_chain_tracks_three_prerequisites_and_report(self):
         partial = {**self.progress, "flags": ["quest_archive_done", "quest_scout_done"]}
         result = build_quest_log(self.player, partial)
