@@ -736,6 +736,43 @@ def next_floor(user_id):
         db.close()
 
 
+
+def _is_valid_battle_session(state):
+    """Validate persisted combat data before gameplay code consumes it."""
+    if not isinstance(state, dict):
+        return False
+
+    enemy = state.get("enemy")
+    if not isinstance(enemy, dict):
+        return False
+    if not isinstance(enemy.get("name"), str) or not enemy["name"].strip():
+        return False
+
+    def valid_non_negative_integer(value):
+        return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+    if not valid_non_negative_integer(state.get("player_hp")):
+        return False
+    if not valid_non_negative_integer(state.get("enemy_hp")):
+        return False
+    if not valid_non_negative_integer(enemy.get("damage")) or enemy["damage"] <= 0:
+        return False
+
+    for key in ("skill_cooldown", "enemy_turns"):
+        if key in state and not valid_non_negative_integer(state[key]):
+            return False
+
+    log = state.get("log", [])
+    if not isinstance(log, list) or not all(isinstance(line, str) for line in log):
+        return False
+
+    battle_id = state.get("battle_id")
+    if battle_id is not None and (not isinstance(battle_id, str) or not battle_id.strip()):
+        return False
+
+    return True
+
+
 def get_battle_session(user_id):
     db = connect()
     try:
@@ -743,11 +780,15 @@ def get_battle_session(user_id):
         if not row:
             return None
         try:
-            return json.loads(row["state"])
+            state = json.loads(row["state"])
         except (TypeError, ValueError):
+            state = None
+
+        if not _is_valid_battle_session(state):
             with db:
                 db.execute("DELETE FROM battle_sessions WHERE user_id=?", (user_id,))
             return None
+        return state
     finally:
         db.close()
 
