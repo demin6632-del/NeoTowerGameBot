@@ -300,6 +300,14 @@ def tile_keyboard(x, y, flags):
     if (x, y) in npc_buttons:
         label, npc_id = npc_buttons[(x, y)]
         rows.append([InlineKeyboardButton(text=label, callback_data=f"world:npc:{npc_id}")])
+    from dialogue_service import dialogue_for_location
+    dialogue = dialogue_for_location(x, y)
+    if dialogue:
+        for topic in dialogue["choices"]:
+            rows.append([InlineKeyboardButton(
+                text=f"💬 {dialogue['name']}: {topic['label']}",
+                callback_data=f"world:dialogue:{dialogue['id']}:{topic['id']}",
+            )])
     rows.extend([
         [InlineKeyboardButton(text="⬆️ Север", callback_data=f"world:move:{x}:{y-1}")],
         [InlineKeyboardButton(text="⬅️ Запад", callback_data=f"world:move:{x-1}:{y}"),
