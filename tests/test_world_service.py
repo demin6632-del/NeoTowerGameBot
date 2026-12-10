@@ -253,6 +253,38 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["ok"])
         self.assertEqual(result["error"], "mire_not_here")
 
+    async def test_cartographer_quest_requires_observatory_search_and_rewards_once(self):
+        progress = {**PLAYER_PROGRESS, "flags": ["world_pos_2_0"]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.set_story_progress"
+        ) as save:
+            started = await perform_world_action(42, "cartographer")
+        self.assertEqual(started["status"], "quest_started")
+        self.assertIn("quest_observatory_started", save.call_args.args[2])
+
+        active = {**PLAYER_PROGRESS, "flags": ["world_pos_2_0", "quest_observatory_started"]}
+        with patch("world_service.get_story_progress", return_value=active), patch(
+            "world_service.grant_reward_once"
+        ) as reward:
+            waiting = await perform_world_action(42, "cartographer")
+        self.assertEqual(waiting["status"], "quest_waiting")
+        reward.assert_not_called()
+
+        found = {**PLAYER_PROGRESS, "flags": ["world_pos_2_0", "quest_observatory_started", "world_found_2_0"]}
+        with patch("world_service.get_story_progress", return_value=found), patch(
+            "world_service.grant_reward_once", return_value=True
+        ) as reward:
+            completed = await perform_world_action(42, "cartographer")
+        self.assertEqual(completed["status"], "quest_completed")
+        reward.assert_called_once_with(42, "quest_observatory_done", 85, 65)
+
+    async def test_cartographer_is_only_available_at_observatory(self):
+        progress = {**PLAYER_PROGRESS, "flags": ["world_pos_0_0"]}
+        with patch("world_service.get_story_progress", return_value=progress):
+            result = await perform_world_action(42, "cartographer")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "cartographer_not_here")
+
     async def test_new_npcs_are_only_available_at_their_landmarks(self):
         for npc, position in (("scout", "world_pos_0_0"), ("keeper", "world_pos_1_0")):
             progress = {**PLAYER_PROGRESS, "flags": [position]}
