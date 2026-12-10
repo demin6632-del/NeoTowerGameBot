@@ -1,6 +1,44 @@
 (() => {
   "use strict";
 
+  // Keep the final content clear of the fixed in-app navigation and Telegram's
+  // own bottom safe area, including on devices with a gesture/navigation bar.
+  const layoutFix = document.createElement("style");
+  layoutFix.textContent = `
+    html, body {
+      min-height: 100%;
+      scroll-padding-bottom: calc(180px + env(safe-area-inset-bottom, 0px));
+    }
+    body {
+      min-height: 100dvh;
+    }
+    .app-shell {
+      min-height: 100dvh;
+      padding-bottom: calc(
+        176px +
+        max(
+          env(safe-area-inset-bottom, 0px),
+          var(--tg-content-safe-area-inset-bottom, 0px),
+          var(--tg-safe-area-inset-bottom, 0px)
+        )
+      );
+    }
+    #game, #section-content {
+      scroll-margin-bottom: 176px;
+    }
+    .bottom-nav {
+      bottom: max(
+        8px,
+        env(safe-area-inset-bottom, 0px),
+        var(--tg-safe-area-inset-bottom, 0px)
+      );
+    }
+    .optional-help-panel {
+      padding-bottom: max(24px, env(safe-area-inset-bottom, 0px));
+    }
+  `;
+  document.head.appendChild(layoutFix);
+
   const openButton = document.getElementById("optional-help-open");
   const modal = document.getElementById("optional-help");
   const closeButton = document.getElementById("optional-help-close");
