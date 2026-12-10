@@ -7,6 +7,8 @@ from pathlib import Path
 
 from aiohttp import web
 
+from miniapp import register_miniapp_routes
+
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
 from aiogram.types import Message, CallbackQuery, BotCommand, Update
@@ -169,6 +171,7 @@ def create_app() -> web.Application:
     app.router.add_get("/health", health_handler)
     app.router.add_get("/diagnostics", diagnostics_handler)
     app.router.add_post(WEBHOOK_PATH, telegram_webhook)
+    register_miniapp_routes(app, BOT_TOKEN)
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
     return app
