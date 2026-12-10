@@ -365,7 +365,7 @@ async def quests_command(message: Message):
     done = sum(1 for _, complete in tasks if complete)
     lines = [f"📜 ЖУРНАЛ ЗАДАНИЙ — {done}/{len(tasks)}", ""]
     lines.extend(("✅ " if complete else "▫️ ") + title for title, complete in tasks)
-    lines.append("\nПодсказка: незавершённые сюжетные задания можно выполнить, переиграв главу через /story.")
+    lines.append("\nОсновную историю можно проходить в любое время через /story. Исследование мира доступно отдельно через /explore.")
     await visual_answer(message, "\n".join(lines), main_keyboard())
 
 
@@ -791,7 +791,7 @@ async def next_command(message: Message):
 
 @dp.message(Command("guide"))
 async def guide_command(message: Message):
-    await message.answer("📖 ПУТЕВОДИТЕЛЬ ПО БЕЗДНЕ\n\n1. /start — выбери класс героя.\n2. /story — начни сюжетную главу.\n3. Исследуй локации и выбирай, кому доверять.\n4. /battle — сражение с порождениями Бездны.\n5. /backpack и /equipment — предметы и экипировка.\n6. /daily — ежедневная награда.")
+    await message.answer("📖 ПУТЕВОДИТЕЛЬ ПО БЕЗДНЕ\n\n1. /start — выбери класс героя.\n2. /explore — свободно исследуй доступные земли.\n3. /story — основная история, её можно начать или продолжить в любой момент.\n4. /battle — сражения и испытания Башни Пепла.\n5. /backpack и /equipment — предметы и экипировка.\n6. /daily — ежедневная награда.\n\nНи сюжет, ни Башня не ограничивают свободное исследование.")
 
 
 @dp.message(Command("settings"))
@@ -819,7 +819,7 @@ async def save_command(message: Message):
 
 @dp.message(Command("about"))
 async def about_command(message: Message):
-    await message.answer("📖 ХРОНИКИ БЕЗДНЫ\nМрачная сюжетная RPG: исследуй забытые земли, делай выбор и сражайся с порождениями Бездны.")
+    await message.answer("📖 ХРОНИКИ БЕЗДНЫ\nМрачная RPG с открытым исследованием мира и необязательной основной историей. Исследуй руины, ищи тайники, встречай странников, сражайся и возвращайся к сюжету тогда, когда сам захочешь.\n\n/explore — исследовать мир\n/story — продолжить основную историю.")
 
 
 @dp.message(Command("support"))
