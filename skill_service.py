@@ -36,7 +36,7 @@ SKILL_TREES = {
                 {"id": "assassin_afterimage", "name": "Призрачный след", "level": 10, "description": "Совершенствует смертоносную технику.", "armor": 2, "hp": 10, "damage": 7},
             ]},
             {"id": "executioner", "name": "Палач", "description": "Максимальный урон по опасным целям.", "skills": [
-                {"id": "assassin_executioner", "name": "Метka палача", "level": 8, "description": "Усиливает атаки по отмеченной цели.", "armor": 0, "hp": 0, "damage": 9},
+                {"id": "assassin_executioner", "name": "Метка палача", "level": 8, "description": "Усиливает атаки по отмеченной цели.", "armor": 0, "hp": 0, "damage": 9},
                 {"id": "assassin_final_cut", "name": "Последний разрез", "level": 10, "description": "Увеличивает урон и запас здоровья.", "armor": 0, "hp": 15, "damage": 9},
             ]},
         ],
