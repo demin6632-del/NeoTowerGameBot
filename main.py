@@ -288,36 +288,47 @@ async def help_command(message: Message):
 
 @dp.message(Command("feedback"))
 async def feedback_command(message: Message):
-    """Accept a short report directly in Telegram: /feedback bug: description."""
+    """Accept feedback with an optional category: /feedback bug: description."""
     raw = (message.text or "").partition(" ")[2].strip()
     if not raw:
         await message.answer(
-            "📩 ОБРАТНАЯ СВЯЗЬ\n\n"
-            "Отправь сообщение в формате:\n"
-            "/feedback баг: после боя не начисляется награда\n\n"
-            "Категории: баг, проблема, предложение, другое.\n"
-            "Можно также отправить подробное сообщение в разделе «Обратная связь» Mini App."
+            "📩 ОБРАТНАЯ СВЯЗЬ\\n\\n"
+            "Напиши сообщение обычным текстом — оно будет отмечено как «Другое».\\n"
+            "Если хочешь, укажи категорию:\\n"
+            "/feedback баг: после боя не начисляется награда\\n"
+            "/feedback проблема: не открывается инвентарь\\n"
+            "/feedback предложение: добавить больше локаций\\n\\n"
+            "Категории: баг, проблема, предложение, другое. "
+            "Можно также отправить подробное сообщение в разделе «Связь» Mini App."
         )
         return
-    category_raw, separator, details = raw.partition(":")
+
     category_map = {
         "баг": "Баг", "bug": "Баг",
         "проблема": "Проблема", "problem": "Проблема",
         "предложение": "Предложение", "идея": "Предложение", "idea": "Предложение",
         "другое": "Другое", "other": "Другое",
     }
-    category = category_map.get(category_raw.strip().lower())
-    details = details.strip()
-    if not separator or not category or len(details) < 5 or len(details) > 2000:
+    category_raw, separator, details = raw.partition(":")
+    if separator and category_raw.strip().lower() in category_map:
+        category = category_map[category_raw.strip().lower()]
+        details = details.strip()
+    else:
+        category = "Другое"
+        details = raw
+
+    if len(details) < 3 or len(details) > 2000:
         await message.answer(
-            "Не удалось разобрать сообщение. Пример:\n"
-            "/feedback предложение: добавить больше локаций и событий"
+            "Сообщение должно содержать от 3 до 2000 символов. "
+            "Попробуй ещё раз командой /feedback."
         )
         return
+
     player = get_player(message.from_user.id)
     if not player:
         await message.answer("Сначала создай героя через /start.")
         return
+
     feedback_id = add_feedback(
         message.from_user.id,
         message.from_user.username or "",
@@ -331,9 +342,9 @@ async def feedback_command(message: Message):
             username = "@" + message.from_user.username if message.from_user.username else "не указан"
             await bot.send_message(
                 int(admin_id),
-                f"📩 NEXUS · Обратная связь №{feedback_id}\n"
-                f"Категория: {category}\nИгрок: {player['name'] or 'Безымянный'}\n"
-                f"Telegram: {username} · ID {message.from_user.id}\n\n{details}"
+                f"📩 NEXUS · Обратная связь №{feedback_id}\\n"
+                f"Категория: {category}\\nИгрок: {player['name'] or 'Безымянный'}\\n"
+                f"Telegram: {username} · ID {message.from_user.id}\\n\\n{details}"
             )
         except Exception:
             logger.exception("Feedback was stored, but admin notification failed")
