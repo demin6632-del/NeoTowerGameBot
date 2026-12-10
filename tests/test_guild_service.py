@@ -113,9 +113,12 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertEqual([p["id"] for p in battle["participants"]], [102])
         self.assertTrue(battle["is_participant"])
         self.assertTrue(battle["is_my_turn"])
-        result = attack_coop_battle(102)
-        self.assertTrue(result["ok"])
-        self.assertEqual(result["outcome"], "victory")
+        first = attack_coop_battle(102)
+        self.assertTrue(first["ok"])
+        self.assertEqual(first["outcome"], "active")
+        second = attack_coop_battle(102)
+        self.assertTrue(second["ok"])
+        self.assertEqual(second["outcome"], "victory")
 
     def test_leaving_last_guild_member_abandons_unstarted_coop_battle(self):
         from guild_service import start_coop_battle
