@@ -1,6 +1,6 @@
 # NEXUS: TOWER OF ABYSS — Telegram Mini App architecture
 
-Status: authenticated Mini App client with player/inventory/world/quest/battle APIs, world movement, equipment, shared combat, and atomic shop actions. No database migration, environment change, merge, or deployment is included.
+Status: authenticated Mini App client with player/inventory/world/quest/story/battle APIs, world movement, equipment, shared combat, atomic shop actions, and shared story choices. No database migration, environment change, merge, or deployment is included.
 
 Reviewed source revision: `60d4853b0dcc220e56eaf7339ba508152ec921c3` on `fix/stability-world-combat-2026-12-10`.
 
@@ -96,6 +96,8 @@ Suggested route groups:
 - `POST /api/v1/world/move` — atomically update one coordinate from the last displayed position.
 - `POST /api/v1/equipment` — equip an owned weapon/armor item or unequip all.
 - `POST /api/v1/battle/action` — start/resume, attack, skill, defend, use a potion, or escape.\n- `GET /api/v1/shop` — existing shop catalogue, canonical server prices, sale prices, owned counts, and current credit balance.\n- `POST /api/v1/shop/action` — buy or sell one allowlisted item; the server selects the price and calls the existing atomic database operation.
+- `GET /api/v1/story` — current saved chapter scene, narrative text, and the exact existing Telegram choice labels.
+- `POST /api/v1/story/choice` — one allowlisted chapter choice, processed by the shared story service; final chapter battle choice starts the shared persisted battle.
 
 Use JSON responses with a stable envelope, for example:
 
@@ -146,7 +148,7 @@ Examples:
 - Shop: call the existing atomic `buy_item`/`sell_item` database operations; never trust a client-supplied price.
 - Equipment: call the existing `equip_item`/`unequip_item` logic after verifying item ownership and item type.
 - Daily reward: call the existing atomic `claim_daily_reward` operation; never calculate or grant the reward in JavaScript.
-- Story: validate the choice against the current saved scene and flags, then persist through the existing story-progress service.
+- Story: validate the choice against the current saved scene and flags, then persist through the shared `story_service.py` used by Telegram callbacks and Mini App. Existing chapter reward markers continue to use `grant_reward_once`; replay preserves reward/world/quest flags.
 
 For battle/world/shop mutations, ensure retries and duplicate taps cannot apply the same turn or reward twice. The current process-local locks are not sufficient for multiple server instances. Before scaling beyond one instance, add database-backed concurrency/idempotency control; do not claim cross-instance safety until it is implemented and tested.
 
@@ -200,7 +202,7 @@ Phase 2 — shared gameplay services:
 - Extract domain operations from Telegram handlers without changing bot behavior.
 - Make bot and HTTP handlers call the same service functions.
 - Add tests for each service and duplicate/retry behavior.
-- Add remaining mutation endpoints incrementally, starting with story choices and explicit world interactions.
+- Add remaining mutation endpoints incrementally, focusing on explicit world encounters, NPC dialogue, and quest actions.
 
 Phase 3 — full interface:
 - Complete the world, character, inventory, quest, story, tower, trade, and battle screens.
