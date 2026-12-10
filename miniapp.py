@@ -11,7 +11,7 @@ from urllib.parse import parse_qsl
 
 from aiohttp import web
 
-from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position
+from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item
 from inventory import ITEMS
 from world import generate_tile, position_from_flags
 
@@ -251,6 +251,43 @@ async def move_handler(request):
             "landmark": tile["landmark"],
         },
     })
+
+
+async def equipment_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict):
+        return _json_error("invalid_equipment_action", 400)
+
+    telegram_user, _player = authenticated
+    user_id = telegram_user["id"]
+    action = payload.get("action")
+    if action == "unequip" and set(payload) == {"action"}:
+        await asyncio.to_thread(unequip_item, user_id)
+    elif action == "equip" and set(payload) == {"action", "item"}:
+        item_id = payload.get("item")
+        if not isinstance(item_id, str) or item_id not in ITEMS:
+            return _json_error("unknown_item", 400)
+        equipped = await asyncio.to_thread(equip_item, user_id, item_id)
+        if not equipped:
+            return _json_error("item_not_equippable_or_not_owned", 409)
+    else:
+        return _json_error("invalid_equipment_action", 400)
+
+    items, equipment = await asyncio.gather(
+        asyncio.to_thread(get_inventory, user_id),
+        asyncio.to_thread(get_equipment, user_id),
+    )
+    return _json_ok({"items": serialize_inventory(items, equipment)})
 
 
 async def quests_handler(request):
