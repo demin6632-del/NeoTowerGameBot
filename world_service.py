@@ -16,6 +16,18 @@ from world import (
 world_action_locks = {}
 
 
+def _next_event_serial(flags, key):
+    serials = []
+    prefix = f"world_event_seen_{key}_"
+    for flag in flags:
+        if flag.startswith(prefix):
+            try:
+                serials.append(int(flag[len(prefix):].rsplit("_", 1)[-1]))
+            except ValueError:
+                continue
+    return max(serials, default=-1) + 1
+
+
 async def perform_world_action(user_id, action):
     """Perform one server-validated action at the player's persisted coordinates."""
     if action not in {"search", "event", "resolve_event", "marta"}:
@@ -60,7 +72,7 @@ async def perform_world_action(user_id, action):
                                 "message": event[0], "choice_label": event[1]}
                 event_index = random.randrange(len(COORDINATE_EVENTS))
                 event = COORDINATE_EVENTS[event_index]
-                serial = sum(1 for flag in flags if flag.startswith(f"world_event_seen_{key}_"))
+                serial = _next_event_serial(flags, key)
                 pending_flag = f"{pending_prefix}{event_index}_{serial}"
                 flags = [flag for flag in flags if not flag.startswith(pending_prefix)]
                 flags.append(pending_flag)
@@ -76,9 +88,7 @@ async def perform_world_action(user_id, action):
             try:
                 pending_parts = pending[len(pending_prefix):].split("_", 1)
                 event_index = int(pending_parts[0])
-                serial = int(pending_parts[1]) if len(pending_parts) > 1 else sum(
-                    1 for flag in flags if flag.startswith(f"world_event_seen_{key}_")
-                )
+                serial = int(pending_parts[1]) if len(pending_parts) > 1 else _next_event_serial(flags, key)
                 event = COORDINATE_EVENTS[event_index]
             except (TypeError, ValueError, IndexError):
                 return {"ok": False, "error": "event_unavailable"}
