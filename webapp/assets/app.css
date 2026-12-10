@@ -155,7 +155,7 @@ main { padding: 17px 0 8px; }
 .primary-button:disabled { opacity: .45; }
 .bottom-nav {
   position: fixed; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 20;
-  display: flex; width: min(calc(100% - 20px), 688px); gap: 5px; margin: 0; padding: 7px;
+  display: flex; width: min(calc(100% - 20px), 688px); gap: 5px; margin: 0; padding: 22px 7px 7px;
   overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; scrollbar-width: none;
   transform: translateX(-50%);
@@ -165,15 +165,12 @@ main { padding: 17px 0 8px; }
 }
 .bottom-nav::-webkit-scrollbar { display: none; }
 .nav-scroll-hint {
-  position: fixed; left: 50%; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 82px);
-  z-index: 21; transform: translateX(50%);
-  padding: 6px 10px; border: 1px solid rgba(196,161,106,.38);
-  border-radius: 999px; background: rgba(12,15,22,.96);
-  color: var(--gold-bright); font-size: 9px; font-weight: 850;
-  letter-spacing: .1em; line-height: 1; white-space: nowrap;
-  box-shadow: 0 4px 14px rgba(0,0,0,.32); pointer-events: none;
+  position: absolute; top: 5px; left: 50%; transform: translateX(-50%);
+  color: rgba(240,211,154,.78); font-size: 8px; font-weight: 800;
+  letter-spacing: .13em; line-height: 1; white-space: nowrap;
+  pointer-events: none;
 }
-.nav-scroll-hint span { padding-left: 5px; font-size: 12px; }
+.nav-scroll-hint span { padding-left: 4px; font-size: 10px; }
 
 .nav-button {
   flex: 0 0 64px; min-width: 58px; min-height: 52px; padding: 7px 5px 6px;
