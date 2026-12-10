@@ -409,3 +409,12 @@ footer { padding: 17px 0 4px; text-align: center; color: #697382; font-size: 8px
 .specialization-option strong { color: var(--gold-bright); }
 .specialization-option small { color: var(--muted); line-height: 1.45; }
 .specialization-node { border-color: rgba(190,151,91,.38); background: linear-gradient(145deg, rgba(39,34,29,.96), rgba(16,20,29,.96)); }
+
+
+.forge-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0 4px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.forge-section-heading h3 { margin: 0; color: var(--gold-bright); font: 500 21px Georgia, serif; }
+.forge-upgrade-heading { margin-top: 28px; }
+.forge-level-cap { color: var(--gold); font-size: 9px; font-weight: 850; letter-spacing: .14em; }
+.forge-level-track { display: flex; gap: 6px; margin: 13px 0 10px; }
+.forge-level-track span { flex: 1; height: 6px; border-radius: 8px; background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.07); }
+.forge-level-track span.filled { background: linear-gradient(90deg, #8b663c, #f0d39a); border-color: rgba(240,211,154,.5); box-shadow: 0 0 10px rgba(240,211,154,.14); }
