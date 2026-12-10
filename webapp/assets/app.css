@@ -184,7 +184,7 @@ footer { padding: 17px 0 4px; text-align: center; color: #697382; font-size: 8px
 .world-move-button:first-child { grid-column: 2; }
 .world-move-button:last-child { grid-column: 2; }
 .item-action-button {
-  flex: 0 0 auto; min-height: 38px; padding: 8px 11px; border: 1px solid var(--line);
+  flex: 0 0 auto; min-height: 44px; padding: 8px 11px; border: 1px solid var(--line);
   border-radius: 10px; background: rgba(199,164,106,.08); color: var(--gold-bright);
   font-size: 9px; font-weight: 800; letter-spacing: .06em;
 }
@@ -290,7 +290,7 @@ footer { padding: 17px 0 4px; text-align: center; color: #697382; font-size: 8px
   border-radius: 13px; background: rgba(8,11,17,.55);
 }
 .inventory-filter-button {
-  min-width: 0; min-height: 38px; padding: 7px 4px; border: 1px solid transparent;
+  min-width: 0; min-height: 44px; padding: 7px 4px; border: 1px solid transparent;
   border-radius: 9px; background: transparent; color: var(--muted);
   font-size: 8px; font-weight: 850; letter-spacing: .025em; overflow-wrap: anywhere;
 }
