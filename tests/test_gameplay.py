@@ -133,6 +133,8 @@ class GameplayTests(unittest.TestCase):
                         self.assertTrue(database.remove_item(user_id, "health_potion"))
                         potions_left -= 1
                         action = "potion"
+                    elif int(state.get("skill_cooldown", 0)) == 0:
+                        action = "skill"
                     else:
                         action = "attack"
                     state = battle_turn(player, state, action)
