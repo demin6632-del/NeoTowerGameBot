@@ -144,3 +144,18 @@ footer { padding: 17px 0 4px; text-align: center; color: #71685d; font-size: 8px
   .nav-button span { font-size: 14px; }
   .bottom-nav { padding-inline: 2px; }
 }
+
+
+.world-actions { display: grid; gap: 9px; margin-top: 15px; }
+.world-explore-button {
+  width: 100%; min-height: 54px; padding: 14px 16px;
+  border: 1px solid rgba(228,197,142,.72);
+  background: linear-gradient(135deg, rgba(151,108,58,.28), rgba(199,164,106,.11));
+  color: var(--gold-bright); font-size: 12px; font-weight: 800;
+  letter-spacing: .12em; text-shadow: 0 1px 8px rgba(0,0,0,.4);
+  box-shadow: inset 0 0 18px rgba(199,164,106,.07), 0 4px 18px rgba(0,0,0,.18);
+}
+.world-explore-button:active { transform: translateY(1px); }
+.world-explore-button:disabled { opacity: .48; }
+.world-event-panel { margin-top: 14px; }
+.world-event-panel .story-narrative { margin-top: 9px; }

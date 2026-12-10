@@ -2,7 +2,7 @@
   "use strict";
 
   const tg = window.Telegram && window.Telegram.WebApp;
-  const state = { me: null, inventory: [], shop: [], world: null, quests: null, story: null, battle: null, battleNotice: "", worldNotice: "", worldPendingEvent: null, tab: "character" };
+  const state = { me: null, inventory: [], shop: [], world: null, quests: null, story: null, battle: null, battleNotice: "", worldNotice: "", tab: "character" };
   const $ = (id) => document.getElementById(id);
 
   function show(id) {
@@ -176,16 +176,19 @@
       controls.append(button);
     });
     container.append(card, controls);
-    const actions = element("div", "world-controls");
-    const search = element("button", "item-action-button", world.searched ? "МЕСТНОСТЬ ИССЛЕДОВАНА" : "🔎 ИССЛЕДОВАТЬ МЕСТНОСТЬ");
+    const actions = element("div", "world-actions");
+    const eventPending = Boolean(world.event_pending);
+    const explore = element("button", "world-explore-button",
+      eventPending ? "⏳ СОБЫТИЕ ОЖИДАЕТ РЕШЕНИЯ" : "🧭 ИССЛЕДОВАТЬ МИР");
+    explore.type = "button";
+    explore.disabled = eventPending;
+    explore.addEventListener("click", () => worldAction("event", explore));
+    const search = element("button", "item-action-button secondary",
+      world.searched ? "МЕСТНОСТЬ УЖЕ ОБЫСКАНА" : "🔎 ОБЫСКАТЬ МЕСТНОСТЬ");
     search.type = "button";
     search.disabled = Boolean(world.searched);
     search.addEventListener("click", () => worldAction("search", search));
-    const event = element("button", "item-action-button secondary", world.event_seen ? "СОБЫТИЕ ЗАВЕРШЕНО" : "🎲 ВСТРЕТИТЬ НЕИЗВЕСТНОЕ");
-    event.type = "button";
-    event.disabled = Boolean(world.event_seen);
-    event.addEventListener("click", () => worldAction("event", event));
-    actions.append(search, event);
+    actions.append(explore, search);
     if (world.marta_available) {
       const marta = element("button", "item-action-button secondary",
         world.marta_quest === "completed" ? "МАРТА · ЗАДАНИЕ ВЫПОЛНЕНО" : (world.marta_quest === "active" ? "🧓 ВЕРНУТЬСЯ К МАРТЕ" : "🧓 ПОГОВОРИТЬ С МАРТОЙ"));
@@ -195,10 +198,12 @@
     }
     container.append(actions);
     if (state.worldNotice) container.append(element("p", "battle-meta battle-notice", state.worldNotice));
-    if (state.worldPendingEvent) {
-      const eventPanel = element("div", "story-panel");
-      eventPanel.append(element("p", "story-narrative", state.worldPendingEvent.message));
-      const resolve = element("button", "primary-button", "➡ " + state.worldPendingEvent.choice_label);
+    const pendingEvent = world.event_pending;
+    if (pendingEvent) {
+      const eventPanel = element("div", "story-panel world-event-panel");
+      eventPanel.append(element("div", "eyebrow", "СЛУЧАЙНОЕ СОБЫТИЕ"));
+      eventPanel.append(element("p", "story-narrative", pendingEvent.message));
+      const resolve = element("button", "primary-button", "➡ " + pendingEvent.choice_label);
       resolve.type = "button";
       resolve.addEventListener("click", () => worldAction("resolve_event", resolve));
       eventPanel.append(resolve);
@@ -414,7 +419,6 @@
       const result = response.result;
       state.me.player = response.player;
       state.worldNotice = result.message + (result.xp ? " Получено: " + result.xp + " XP и " + result.credits + " кредитов." : "");
-      state.worldPendingEvent = result.status === "event" ? result : null;
       await load();
       renderTab("world");
     } catch (error) {

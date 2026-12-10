@@ -206,7 +206,16 @@ async def world_handler(request):
     flags = [flag for flag in progress["flags"] if isinstance(flag, str)]
     x, y = position_from_flags(flags)
     tile = generate_tile(x, y)
-    event_index = COORDINATE_EVENTS.index(coordinate_event(x, y))
+    pending_prefix = f"world_pending_{x}_{y}_"
+    pending_flag = next((flag for flag in flags if flag.startswith(pending_prefix)), None)
+    pending_event = None
+    if pending_flag:
+        try:
+            event_index = int(pending_flag[len(pending_prefix):].split("_", 1)[0])
+            event = COORDINATE_EVENTS[event_index]
+            pending_event = {"message": event[0], "choice_label": event[1]}
+        except (ValueError, IndexError):
+            pending_event = None
     return _json_ok({
         "position": {"x": x, "y": y},
         "location": {
@@ -216,7 +225,7 @@ async def world_handler(request):
             "landmark": tile["landmark"],
         },
         "searched": f"world_found_{x}_{y}" in flags,
-        "event_seen": coordinate_event_was_seen(flags, x, y, event_index),
+        "event_pending": pending_event,
         "marta_available": (x, y) == (0, 0),
         "marta_quest": "completed" if "quest_archive_done" in flags else ("active" if "quest_archive_started" in flags else "available"),
     })
