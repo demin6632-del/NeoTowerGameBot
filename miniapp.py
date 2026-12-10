@@ -1,4 +1,4 @@
-"""Read-only Telegram Mini App API with server-side initData validation."""
+"""Authenticated Telegram Mini App API with server-side initData validation."""
 import hashlib
 import hmac
 import json
