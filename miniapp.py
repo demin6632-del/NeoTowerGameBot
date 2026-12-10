@@ -23,7 +23,9 @@ from story import story_keyboard, story_text, story_image_url
 from story_service import choose_story
 from world_service import perform_world_action
 
-WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"\nlogger = logging.getLogger("neotower.feedback")\nFEEDBACK_CATEGORIES = {"bug": "Баг", "problem": "Проблема", "idea": "Предложение", "other": "Другое"}
+WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
+logger = logging.getLogger("neotower.feedback")
+FEEDBACK_CATEGORIES = {"bug": "Баг", "problem": "Проблема", "idea": "Предложение", "other": "Другое"}
 MAX_INIT_DATA_AGE_SECONDS = 600
 MAX_FUTURE_AUTH_SKEW_SECONDS = 60
 MAX_INIT_DATA_LENGTH = 8192
