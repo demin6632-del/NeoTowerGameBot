@@ -4,14 +4,17 @@ import hmac
 import json
 import asyncio
 import time
+import os
+import logging
 from datetime import datetime, timezone
 from collections import Counter
 from pathlib import Path
 from urllib.parse import parse_qsl
 
 from aiohttp import web
+from aiogram import Bot
 
-from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, buy_item, sell_item
+from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, buy_item, sell_item, add_feedback
 from combat_service import execute_battle_action
 from inventory import ITEMS
 from shop_catalog import SHOP_PRICES, serialize_shop_catalog
@@ -21,6 +24,8 @@ from story_service import choose_story
 from world_service import perform_world_action
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
+logger = logging.getLogger("neotower.feedback")
+FEEDBACK_CATEGORIES = {"bug": "Баг", "problem": "Проблема", "idea": "Предложение", "other": "Другое"}
 MAX_INIT_DATA_AGE_SECONDS = 600
 MAX_FUTURE_AUTH_SKEW_SECONDS = 60
 MAX_INIT_DATA_LENGTH = 8192
@@ -557,6 +562,61 @@ def serialize_battle_state(state):
     }
 
 
+async def feedback_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 4096:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or set(payload) != {"category", "message"}:
+        return _json_error("invalid_feedback", 400)
+    category = payload.get("category")
+    message = payload.get("message")
+    if category not in FEEDBACK_CATEGORIES:
+        return _json_error("invalid_feedback_category", 400)
+    if not isinstance(message, str):
+        return _json_error("invalid_feedback_message", 400)
+    message = message.strip()
+    if len(message) < 5:
+        return _json_error("feedback_too_short", 400)
+    if len(message) > 2000:
+        return _json_error("feedback_too_long", 400)
+
+    telegram_user, player = authenticated
+    feedback_id = await asyncio.to_thread(
+        add_feedback,
+        telegram_user["id"],
+        telegram_user.get("username", ""),
+        player["name"] or "Безымянный",
+        FEEDBACK_CATEGORIES[category],
+        message,
+    )
+    admin_id = os.environ.get("FEEDBACK_ADMIN_ID", "").strip()
+    if admin_id:
+        admin_bot = Bot(token=request.app["miniapp_bot_token"])
+        try:
+            username = "@" + telegram_user["username"] if telegram_user.get("username") else "не указан"
+            notice = (
+                f"📩 NEXUS · Обратная связь №{feedback_id}\n"
+                f"Категория: {FEEDBACK_CATEGORIES[category]}\n"
+                f"Игрок: {player['name'] or 'Безымянный'}\n"
+                f"Telegram: {username} · ID {telegram_user['id']}\n\n"
+                f"{message}"
+            )
+            await admin_bot.send_message(int(admin_id), notice)
+        except Exception:
+            logger.exception("Feedback was stored, but admin notification failed")
+        finally:
+            await admin_bot.session.close()
+    return _json_ok({"feedback_id": feedback_id, "message": "Сообщение сохранено."})
+
+
 async def battle_handler(request):
     authenticated, error = await _authenticated_player(request)
     if error:
@@ -644,3 +704,4 @@ def register_miniapp_routes(app, bot_token):
     app.router.add_post("/api/v1/story/choice", story_choice_handler)
     app.router.add_get("/api/v1/battle", battle_handler)
     app.router.add_post("/api/v1/battle/action", battle_action_handler)
+    app.router.add_post("/api/v1/feedback", feedback_handler)

@@ -20,7 +20,7 @@ from database import (
     init_db, get_player, create_player, add_reward, next_floor,
     get_inventory, get_equipment, equip_item, unequip_item,
     get_battle_session, save_battle_session, delete_battle_session,
-    add_item, remove_item, spend_credits, buy_item, sell_item, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory, grant_reward_once
+    add_item, remove_item, spend_credits, buy_item, sell_item, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory, grant_reward_once, add_feedback
 )
 from keyboards import (
     heroes_keyboard, main_keyboard, battle_keyboard, equipment_keyboard
@@ -144,6 +144,7 @@ async def on_startup(app: web.Application):
         BotCommand(command="save", description="💾 Сохранить бой"),
         BotCommand(command="about", description="ℹ️ Об игре"),
         BotCommand(command="support", description="🆘 Помощь"),
+        BotCommand(command="feedback", description="📩 Отзыв или сообщение о баге"),
     ])
     base_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
     if not base_url:
@@ -273,8 +274,62 @@ async def help_command(message: Message):
         "/achievements — достижения\n/rating — рейтинг\n/top — топ игроков\n"
         "/daily — ежедневная награда\n/bonus — бонусы\n/next — следующее действие\n"
         "/guide — гайд\n/settings — настройки\n/language — язык\n/save — сохранить бой\n"
-        "/about — об игре\n/support — помощь"
+        "/about — об игре\n/support — помощь\n/feedback — отправить баг или предложение"
     )
+
+
+@dp.message(Command("feedback"))
+async def feedback_command(message: Message):
+    """Accept a short report directly in Telegram: /feedback bug: description."""
+    raw = (message.text or "").partition(" ")[2].strip()
+    if not raw:
+        await message.answer(
+            "📩 ОБРАТНАЯ СВЯЗЬ\n\n"
+            "Отправь сообщение в формате:\n"
+            "/feedback баг: после боя не начисляется награда\n\n"
+            "Категории: баг, проблема, предложение, другое.\n"
+            "Можно также отправить подробное сообщение в разделе «Обратная связь» Mini App."
+        )
+        return
+    category_raw, separator, details = raw.partition(":")
+    category_map = {
+        "баг": "Баг", "bug": "Баг",
+        "проблема": "Проблема", "problem": "Проблема",
+        "предложение": "Предложение", "идея": "Предложение", "idea": "Предложение",
+        "другое": "Другое", "other": "Другое",
+    }
+    category = category_map.get(category_raw.strip().lower())
+    details = details.strip()
+    if not separator or not category or len(details) < 5 or len(details) > 2000:
+        await message.answer(
+            "Не удалось разобрать сообщение. Пример:\n"
+            "/feedback предложение: добавить больше локаций и событий"
+        )
+        return
+    player = get_player(message.from_user.id)
+    if not player:
+        await message.answer("Сначала создай героя через /start.")
+        return
+    feedback_id = add_feedback(
+        message.from_user.id,
+        message.from_user.username or "",
+        player["name"] or "Безымянный",
+        category,
+        details,
+    )
+    admin_id = os.environ.get("FEEDBACK_ADMIN_ID", "").strip()
+    if admin_id:
+        try:
+            username = "@" + message.from_user.username if message.from_user.username else "не указан"
+            await bot.send_message(
+                int(admin_id),
+                f"📩 NEXUS · Обратная связь №{feedback_id}\n"
+                f"Категория: {category}\nИгрок: {player['name'] or 'Безымянный'}\n"
+                f"Telegram: {username} · ID {message.from_user.id}\n\n{details}"
+            )
+        except Exception:
+            logger.exception("Feedback was stored, but admin notification failed")
+    await message.answer(f"✅ Сообщение №{feedback_id} сохранено. Спасибо за помощь в развитии NEXUS!")
 
 
 @dp.message(Command("rules"))
