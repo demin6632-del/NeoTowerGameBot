@@ -27,7 +27,7 @@ from battle import start_battle, battle_turn
 from tower import MAX_FLOOR
 from error_handler import setup_error_handler
 from story import story_keyboard, story_text, story_image_url
-from world import world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS
+from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter)
 
 active_battles = {}
 battle_locks = {}
@@ -285,57 +285,122 @@ async def world_choice(callback: CallbackQuery):
     state = get_story_progress(uid)
     flags = list(state["flags"])
 
+    def save_flags():
+        set_story_progress(uid, state["scene"], flags, state["completed"])
+
     if len(action) == 2 and action[1] == "map":
         await callback.answer()
         await callback.message.answer(
-            "🧭 КАРТА ЗАБЫТЫХ ЗЕМЕЛЬ\nВыбирай любую открытую область.",
+            "🧭 КАРТА ЗАБЫТЫХ ЗЕМЕЛЬ\nВыбирай любую область. Пути между соседними землями доступны прямо из локаций.",
             reply_markup=world_map_keyboard(flags),
         )
         return
 
-    if len(action) != 3 or action[1] not in {"loc", "search"} or action[2] not in WORLD_LOCATIONS:
-        await callback.answer("Эта область пока недоступна.", show_alert=True)
-        return
-
-    action_type, location_id = action[1], action[2]
-    location = WORLD_LOCATIONS[location_id]
-
-    if action_type == "loc":
-        await callback.answer()
+    if len(action) == 3 and action[1] in {"loc", "travel"} and action[2] in WORLD_LOCATIONS:
+        location_id = action[2]
+        await callback.answer("Ты прибыл в новую область." if action[1] == "travel" else "")
         await callback.message.answer(
             world_text(location_id, flags),
-            reply_markup=location_keyboard(location_id, f"world_looted_{location_id}" in flags),
+            reply_markup=location_keyboard(location_id, f"world_looted_{location_id}" in flags, flags),
         )
         return
 
-    reward_flag = f"world_looted_{location_id}"
-    if reward_flag in flags:
-        await callback.answer("Здесь больше нечего искать.")
+    if len(action) == 3 and action[1] == "search" and action[2] in WORLD_LOCATIONS:
+        location_id = action[2]
+        location = WORLD_LOCATIONS[location_id]
+        reward_flag = f"world_looted_{location_id}"
+        if reward_flag in flags:
+            await callback.answer("Здесь больше нечего искать.")
+            await callback.message.answer(
+                location["searched_again"],
+                reply_markup=location_keyboard(location_id, True, flags),
+            )
+            return
+
+        reward = location["reward"]
+        if reward.get("item"):
+            success = add_item(uid, reward["item"])
+        else:
+            add_reward(uid, reward.get("xp", 0), reward.get("credits", 0))
+            success = True
+
+        if success:
+            flags.append(reward_flag)
+            save_flags()
+            reward_text = location["reward_text"]
+        else:
+            reward_text = "Ты нашёл следы прежних обитателей, но взять с собой ничего не удалось."
+
+        await callback.answer("Место исследовано.")
         await callback.message.answer(
-            location["searched_again"],
-            reply_markup=location_keyboard(location_id, True),
+            location["search_text"] + "\n\n" + reward_text,
+            reply_markup=location_keyboard(location_id, success, flags),
         )
         return
 
-    reward = location["reward"]
-    if reward.get("item"):
-        success = add_item(uid, reward["item"])
-    else:
-        add_reward(uid, reward.get("xp", 0), reward.get("credits", 0))
-        success = True
+    if len(action) == 3 and action[1] == "encounter" and action[2] in WORLD_LOCATIONS:
+        location_id = action[2]
+        if any(flag.startswith(f"world_event_done_{location_id}_") for flag in flags):
+            await callback.answer("В этой области ты уже пережил встречу.")
+            return
+        encounter_id = pending_encounter(flags, location_id)
+        if not encounter_id:
+            encounter_id = choose_encounter(location_id)
+            flags.append(f"world_event_pending_{location_id}_{encounter_id}")
+            save_flags()
+        await callback.answer()
+        await callback.message.answer(
+            encounter_text(location_id, encounter_id),
+            reply_markup=encounter_keyboard(location_id, encounter_id),
+        )
+        return
 
-    if success:
-        flags.append(reward_flag)
-        set_story_progress(uid, state["scene"], flags, state["completed"])
-        reward_text = location["reward_text"]
-    else:
-        reward_text = "Ты нашёл следы прежних обитателей, но взять с собой ничего не удалось."
+    if len(action) == 5 and action[1] == "event":
+        location_id, encounter_id, choice = action[2], action[3], action[4]
+        pending_flag = f"world_event_pending_{location_id}_{encounter_id}"
+        reward = encounter_reward(location_id, encounter_id, choice) if location_id in ENCOUNTERS and encounter_id in ENCOUNTERS[location_id] else None
+        if not reward or pending_flag not in flags:
+            await callback.answer("Эта встреча уже завершена или недоступна.", show_alert=True)
+            return
+        label, xp_reward, credit_reward = reward
+        add_reward(uid, xp_reward, credit_reward)
+        flags = [flag for flag in flags if flag != pending_flag]
+        flags.append(f"world_event_done_{location_id}_{encounter_id}")
+        save_flags()
+        await callback.answer("Решение принято.")
+        await callback.message.answer(
+            f"Ты сделал свой выбор: {label}.\nПолучено: {xp_reward} XP и {credit_reward} кредитов.",
+            reply_markup=location_keyboard(location_id, f"world_looted_{location_id}" in flags, flags),
+        )
+        return
 
-    await callback.answer("Место исследовано.")
-    await callback.message.answer(
-        location["search_text"] + "\n\n" + reward_text,
-        reply_markup=location_keyboard(location_id, success),
-    )
+    if len(action) == 3 and action[1] == "npc" and action[2] == "marta":
+        if "quest_archive_done" in flags:
+            await callback.answer("Марте больше нечего поручить.")
+            await callback.message.answer("🧓 Марта благодарно кивает. «Некоторые страницы лучше не читать вслух. Но теперь я знаю, что память ещё жива».")
+            return
+        if "quest_archive_started" not in flags:
+            flags.append("quest_archive_started")
+            save_flags()
+            await callback.answer()
+            await callback.message.answer(
+                "🧓 Марта, бывшая хранительница деревенского архива, просит найти в Затонувшем архиве страницу с печатью Эйдраса.\n\nЗадание принято: «Страница, пережившая пепел». Найди тайник в Затонувшем архиве и вернись к Марте."
+            )
+            return
+        if "world_looted_sunken_archive" not in flags:
+            await callback.answer("Марта ждёт страницу из архива.")
+            await callback.message.answer("🧓 «Ищи зал под старой библиотекой. Там вода хранит то, что огонь не смог уничтожить».")
+            return
+        add_reward(uid, 70, 60)
+        flags.append("quest_archive_done")
+        save_flags()
+        await callback.answer("Задание выполнено!")
+        await callback.message.answer(
+            "🧓 Марта узнаёт печать на найденной странице и впервые за долгие годы улыбается. «Значит, Эйдрас ещё не исчез окончательно».\n\nЗадание выполнено: «Страница, пережившая пепел». Получено: 70 XP и 60 кредитов."
+        )
+        return
+
+    await callback.answer("Это действие больше недоступно.", show_alert=True)
 
 
 @dp.message(Command("quests"))
@@ -361,6 +426,7 @@ async def quests_command(message: Message):
         ("🏰 Открыть четвёртый этаж", player["floor"] >= 4 or tower_cleared),
         ("🎁 Получить ежедневную награду", daily_claimed),
         ("💰 Накопить 500 кредитов", player["credits"] >= 500),
+        ("🧓 Вернуть Марте страницу из архива", "quest_archive_done" in flags),
     ]
     done = sum(1 for _, complete in tasks if complete)
     lines = [f"📜 ЖУРНАЛ ЗАДАНИЙ — {done}/{len(tasks)}", ""]
