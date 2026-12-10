@@ -2,7 +2,7 @@
   "use strict";
 
   const tg = window.Telegram && window.Telegram.WebApp;
-  const state = { me: null, inventory: [], shop: [], world: null, quests: null, skills: null, crafting: null, story: null, battle: null, battleNotice: "", worldNotice: "", feedbackNotice: "", tab: "character", inventoryFilter: "all" };
+  const state = { me: null, inventory: [], shop: [], world: null, quests: null, skills: null, crafting: null, social: null, story: null, battle: null, battleNotice: "", worldNotice: "", feedbackNotice: "", tab: "character", inventoryFilter: "all" };
   const $ = (id) => document.getElementById(id);
 
   function show(id) {
@@ -85,6 +85,7 @@
     const actions = [
       ["skills", "✧", "РАЗВИТИЕ ГЕРОЯ", "Навыки и специализация"],
       ["crafting", "⚒", "МАСТЕРСКАЯ", "Создание экипировки"],
+      ["social", "♧", "СООБЩЕСТВО", "Гильдия и обмен"],
       ["world", "⌖", "ИССЛЕДОВАТЬ МИР", "Локации и находки"],
       ["battle", "⚔", "АРЕНА БАШНИ", "Сражения и этажи"],
       ["story", "📖", "ПРОДОЛЖИТЬ СЮЖЕТ", "Выбор и последствия"],
@@ -498,6 +499,132 @@
     container.append(form);
   }
 
+  function renderSocial(container) {
+    const social = state.social;
+    const guild = social.guild;
+    const guildPanel = element("div", "social-panel");
+    guildPanel.append(element("div", "eyebrow", "ГИЛЬДИЯ"));
+    if (!guild.guild) {
+      guildPanel.append(element("h3", "", "Найди союзников"));
+      guildPanel.append(element("p", "battle-meta", "Создай собственную гильдию или вступи в существующую по коду приглашения. До 20 участников."));
+      const createName = element("input", "social-input");
+      createName.placeholder = "Название гильдии";
+      createName.maxLength = 24;
+      const createButton = element("button", "primary-button", "СОЗДАТЬ ГИЛЬДИЮ");
+      createButton.type = "button";
+      createButton.addEventListener("click", () => socialAction({ action: "create", name: createName.value }, createButton));
+      const joinCode = element("input", "social-input");
+      joinCode.placeholder = "Код гильдии";
+      joinCode.maxLength = 8;
+      const joinButton = element("button", "primary-button", "ВСТУПИТЬ ПО КОДУ");
+      joinButton.type = "button";
+      joinButton.addEventListener("click", () => socialAction({ action: "join", guild_id: joinCode.value }, joinButton));
+      guildPanel.append(createName, createButton, joinCode, joinButton);
+    } else {
+      guildPanel.append(element("h3", "", guild.guild.name));
+      guildPanel.append(element("p", "battle-meta", "Код приглашения: " + guild.guild.id + " · " + (guild.guild.role === "leader" ? "Глава" : "Участник")));
+      const members = element("div", "social-members");
+      guild.members.forEach((member) => {
+        members.append(element("div", "social-member", (member.role === "leader" ? "♛ " : "♙ ") + member.name + " · ур. " + member.level + " · этаж " + member.floor));
+      });
+      guildPanel.append(members);
+      const board = element("div", "social-board");
+      board.append(element("div", "quick-actions-heading", "ДОСКА ГИЛЬДИИ"));
+      guild.messages.forEach((entry) => {
+        board.append(element("p", "social-message", entry.name + ": " + entry.message));
+      });
+      if (!guild.messages.length) board.append(element("p", "battle-meta", "Пока нет сообщений."));
+      const messageInput = element("textarea", "social-input");
+      messageInput.placeholder = "Сообщение для гильдии (до 500 символов)";
+      messageInput.maxLength = 500;
+      const send = element("button", "primary-button", "ОТПРАВИТЬ");
+      send.type = "button";
+      send.addEventListener("click", () => socialAction({ action: "message", message: messageInput.value }, send));
+      const leave = element("button", "item-action-button secondary", "ПОКИНУТЬ ГИЛЬДИЮ");
+      leave.type = "button";
+      leave.addEventListener("click", () => socialAction({ action: "leave" }, leave));
+      guildPanel.append(board, messageInput, send, leave);
+    }
+    container.append(guildPanel);
+
+    const tradePanel = element("div", "social-panel");
+    tradePanel.append(element("div", "eyebrow", "РЫНОК ИГРОКОВ"));
+    tradePanel.append(element("h3", "", "Обмен предметами"));
+    tradePanel.append(element("p", "battle-meta", "Выставляй предметы из сумки. Другой игрок может забрать открытое предложение. Экипированные вещи выставлять нельзя."));
+    const select = element("select", "social-input");
+    const placeholder = element("option", "", "Выбери предмет для предложения");
+    placeholder.value = "";
+    select.append(placeholder);
+    social.tradeable_items.forEach((item) => {
+      const option = element("option", "", item.name);
+      option.value = item.id;
+      select.append(option);
+    });
+    const offerButton = element("button", "primary-button", "ВЫСТАВИТЬ НА ОБМЕН");
+    offerButton.type = "button";
+    offerButton.disabled = !social.tradeable_items.length;
+    offerButton.addEventListener("click", () => socialAction({ action: "offer", item: select.value }, offerButton, true));
+    tradePanel.append(select, offerButton);
+    const offers = element("div", "social-offers");
+    social.offers.forEach((offer) => {
+      const row = element("div", "social-offer");
+      const copy = element("div", "item-copy");
+      copy.append(element("strong", "", offer.item_name));
+      copy.append(element("small", "", "Продавец: " + offer.seller_name + " · Код: " + offer.id));
+      row.append(copy);
+      const accept = element("button", "item-action-button", "ПОЛУЧИТЬ");
+      accept.type = "button";
+      accept.disabled = !offer.can_accept;
+      accept.addEventListener("click", () => tradeAction({ action: "accept", offer_id: offer.id }, accept));
+      row.append(accept);
+      offers.append(row);
+    });
+    if (!social.offers.length) offers.append(element("p", "battle-meta", "Пока нет открытых предложений."));
+    tradePanel.append(offers);
+    container.append(tradePanel);
+  }
+
+  async function socialAction(payload, button, isTrade = false) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      await api(isTrade ? "/api/v1/trade/action" : "/api/v1/guild/action", { method: "POST", body: payload });
+      await load();
+      renderTab("social");
+    } catch (error) {
+      const messages = {
+        invalid_guild_name: "Название должно содержать 3–24 допустимых символа.",
+        guild_name_taken: "Такое название уже занято.",
+        already_in_guild: "Ты уже состоишь в гильдии.",
+        guild_not_found: "Гильдия с таким кодом не найдена.",
+        guild_full: "В гильдии уже 20 участников.",
+        leader_must_transfer: "Глава должен передать руководство перед выходом.",
+        not_in_guild: "Сначала вступи в гильдию.",
+        invalid_message: "Сообщение пустое или слишком длинное.",
+        item_not_owned: "Этого предмета больше нет в сумке.",
+        item_equipped: "Сними предмет перед выставлением на обмен.",
+        offer_unavailable: "Предложение уже закрыто.",
+        buyer_already_owns_item: "У покупателя уже есть такой предмет."
+      };
+      $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Действие не выполнено."));
+      button.disabled = false;
+    }
+  }
+
+  async function tradeAction(payload, button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const result = await api("/api/v1/trade/action", { method: "POST", body: payload });
+      state.inventory = result.items;
+      state.social = result.social;
+      renderTab("social");
+    } catch (error) {
+      $("section-content").prepend(element("p", "battle-meta battle-notice", "Обмен не состоялся: " + error.message));
+      button.disabled = false;
+    }
+  }
+
   function renderCrafting(container) {
     container.append(element("p", "battle-meta", "Материалы выпадают после побед в Башне. Собирай ресурсы и создавай постоянное снаряжение. Готовые предметы появятся в сумке."));
     const list = element("div", "skill-tree-list");
@@ -608,11 +735,11 @@
 
   function renderTab(tab) {
     state.tab = tab;
-    const titles = { character: "Путник", skills: "Дерево навыков", crafting: "Мастерская", inventory: "Инвентарь", shop: "Лавка Бездны", world: "Мир Бездны", quests: "Журнал заданий", story: "Хроники Бездны", battle: "Сражение", feedback: "Обратная связь", guide: "Инструкция игрока" };
+    const titles = { character: "Путник", skills: "Дерево навыков", crafting: "Мастерская", social: "Гильдия и торговля", inventory: "Инвентарь", shop: "Лавка Бездны", world: "Мир Бездны", quests: "Журнал заданий", story: "Хроники Бездны", battle: "Сражение", feedback: "Обратная связь", guide: "Инструкция игрока" };
     $("section-title").textContent = titles[tab];
     const container = $("section-content");
     container.replaceChildren();
-    ({ character: renderCharacter, skills: renderSkills, crafting: renderCrafting, inventory: renderInventory, shop: renderShop, world: renderWorld, quests: renderQuests, story: renderStory, battle: renderBattle, feedback: renderFeedback, guide: renderGuide })[tab](container);
+    ({ character: renderCharacter, skills: renderSkills, crafting: renderCrafting, social: renderSocial, inventory: renderInventory, shop: renderShop, world: renderWorld, quests: renderQuests, story: renderStory, battle: renderBattle, feedback: renderFeedback, guide: renderGuide })[tab](container);
     document.querySelectorAll(".nav-button").forEach((button) => {
       button.classList.toggle("active", button.dataset.tab === tab);
     });
@@ -782,7 +909,7 @@
     try {
       tg.ready();
       tg.expand();
-      const [me, inventory, shop, world, quests, skills, crafting, story, battle] = await Promise.all([
+      const [me, inventory, shop, world, quests, skills, crafting, social, story, battle] = await Promise.all([
         api("/api/v1/me"),
         api("/api/v1/inventory"),
         api("/api/v1/shop"),
@@ -790,6 +917,7 @@
         api("/api/v1/quests"),
         api("/api/v1/skills"),
         api("/api/v1/crafting"),
+        api("/api/v1/social"),
         api("/api/v1/story"),
         api("/api/v1/battle")
       ]);
@@ -800,6 +928,7 @@
       state.quests = quests;
       state.skills = skills;
       state.crafting = crafting.recipes;
+      state.social = social;
       state.story = story;
       state.battle = battle;
       renderHeader();
