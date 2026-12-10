@@ -156,14 +156,17 @@ main { padding: 17px 0 8px; }
 .bottom-nav {
   position: fixed; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 20;
   display: flex; width: min(calc(100% - 20px), 688px); gap: 5px; margin: 0; padding: 7px;
-  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; transform: translateX(-50%);
+  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; scrollbar-width: none;
+  transform: translateX(-50%);
   border: 1px solid rgba(196,161,106,.28); border-radius: 17px;
   background: rgba(12,15,22,.94); backdrop-filter: blur(18px);
   box-shadow: 0 10px 34px rgba(0,0,0,.5), inset 0 1px rgba(255,255,255,.04);
 }
 .bottom-nav::-webkit-scrollbar { display: none; }
 .nav-button {
-  flex: 1 0 64px; min-width: 58px; min-height: 52px; padding: 7px 5px 6px;
+  flex: 0 0 64px; min-width: 58px; min-height: 52px; padding: 7px 5px 6px;
+  scroll-snap-align: center;
   border: 1px solid transparent; border-radius: 11px; color: #8e98a8; background: transparent;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
 }

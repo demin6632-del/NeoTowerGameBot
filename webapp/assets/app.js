@@ -958,7 +958,14 @@
     container.replaceChildren();
     ({ character: renderCharacter, skills: renderSkills, crafting: renderCrafting, social: renderSocial, inventory: renderInventory, shop: renderShop, world: renderWorld, quests: renderQuests, story: renderStory, battle: renderBattle, feedback: renderFeedback, guide: renderGuide })[tab](container);
     document.querySelectorAll(".nav-button").forEach((button) => {
-      button.classList.toggle("active", button.dataset.tab === tab);
+      const isActive = button.dataset.tab === tab;
+      button.classList.toggle("active", isActive);
+      if (isActive) {
+        button.setAttribute("aria-current", "page");
+        button.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+      } else {
+        button.removeAttribute("aria-current");
+      }
     });
   }
 
