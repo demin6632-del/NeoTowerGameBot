@@ -288,6 +288,7 @@ def start_coop_battle(user_id):
         if not member or not player:
             db.rollback()
             return {"ok": False, "error": "not_in_guild"}
+        db.execute("SELECT guild_id FROM guilds WHERE guild_id=?" + _lock_clause(), (member["guild_id"],)).fetchone()
         active = db.execute("SELECT battle_id FROM coop_battles WHERE guild_id=? AND status IN ('recruiting','active')",
                             (member["guild_id"],)).fetchone()
         if active:
