@@ -92,6 +92,7 @@ class MiniAppRouteTests(unittest.TestCase):
         register_miniapp_routes(app, BOT_TOKEN)
         routes = {(route.method, route.resource.canonical) for route in app.router.routes()}
         self.assertIn(("POST", "/api/v1/world/move"), routes)
+        self.assertIn(("POST", "/api/v1/world/action"), routes)
         self.assertIn(("POST", "/api/v1/equipment"), routes)
         self.assertIn(("POST", "/api/v1/battle/action"), routes)
         self.assertIn(("GET", "/api/v1/shop"), routes)
