@@ -18,7 +18,7 @@ from aiohttp import web
 from aiogram import Bot
 from aiogram.types import BufferedInputFile
 
-from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, buy_item, sell_item, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, add_player_avatar, list_player_avatars, get_player_avatar_image, select_player_avatar
+from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, buy_item, sell_item, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, add_player_avatar, list_player_avatars, get_player_avatar_image, select_player_avatar, delete_pending_player_avatar
 from feedback_moderation import inspect_feedback_text
 from combat_service import execute_battle_action
 from inventory import ITEMS
@@ -676,6 +676,7 @@ async def avatar_upload_handler(request):
         await admin_bot.send_photo(int(admin_id), BufferedInputFile(clean_image, filename=f"avatar-{avatar_id}.png"), caption=caption)
     except Exception:
         logger.exception("Could not deliver avatar to moderation administrator")
+        await asyncio.to_thread(delete_pending_player_avatar, avatar_id, telegram_user["id"])
         return _json_error("avatar_review_delivery_failed", 502)
     finally:
         await admin_bot.session.close()
