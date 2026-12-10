@@ -11,6 +11,7 @@ from miniapp import register_miniapp_routes, configure_telegram_menu_button
 from combat_service import battle_locks, execute_battle_action
 from story_service import choose_story
 from quest_service import build_quest_log
+from skill_service import build_skill_tree, learn_skill
 from world_service import perform_world_action
 
 from aiogram import Bot, Dispatcher
@@ -111,6 +112,8 @@ async def on_startup(app: web.Application):
         BotCommand(command="profile", description="👤 Профиль"),
         BotCommand(command="status", description="📊 Полное состояние"),
         BotCommand(command="stats", description="📈 Характеристики"),
+        BotCommand(command="skills", description="✧ Дерево навыков"),
+        BotCommand(command="learnskill", description="✧ Изучить навык"),
         BotCommand(command="hero", description="🧙 Герой"),
         BotCommand(command="tower", description="🏰 Руины"),
         BotCommand(command="floor", description="🏰 Текущий этаж"),
@@ -772,6 +775,55 @@ async def stats_command(message: Message):
         return
     await visual_answer(message, f"🧙 ГЕРОЙ\n\n❤️ HP: {p['hp']}\n⚔️ Урон: {p['damage']}\n"
         f"🛡 Броня: {p['armor']}\n🏰 Этаж: {p['floor']}\n⭐ Уровень: {p['level']}\n✨ XP: {p['xp']}", main_keyboard())
+
+
+@dp.message(Command("skills"))
+async def skills_command(message: Message):
+    player = require_player(message)
+    if not player:
+        await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
+        return
+    tree = build_skill_tree(player, get_story_progress(message.from_user.id))
+    lines = [f"✧ ДЕРЕВО НАВЫКОВ — {tree['class_name']}",
+             f"Уровень: {tree['level']} · Свободные очки: {tree['points_available']}", ""]
+    for skill in tree["skills"]:
+        status = "✓ изучено" if skill["learned"] else "доступно" if skill["can_learn"] else f"закрыто (ур. {skill['level']})"
+        bonuses = []
+        if skill["hp"]: bonuses.append(f"+{skill['hp']} HP")
+        if skill["damage"]: bonuses.append(f"+{skill['damage']} атаки")
+        if skill["armor"]: bonuses.append(f"+{skill['armor']} защиты")
+        lines.append(f"{skill['name']} — {status}\n{skill['description']} · {' / '.join(bonuses)}")
+    lines.append("\nОткрой Mini App → «Навыки», чтобы изучить доступный навык. В Telegram: /learnskill ID_НАВЫКА.")
+    await visual_answer(message, "\n\n".join(lines), main_keyboard())
+
+
+@dp.message(Command("learnskill"))
+async def learn_skill_command(message: Message):
+    player = require_player(message)
+    if not player:
+        await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    if len(parts) != 2:
+        await message.answer("Укажи ID навыка. Список: /skills")
+        return
+    result = learn_skill(message.from_user.id, parts[1].strip())
+    if not result["ok"]:
+        errors = {
+            "no_skill_points": "Нет свободных очков развития.",
+            "level_too_low": "Пока не достигнут нужный уровень.",
+            "skill_prerequisite": "Сначала изучи предыдущий навык ветки.",
+            "skill_already_learned": "Этот навык уже изучен.",
+            "unknown_skill": "Такого навыка нет в твоей ветке."
+        }
+        await message.answer(errors.get(result["error"], "Не удалось изучить навык.") + " Используй /skills.")
+        return
+    skill = result["skill"]
+    bonuses = []
+    if skill["hp"]: bonuses.append(f"+{skill['hp']} HP")
+    if skill["damage"]: bonuses.append(f"+{skill['damage']} атаки")
+    if skill["armor"]: bonuses.append(f"+{skill['armor']} защиты")
+    await visual_answer(message, f"✧ НАВЫК ИЗУЧЕН\n\n{skill['name']}\n{skill['description']}\nУлучшения: {' / '.join(bonuses)}", main_keyboard())
 
 
 @dp.message(Command("tower"))

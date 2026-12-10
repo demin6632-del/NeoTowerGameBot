@@ -23,6 +23,7 @@ from story import story_keyboard, story_text, story_image_url
 from story_service import choose_story
 from world_service import perform_world_action
 from quest_service import build_quest_log
+from skill_service import build_skill_tree, learn_skill
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
 logger = logging.getLogger("neotower.feedback")
@@ -651,6 +652,44 @@ async def battle_action_handler(request):
 
 
 
+async def skills_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, player = authenticated
+    progress = await asyncio.to_thread(get_story_progress, telegram_user["id"])
+    return _json_ok(build_skill_tree(player, progress))
+
+
+async def learn_skill_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or set(payload) != {"skill"}:
+        return _json_error("invalid_skill_request", 400)
+    skill_id = payload.get("skill")
+    if not isinstance(skill_id, str) or len(skill_id) > 64:
+        return _json_error("invalid_skill_request", 400)
+    telegram_user, _player = authenticated
+    result = await asyncio.to_thread(learn_skill, telegram_user["id"], skill_id)
+    if not result["ok"]:
+        statuses = {"player_not_found": 404, "skill_already_learned": 409,
+                    "level_too_low": 409, "no_skill_points": 409,
+                    "skill_prerequisite": 409}
+        return _json_error(result["error"], statuses.get(result["error"], 400))
+    player = await asyncio.to_thread(get_player, telegram_user["id"])
+    return _json_ok({"tree": result["tree"], "player": serialize_player(player),
+                     "learned": result["skill"]["name"]})
+
+
 async def configure_telegram_menu_button(bot, base_url):
     """Expose the authenticated Mini App through Telegram's persistent menu."""
     from aiogram.types import MenuButtonWebApp, WebAppInfo
@@ -682,6 +721,8 @@ def register_miniapp_routes(app, bot_token):
     app.router.add_post("/api/v1/world/move", move_handler)
     app.router.add_post("/api/v1/world/action", world_action_handler)
     app.router.add_get("/api/v1/quests", quests_handler)
+    app.router.add_get("/api/v1/skills", skills_handler)
+    app.router.add_post("/api/v1/skills/learn", learn_skill_handler)
     app.router.add_get("/api/v1/story", story_handler)
     app.router.add_post("/api/v1/story/choice", story_choice_handler)
     app.router.add_get("/api/v1/battle", battle_handler)
