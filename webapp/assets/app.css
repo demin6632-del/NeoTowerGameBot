@@ -462,3 +462,19 @@ footer { padding: 17px 0 4px; text-align: center; color: #697382; font-size: 8px
 .avatar-empty { margin:10px 0 0; padding:12px; border-radius:10px; color:var(--muted); background:rgba(255,255,255,.025); text-align:center; font-size:11px; }
 .hero-avatar-image { width:100%; height:100%; object-fit:cover; display:block; }
 @media (max-width:380px) { .avatar-picker { align-items:stretch; flex-direction:column; } .avatar-choose-button { width:100%; } .avatar-file-name { text-align:center; } }
+
+
+/* Avatar manager opens from the compact portrait; no large inline card. */
+.player-avatar { padding:0; color:inherit; font:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.player-avatar:focus-visible { outline:2px solid var(--gold-bright); outline-offset:5px; }
+.avatar-modal-open { overflow:hidden; }
+.avatar-modal-backdrop { position:fixed; inset:0; z-index:70; display:grid; place-items:center; padding:max(14px,env(safe-area-inset-top)) 13px max(14px,env(safe-area-inset-bottom)); background:rgba(3,5,9,.84); backdrop-filter:blur(9px); }
+.avatar-modal-backdrop.hidden { display:none; }
+.avatar-modal-panel { width:min(100%,520px); max-height:min(84vh,760px); overflow:auto; padding:17px; border:1px solid rgba(208,177,124,.42); border-radius:18px; color:var(--text); background:linear-gradient(150deg,#1d222d,#10141d 72%); box-shadow:0 22px 70px rgba(0,0,0,.62),inset 0 1px rgba(255,255,255,.04); overscroll-behavior:contain; }
+.avatar-modal-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.avatar-modal-heading h2 { margin:5px 0 0; color:var(--gold-bright); font:500 23px Georgia,serif; }
+.avatar-modal-close { display:grid; place-items:center; width:42px; height:42px; flex:0 0 42px; border:1px solid rgba(196,161,106,.3); border-radius:11px; color:var(--gold-bright); background:rgba(196,161,106,.09); font-size:17px; }
+.avatar-modal-intro { margin:12px 0 2px; color:var(--muted); font-size:11px; line-height:1.55; }
+.avatar-modal-panel .avatar-manager { margin:12px 0 0; padding:12px; }
+.avatar-modal-panel .avatar-list { max-height:32vh; overflow:auto; padding-right:2px; }
+@media (max-width:380px) { .avatar-modal-panel { padding:13px; border-radius:15px; } .avatar-modal-heading h2 { font-size:21px; } }
