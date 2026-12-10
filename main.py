@@ -27,6 +27,7 @@ from battle import start_battle, battle_turn
 from tower import MAX_FLOOR
 from error_handler import setup_error_handler
 from story import story_keyboard, story_text, story_image_url
+from world import world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS
 
 active_battles = {}
 battle_locks = {}
@@ -96,7 +97,7 @@ async def on_startup(app: web.Application):
         BotCommand(command="help", description="📚 Все команды"),
         BotCommand(command="menu", description="📖 Мир Бездны"),
         BotCommand(command="story", description="📜 Продолжить историю"),
-        BotCommand(command="explore", description="🌲 Исследовать мир"),
+        BotCommand(command="explore", description="🌲 Свободное исследование"),
         BotCommand(command="quests", description="📜 Задания"),
         BotCommand(command="profile", description="👤 Профиль"),
         BotCommand(command="status", description="📊 Полное состояние"),
@@ -225,7 +226,7 @@ def require_player(message: Message):
 async def help_command(message: Message):
     await message.answer(
         "📚 ХРОНИКИ БЕЗДНЫ — КОМАНДЫ\n\n"
-        "/start — начать игру\n/menu — мир Бездны\n/story — сюжетная глава\n/explore — исследование\n/quests — журнал заданий\n/profile — профиль\n/status — полное состояние\n"
+        "/start — начать игру\n/menu — мир Бездны\n/explore — свободно исследовать мир\n/story — основная история (необязательно)\n/quests — журнал заданий\n/profile — профиль\n/status — полное состояние\n"
         "/stats — характеристики\n/hero — герой\n/tower — башня\n/floor — этаж\n"
         "/battle — начать бой\n/continue — продолжить бой\n/attack — атака\n/defend — защита\n"
         "/potion — зелье\n/escape — побег\n/enemy — текущий враг\n/auto — авто-бой\n"
@@ -247,7 +248,6 @@ async def menu_command(message: Message):
 
 
 @dp.message(Command("story"))
-@dp.message(Command("explore"))
 async def story_command(message: Message):
     uid = message.from_user.id
     if not require_player(message):
@@ -255,6 +255,87 @@ async def story_command(message: Message):
         return
     state = get_story_progress(uid)
     await send_story_scene(message, state["scene"], state["flags"])
+
+
+
+
+@dp.message(Command("explore"))
+async def explore_command(message: Message):
+    uid = message.from_user.id
+    if not require_player(message):
+        await message.answer("Сначала создай героя через /start.", reply_markup=heroes_keyboard())
+        return
+    state = get_story_progress(uid)
+    await message.answer(
+        "🧭 СВОБОДНОЕ ИССЛЕДОВАНИЕ\n\n"
+        "Ни один путь не обязателен. Выбирай место, возвращайся когда захочешь "
+        "и открывай мир в собственном темпе. Основная история никуда не исчезнет.",
+        reply_markup=world_map_keyboard(state["flags"]),
+    )
+
+
+@dp.callback_query(lambda c: c.data and c.data.startswith("world:"))
+async def world_choice(callback: CallbackQuery):
+    uid = callback.from_user.id
+    if not get_player(uid):
+        await callback.answer("Сначала создай героя через /start.", show_alert=True)
+        return
+
+    action = callback.data.split(":")
+    state = get_story_progress(uid)
+    flags = list(state["flags"])
+
+    if len(action) == 2 and action[1] == "map":
+        await callback.answer()
+        await callback.message.answer(
+            "🧭 КАРТА ЗАБЫТЫХ ЗЕМЕЛЬ\nВыбирай любую открытую область.",
+            reply_markup=world_map_keyboard(flags),
+        )
+        return
+
+    if len(action) != 3 or action[1] not in {"loc", "search"} or action[2] not in WORLD_LOCATIONS:
+        await callback.answer("Эта область пока недоступна.", show_alert=True)
+        return
+
+    action_type, location_id = action[1], action[2]
+    location = WORLD_LOCATIONS[location_id]
+
+    if action_type == "loc":
+        await callback.answer()
+        await callback.message.answer(
+            world_text(location_id, flags),
+            reply_markup=location_keyboard(location_id, f"world_looted_{location_id}" in flags),
+        )
+        return
+
+    reward_flag = f"world_looted_{location_id}"
+    if reward_flag in flags:
+        await callback.answer("Здесь больше нечего искать.")
+        await callback.message.answer(
+            location["searched_again"],
+            reply_markup=location_keyboard(location_id, True),
+        )
+        return
+
+    reward = location["reward"]
+    if reward.get("item"):
+        success = add_item(uid, reward["item"])
+    else:
+        add_reward(uid, reward.get("xp", 0), reward.get("credits", 0))
+        success = True
+
+    if success:
+        flags.append(reward_flag)
+        set_story_progress(uid, state["scene"], flags, state["completed"])
+        reward_text = location["reward_text"]
+    else:
+        reward_text = "Ты нашёл следы прежних обитателей, но взять с собой ничего не удалось."
+
+    await callback.answer("Место исследовано.")
+    await callback.message.answer(
+        location["search_text"] + "\\n\\n" + reward_text,
+        reply_markup=location_keyboard(location_id, success),
+    )
 
 
 @dp.message(Command("quests"))
@@ -303,7 +384,7 @@ async def story_choice(callback: CallbackQuery):
 
     if choice == "restart":
         # Keep reward markers so replaying a chapter cannot farm items, XP, or coins.
-        flags = [flag for flag in flags if flag.endswith("_rewarded")]
+        flags = [flag for flag in flags if flag.endswith("_rewarded") or flag.startswith("world_looted_")]
         set_story_progress(uid, 0, flags, False)
         await callback.answer()
         await send_story_scene(callback.message, 0, flags)
@@ -792,7 +873,7 @@ async def choose_hero(callback: CallbackQuery):
         await visual_answer(
             callback.message,
             f"🧙 {h['name']} выбран!\n\n"
-            "⚔️ Железный меч уже экипирован. Используй /story, чтобы начать первую главу.",
+            "⚔️ Железный меч уже экипирован. Исследуй мир через /explore или начни основную историю через /story — когда захочешь.",
             main_keyboard()
         )
 

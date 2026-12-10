@@ -4,11 +4,11 @@ from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMar
 def main_keyboard():
     return ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text="📖 ИСТОРИЯ"), KeyboardButton(text="⚔️ БОЙ")],
-            [KeyboardButton(text="🏰 РУИНЫ"), KeyboardButton(text="🧙 ГЕРОЙ")],
-            [KeyboardButton(text="🛡 СНАРЯЖЕНИЕ"), KeyboardButton(text="🎒 РЮКЗАК")],
-            [KeyboardButton(text="🛒 ЛАВКА"), KeyboardButton(text="📜 ЗАДАНИЯ")],
-            [KeyboardButton(text="🏆 РЕЙТИНГ")]
+            [KeyboardButton(text="🧭 ИССЛЕДОВАТЬ"), KeyboardButton(text="📖 ИСТОРИЯ")],
+            [KeyboardButton(text="⚔️ БОЙ"), KeyboardButton(text="🏰 РУИНЫ")],
+            [KeyboardButton(text="🧙 ГЕРОЙ"), KeyboardButton(text="🛡 СНАРЯЖЕНИЕ")],
+            [KeyboardButton(text="🎒 РЮКЗАК"), KeyboardButton(text="🛒 ЛАВКА")],
+            [KeyboardButton(text="📜 ЗАДАНИЯ"), KeyboardButton(text="🏆 РЕЙТИНГ")],
         ],
         resize_keyboard=True,
         input_field_placeholder="Выбери путь в Бездне..."
