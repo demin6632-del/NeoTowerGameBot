@@ -136,11 +136,17 @@ def serialize_player(player):
 
 
 def serialize_inventory(items, equipment):
-    equipped = {item for item in (equipment or "").split(",") if item}
+    equipped = {item for item in (equipment or "").split(",") if item in ITEMS}
+    equipped_by_type = {
+        ITEMS[item]["type"]: ITEMS[item]
+        for item in equipped
+        if ITEMS[item]["type"] in ("weapon", "armor")
+    }
     counts = Counter(item for item in items if item in ITEMS)
     result = []
     for item_id, quantity in counts.items():
         item = ITEMS[item_id]
+        current = equipped_by_type.get(item["type"]) if item["type"] in ("weapon", "armor") else None
         result.append({
             "id": item_id,
             "name": item["name"],
@@ -150,6 +156,11 @@ def serialize_inventory(items, equipment):
             "damage": item.get("damage"),
             "armor": item.get("armor"),
             "heal": item.get("heal"),
+            "rarity": item.get("rarity", "common"),
+            "rarity_label": item.get("rarity_label", "ОБЫЧНЫЙ"),
+            "equipped_item_name": current["name"] if current else None,
+            "damage_diff": (item.get("damage", 0) - current.get("damage", 0)) if current and item["type"] == "weapon" else None,
+            "armor_diff": (item.get("armor", 0) - current.get("armor", 0)) if current and item["type"] == "armor" else None,
         })
     return result
 
