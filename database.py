@@ -220,6 +220,54 @@ def init_db():
         completed INTEGER NOT NULL DEFAULT 0
     )
     """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS guilds(
+        guild_id TEXT PRIMARY KEY,
+        name TEXT NOT NULL UNIQUE,
+        leader_id INTEGER NOT NULL,
+        created_at INTEGER NOT NULL
+    )
+    """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS guild_members(
+        user_id INTEGER PRIMARY KEY,
+        guild_id TEXT NOT NULL,
+        role TEXT NOT NULL,
+        joined_at INTEGER NOT NULL
+    )
+    """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS guild_messages(
+        message_id TEXT PRIMARY KEY,
+        guild_id TEXT NOT NULL,
+        user_id INTEGER NOT NULL,
+        message TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+    )
+    """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS trade_offers(
+        offer_id TEXT PRIMARY KEY,
+        seller_id INTEGER NOT NULL,
+        buyer_id INTEGER,
+        item_id TEXT NOT NULL,
+        status TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+    )
+    """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS coop_battles(
+        battle_id TEXT PRIMARY KEY,
+        guild_id TEXT NOT NULL,
+        floor INTEGER NOT NULL,
+        enemy_hp INTEGER NOT NULL,
+        max_hp INTEGER NOT NULL,
+        status TEXT NOT NULL,
+        participants TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+    )
+    """)
     # Migrate existing databases without deleting player progress.
     if DATABASE_URL:
         columns = {
