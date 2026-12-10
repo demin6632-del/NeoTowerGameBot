@@ -57,6 +57,21 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertIn("health_potion", get_inventory(102))
         self.assertEqual(accept_trade(102, offer["offer_id"])["error"], "offer_unavailable")
 
+    def test_duplicate_open_trade_offer_is_rejected_and_seller_can_cancel(self):
+        from guild_service import cancel_trade_offer, trade_offers
+        self.assertTrue(add_item(101, "health_potion"))
+        first = create_trade_offer(101, "health_potion")
+        self.assertTrue(first["ok"])
+        duplicate = create_trade_offer(101, "health_potion")
+        self.assertFalse(duplicate["ok"])
+        self.assertEqual(duplicate["error"], "trade_offer_exists")
+        self.assertTrue(trade_offers(101)[0]["can_cancel"])
+        self.assertFalse(trade_offers(102)[0]["can_cancel"])
+        self.assertEqual(cancel_trade_offer(102, first["offer_id"])["error"], "not_offer_owner")
+        self.assertTrue(cancel_trade_offer(101, first["offer_id"])["ok"])
+        self.assertEqual(trade_offers(101), [])
+        self.assertIn("health_potion", get_inventory(101))
+
     def test_equipped_item_cannot_be_listed_for_trade(self):
         result = create_trade_offer(101, "iron_sword")
         self.assertFalse(result["ok"])
