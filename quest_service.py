@@ -112,6 +112,21 @@ def build_quest_log(player, progress, daily_claim=None, today=None):
          "status":"completed" if credits >= 500 else "available","description":"Накопи не менее 500 кредитов.",
          "objective":"Исследуй мир, побеждай врагов и торгуй.","progress":{"current":min(500,max(0,credits)),"total":500},"reward":"Испытание"},
     ]
+    # Hidden quest appears in the journal only after the player discovers its clue.
+    if "quest_silent_name_started" in flags:
+        silent_name_done = "quest_silent_name_done" in flags
+        quests.append({
+            "id": "silent_name",
+            "title": "Имя под камнем",
+            "category": "Скрытое поручение",
+            "icon": "🗝",
+            "status": "completed" if silent_name_done else "active",
+            "description": "Проследи за знаком на саркофаге и найди последнего знаменосца.",
+            "objective": "Поручение завершено" if silent_name_done else "Найди Последнего знаменосца в Крепости расколотого солнца.",
+            "progress": {"current": 2 if silent_name_done else 1, "total": 2},
+            "reward": "140 XP · 110 кредитов",
+        })
+
     completed_count = sum(q["status"] == "completed" for q in quests)
     return {"story_scene":scene,"story_completed":bool(progress.get("completed")),
             "completed_count":completed_count,"total_count":len(quests),
