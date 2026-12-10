@@ -13,7 +13,7 @@ TOWER = {
         "trait": "evasion", "evasion_chance": 0.2, "trait_label": "Туманное уклонение"},
     7: {"name": "Проклятый бастион", "enemy": "☠️ Палач короны", "hp": 550, "damage": 36, "reward": 1250,
         "boss": True, "special": "Казнь короны", "special_multiplier": 1.7,
-        "trait": "phase", "phase_threshold": 0.5, "phase_damage_bonus": 12, "trait_label": "Вторая фаза"},
+        "trait": "phase", "phase_threshold": 0.5, "phase_damage_bonus": 4, "trait_label": "Вторая фаза"},
     8: {"name": "Зал скорби", "enemy": "👻 Страж душ", "hp": 640, "damage": 40, "reward": 1500,
         "trait": "drain", "drain_ratio": 0.2, "trait_label": "Похищение жизненной силы"},
     9: {"name": "Врата Бездны", "enemy": "🐉 Древний дракон", "hp": 720, "damage": 44, "reward": 1800,
