@@ -9,6 +9,7 @@ from aiohttp import web
 
 from miniapp import register_miniapp_routes
 from combat_service import battle_locks, execute_battle_action
+from story_service import choose_story
 
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
@@ -577,64 +578,21 @@ async def quests_command(message: Message):
 async def story_choice(callback: CallbackQuery):
     uid = callback.from_user.id
     choice = callback.data.split(":", 1)[1]
-    player = get_player(uid)
-    if not player:
-        await callback.answer("Сначала создай героя через /start.", show_alert=True)
+    result = await choose_story(uid, choice)
+    if not result["ok"]:
+        messages = {
+            "player_not_found": "Сначала создай героя через /start.",
+            "choice_unavailable": "Этот выбор уже недоступен. Открой /story.",
+            "invalid_choice": "Неизвестный выбор.",
+        }
+        await callback.answer(messages.get(result["error"], "Не удалось выполнить выбор."), show_alert=True)
         return
 
-    state = get_story_progress(uid)
-    scene = state["scene"]
-    flags = list(state["flags"])
-
-    if choice == "restart":
-        # Keep reward markers so replaying a chapter cannot farm items, XP, or coins.
-        flags = [flag for flag in flags if flag.endswith("_rewarded") or flag.startswith("world_") or flag.startswith("quest_")]
-        set_story_progress(uid, 0, flags, False)
-        await callback.answer()
-        await send_story_scene(callback.message, 0, flags)
-        return
-
-    if choice == "battle":
-        if scene != 3:
-            await callback.answer("Сначала закончи сюжетный эпизод.", show_alert=True)
-            return
-        set_story_progress(uid, 3, flags, True)
-        await callback.answer()
+    await callback.answer()
+    if result["battle"]:
         await run_fight(uid, callback.message)
         return
-
-    valid_choices = {
-        0: {"forest", "road"},
-        1: {"help", "leave"},
-        2: {"rune", "bypass"},
-    }
-    if choice not in valid_choices.get(scene, set()):
-        await callback.answer("Этот выбор уже недоступен. Открой /story.", show_alert=True)
-        return
-
-    if choice in {"forest", "road"}:
-        flags = [flag for flag in flags if flag not in {"forest", "road"}]
-        flags.append(choice)
-        scene = 1
-    elif choice in {"help", "leave"}:
-        flags = [flag for flag in flags if flag not in {"help", "leave"}]
-        flags.append(choice)
-        if choice == "help" and "help_rewarded" not in flags:
-            if grant_reward_once(uid, "help_rewarded", item="health_potion"):
-                flags.append("help_rewarded")
-        scene = 2
-    elif choice in {"rune", "bypass"}:
-        flags = [flag for flag in flags if flag not in {"rune", "bypass"}]
-        flags.append(choice)
-        if "chapter_rewarded" not in flags:
-            reward_xp, reward_credits = (50, 0) if choice == "rune" else (0, 25)
-            if grant_reward_once(uid, "chapter_rewarded", reward_xp, reward_credits):
-                flags.append("chapter_rewarded")
-        scene = 3
-
-    set_story_progress(uid, scene, flags, scene == 3)
-    await callback.answer()
-    await send_story_scene(callback.message, scene, flags)
+    await send_story_scene(callback.message, result["scene"], result["flags"])
 
 
 @dp.message(Command("profile"))
