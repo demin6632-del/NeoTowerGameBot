@@ -16,7 +16,7 @@ from database import (
     init_db, get_player, create_player, add_reward, next_floor,
     get_inventory, get_equipment, equip_item, unequip_item,
     get_battle_session, save_battle_session, delete_battle_session,
-    add_item, remove_item, spend_credits, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory
+    add_item, remove_item, spend_credits, buy_item, sell_item, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory
 )
 from keyboards import (
     heroes_keyboard, main_keyboard, battle_keyboard, equipment_keyboard
@@ -850,21 +850,23 @@ async def buy_command(message: Message):
         "усиленная_броня": "reinforced_armor", "доспех_стража": "guardian_armor",
         "зелье": "health_potion", "зелье_здоровья": "health_potion",
     }.get(item, item)
-    prices = SHOP_PRICES
     if not p:
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
         return
-    if item not in prices:
+    if item not in SHOP_PRICES:
         await message.answer("❌ Предмет не найден. Посмотри каталог: /shop.")
         return
-    if item != "health_potion" and item in get_inventory(message.from_user.id):
-        await message.answer("ℹ️ Этот предмет уже есть в рюкзаке.")
+    price = SHOP_PRICES[item]
+    if not buy_item(message.from_user.id, item, price):
+        current = get_player(message.from_user.id)
+        if current and current["credits"] < price:
+            await message.answer(f"💰 Недостаточно кредитов. Нужно {price}.")
+        elif item != "health_potion" and item in get_inventory(message.from_user.id):
+            await message.answer("ℹ️ Этот предмет уже есть в рюкзаке.")
+        else:
+            await message.answer("❌ Не удалось завершить покупку. Попробуй ещё раз.")
         return
-    if not spend_credits(message.from_user.id, prices[item]):
-        await message.answer(f"💰 Недостаточно кредитов. Нужно {prices[item]}.")
-        return
-    add_item(message.from_user.id, item)
-    await message.answer(f"🛒 Куплено: {ITEMS[item]['name']} за {prices[item]} кредитов.", reply_markup=main_keyboard())
+    await message.answer(f"🛒 Куплено: {ITEMS[item]['name']} за {price} кредитов.", reply_markup=main_keyboard())
 
 
 @dp.message(Command("sell"))
@@ -886,11 +888,13 @@ async def sell_command(message: Message):
     if item not in prices:
         await message.answer("❌ Предмет не найден. Посмотри рюкзак: /inventory.")
         return
-    if remove_item(message.from_user.id, item):
-        add_reward(message.from_user.id, 0, prices[item])
-        await message.answer(f"💰 Продано: {ITEMS[item]['name']} за {prices[item]} кредитов.", reply_markup=main_keyboard())
-    else:
+    if not sell_item(message.from_user.id, item, prices[item]):
         await message.answer("❌ Этого предмета нет в рюкзаке.")
+        return
+    await message.answer(
+        f"💰 Продано: {ITEMS[item]['name']} за {prices[item]} кредитов.",
+        reply_markup=main_keyboard(),
+    )
 
 
 @dp.message(Command("coins"))
