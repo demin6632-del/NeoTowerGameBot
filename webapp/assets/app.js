@@ -57,7 +57,6 @@
     $("player-damage").textContent = p.damage;
     $("player-armor").textContent = p.armor;
     $("player-floor").textContent = p.floor;
-    const founder = state.me.founder && state.me.founder.is_founder;
     const activeAvatar = state.avatars.find((avatar) => avatar.is_active && state.avatarImages[avatar.id]);
     const avatar = $("player-avatar");
     if (founder) {
