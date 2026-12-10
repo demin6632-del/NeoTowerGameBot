@@ -31,7 +31,7 @@ def _next_event_serial(flags, key):
 
 async def perform_world_action(user_id, action, choice=None):
     """Perform one server-validated action at the player's persisted coordinates."""
-    if action not in {"search", "event", "resolve_event", "marta", "scout", "keeper", "mire"}:
+    if action not in {"search", "event", "resolve_event", "marta", "scout", "keeper", "mire", "cartographer"}:
         return {"ok": False, "error": "invalid_world_action"}
 
     lock = world_action_locks.setdefault(user_id, asyncio.Lock())
@@ -149,6 +149,15 @@ async def perform_world_action(user_id, action, choice=None):
                 "waiting": "Иара ждёт знак с поста. Осмотри Чёрное болото и проверь заброшенный лагерь у затопленной дороги.",
                 "done_text": "Иара узнаёт клеймо на найденном знаке. «Это не болотная тварь. Дозор погасил огонь сам… значит, они кого-то ждали». Поручение выполнено.",
                 "repeat": "Иара зажигает фонарь. «Теперь этот огонь будет предупреждать путников, а не заманивать их».",
+            },
+            "cartographer": {
+                "position": (2, 0), "name": "картограф Севир", "started": "quest_observatory_started",
+                "done": "quest_observatory_done", "required": "world_found_2_0",
+                "xp": 85, "credits": 65,
+                "start": "Севир раскладывает карту, испещрённую пустыми кругами. «Найди в обсерватории пластину с последним созвездием. Без неё мы не поймём, почему звёзды исчезли». Задание принято: «Карта звёзд без неба».",
+                "waiting": "Севир ждёт звёздную пластину. Осмотри Старую обсерваторию и проверь основание главного телескопа.",
+                "done_text": "Севир подносит пластину к карте. На ней проступает созвездие в форме раскрытого глаза. «Это не карта неба. Это схема того, что смотрит на нас сверху». Поручение выполнено.",
+                "repeat": "Севир бережно сворачивает карту. «Теперь мы знаем, куда смотреть. Но не уверен, что стоит это делать».",
             },
         }
         quest = quests[action]
