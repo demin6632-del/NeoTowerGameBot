@@ -478,3 +478,11 @@ footer { padding: 17px 0 4px; text-align: center; color: #697382; font-size: 8px
 .avatar-modal-panel .avatar-manager { margin:12px 0 0; padding:12px; }
 .avatar-modal-panel .avatar-list { max-height:32vh; overflow:auto; padding-right:2px; }
 @media (max-width:380px) { .avatar-modal-panel { padding:13px; border-radius:15px; } .avatar-modal-heading h2 { font-size:21px; } }
+
+/* NEXUS founder identity */
+.founder-name { color: #f2cf83 !important; text-shadow: 0 0 12px rgba(220,164,72,.25); }
+.founder-avatar-image { object-position: center; }
+
+/* Public founder emblem in guild member lists */
+.social-member-founder { display:flex; align-items:center; gap:9px; color:#f0d39a; }
+.social-founder-avatar { width:28px; height:28px; flex:0 0 28px; border-radius:50%; object-fit:cover; border:1px solid rgba(240,211,154,.75); box-shadow:0 0 10px rgba(220,164,72,.2); }
