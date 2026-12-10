@@ -60,6 +60,12 @@
       const image = element("img", "player-avatar-image");
       image.src = state.avatarImages[activeAvatar.id];
       image.alt = "Аватар персонажа";
+      image.decoding = "async";
+      image.addEventListener("error", () => {
+        if (avatar.contains(image)) {
+          avatar.replaceChildren(element("span", "player-avatar-fallback", "✦"));
+        }
+      }, { once: true });
       avatar.replaceChildren(image);
     } else if (!avatar.querySelector(".player-avatar-fallback")) {
       avatar.replaceChildren(element("span", "player-avatar-fallback", "✦"));
@@ -74,12 +80,23 @@
       try {
         const response = await fetch("/api/v1/avatars/" + avatar.id + "/image", {
           headers: { "Authorization": "tma " + tg.initData },
-          credentials: "same-origin", cache: "no-store"
+          credentials: "same-origin",
+          cache: "no-store"
         });
-        if (response.ok) images[avatar.id] = URL.createObjectURL(await response.blob());
-      } catch (_) {}
+        if (!response.ok) return;
+        const blob = await response.blob();
+        if (!blob.size || !/^image\\/(jpeg|png|webp)$/i.test(blob.type)) return;
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+          reader.onerror = () => reject(new Error("avatar_image_read_failed"));
+          reader.readAsDataURL(blob);
+        });
+        if (dataUrl) images[avatar.id] = dataUrl;
+      } catch (_) {
+        // Keep the rest of the profile usable if one avatar cannot be loaded.
+      }
     }));
-    Object.values(state.avatarImages).forEach((url) => URL.revokeObjectURL(url));
     state.avatarImages = images;
   }
 
