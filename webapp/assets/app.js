@@ -666,6 +666,12 @@
       accept.disabled = !offer.can_accept;
       accept.addEventListener("click", () => tradeAction({ action: "accept", offer_id: offer.id }, accept));
       row.append(accept);
+      if (offer.can_cancel) {
+        const cancel = element("button", "item-action-button secondary", "СНЯТЬ");
+        cancel.type = "button";
+        cancel.addEventListener("click", () => tradeAction({ action: "cancel", offer_id: offer.id }, cancel));
+        row.append(cancel);
+      }
       offers.append(row);
     });
     if (!social.offers.length) offers.append(element("p", "battle-meta", "Пока нет открытых предложений."));
@@ -692,6 +698,8 @@
         invalid_message: "Сообщение пустое или слишком длинное.",
         item_not_owned: "Этого предмета больше нет в сумке.",
         item_equipped: "Сними предмет перед выставлением на обмен.",
+        trade_offer_exists: "Этот предмет уже выставлен. Сначала сними текущее предложение.",
+        not_offer_owner: "Снять предложение может только его автор.",
         offer_unavailable: "Предложение уже закрыто.",
         buyer_already_owns_item: "У покупателя уже есть такой предмет."
       };

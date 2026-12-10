@@ -819,7 +819,7 @@ async def battle_action_handler(request):
 
 def _social_data(user_id):
     guild = guild_overview(user_id)
-    offers = trade_offers()
+    offers = trade_offers(user_id)
     inventory = get_inventory(user_id)
     equipment = get_equipment(user_id)
     equipped = set((equipment or "").split(","))
@@ -924,12 +924,15 @@ async def trade_action_handler(request):
         result = await asyncio.to_thread(create_trade_offer, uid, payload["item"])
     elif payload["action"] == "accept" and set(payload) == {"action", "offer_id"}:
         result = await asyncio.to_thread(accept_trade, uid, payload["offer_id"])
+    elif payload["action"] == "cancel" and set(payload) == {"action", "offer_id"}:
+        result = await asyncio.to_thread(cancel_trade_offer, uid, payload["offer_id"])
     else:
         return _json_error("invalid_trade_action", 400)
     if not result["ok"]:
         statuses = {"offer_unavailable": 409, "cannot_buy_own_offer": 409,
                     "item_equipped": 409, "item_no_longer_owned": 409,
-                    "buyer_already_owns_item": 409, "item_not_owned": 409}
+                    "buyer_already_owns_item": 409, "item_not_owned": 409,
+                    "trade_offer_exists": 409, "not_offer_owner": 403}
         return _json_error(result["error"], statuses.get(result["error"], 400))
     inventory, equipment, progress = await asyncio.gather(
         asyncio.to_thread(get_inventory, uid),
