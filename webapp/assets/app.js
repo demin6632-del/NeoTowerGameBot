@@ -143,7 +143,7 @@
       details.append(element("strong", "", current ? current.name : "Пусто"));
       if (current) {
         const stat = type === "weapon" ? "Урон +" + current.damage : "Защита +" + current.armor;
-        details.append(element("small", "", current.rarity_label + " · " + stat));
+        details.append(element("small", "", current.rarity_label + " · " + stat + (current.upgrade_level ? " · УС. " + current.upgrade_level : "")));
       } else {
         details.append(element("small", "", "Выбери предмет ниже"));
       }
@@ -166,6 +166,7 @@
       const copy = element("div", "item-copy");
       copy.append(element("strong", "", item.name));
       copy.append(element("span", "rarity-label rarity-label-" + (item.rarity || "common"), item.rarity_label || "ОБЫЧНЫЙ"));
+      if (item.upgrade_level > 0) copy.append(element("span", "skill-status", "✦ УСИЛЕНИЕ " + item.upgrade_level + "/3"));
       const traits = [];
       if (item.damage !== null) traits.push("Урон +" + item.damage);
       if (item.armor !== null) traits.push("Защита +" + item.armor);
