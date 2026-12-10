@@ -1,6 +1,7 @@
 import random
 
 from tower import TOWER
+from inventory import ITEMS
 
 
 def create_enemy(floor):
@@ -14,24 +15,12 @@ def create_enemy(floor):
 
 def get_equipment_bonus(player):
     equipment = player["equipment"] if "equipment" in player.keys() else ""
-    bonus = 0
-
-    for item in (equipment or "").split(","):
-        if item == "iron_sword":
-            bonus += 10
-
-    return bonus
+    return sum(ITEMS.get(item, {}).get("damage", 0) for item in (equipment or "").split(","))
 
 
 def get_equipment_armor_bonus(player):
     equipment = player["equipment"] if "equipment" in player.keys() else ""
-    bonus = 0
-
-    for item in (equipment or "").split(","):
-        if item == "steel_armor":
-            bonus += 10
-
-    return bonus
+    return sum(ITEMS.get(item, {}).get("armor", 0) for item in (equipment or "").split(","))
 
 
 def player_attack(damage, bonus=0):

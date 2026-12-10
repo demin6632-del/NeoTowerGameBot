@@ -36,17 +36,12 @@ def battle_keyboard():
 
 
 def equipment_keyboard(items):
-    """Показывает экипируемые предметы; расходники остаются в рюкзаке."""
+    from inventory import ITEMS
     rows = []
-    labels = {
-        "iron_sword": "⚔️ Железный меч",
-        "steel_armor": "🛡 Стальная броня",
-    }
     for item in items:
-        label = labels.get(item)
-        if label:
-            rows.append([InlineKeyboardButton(text=label, callback_data=f"equip_{item}")])
-
+        data = ITEMS.get(item)
+        if data and data.get("type") in ("weapon", "armor"):
+            rows.append([InlineKeyboardButton(text=f"⚙️ {data['name']}", callback_data=f"equip_{item}")])
     rows.append([InlineKeyboardButton(text="❌ Снять экипировку", callback_data="unequip")])
     rows.append([InlineKeyboardButton(text="🔙 В главное меню", callback_data="equipment_menu")])
     return InlineKeyboardMarkup(inline_keyboard=rows)

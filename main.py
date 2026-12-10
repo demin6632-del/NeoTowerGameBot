@@ -521,7 +521,7 @@ async def equipment_command(message: Message):
 @dp.message(Command("equip"))
 async def equip_command(message: Message):
     item = command_arg(message).replace("-", "_").replace(" ", "_")
-    item = {"меч":"iron_sword","железный_меч":"iron_sword","броня":"steel_armor","стальная_броня":"steel_armor"}.get(item, item)
+    item = {"меч":"iron_sword","железный_меч":"iron_sword","стальной_меч":"steel_sword","клинок":"steel_sword","клинок_бездны":"abyss_blade","броня":"steel_armor","стальная_броня":"steel_armor","усиленная_броня":"reinforced_armor","доспех_стража":"guardian_armor"}.get(item, item)
     if equip_item(message.from_user.id, item):
         await message.answer("⚙️ Экипировано.", reply_markup=equipment_keyboard(get_inventory(message.from_user.id)))
     else:
@@ -550,22 +550,43 @@ async def items_command(message: Message):
     await message.answer("📦 ПРЕДМЕТЫ\n\n" + "\n".join(lines))
 
 
+SHOP_PRICES = {
+    "steel_armor": 500,
+    "health_potion": 100,
+    "steel_sword": 1200,
+    "reinforced_armor": 1200,
+    "abyss_blade": 3000,
+    "guardian_armor": 3000
+}
+
+
 @dp.message(Command("shop"))
 async def shop_command(message: Message):
-    await visual_answer(message, "🛒 МАГАЗИН\n\n🛡 steel_armor — 500 кредитов\n💊 health_potion — 100 кредитов\n\nКупить: /buy steel_armor или /buy health_potion", main_keyboard())
+    lines = ["🛒 ЛАВКА БЕЗДНЫ", ""]
+    for item_id, price in SHOP_PRICES.items():
+        lines.append(f"• {ITEMS[item_id]['name']} — {price} кредитов")
+    lines.append("\nПокупка: /buy название_предмета")
+    await visual_answer(message, "\n".join(lines), main_keyboard())
 
 
 @dp.message(Command("buy"))
 async def buy_command(message: Message):
     p = require_player(message)
     item = command_arg(message).replace("-", "_").replace(" ", "_")
-    item = {"броня":"steel_armor","стальная_броня":"steel_armor","зелье":"health_potion","зелье_здоровья":"health_potion"}.get(item, item)
-    prices = {"steel_armor": 500, "health_potion": 100}
+    item = {
+        "меч": "iron_sword", "железный_меч": "iron_sword",
+        "стальной_меч": "steel_sword", "клинок": "steel_sword",
+        "клинок_бездны": "abyss_blade",
+        "броня": "steel_armor", "стальная_броня": "steel_armor",
+        "усиленная_броня": "reinforced_armor", "доспех_стража": "guardian_armor",
+        "зелье": "health_potion", "зелье_здоровья": "health_potion",
+    }.get(item, item)
+    prices = SHOP_PRICES
     if not p:
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
         return
     if item not in prices:
-        await message.answer("❌ Сейчас доступна покупка: steel_armor (500) или health_potion (100).")
+        await message.answer("❌ Предмет не найден. Посмотри каталог: /shop.")
         return
     if item != "health_potion" and item in get_inventory(message.from_user.id):
         await message.answer("ℹ️ Этот предмет уже есть в рюкзаке.")
@@ -581,13 +602,20 @@ async def buy_command(message: Message):
 async def sell_command(message: Message):
     p = require_player(message)
     item = command_arg(message).replace("-", "_").replace(" ", "_")
-    item = {"броня":"steel_armor","стальная_броня":"steel_armor","зелье":"health_potion","зелье_здоровья":"health_potion"}.get(item, item)
-    prices = {"steel_armor": 250, "health_potion": 50}
+    item = {
+        "меч": "iron_sword", "железный_меч": "iron_sword",
+        "стальной_меч": "steel_sword", "клинок": "steel_sword",
+        "клинок_бездны": "abyss_blade",
+        "броня": "steel_armor", "стальная_броня": "steel_armor",
+        "усиленная_броня": "reinforced_armor", "доспех_стража": "guardian_armor",
+        "зелье": "health_potion", "зелье_здоровья": "health_potion",
+    }.get(item, item)
+    prices = {key: value // 2 for key, value in SHOP_PRICES.items()}
     if not p:
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
         return
     if item not in prices:
-        await message.answer("❌ Сейчас можно продать: steel_armor (250) или health_potion (50).")
+        await message.answer("❌ Предмет не найден. Посмотри рюкзак: /inventory.")
         return
     if remove_item(message.from_user.id, item):
         add_reward(message.from_user.id, 0, prices[item])

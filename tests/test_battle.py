@@ -105,6 +105,17 @@ class BattleTurnTests(unittest.TestCase):
                     battle_turn(player, state, "skill")
                 self.assertEqual(state["enemy_hp"], enemy_hp)
 
+    def test_equipment_stats_are_read_from_item_catalog(self):
+        player = player_record(equipment="steel_sword,guardian_armor")
+        from battle import get_equipment_bonus, get_equipment_armor_bonus
+        self.assertEqual(get_equipment_bonus(player), 18)
+        self.assertEqual(get_equipment_armor_bonus(player), 28)
+
+    def test_weapon_bonuses_add_from_equipped_items(self):
+        player = player_record(equipment="iron_sword,abyss_blade")
+        from battle import get_equipment_bonus
+        self.assertEqual(get_equipment_bonus(player), 38)
+
 
 if __name__ == "__main__":
     unittest.main()
