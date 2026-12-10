@@ -26,6 +26,7 @@ from keyboards import (
 )
 from heroes import HEROES
 from inventory import inventory_text, equipment_text, ITEMS
+from shop_catalog import SHOP_PRICES, resolve_item_id
 from battle import start_battle, battle_turn
 from tower import MAX_FLOOR
 from error_handler import setup_error_handler
@@ -829,16 +830,6 @@ async def items_command(message: Message):
     await message.answer("📦 ПРЕДМЕТЫ\n\n" + "\n".join(lines))
 
 
-SHOP_PRICES = {
-    "steel_armor": 500,
-    "health_potion": 100,
-    "steel_sword": 1200,
-    "reinforced_armor": 1200,
-    "abyss_blade": 3000,
-    "guardian_armor": 3000
-}
-
-
 @dp.message(Command("shop"))
 async def shop_command(message: Message):
     lines = ["🛒 ЛАВКА БЕЗДНЫ", ""]
@@ -851,15 +842,7 @@ async def shop_command(message: Message):
 @dp.message(Command("buy"))
 async def buy_command(message: Message):
     p = require_player(message)
-    item = command_arg(message).replace("-", "_").replace(" ", "_")
-    item = {
-        "меч": "iron_sword", "железный_меч": "iron_sword",
-        "стальной_меч": "steel_sword", "клинок": "steel_sword",
-        "клинок_бездны": "abyss_blade",
-        "броня": "steel_armor", "стальная_броня": "steel_armor",
-        "усиленная_броня": "reinforced_armor", "доспех_стража": "guardian_armor",
-        "зелье": "health_potion", "зелье_здоровья": "health_potion",
-    }.get(item, item)
+    item = resolve_item_id(command_arg(message))
     if not p:
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
         return
@@ -882,15 +865,7 @@ async def buy_command(message: Message):
 @dp.message(Command("sell"))
 async def sell_command(message: Message):
     p = require_player(message)
-    item = command_arg(message).replace("-", "_").replace(" ", "_")
-    item = {
-        "меч": "iron_sword", "железный_меч": "iron_sword",
-        "стальной_меч": "steel_sword", "клинок": "steel_sword",
-        "клинок_бездны": "abyss_blade",
-        "броня": "steel_armor", "стальная_броня": "steel_armor",
-        "усиленная_броня": "reinforced_armor", "доспех_стража": "guardian_armor",
-        "зелье": "health_potion", "зелье_здоровья": "health_potion",
-    }.get(item, item)
+    item = resolve_item_id(command_arg(message))
     prices = {key: value // 2 for key, value in SHOP_PRICES.items()}
     if not p:
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
