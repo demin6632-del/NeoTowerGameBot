@@ -2,7 +2,7 @@
   "use strict";
 
   const tg = window.Telegram && window.Telegram.WebApp;
-  const state = { me: null, inventory: [], world: null, quests: null, battle: null, battleNotice: "", tab: "character" };
+  const state = { me: null, inventory: [], shop: [], world: null, quests: null, battle: null, battleNotice: "", tab: "character" };
   const $ = (id) => document.getElementById(id);
 
   function show(id) {
@@ -114,6 +114,43 @@
     container.append(unequip, list);
   }
 
+
+  function renderShop(container) {
+    const intro = element("p", "battle-meta", "Лавка Бездны · Покупка и продажа используют общий баланс Telegram-игры.");
+    container.append(intro);
+    const balance = element("div", "shop-balance");
+    balance.append(element("span", "", "ТВОИ КРЕДИТЫ"), element("strong", "", state.me.player.credits.toLocaleString("ru-RU") + " ◈"));
+    container.append(balance);
+    const list = element("div", "item-list");
+    state.shop.forEach((item) => {
+      const row = element("div", "item-row");
+      row.append(element("div", "item-icon", itemIcon(item.type)));
+      const copy = element("div", "item-copy");
+      copy.append(element("strong", "", item.name));
+      const traits = [];
+      if (item.damage !== null) traits.push("Урон +" + item.damage);
+      if (item.armor !== null) traits.push("Защита +" + item.armor);
+      if (item.heal !== null) traits.push("Лечение " + item.heal + " HP");
+      traits.push("В наличии: " + item.owned);
+      copy.append(element("small", "", traits.join(" · ")));
+      row.append(copy);
+      const actions = element("div", "shop-actions");
+      const buy = element("button", "item-action-button", "КУПИТЬ · " + item.price);
+      buy.type = "button";
+      buy.addEventListener("click", () => shopAction("buy", item.id, buy));
+      actions.append(buy);
+      if (item.owned > 0) {
+        const sell = element("button", "item-action-button secondary", "ПРОДАТЬ · " + item.sell_price);
+        sell.type = "button";
+        sell.addEventListener("click", () => shopAction("sell", item.id, sell));
+        actions.append(sell);
+      }
+      row.append(actions);
+      list.append(row);
+    });
+    container.append(list);
+  }
+
   function renderWorld(container) {
     const world = state.world;
     const card = element("div", "location-card");
@@ -198,11 +235,11 @@
 
   function renderTab(tab) {
     state.tab = tab;
-    const titles = { character: "Путник", inventory: "Инвентарь", world: "Мир Бездны", quests: "Журнал заданий", battle: "Сражение" };
+    const titles = { character: "Путник", inventory: "Инвентарь", shop: "Лавка Бездны", world: "Мир Бездны", quests: "Журнал заданий", battle: "Сражение" };
     $("section-title").textContent = titles[tab];
     const container = $("section-content");
     container.replaceChildren();
-    ({ character: renderCharacter, inventory: renderInventory, world: renderWorld, quests: renderQuests, battle: renderBattle })[tab](container);
+    ({ character: renderCharacter, inventory: renderInventory, shop: renderShop, world: renderWorld, quests: renderQuests, battle: renderBattle })[tab](container);
     document.querySelectorAll(".nav-button").forEach((button) => {
       button.classList.toggle("active", button.dataset.tab === tab);
     });
@@ -238,6 +275,33 @@
       state.battleNotice = messages[error.message] || "Не удалось выполнить действие. Обнови данные и попробуй снова.";
       await load();
       renderTab("battle");
+    }
+  }
+
+
+  async function shopAction(action, item, button) {
+    if (button.disabled) return;
+    document.querySelectorAll(".shop-actions button").forEach((itemButton) => { itemButton.disabled = true; });
+    try {
+      const result = await api("/api/v1/shop/action", {
+        method: "POST",
+        body: { action, item }
+      });
+      state.me.player = result.player;
+      state.inventory = result.items;
+      state.shop = result.catalog;
+      renderHeader();
+      renderTab("shop");
+    } catch (error) {
+      const messages = {
+        insufficient_credits: "Недостаточно кредитов для покупки.",
+        already_owned: "Этот предмет уже есть в инвентаре.",
+        item_not_owned: "Этого предмета нет в инвентаре.",
+        unknown_shop_item: "Предмет больше не продаётся."
+      };
+      const notice = element("p", "battle-meta battle-notice", messages[error.message] || "Операция не выполнена. Обнови данные и попробуй снова.");
+      $("section-content").prepend(notice);
+      document.querySelectorAll(".shop-actions button").forEach((itemButton) => { itemButton.disabled = false; });
     }
   }
 
@@ -289,15 +353,17 @@
     try {
       tg.ready();
       tg.expand();
-      const [me, inventory, world, quests, battle] = await Promise.all([
+      const [me, inventory, shop, world, quests, battle] = await Promise.all([
         api("/api/v1/me"),
         api("/api/v1/inventory"),
+        api("/api/v1/shop"),
         api("/api/v1/world"),
         api("/api/v1/quests"),
         api("/api/v1/battle")
       ]);
       state.me = me;
       state.inventory = inventory.items;
+      state.shop = shop.catalog;
       state.world = world;
       state.quests = quests;
       state.battle = battle;
