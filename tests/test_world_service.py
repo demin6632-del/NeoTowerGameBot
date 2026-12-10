@@ -8,6 +8,10 @@ PLAYER_PROGRESS = {"scene": 0, "flags": [], "completed": False}
 
 
 class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_random_event_serial_does_not_collide_with_legacy_markers(self):
+        from world_service import _next_event_serial
+        self.assertEqual(_next_event_serial(["world_event_seen_0_0_4"], "0_0"), 5)
+
     async def test_coordinate_search_uses_stable_reward_marker(self):
         with patch("world_service.get_story_progress", return_value=PLAYER_PROGRESS), patch(
             "world_service.grant_reward_once", return_value=True
