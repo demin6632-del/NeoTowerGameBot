@@ -1,6 +1,6 @@
 # NEXUS: TOWER OF ABYSS — Telegram Mini App architecture
 
-Status: architecture plus first read-only implementation. No database migration, environment change, merge, or deployment is included.
+Status: authenticated Mini App client with read APIs, world movement, equipment actions, and shared battle actions. No database migration, environment change, merge, or deployment is included.
 
 Reviewed source revision: `60d4853b0dcc220e56eaf7339ba508152ec921c3` on `fix/stability-world-combat-2026-12-10`.
 
@@ -93,7 +93,9 @@ Suggested route groups:
 - `GET /api/v1/world` — current coordinates/location and available exploration choices, based on existing world state.
 - `GET /api/v1/quests` — quest journal derived from current player/story flags.
 - `GET /api/v1/battle` — current persisted battle snapshot, if any.
-- Mutation routes are added only after the corresponding domain action has been extracted and tested. Candidate actions: world movement/search/encounter choice, story choice, battle turn, equip/unequip, buy/sell, daily claim.
+- `POST /api/v1/world/move` — atomically update one coordinate from the last displayed position.
+- `POST /api/v1/equipment` — equip an owned weapon/armor item or unequip all.
+- `POST /api/v1/battle/action` — start/resume, attack, skill, defend, use a potion, or escape.
 
 Use JSON responses with a stable envelope, for example:
 
@@ -179,7 +181,15 @@ Phase 0 — architecture and safety: complete.
 - Confirmed same-origin hosting on the existing aiohttp service.
 - Added `docs/mini-app-architecture.md`.
 
-Phase 1 — static shell and read-only API: first implementation added; verification in progress.
+Phase 1 — static shell and read API: implemented.
+- Added Telegram initData validation and same-origin read endpoints.
+
+Phase 2 — first gameplay actions: implemented on the feature branch.
+- Added a shared `combat_service.py` action layer used by both Telegram combat callbacks and Mini App HTTP actions.
+- Added authenticated world movement and equipment actions.
+- Added battle controls for start/resume, attack, class skill, defend, potion, and escape.
+- Victory uses the existing idempotent `complete_battle_victory` database operation.
+- Bot battle resumption reads the persisted snapshot so Mini App and Telegram do not diverge through stale in-memory snapshots.
 - Added the `webapp/` shell and registered it on the existing aiohttp application at `/app`.
 - Added server-side Telegram initData HMAC validation, duplicate-field rejection, a 10-minute maximum age, and a 60-second future-clock tolerance.
 - Added read-only endpoints for player, inventory/equipment, current world tile, the existing eight-item quest checklist, and persisted battle state.
