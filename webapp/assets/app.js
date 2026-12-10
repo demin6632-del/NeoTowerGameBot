@@ -2,7 +2,7 @@
   "use strict";
 
   const tg = window.Telegram && window.Telegram.WebApp;
-  const state = { me: null, inventory: [], shop: [], world: null, quests: null, story: null, battle: null, battleNotice: "", worldNotice: "", worldPendingEvent: null, tab: "character" };
+  const state = { me: null, inventory: [], shop: [], world: null, quests: null, story: null, battle: null, battleNotice: "", worldNotice: "", tab: "character" };
   const $ = (id) => document.getElementById(id);
 
   function show(id) {
@@ -177,7 +177,7 @@
     });
     container.append(card, controls);
     const actions = element("div", "world-actions");
-    const eventPending = Boolean(world.event_pending || state.worldPendingEvent);
+    const eventPending = Boolean(world.event_pending);
     const explore = element("button", "world-explore-button",
       eventPending ? "⏳ СОБЫТИЕ ОЖИДАЕТ РЕШЕНИЯ" : "🧭 ИССЛЕДОВАТЬ МИР");
     explore.type = "button";
@@ -198,7 +198,7 @@
     }
     container.append(actions);
     if (state.worldNotice) container.append(element("p", "battle-meta battle-notice", state.worldNotice));
-    const pendingEvent = world.event_pending || state.worldPendingEvent;
+    const pendingEvent = world.event_pending;
     if (pendingEvent) {
       const eventPanel = element("div", "story-panel world-event-panel");
       eventPanel.append(element("div", "eyebrow", "СЛУЧАЙНОЕ СОБЫТИЕ"));
@@ -419,7 +419,6 @@
       const result = response.result;
       state.me.player = response.player;
       state.worldNotice = result.message + (result.xp ? " Получено: " + result.xp + " XP и " + result.credits + " кредитов." : "");
-      state.worldPendingEvent = result.status === "event" ? result : null;
       await load();
       renderTab("world");
     } catch (error) {
