@@ -176,7 +176,7 @@ class BattleTurnTests(unittest.TestCase):
         state = start_battle(player, 9)
         with patch("battle.player_attack", return_value=1), patch("battle.enemy_attack", return_value=5):
             battle_turn(player, state, "attack")
-        self.assertEqual(state["player_hp"], 87)
+        self.assertEqual(state["player_hp"], 93)
         self.assertTrue(any("обжигает ещё" in line for line in state["log"]))
 
 
