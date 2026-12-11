@@ -417,7 +417,8 @@ COORDINATE_EVENT_ITEMS = {
 
 def coordinate_event(x, y):
     digest = hashlib.sha256(f"event:{int(x)}:{int(y)}".encode("utf-8")).digest()
-    return COORDINATE_EVENTS[digest[0] % len(COORDINATE_EVENTS)]
+    # Keep the legacy deterministic encounter stable for existing coordinates.
+    return COORDINATE_EVENTS[digest[0] % 7]
 
 
 def coordinate_event_seen_flag(x, y, event_index):
