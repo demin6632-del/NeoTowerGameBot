@@ -35,15 +35,6 @@ def get_regional_world_state(region_id, now=None):
     if region_id not in REGION_LABELS:
         return None
     now = int(time.time() if now is None else now)
-    db = connect()
-    try:
-        event = db.execute(
-            "SELECT * FROM world_events WHERE event_id=?",
-            (_current_event_id(now),),
-        ).fetchone()
-    finally:
-        db.close()
-
     base = {
         "region_id": region_id,
         "region_name": REGION_LABELS[region_id],
@@ -55,6 +46,21 @@ def get_regional_world_state(region_id, now=None):
         "loot_bonus_percent": 0,
         "event_active_here": False,
     }
+    db = connect()
+    try:
+        try:
+            event = db.execute(
+                "SELECT * FROM world_events WHERE event_id=?",
+                (_current_event_id(now),),
+            ).fetchone()
+        except Exception as exc:
+            message = str(exc).lower()
+            if "world_events" in message and ("no such table" in message or "does not exist" in message):
+                return base
+            raise
+    finally:
+        db.close()
+
     if not event or EVENT_REGION_MAP.get(event["region_id"]) != region_id:
         return base
 
