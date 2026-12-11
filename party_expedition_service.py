@@ -70,7 +70,8 @@ def party_expedition_overview(user_id):
             "stage_name": ("Сбор отряда" if row["status"] == "recruiting" else
                            "Завершена" if row["status"] == "completed" else
                            "Отряд отступил" if row["status"] == "retreated" else
-                           "Отряд пал" if row["status"] == "defeated" else stages[min(2, int(row["stage"]))]),
+                           "Отряд пал" if row["status"] == "defeated" else
+                           "Сбор отменён" if row["status"] == "cancelled" else stages[min(2, int(row["stage"]))]),
             "participants": [{"id": uid, "name": (players[uid]["name"] or "Путник") if uid in players else "Путник",
                               "hero": (players[uid]["hero"] or "cyborg") if uid in players else "cyborg",
                               "role": {"cyborg": "Страж", "ninja": "Штурмовик", "psionic": "Хранитель"} .get(players[uid]["hero"] if uid in players else "cyborg", "Страж"),
@@ -102,7 +103,7 @@ def party_expedition_overview(user_id):
 
 
 def party_expedition_action(user_id, action, choice=None, difficulty="normal", region="ashlands"):
-    allowed = {"start", "join", "depart", "route", "hazard", "attack", "support", "retreat"}
+    allowed = {"start", "join", "depart", "route", "hazard", "attack", "support", "retreat", "cancel"}
     if action not in allowed:
         return {"ok": False, "error": "invalid_expedition_action"}
     if action == "route" and choice not in {"safe", "dangerous"}:
@@ -160,6 +161,17 @@ def party_expedition_action(user_id, action, choice=None, difficulty="normal", r
             db.rollback()
             return {"ok": False, "error": "not_expedition_member"}
         state = _state(row)
+        if action == "cancel":
+            if row["status"] != "recruiting":
+                db.rollback()
+                return {"ok": False, "error": "expedition_not_recruiting"}
+            if int(party["leader_id"]) != int(user_id):
+                db.rollback()
+                return {"ok": False, "error": "party_leader_only"}
+            db.execute("UPDATE party_expeditions SET status='cancelled',updated_at=?,completed_at=? WHERE expedition_id=? AND status='recruiting'",
+                       (now, now, row["expedition_id"]))
+            db.commit()
+            return {"ok": True, "outcome": "cancelled"}
         if action == "depart":
             if row["status"] != "recruiting":
                 db.rollback()
