@@ -954,6 +954,17 @@
         }
         warPanel.append(card);
       });
+      const season = warData.season || { key: "", ranking: [], my_rank: null };
+      const seasonPanel = element("article", "skill-node available");
+      seasonPanel.append(element("div", "eyebrow", "СЕЗОННОЕ ВЛИЯНИЕ · " + season.key));
+      seasonPanel.append(element("strong", "", "Рейтинг гильдий")); 
+      if (warData.regional_control) seasonPanel.append(element("p", "battle-meta", "Под контролем вашей гильдии территорий: " + warData.regional_control.owned_territories));
+      if (season.my_rank) seasonPanel.append(element("p", "battle-meta", "Ваше место в сезоне: #" + season.my_rank));
+      if (!(season.ranking || []).length) seasonPanel.append(element("p", "battle-meta", "Сезон только начинается. Внеси вклад в территориальные войны, чтобы заработать очки влияния."));
+      (season.ranking || []).forEach((entry, index) => {
+        seasonPanel.append(element("p", "battle-meta", (index + 1) + ". " + entry.name + " — " + entry.points + " очков · захватов: " + entry.territory_wins + " · оборон: " + entry.territory_defenses));
+      });
+      warPanel.append(seasonPanel);
       (warData.wars || []).forEach((war) => {
         const card = element("article", "skill-node available");
         const sideName = war.own_side === "attacker" ? war.defender_name : war.attacker_name;
