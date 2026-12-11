@@ -296,6 +296,7 @@ async def world_handler(request):
             "landmark": tile["landmark"],
         },
         "searched": f"world_found_{x}_{y}" in flags,
+        "wounded": "world_wound_pending" in flags,
         "event_pending": pending_event,
         "marta_available": (x, y) == (0, 0),
         "marta_quest": "completed" if "quest_archive_done" in flags else ("active" if "quest_archive_started" in flags else "available"),
