@@ -796,5 +796,43 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(any("FROM guilds WHERE guild_id=?" in q for q in statements))
 
 
+    def test_guild_member_management_locks_actor_and_target_in_stable_order_on_postgres(self):
+        import sqlite3
+        from guild_service import manage_guild_member
+
+        created = create_guild(101, "Порядок блокировок")
+        self.assertTrue(created["ok"])
+        self.assertTrue(join_guild(102, created["guild_id"])["ok"])
+        self.assertTrue(manage_guild_member(101, 102, "promote")["ok"])
+        statements = []
+
+        class TrackingConnection:
+            def __init__(self):
+                self.inner = sqlite3.connect(database.DATABASE)
+                self.inner.row_factory = sqlite3.Row
+            def execute(self, query, params=()):
+                if "FOR UPDATE" in query:
+                    statements.append((query, params))
+                    query = query.replace(" FOR UPDATE", "")
+                return self.inner.execute(query, params)
+            def commit(self):
+                return self.inner.commit()
+            def rollback(self):
+                return self.inner.rollback()
+            def close(self):
+                return self.inner.close()
+
+        with patch.object(database, "DATABASE_URL", "postgres://test"):
+            with patch("guild_service.connect", side_effect=TrackingConnection):
+                result = manage_guild_member(101, 102, "demote")
+        self.assertTrue(result["ok"], result)
+        lock_queries = [(q,p) for q,p in statements if "FROM guild_members" in q and "IN (" in q]
+        self.assertEqual(len(lock_queries), 1)
+        query, params = lock_queries[0]
+        self.assertIn("ORDER BY user_id", query)
+        self.assertEqual(tuple(params), (101, 102))
+
+
+
 if __name__ == "__main__":
     unittest.main()
