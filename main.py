@@ -693,24 +693,18 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         if (x, y) != position_from_flags(flags):
             await callback.answer("Событие доступно только в текущей местности.", show_alert=True)
             return
-        event = coordinate_event(x, y)
-        event_index = COORDINATE_EVENTS.index(event)
-        if coordinate_event_was_seen(flags, x, y, event_index):
-            await callback.answer("Это событие в этой местности уже завершено.")
-            await callback.message.answer(
-                "Ты уже исследовал эту встречу. Можешь продолжить путь.",
-                reply_markup=tile_keyboard(x, y, flags),
-            )
+        result = await perform_world_action(uid, "event")
+        if not result.get("ok"):
+            await callback.answer("Не удалось начать событие. Попробуй ещё раз.", show_alert=True)
             return
-        pending = f"world_pending_{coordinate_key(x, y)}_{event_index}"
-        if pending not in flags:
-            flags = [f for f in flags if not f.startswith(f"world_pending_{coordinate_key(x, y)}_")]
-            flags.append(pending)
-            save_flags()
+        event_index = result.get("event_index")
+        if not isinstance(event_index, int) or not 0 <= event_index < len(COORDINATE_EVENTS):
+            await callback.answer("Событие больше недоступно.", show_alert=True)
+            return
         await callback.answer()
         await callback.message.answer(
-            event[0],
-            reply_markup=coordinate_event_keyboard(x, y, event_index, event[1]),
+            result["message"],
+            reply_markup=coordinate_event_keyboard(x, y, event_index, result.get("choice_label", "Продолжить")),
         )
         return
 
