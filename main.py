@@ -958,8 +958,22 @@ async def profile_command(message: Message):
     if not p:
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
         return
-    await visual_answer(message, f"👤 ПРОФИЛЬ\n\nИмя: {p['name']}\nКласс: {HEROES.get(p['hero'], {}).get('name', p['hero'])}\n"
-        f"🏰 Этаж: {p['floor']}\n⭐ Уровень: {p['level']}\n✨ XP: {p['xp']}\n💰 Кредиты: {p['credits']}", main_keyboard())
+    hero_name = HEROES.get(p["hero"], {}).get("name", p["hero"])
+    await visual_answer(
+        message,
+        "╔══════════════════════╗\n"
+        "        🧙 ЛЕТОПИСЬ ГЕРОЯ\n"
+        "╚══════════════════════╝\n\n"
+        f"👤 Имя: {p['name']}\n"
+        f"⚔️ Путь: {hero_name}\n"
+        "━━━━━━━━━━━━━━━━━━━━\n"
+        f"⭐ Уровень: {p['level']}     ✨ Опыт: {p['xp']}\n"
+        f"🏰 Испытание: этаж {p['floor']}\n"
+        f"💰 Кредиты: {p['credits']}\n"
+        "━━━━━━━━━━━━━━━━━━━━\n"
+        "Твоя история ещё не завершена.",
+        main_keyboard()
+    )
 
 
 @dp.message(Command("status"))
@@ -1462,19 +1476,36 @@ async def support_command(message: Message):
 async def start(message: Message):
     player = get_player(message.from_user.id)
     await message.answer(
-        "📖 ХРОНИКИ БЕЗДНЫ\n\n"
-        "Добро пожаловать в NEXUS: TOWER OF ABYSS.\n"
-        "🎮 Игровой Mini App уже доступен: нажми «Открыть NEXUS» ниже "
-        "или кнопку NEXUS в меню Telegram.\n\n"
-        "Коротко: открой раздел «Мир» и нажми «Исследовать мир», чтобы отправиться в путь; "
-        "выбирай варианты событий, а сражения и предметы доступны в соответствующих разделах.\n\n"
-        "📜 Перед началом обязательно прочитай правила игры — нажми кнопку ниже или введи /rules.",
+        "╔══════════════════════╗\n"
+        "     ⚔️ ХРОНИКИ БЕЗДНЫ ⚔️\n"
+        "╚══════════════════════╝\n\n"
+        "Ты стоишь у края мира, где свет давно уступил место тьме.\n"
+        "Каждый след может привести к сокровищу. Каждый выбор — изменить судьбу.\n\n"
+        "✦ NEXUS: TOWER OF ABYSS\n"
+        "━━━━━━━━━━━━━━━━━━━━\n"
+        "🧭 Исследуй забытые земли\n"
+        "📖 Раскрывай тайны истории\n"
+        "⚔️ Сражайся и становись сильнее\n"
+        "🎒 Собирай реликвии и снаряжение\n\n"
+        "Выбери путь ниже. Правила и руководство помогут освоиться в Бездне.",
         reply_markup=welcome_keyboard(),
     )
     if player:
-        await message.answer("С возвращением. Твой персонаж и сохранение на месте.", reply_markup=main_keyboard())
+        await message.answer(
+            "✦ С ВОЗВРАЩЕНИЕМ, ПУТНИК ✦\n"
+            "━━━━━━━━━━━━━━━━━━━━\n"
+            "Твой путь продолжается. Персонаж и весь прогресс сохранены.\n"
+            "Выбери следующий шаг в Бездне.",
+            reply_markup=main_keyboard()
+        )
     else:
-        await message.answer("Сначала выбери класс героя:", reply_markup=heroes_keyboard())
+        await message.answer(
+            "🜂 СОЗДАНИЕ ГЕРОЯ\n"
+            "━━━━━━━━━━━━━━━━━━━━\n"
+            "Кем ты станешь в мире, который пожирает свет?\n"
+            "Выбери свой путь. Это решение определит начало твоей истории.",
+            reply_markup=heroes_keyboard()
+        )
 
 @dp.callback_query(lambda c: c.data and c.data.startswith("hero_"))
 async def choose_hero(callback: CallbackQuery):
@@ -1713,36 +1744,36 @@ async def menu(message: Message):
         return
     p = get_player(message.from_user.id)
 
-    if message.text == "📖 СЮЖЕТ":
+    if message.text in {"📖 СЮЖЕТ", "📖 Сюжет"}:
         await story_command(message)
-    elif message.text == "🧭 МИР":
+    elif message.text in {"🧭 МИР", "🧭 Мир"}:
         await explore_command(message)
-    elif message.text == "🏰 БАШНЯ":
+    elif message.text in {"🏰 БАШНЯ", "🏰 Башня"}:
         await tower_command(message)
-    elif message.text == "🛒 ТОРГОВЛЯ":
+    elif message.text in {"🛒 ТОРГОВЛЯ", "🛒 Лавка"}:
         await shop_command(message)
-    elif message.text == "🎒 ИНВЕНТАРЬ":
+    elif message.text in {"🎒 ИНВЕНТАРЬ", "🎒 Рюкзак"}:
         await backpack_command(message)
-    elif message.text == "🧙 ПЕРСОНАЖ":
+    elif message.text in {"🧙 ПЕРСОНАЖ", "🧙 Герой"}:
         await profile_command(message)
-    elif message.text == "📜 ЗАДАНИЯ":
+    elif message.text in {"📜 ЗАДАНИЯ", "📜 Задания"}:
         await quests_command(message)
-    elif message.text == "⚔️ БОЙ":
+    elif message.text in {"⚔️ БОЙ", "⚔️ Бой"}:
         await run_fight(message.from_user.id, message)
 
-    elif message.text == "⚔️ АТАКА":
+    elif message.text in {"⚔️ АТАКА", "⚔️ Атаковать"}:
         await process_battle_action(message.from_user.id, message, "attack")
 
-    elif message.text == "✨ НАВЫК":
+    elif message.text in {"✨ НАВЫК", "✨ Навык"}:
         await process_battle_action(message.from_user.id, message, "skill")
 
-    elif message.text == "🛡 ЗАЩИТА":
+    elif message.text in {"🛡 ЗАЩИТА", "🛡 Защита"}:
         await process_battle_action(message.from_user.id, message, "defend")
 
-    elif message.text == "💊 ЗЕЛЬЕ":
+    elif message.text in {"💊 ЗЕЛЬЕ", "💊 Зелье"}:
         await process_battle_action(message.from_user.id, message, "potion")
 
-    elif message.text == "🏃 ПОБЕГ":
+    elif message.text in {"🏃 ПОБЕГ", "🏃 Отступить"}:
         await process_battle_action(message.from_user.id, message, "escape")
 
     elif message.text.startswith("⚙️ "):
