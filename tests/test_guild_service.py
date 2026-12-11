@@ -429,6 +429,10 @@ class GuildAndTradeTests(unittest.TestCase):
         from guild_expedition_service import expedition_action, expedition_overview
         created = create_guild(101, "Классовые умения")
         self.assertTrue(join_guild(102, created["guild_id"])["ok"])
+        from guild_expedition_service import expedition_action
+        self.assertTrue(expedition_action(101, "start")["ok"])
+        self.assertTrue(expedition_action(102, "join")["ok"])
+        self.assertTrue(expedition_action(101, "depart")["ok"])
         db = database.connect()
         try:
             db.execute("UPDATE players SET hero='cyborg',current_hp=hp WHERE id=101")
@@ -458,6 +462,10 @@ class GuildAndTradeTests(unittest.TestCase):
         from database import get_player
         created = create_guild(101, "Пси-отряд")
         self.assertTrue(join_guild(102, created["guild_id"])["ok"])
+        from guild_expedition_service import expedition_action
+        self.assertTrue(expedition_action(101, "start")["ok"])
+        self.assertTrue(expedition_action(102, "join")["ok"])
+        self.assertTrue(expedition_action(101, "depart")["ok"])
         db = database.connect()
         try:
             db.execute("UPDATE players SET hero='psionic',current_hp=20 WHERE id=101")
