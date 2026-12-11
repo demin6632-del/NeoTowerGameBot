@@ -43,6 +43,9 @@ from telegram_visuals import (
     format_battle_defeat,
     format_quest_log,
     format_daily_reward,
+    format_world_event,
+    format_world_discovery,
+    format_world_event_result,
 )
 
 
@@ -103,6 +106,31 @@ class TelegramMessageLayoutTests(unittest.TestCase):
         text = format_daily_reward(50, 250)
         self.assertIn("+50 опыта", text)
         self.assertIn("+250 кредитов", text)
+
+
+class TelegramWorldEventLayoutTests(unittest.TestCase):
+    def test_world_event_has_scene_heading_and_decision_prompt(self):
+        text = format_world_event("⚔️ Тени выходят из развалин.")
+        self.assertIn("СОБЫТИЕ В ПУТИ", text)
+        self.assertIn("Тени выходят из развалин", text)
+        self.assertIn("выбери, как поступить", text)
+
+    def test_discovery_shows_reward_quality_and_material(self):
+        text = format_world_discovery({
+            "xp": 20, "credits": 14, "loot_tier_label": "Редкая",
+            "material": "abyss_crystal",
+        })
+        self.assertIn("+20 XP", text)
+        self.assertIn("+14 кредитов", text)
+        self.assertIn("Редкая", text)
+        self.assertIn("Кристалл Бездны", text)
+
+    def test_event_choice_result_has_rewards(self):
+        text = format_world_event_result("Помочь путнику", 12, 8)
+        self.assertIn("РЕШЕНИЕ ПРИНЯТО", text)
+        self.assertIn("Помочь путнику", text)
+        self.assertIn("+12 XP", text)
+        self.assertIn("+8 кредитов", text)
 
 
 if __name__ == "__main__":
