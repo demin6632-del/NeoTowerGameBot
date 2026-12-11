@@ -585,6 +585,51 @@ def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
     finally:
         db.close()
 
+def resolve_world_event_once(user_id, reward_flag, credits_loss=0, remove_flags=None):
+    """Atomically consume one pending world event and apply a capped credit loss."""
+    if not reward_flag or isinstance(credits_loss, bool) or not isinstance(credits_loss, int) or credits_loss < 0:
+        return None
+    remove_flags = set(remove_flags or [])
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            "INSERT INTO story_progress(user_id, scene, flags, completed) "
+            "VALUES(?, 0, '[]', 0) ON CONFLICT(user_id) DO NOTHING",
+            (user_id,),
+        )
+        lock_clause = " FOR UPDATE" if DATABASE_URL else ""
+        progress = db.execute(
+            "SELECT flags FROM story_progress WHERE user_id=?" + lock_clause, (user_id,)
+        ).fetchone()
+        player = db.execute(
+            "SELECT credits FROM players WHERE id=?" + lock_clause, (user_id,)
+        ).fetchone()
+        if not progress or not player:
+            db.rollback()
+            return None
+        try:
+            flags = json.loads(progress["flags"] or "[]")
+        except (TypeError, ValueError):
+            flags = []
+        if not isinstance(flags, list) or reward_flag in flags:
+            db.rollback()
+            return None
+        actual_loss = min(max(0, int(player["credits"] or 0)), credits_loss)
+        flags = [value for value in flags if value not in remove_flags]
+        flags.append(reward_flag)
+        payload = json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":"))
+        db.execute("UPDATE players SET credits=credits-? WHERE id=?", (actual_loss, user_id))
+        db.execute("UPDATE story_progress SET flags=? WHERE user_id=?", (payload, user_id))
+        db.commit()
+        return actual_loss
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
 def spend_credits(user_id, amount):
     if amount < 0:
         return False
