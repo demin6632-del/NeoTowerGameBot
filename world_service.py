@@ -75,7 +75,7 @@ async def perform_world_action(user_id, action, choice=None):
                     if 0 <= event_index < len(COORDINATE_EVENTS):
                         event = COORDINATE_EVENTS[event_index]
                         return {"ok": True, "status": "event",
-                                "message": event[0], "choice_label": event[1],
+                                "message": event[0], "choice_label": event[1], "event_index": event_index,
                                 "choices": [{"id": item[0], "label": item[1]} for item in COORDINATE_EVENT_CHOICES.get(event_index, [])]}
                 threat = region_for_coordinates(x, y)["threat"]
                 hazard_chance = {1: 15, 2: 25, 3: 35}.get(threat, 15)
@@ -96,7 +96,7 @@ async def perform_world_action(user_id, action, choice=None):
                     progress["completed"]
                 )
                 return {"ok": True, "status": "event",
-                        "message": event[0], "choice_label": event[1],
+                        "message": event[0], "choice_label": event[1], "event_index": event_index,
                         "choices": [{"id": item[0], "label": item[1]} for item in COORDINATE_EVENT_CHOICES.get(event_index, [])]}
             pending = next((flag for flag in flags if flag.startswith(pending_prefix)), None)
             if not pending:
