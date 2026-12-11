@@ -52,6 +52,39 @@ class PlayerFriendsTests(unittest.TestCase):
         friend_action(402, "accept", target_id=401)
         self.assertEqual(friend_action(401, "send", target_id=402, message="x" * 501)["error"], "invalid_private_message")
 
+    def test_friend_mutations_lock_both_player_rows_on_postgres(self):
+        import sqlite3
+        statements = []
+
+        class TrackingConnection:
+            def __init__(self):
+                self.inner = sqlite3.connect(database.DATABASE)
+                self.inner.row_factory = sqlite3.Row
+
+            def execute(self, query, params=()):
+                if "FOR UPDATE" in query:
+                    statements.append((query, params))
+                    query = query.replace(" FOR UPDATE", "")
+                return self.inner.execute(query, params)
+
+            def commit(self):
+                return self.inner.commit()
+
+            def rollback(self):
+                return self.inner.rollback()
+
+            def close(self):
+                return self.inner.close()
+
+        with patch.object(database, "DATABASE_URL", "postgres://test"):
+            with patch("friend_service.connect", side_effect=TrackingConnection):
+                result = friend_action(402, "request", target_id=401)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(len(statements), 1)
+        query, params = statements[0]
+        self.assertIn("SELECT id FROM players WHERE id IN (?,?) ORDER BY id", query)
+        self.assertEqual(params, (401, 402))
+
 
 if __name__ == "__main__":
     unittest.main()
