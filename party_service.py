@@ -168,6 +168,13 @@ def leave_party(user_id):
             db.rollback()
             return {"ok": False, "error": "not_in_party"}
         party_id = membership["party_id"]
+        expedition = db.execute(
+            "SELECT expedition_id FROM party_expeditions WHERE party_id=? AND status IN ('recruiting','active') LIMIT 1",
+            (party_id,),
+        ).fetchone()
+        if expedition:
+            db.rollback()
+            return {"ok": False, "error": "party_expedition_active"}
         party = db.execute(
             "SELECT leader_id FROM player_parties WHERE party_id=?" + _lock_clause(),
             (party_id,),
