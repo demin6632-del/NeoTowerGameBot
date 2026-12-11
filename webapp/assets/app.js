@@ -980,6 +980,55 @@
     }
     container.append(guildPanel);
 
+    const duelPanel = element("div", "social-panel");
+    duelPanel.append(element("div", "eyebrow", "АРЕНА ГИЛЬДИИ"));
+    duelPanel.append(element("h3", "", "Дуэли между игроками"));
+    duelPanel.append(element("p", "battle-meta", "Вызовы доступны участникам одной гильдии. Бои пошаговые, характеристики фиксируются на момент вызова. Дуэли не расходуют здоровье и не меняют кредиты, опыт или экипировку."));
+    const membersForDuel = guild.guild ? (guild.members || []) : [];
+    membersForDuel.filter((member) => Number(member.user_id) !== Number(state.me.player.id)).forEach((member) => {
+      const challenge = element("button", "item-action-button", "ВЫЗВАТЬ · " + member.name);
+      challenge.type = "button";
+      challenge.addEventListener("click", () => pvpAction({ action: "challenge", opponent_id: Number(member.user_id) }, challenge));
+      duelPanel.append(challenge);
+    });
+    const duels = social.duels || [];
+    if (!duels.length) duelPanel.append(element("p", "battle-meta", "Активных вызовов нет."));
+    duels.forEach((duel) => {
+      const mine = duel.is_challenger;
+      const opponentName = mine ? duel.opponent_name : duel.challenger_name;
+      const card = element("article", "skill-node available");
+      card.append(element("strong", "", (duel.status === "pending" ? "ВЫЗОВ · " : "ДУЭЛЬ · ") + opponentName));
+      if (duel.status === "pending") {
+        card.append(element("p", "battle-meta", mine ? "Ожидается ответ соперника." : "Тебя вызывают на дуэль."));
+        if (!mine) {
+          [["accept","ПРИНЯТЬ"],["decline","ОТКЛОНИТЬ"]].forEach(([action,label]) => {
+            const button = element("button", "item-action-button", label);
+            button.type = "button";
+            button.addEventListener("click", () => pvpAction({ action, duel_id: duel.id }, button));
+            card.append(button);
+          });
+        }
+      } else {
+        const s = duel.state;
+        const meKey = mine ? "challenger" : "opponent";
+        const enemyKey = mine ? "opponent" : "challenger";
+        const me = s[meKey], enemy = s[enemyKey];
+        card.append(element("p", "battle-meta", "Ты: " + me.hp + "/" + me.max_hp + " HP · Соперник: " + enemy.hp + "/" + enemy.max_hp + " HP"));
+        card.append(element("p", "skill-status", Number(s.turn_user_id) === Number(state.me.player.id) ? "ТВОЙ ХОД" : "ХОД СОПЕРНИКА"));
+        (s.log || []).slice(-3).forEach((line) => card.append(element("small", "battle-meta", line)));
+        if (Number(s.turn_user_id) === Number(state.me.player.id)) {
+          [["attack","АТАКА"],["skill","УСИЛЕННЫЙ УДАР"],["defend","ЗАЩИТА"],["surrender","СДАТЬСЯ"]].forEach(([action,label]) => {
+            const button = element("button", "item-action-button", label);
+            button.type = "button";
+            button.addEventListener("click", () => pvpAction({ action, duel_id: duel.id }, button));
+            card.append(button);
+          });
+        }
+      }
+      duelPanel.append(card);
+    });
+    container.append(duelPanel);
+
     const coopPanel = element("div", "social-panel");
     coopPanel.append(element("div", "eyebrow", "СОВМЕСТНОЕ ИСПЫТАНИЕ"));
     coopPanel.append(element("h3", "", "Босс гильдии"));
@@ -1231,6 +1280,28 @@
     if (!social.offers.length) offers.append(element("p", "battle-meta", "Пока нет открытых предложений."));
     tradePanel.append(offers);
     container.append(tradePanel);
+  }
+
+  async function pvpAction(payload, button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const result = await api("/api/v1/pvp/action", { method: "POST", body: payload });
+      state.social = result.social;
+      renderTab("social");
+    } catch (error) {
+      const messages = {
+        duel_same_guild_required: "На дуэль можно вызвать только участника своей гильдии.",
+        duel_already_active: "У одного из игроков уже есть незавершённая дуэль или вызов.",
+        duel_response_unavailable: "Этот вызов уже недоступен.",
+        duel_not_active: "Дуэль больше не активна.",
+        not_your_duel_turn: "Сейчас ход соперника.",
+        duel_skill_used: "Усиленный удар уже использован в этой дуэли.",
+        not_duel_participant: "Ты не участвуешь в этой дуэли."
+      };
+      window.alert(messages[error.message] || "Не удалось выполнить действие дуэли. Обнови раздел и попробуй снова.");
+      button.disabled = false;
+    }
   }
 
   async function socialAction(payload, button, isTrade = false) {
