@@ -118,6 +118,33 @@ class QuestJournalTests(unittest.TestCase):
         self.assertEqual(quest["status"], "active")
         self.assertEqual(quest["progress"], {"current": 1, "total": 2})
 
+    def test_quests_expose_difficulty_type_and_stage_metadata(self):
+        result = build_quest_log(self.player, self.progress)
+        by_id = {quest["id"]: quest for quest in result["quests"]}
+
+        self.assertEqual(by_id["watchfire_chain"]["difficulty"], "legendary")
+        self.assertEqual(by_id["watchfire_chain"]["difficulty_label"], "Легендарная")
+        self.assertEqual(by_id["watchfire_chain"]["quest_type"], "chain")
+        self.assertEqual(by_id["watchfire_chain"]["stage_label"], "Предусмотрено этапов: 4")
+        self.assertEqual(by_id["story_first_episode"]["quest_type"], "main")
+        self.assertEqual(by_id["daily_reward"]["difficulty"], "easy")
+        self.assertTrue(all(quest.get("difficulty_label") for quest in result["quests"]))
+
+    def test_active_multistage_quest_shows_current_stage_and_completion_is_preserved(self):
+        active = {**self.progress, "flags": [
+            "quest_archive_started", "world_looted_sunken_archive"
+        ]}
+        result = build_quest_log(self.player, active)
+        archive = next(q for q in result["quests"] if q["id"] == "archive_help")
+        self.assertEqual(archive["stage_label"], "Этап 2 из 2")
+
+        completed = {**self.progress, "flags": [
+            "quest_archive_started", "quest_archive_done"
+        ]}
+        result = build_quest_log(self.player, completed)
+        archive = next(q for q in result["quests"] if q["id"] == "archive_help")
+        self.assertEqual(archive["stage_label"], "Все этапы завершены")
+
     def test_hidden_quest_completion_is_persisted_in_existing_flags(self):
         result = build_quest_log(self.player, {
             **self.progress,
