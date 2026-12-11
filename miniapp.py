@@ -1213,7 +1213,7 @@ async def party_expedition_action_handler(request):
         choice, difficulty, region = payload["choice"], "normal", "ashlands"
     elif action == "start" and set(payload) == {"action", "difficulty", "region"} and isinstance(payload.get("difficulty"), str) and isinstance(payload.get("region"), str):
         choice, difficulty, region = None, payload["difficulty"], payload["region"]
-    elif action in {"join", "depart", "attack", "support", "retreat"} and set(payload) == {"action"}:
+    elif action in {"join", "depart", "attack", "support", "retreat", "cancel"} and set(payload) == {"action"}:
         choice, difficulty, region = None, "normal", "ashlands"
     else:
         return _json_error("invalid_expedition_action", 400)
@@ -1222,7 +1222,7 @@ async def party_expedition_action_handler(request):
     if not result["ok"]:
         statuses = {
             "not_in_party": 409, "party_leader_only": 403, "expedition_exists": 409,
-            "expedition_not_found": 404, "expedition_not_recruiting": 409,
+            "expedition_not_found": 404, "expedition_not_recruiting": 409, "party_expedition_active": 409,
             "already_in_expedition": 409, "not_expedition_member": 403,
             "expedition_party_full": 409, "expedition_not_active": 409,
             "expedition_needs_two": 409, "expedition_wrong_stage": 409,
