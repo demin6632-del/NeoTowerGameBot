@@ -92,7 +92,7 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         args = battle.await_args.args
         self.assertEqual(args[3], REGIONAL_ROAMING_ENCOUNTERS[14]["xp"])
         self.assertEqual(args[4], REGIONAL_ROAMING_ENCOUNTERS[14]["credits"])
-        self.assertEqual(args[5], REGIONAL_ROAMING_ENCOUNTERS[14])
+        self.assertEqual(battle.await_args.kwargs["enemy_config"], REGIONAL_ROAMING_ENCOUNTERS[14])
 
     async def test_random_event_can_be_resolved_and_rewarded_once(self):
         from world import COORDINATE_EVENTS
