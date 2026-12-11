@@ -40,8 +40,8 @@ class IndependentPartyTests(unittest.TestCase):
     def test_player_can_belong_to_only_one_party(self):
         first = create_party(101)
         second = create_party(102)
-        self.assertTrue(join_party(102, first["invite_code"])["ok"])
-        self.assertEqual(join_party(102, second["invite_code"])["error"], "already_in_party")
+        self.assertEqual(join_party(102, first["invite_code"])["error"], "already_in_party")
+        self.assertEqual(join_party(101, second["invite_code"])["error"], "already_in_party")
         self.assertEqual(create_party(102)["error"], "already_in_party")
 
     def test_party_has_a_four_player_limit(self):
