@@ -101,7 +101,7 @@ async def perform_world_action(user_id, action, choice=None):
                 region = region_for_coordinates(x, y)
                 threat = region["threat"]
                 hazard_chance = {1: 15, 2: 25, 3: 35}.get(threat, 15)
-                regional_state = get_regional_world_state(region["id"])
+                regional_state = await asyncio.to_thread(get_regional_world_state, region["id"])
                 if regional_state:
                     hazard_chance = max(5, min(60, hazard_chance + regional_state["hazard_delta"]))
                 roll = random.randrange(100)
