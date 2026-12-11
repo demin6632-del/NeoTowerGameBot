@@ -28,6 +28,33 @@ def _expedition_row(db, guild_id, lock=False):
     ).fetchone()
 
 
+def remove_expedition_participant(db, guild_id, user_id):
+    """Keep the saved party and turn pointer valid when a member leaves or is removed."""
+    row = _expedition_row(db, guild_id, lock=True)
+    if not row:
+        return
+    participants = [int(value) for value in json.loads(row["participants"] or "[]")]
+    if int(user_id) not in participants:
+        return
+    removed_index = participants.index(int(user_id))
+    state = _load_state(row)
+    turn = int(state.get("turn", 0)) % len(participants) if participants else 0
+    participants.pop(removed_index)
+    if participants:
+        if removed_index < turn:
+            turn -= 1
+        state["turn"] = turn % len(participants)
+        status = row["status"]
+    else:
+        state["turn"] = 0
+        status = "abandoned"
+    db.execute(
+        "UPDATE guild_expeditions SET participants=?,state=?,status=?,updated_at=? WHERE expedition_id=?",
+        (json.dumps(participants), json.dumps(state, separators=(",", ":")),
+         status, int(time.time()), row["expedition_id"]),
+    )
+
+
 def expedition_overview(user_id):
     db = connect()
     try:
@@ -184,9 +211,15 @@ def expedition_action(user_id, action, choice=None):
                 "SELECT p.id,p.level,p.damage FROM players p WHERE p.id IN (" +
                 ",".join("?" for _ in participants) + ")", tuple(participants)
             ).fetchall()
-            base_hp = max(900, sum(max(1, int(p["damage"])) * 5 + int(p["level"]) * 20 for p in boss))
+            base_hp = max(360, sum(max(1, int(p["damage"])) * 5 + int(p["level"]) * 20 for p in boss))
             if choice == "rush":
                 base_hp = base_hp * 120 // 100
+                # The fast route damages each participant, but never knocks them below 1 HP.
+                for participant_id in participants:
+                    db.execute(
+                        "UPDATE players SET current_hp=MAX(1,current_hp-MAX(5,hp/10)) WHERE id=?",
+                        (participant_id,),
+                    )
             if state.get("route") == "dangerous":
                 base_hp = base_hp * 125 // 100
             state["turn"] = 0

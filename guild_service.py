@@ -267,6 +267,8 @@ def leave_guild(user_id):
         if not member:
             db.rollback()
             return {"ok": False, "error": "not_in_guild"}
+        from guild_expedition_service import remove_expedition_participant
+        remove_expedition_participant(db, member["guild_id"], user_id)
         # Remove a departing guild member from any unfinished cooperative battle.
         # Keep the turn pointer aligned so the remaining party cannot become stuck.
         coop = db.execute(
@@ -309,6 +311,7 @@ def leave_guild(user_id):
         if member["role"] == "leader" and int(count) == 1:
             db.execute("DELETE FROM guild_upgrades WHERE guild_id=?", (member["guild_id"],))
             db.execute("DELETE FROM guild_contracts WHERE guild_id=?", (member["guild_id"],))
+            db.execute("DELETE FROM guild_expeditions WHERE guild_id=?", (member["guild_id"],))
             db.execute("DELETE FROM guilds WHERE guild_id=?", (member["guild_id"],))
             db.execute("DELETE FROM guild_messages WHERE guild_id=?", (member["guild_id"],))
         db.commit()
@@ -855,6 +858,8 @@ def manage_guild_member(actor_id, target_id, action):
             if actor_role == "officer" and target_role != "member":
                 db.rollback()
                 return {"ok": False, "error": "insufficient_guild_permissions"}
+            from guild_expedition_service import remove_expedition_participant
+            remove_expedition_participant(db, actor["guild_id"], target_id)
             # Keep an unfinished cooperative battle's turn order consistent.
             coop = db.execute(
                 "SELECT battle_id,participants,status FROM coop_battles "
