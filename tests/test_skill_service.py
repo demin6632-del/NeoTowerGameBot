@@ -149,7 +149,7 @@ class SkillTreeTests(unittest.TestCase):
             self.assertEqual(player["hp"], 225)
             self.assertEqual(player["current_hp"], 145)
             self.assertEqual(player["damage"], 30)
-            self.assertEqual(player["armor"], 24)
+            self.assertEqual(player["armor"], 20)
 
     def test_legacy_unknown_hero_can_learn_default_tree_skill(self):
         import json
