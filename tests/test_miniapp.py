@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock
 from urllib.parse import urlencode
 
 from aiohttp import web
+from aiohttp.test_utils import TestClient, TestServer
 from miniapp import InitDataError, configure_telegram_menu_button, register_miniapp_routes, serialize_inventory, serialize_player, validate_init_data
 
 
@@ -110,6 +111,60 @@ class MiniAppRouteTests(unittest.TestCase):
         self.assertIn(("POST", "/api/v1/shop/action"), routes)
         self.assertIn(("GET", "/api/v1/story"), routes)
         self.assertIn(("POST", "/api/v1/story/choice"), routes)
+
+
+class GuildActionRouteTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.app = web.Application()
+        register_miniapp_routes(self.app, BOT_TOKEN)
+        self.client = TestClient(TestServer(self.app))
+        await self.client.start_server()
+
+    async def asyncTearDown(self):
+        await self.client.close()
+
+    async def test_contribution_action_reaches_service_and_returns_updated_guild(self):
+        from unittest.mock import patch
+
+        auth = AsyncMock(return_value=(({"id": 42}, {}), None))
+        overview = {"guild": {"level": 2, "treasury": 50}}
+        with patch("miniapp._authenticated_player", auth), patch(
+            "miniapp.contribute_to_guild",
+            return_value={
+                "ok": True, "contributed": 50, "level": 2,
+                "guild_xp": 0, "treasury": 50, "leveled_up": True,
+            },
+        ) as contribute, patch("miniapp.guild_overview", return_value=overview):
+            response = await self.client.post(
+                "/api/v1/guild/action",
+                json={"action": "contribute", "amount": 50},
+            )
+            self.assertEqual(response.status, 200)
+            self.assertEqual(await response.json(), overview)
+            contribute.assert_called_once_with(42, 50)
+
+    async def test_contribution_rejects_boolean_amount_and_preserves_credit_error(self):
+        from unittest.mock import patch
+
+        auth = AsyncMock(return_value=(({"id": 42}, {}), None))
+        with patch("miniapp._authenticated_player", auth), patch(
+            "miniapp.contribute_to_guild",
+            return_value={"ok": False, "error": "insufficient_credits"},
+        ) as contribute:
+            invalid = await self.client.post(
+                "/api/v1/guild/action",
+                json={"action": "contribute", "amount": True},
+            )
+            self.assertEqual(invalid.status, 400)
+            contribute.assert_not_called()
+
+            insufficient = await self.client.post(
+                "/api/v1/guild/action",
+                json={"action": "contribute", "amount": 250},
+            )
+            self.assertEqual(insufficient.status, 409)
+            self.assertEqual((await insufficient.json())["error"], "insufficient_credits")
+            contribute.assert_called_once_with(42, 250)
 
 
 if __name__ == "__main__":
