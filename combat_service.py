@@ -114,11 +114,11 @@ async def execute_battle_action(user_id, action):
         if state["enemy_hp"] <= 0:
             if state.get("mode") == "world":
                 encounter = state.get("world_encounter", {})
+                await asyncio.to_thread(update_current_hp, user_id, state["player_hp"])
                 awarded = await asyncio.to_thread(grant_reward_once, user_id,
                     encounter.get("reward_flag", ""), int(encounter.get("xp_reward", 0)),
                     int(encounter.get("credit_reward", 0)),
                     remove_flags=[encounter.get("pending_flag", "")])
-                await asyncio.to_thread(update_current_hp, user_id, state["player_hp"])
                 await asyncio.to_thread(delete_battle_session, user_id)
                 return {"ok": True, "outcome": "victory", "state": state,
                     "awarded": bool(awarded),
