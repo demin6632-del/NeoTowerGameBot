@@ -577,15 +577,16 @@ def add_reward(user_id, xp, credits, item=None):
 
             # Character progression: each level increases maximum HP, damage and armor.
             new_hp = player["hp"] + 20 * levels_gained
+            new_current_hp = min(new_hp, int(player["current_hp"] or 0) + 20 * levels_gained)
             new_damage = player["damage"] + 5 * levels_gained
             new_armor = player["armor"] + 3 * levels_gained
 
             db.execute(
                 """UPDATE players
-                   SET xp=?, level=?, credits=?, inventory=?, hp=?, damage=?, armor=?
+                   SET xp=?, level=?, credits=?, inventory=?, hp=?, current_hp=?, damage=?, armor=?
                    WHERE id=?""",
                 (new_xp, new_level, player["credits"] + credits, inventory,
-                 new_hp, new_damage, new_armor, user_id)
+                 new_hp, new_current_hp, new_damage, new_armor, user_id)
             )
     finally:
         db.close()
@@ -616,7 +617,7 @@ def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
             (user_id,),
         ).fetchone()
         player = db.execute(
-            "SELECT xp, level, hp, damage, armor, credits, inventory "
+            "SELECT xp, level, hp, current_hp, damage, armor, credits, inventory "
             "FROM players WHERE id=?" + lock_clause,
             (user_id,),
         ).fetchone()
@@ -649,9 +650,9 @@ def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
         payload = json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":"))
 
         db.execute(
-            "UPDATE players SET xp=?, level=?, credits=credits+?, hp=hp+?, "
+            "UPDATE players SET xp=?, level=?, credits=credits+?, hp=hp+?, current_hp=current_hp+?, "
             "damage=damage+?, armor=armor+?, inventory=? WHERE id=?",
-            (new_xp, new_level, credits, 20 * levels_gained,
+            (new_xp, new_level, credits, 20 * levels_gained, 20 * levels_gained,
              5 * levels_gained, 3 * levels_gained, ",".join(inventory), user_id),
         )
         db.execute(
@@ -886,7 +887,7 @@ def claim_daily_reward(user_id, day_key, xp=50, credits=250):
     try:
         db.execute("BEGIN IMMEDIATE")
         player = db.execute(
-            "SELECT xp, level, hp, damage, armor, credits FROM players WHERE id=?",
+            "SELECT xp, level, hp, current_hp, damage, armor, credits FROM players WHERE id=?",
             (user_id,),
         ).fetchone()
         if not player:
@@ -912,8 +913,8 @@ def claim_daily_reward(user_id, day_key, xp=50, credits=250):
         levels_gained = max(0, new_level - player["level"])
         db.execute(
             """UPDATE players SET xp=?, level=?, credits=credits+?,
-               hp=hp+?, damage=damage+?, armor=armor+? WHERE id=?""",
-            (new_xp, new_level, credits, 20 * levels_gained,
+               hp=hp+?, current_hp=current_hp+?, damage=damage+?, armor=armor+? WHERE id=?""",
+            (new_xp, new_level, credits, 20 * levels_gained, 20 * levels_gained,
              5 * levels_gained, 3 * levels_gained, user_id),
         )
         db.commit()
@@ -1003,9 +1004,11 @@ def update_stats(user_id, hp=None, damage=None, armor=None):
             player = db.execute("SELECT * FROM players WHERE id=?", (user_id,)).fetchone()
             if not player:
                 return
+            new_max_hp = hp if hp is not None else player["hp"]
+            new_current_hp = min(new_max_hp, int(player["current_hp"] or 0) + max(0, new_max_hp - player["hp"]))
             db.execute(
-                "UPDATE players SET hp=?, damage=?, armor=? WHERE id=?",
-                (hp if hp is not None else player["hp"],
+                "UPDATE players SET hp=?, current_hp=?, damage=?, armor=? WHERE id=?",
+                (new_max_hp, new_current_hp,
                  damage if damage is not None else player["damage"],
                  armor if armor is not None else player["armor"], user_id)
             )
