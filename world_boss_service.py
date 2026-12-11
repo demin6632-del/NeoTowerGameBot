@@ -9,6 +9,10 @@ BOSS_NAME = "Колосс Пепельной Бездны"
 BOSS_MAX_HP = 50000
 
 
+def _lock_clause():
+    return " FOR UPDATE" if __import__("database").DATABASE_URL else ""
+
+
 def _current_period(now):
     current = datetime.fromtimestamp(int(now), timezone.utc)
     monday = (current - timedelta(days=current.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -60,7 +64,7 @@ def _settle_event(db, event, now):
 def _ensure_event(db, now):
     # Settle expired periods before exposing the new weekly encounter.
     expired = db.execute(
-        "SELECT * FROM world_boss_events WHERE status='active' AND ends_at<=? ORDER BY starts_at",
+        "SELECT * FROM world_boss_events WHERE status='active' AND ends_at<=? ORDER BY starts_at" + _lock_clause(),
         (now,),
     ).fetchall()
     for event in expired:
@@ -72,7 +76,7 @@ def _ensure_event(db, now):
            VALUES(?,?,?,?,'active',?,?,NULL)""",
         (event_id, BOSS_NAME, BOSS_MAX_HP, BOSS_MAX_HP, starts_at, ends_at),
     )
-    return db.execute("SELECT * FROM world_boss_events WHERE event_id=?", (event_id,)).fetchone()
+    return db.execute("SELECT * FROM world_boss_events WHERE event_id=?" + _lock_clause(), (event_id,)).fetchone()
 
 
 def world_boss_overview(user_id):

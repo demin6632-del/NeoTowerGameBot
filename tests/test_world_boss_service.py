@@ -42,6 +42,30 @@ class WorldBossTests(unittest.TestCase):
         self.assertEqual(world_boss_overview(101)["my_rank"], 1)
         self.assertIsNone(world_boss_overview(999)["my_rank"])
 
+
+    def test_postgres_boss_attack_locks_shared_event_row(self):
+        statements = []
+        class TrackingConnection:
+            def __init__(self):
+                self.inner = database.sqlite3.connect(database.DATABASE)
+                self.inner.row_factory = database.sqlite3.Row
+            def execute(self, query, params=()):
+                if "FOR UPDATE" in query:
+                    statements.append(query)
+                    query = query.replace(" FOR UPDATE", "")
+                return self.inner.execute(query, params)
+            def commit(self):
+                return self.inner.commit()
+            def rollback(self):
+                return self.inner.rollback()
+            def close(self):
+                return self.inner.close()
+        with patch.object(database, "DATABASE_URL", "postgres://test"):
+            with patch("world_boss_service.connect", side_effect=TrackingConnection):
+                result = world_boss_attack(101)
+        self.assertTrue(result["ok"], result)
+        self.assertTrue(any("world_boss_events" in query for query in statements))
+
     def test_each_player_can_attack_only_once_per_week(self):
         self.assertTrue(world_boss_attack(101)["ok"])
         self.assertEqual(world_boss_attack(101)["error"], "world_boss_action_used")
