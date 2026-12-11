@@ -1123,7 +1123,8 @@ async def guild_action_handler(request):
         return _json_error("invalid_guild_action", 400)
     if not result["ok"]:
         statuses = {"already_in_guild": 409, "guild_name_taken": 409, "guild_not_found": 404,
-                    "guild_full": 409, "not_in_guild": 409, "leader_must_transfer": 409,\n                    "insufficient_credits": 409, "invalid_contribution": 400}
+                    "guild_full": 409, "not_in_guild": 409, "leader_must_transfer": 409,
+                    "insufficient_credits": 409, "invalid_contribution": 400}
         return _json_error(result["error"], statuses.get(result["error"], 400))
     return _json_ok(await asyncio.to_thread(guild_overview, uid))
 
