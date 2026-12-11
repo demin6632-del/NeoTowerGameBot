@@ -42,9 +42,10 @@ class GuildWarTests(unittest.TestCase):
         first=war_action(101,"attack",war_id=war)
         self.assertTrue(first["ok"])
         self.assertEqual(war_action(101,"attack",war_id=war)["error"],"war_action_used")
-        self.assertTrue(war_action(102,"attack",war_id=war)["ok"])
+        second=war_action(102,"attack",war_id=war)
+        self.assertTrue(second["ok"])
         self.assertTrue(war_action(202,"attack",war_id=war)["ok"])
-        self.assertEqual(war_overview(101)["wars"][0]["attacker_score"],first["score_added"]*2)
+        self.assertEqual(war_overview(101)["wars"][0]["attacker_score"],first["score_added"]+second["score_added"])
 
     def test_territory_under_siege_cannot_be_challenged_twice(self):
         self.assertTrue(war_action(101,"declare",target_guild_id=self.b,territory_id="sunken")["ok"])
