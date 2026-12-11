@@ -2139,7 +2139,6 @@
         already_owned: "Этот предмет уже есть в сумке."
       };
       $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось создать предмет."));
-      await load();
       renderTab("crafting");
     }
   }
@@ -2160,7 +2159,6 @@
         upgrade_max_level: "У этой вещи уже максимальный уровень."
       };
       $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось усилить экипировку."));
-      await load();
       renderTab("crafting");
     }
   }
@@ -2248,7 +2246,6 @@
       };
       const notice = element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось изучить навык. Обнови данные.");
       $("section-content").prepend(notice);
-      await load();
       renderTab("skills");
     }
   }
@@ -2293,7 +2290,16 @@
       };
       state.battleNotice = messages[result.outcome] || "";
       if (result.world_encounter) state.tab = "world";
-      await load();
+      const refreshes = [api("/api/v1/me"), api("/api/v1/battle")];
+      const inventoryIndex = result.outcome === "victory" ? refreshes.push(api("/api/v1/inventory")) - 1 : -1;
+      const worldIndex = result.world_encounter ? refreshes.push(api("/api/v1/world")) - 1 : -1;
+      const refreshed = await Promise.all(refreshes);
+      state.me = refreshed[0];
+      state.battle = refreshed[1];
+      if (inventoryIndex >= 0) state.inventory = refreshed[inventoryIndex].items;
+      if (worldIndex >= 0) state.world = refreshed[worldIndex];
+      renderHeader();
+      renderTab(state.tab);
     } catch (error) {
       const messages = {
         skill_on_cooldown: "Навык ещё перезаряжается.",
@@ -2303,7 +2309,7 @@
         stale_position_or_move_rejected: "Состояние изменилось. Обнови данные."
       };
       state.battleNotice = messages[error.message] || "Не удалось выполнить действие. Обнови данные и попробуй снова.";
-      await load();
+      state.battle = await api("/api/v1/battle");
       renderTab("battle");
     }
   }
