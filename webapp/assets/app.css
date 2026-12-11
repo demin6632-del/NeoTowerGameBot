@@ -530,3 +530,151 @@ footer { padding: 17px 0 4px; text-align: center; color: #697382; font-size: 8px
   .hero-info h2 { font-size: 20px; }
   .resource-card { padding: 11px 10px; }
 }
+
+
+/* === ABYSS LIVING DESIGN: atmospheric, tactile and readable UI === */
+:root {
+  --gold: #c9a66f;
+  --gold-bright: #f4d9a1;
+  --panel: rgba(18, 22, 31, .96);
+}
+body {
+  background:
+    radial-gradient(ellipse at 82% 10%, rgba(116, 72, 43, .18), transparent 34%),
+    radial-gradient(ellipse at 12% 34%, rgba(44, 75, 112, .16), transparent 38%),
+    radial-gradient(ellipse at 50% 100%, rgba(91, 56, 38, .12), transparent 42%),
+    linear-gradient(180deg, #090b11 0%, #0c1018 48%, #080a0f 100%);
+  background-attachment: fixed;
+}
+.app-shell { max-width: 760px; }
+.topbar {
+  border-bottom-color: rgba(207, 174, 119, .25);
+  background: linear-gradient(90deg, transparent, rgba(196,161,106,.035), transparent);
+}
+.brand-mark {
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px rgba(240,211,154,.12), 0 0 24px rgba(196,161,106,.12);
+}
+.status-orb { animation: nexus-status 2.8s ease-in-out infinite; }
+@keyframes nexus-status { 50% { box-shadow: 0 0 4px rgba(142,178,139,.35); opacity: .7; } }
+
+.hero-panel {
+  min-height: 214px;
+  padding: 20px;
+  border-color: rgba(226,190,128,.42);
+  border-radius: 21px;
+  background:
+    linear-gradient(90deg, rgba(12,15,22,.98) 0%, rgba(16,19,27,.91) 46%, rgba(16,19,27,.40) 100%),
+    linear-gradient(145deg, #29251f, #111722 72%);
+  box-shadow: 0 18px 42px rgba(0,0,0,.34), inset 0 1px rgba(255,255,255,.07);
+}
+.hero-panel::before {
+  width: 270px; height: 270px; right: -135px; top: -165px;
+  border-color: rgba(240,211,154,.23);
+  box-shadow: 0 0 0 22px rgba(240,211,154,.035), 0 0 0 46px rgba(240,211,154,.022), 0 0 55px rgba(196,161,106,.12);
+}
+.hero-art {
+  max-width: 62%;
+  opacity: .88;
+  filter: saturate(.88) contrast(1.08);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.45) 22%, #000 62%);
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.45) 22%, #000 62%);
+}
+.hero-info { max-width: 72%; }
+.hero-identity { gap: 12px; }
+.player-avatar {
+  flex-basis: 58px; width: 58px; height: 58px;
+  border-radius: 16px;
+  border-color: rgba(244,217,161,.78);
+  box-shadow: 0 0 0 3px rgba(240,211,154,.10), 0 7px 22px rgba(0,0,0,.42);
+}
+.hero-info h2 { color: #fff1d5; text-shadow: 0 2px 18px rgba(0,0,0,.8); }
+.hero-class {
+  display: inline-flex; align-items: center; gap: 7px;
+  margin: 11px 0 0 70px; padding: 6px 9px;
+  border: 1px solid rgba(216,181,119,.24); border-radius: 7px;
+  color: #e0c99f; background: rgba(8,11,17,.48);
+  letter-spacing: .12em;
+}
+.level-line { margin-top: 15px; text-shadow: 0 1px 8px #000; }
+.xp-track { height: 7px; background: rgba(255,255,255,.11); box-shadow: inset 0 1px 3px rgba(0,0,0,.6); }
+.xp-track span { background: linear-gradient(90deg, #8b5d31, #d5a85f, #ffe2a8); }
+
+.resource-card, .stats-grid article, .content-panel {
+  box-shadow: 0 10px 24px rgba(0,0,0,.19), inset 0 1px rgba(255,255,255,.035);
+}
+.resource-card {
+  position: relative; overflow: hidden;
+  border-color: rgba(159,174,197,.16);
+  background: linear-gradient(145deg, rgba(29,35,48,.97), rgba(13,17,25,.98));
+}
+.resource-card::after {
+  content: ""; position: absolute; inset: auto -22px -38px auto;
+  width: 92px; height: 92px; border: 1px solid rgba(240,211,154,.09);
+  border-radius: 50%; box-shadow: 0 0 0 12px rgba(240,211,154,.025);
+  pointer-events: none;
+}
+.hp-card { background: linear-gradient(145deg, rgba(55,30,35,.58), rgba(18,19,28,.98)); }
+.resource-value strong { color: #fff0d4; font-size: 27px; }
+.stats-grid article {
+  border-color: rgba(196,161,106,.16);
+  background: linear-gradient(155deg, rgba(27,32,43,.96), rgba(13,17,25,.96));
+}
+.stats-grid strong { color: #f0d39a; }
+.content-panel {
+  border-color: rgba(196,161,106,.25);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(130,94,53,.09), transparent 38%),
+    linear-gradient(155deg, rgba(23,28,39,.98), rgba(11,15,22,.99));
+}
+.section-heading { border-bottom-color: rgba(196,161,106,.18); }
+.section-heading h2 { color: #f4e4c7; }
+
+.item-row, .quest-row, .detail-card, .skill-node, .social-panel, .story-panel,
+.equipment-slot, .specialization-option {
+  transition: border-color .18s ease, background .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+.item-row:active, .quest-row:active, .skill-node:active {
+  border-color: rgba(240,211,154,.42);
+  background-color: rgba(196,161,106,.08);
+}
+.primary-button, .world-explore-button, .battle-action-button, .item-action-button,
+.story-choice-button, .world-move-button, .quick-action-button, .nav-button {
+  transition: transform .16s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease;
+}
+.primary-button:not(:disabled):active, .world-explore-button:not(:disabled):active,
+.battle-action-button:not(:disabled):active, .item-action-button:not(:disabled):active,
+.story-choice-button:not(:disabled):active, .world-move-button:not(:disabled):active,
+.quick-action-button:active { transform: scale(.985); }
+.primary-button:not(:disabled):hover, .world-explore-button:not(:disabled):hover,
+.battle-action-button:not(:disabled):hover, .item-action-button:not(:disabled):hover {
+  border-color: rgba(244,217,161,.8);
+  box-shadow: 0 0 18px rgba(196,161,106,.12), inset 0 0 16px rgba(196,161,106,.07);
+}
+.bottom-nav {
+  border-color: rgba(207,174,119,.34);
+  background: rgba(9,12,19,.94);
+  box-shadow: 0 14px 42px rgba(0,0,0,.62), 0 0 24px rgba(196,161,106,.06), inset 0 1px rgba(255,255,255,.06);
+}
+.nav-button { flex-basis: 66px; }
+.nav-button.active {
+  border-color: rgba(240,211,154,.38);
+  background: linear-gradient(180deg, rgba(196,161,106,.22), rgba(196,161,106,.055));
+  box-shadow: inset 0 0 16px rgba(196,161,106,.08), 0 0 14px rgba(196,161,106,.07);
+}
+.nav-button.active span { text-shadow: 0 0 13px rgba(240,211,154,.55); }
+footer { color: #7d8797; }
+
+@media (max-width: 390px) {
+  .hero-panel { min-height: 194px; padding: 16px 13px; }
+  .hero-info { max-width: 78%; }
+  .hero-art { max-width: 58%; opacity: .72; }
+  .player-avatar { flex-basis: 49px; width: 49px; height: 49px; border-radius: 14px; }
+  .hero-class { margin-left: 61px; font-size: 8px; }
+  .hero-info h2 { font-size: 19px; }
+  .resource-value strong { font-size: 23px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
