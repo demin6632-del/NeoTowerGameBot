@@ -99,8 +99,12 @@ async def perform_world_action(user_id, action, choice=None):
                 threat = region["threat"]
                 hazard_chance = {1: 15, 2: 25, 3: 35}.get(threat, 15)
                 roll = random.randrange(100)
-                candidates = regional_event_candidates(region["id"], hazardous=roll < hazard_chance)
-                event_index = random.choice(candidates)
+                if region["id"] == "ashen_reach":
+                    # Preserve the original event roll for existing starting-area saves.
+                    event_index = random.randrange(5, 9) if roll < hazard_chance else random.randrange(0, 5)
+                else:
+                    candidates = regional_event_candidates(region["id"], hazardous=roll < hazard_chance)
+                    event_index = random.choice(candidates)
                 event = COORDINATE_EVENTS[event_index]
                 serial = _next_event_serial(flags, key)
                 pending_flag = f"{pending_prefix}{event_index}_{serial}"
