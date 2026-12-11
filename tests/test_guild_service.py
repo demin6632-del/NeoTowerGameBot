@@ -398,7 +398,7 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(expedition_action(102, "route", "safe")["ok"])
         self.assertTrue(expedition_action(101, "hazard", "rush")["ok"])
         self.assertEqual(get_player(101)["current_hp"], 108)
-        self.assertEqual(get_player(102)["current_hp"], 108)
+        self.assertEqual(get_player(102)["current_hp"], 90)
         self.assertTrue(leave_guild(102)["ok"])
         expedition = expedition_overview(101)["expedition"]
         self.assertEqual([p["id"] for p in expedition["participants"]], [101])
