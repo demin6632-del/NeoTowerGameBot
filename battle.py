@@ -15,14 +15,20 @@ def create_enemy(floor):
     return enemy
 
 
-def _equipment_upgrade_flags(player):
+def _player_progress_flags(player):
     try:
         user_id = player["id"]
     except (KeyError, IndexError, TypeError):
-        return {}
+        return set()
     if not user_id:
-        return {}
-    return equipment_upgrade_levels(get_story_progress(user_id)["flags"])
+        return set()
+    return set(get_story_progress(user_id).get("flags", []))
+
+
+def _equipment_upgrade_flags(player, progress_flags=None):
+    if progress_flags is None:
+        progress_flags = _player_progress_flags(player)
+    return equipment_upgrade_levels(progress_flags)
 
 
 def get_equipment_bonus(player, upgrade_levels=None):
@@ -79,22 +85,59 @@ def battle_turn(player, state, action):
     if action not in {"attack", "defend", "potion", "skill"}:
         raise ValueError(f"Unsupported battle action: {action!r}")
 
-    upgrade_levels = _equipment_upgrade_flags(player)
+    progress_flags = _player_progress_flags(player)
+    upgrade_levels = _equipment_upgrade_flags(player, progress_flags)
     attack_bonus = get_equipment_bonus(player, upgrade_levels)
     armor_bonus = get_equipment_armor_bonus(player, upgrade_levels)
     effective_armor = player["armor"] + armor_bonus
     log = state["log"]
     enemy = state["enemy"]
 
+    # Specializations modify the existing class ability rather than adding a
+    # second action system. Their markers are persisted with story progress.
+    skill_damage_multiplier = 1.0
+    skill_crit_chance = 0.25
+    skill_healing = 15
+    skill_guard_ratio = 0.0
+    hero = player["hero"] if "hero" in player.keys() else "cyborg"
+    if hero == "cyborg":
+        if "specialization:juggernaut" in progress_flags:
+            skill_damage_multiplier += 0.25
+        if "skill:knight_annihilation" in progress_flags:
+            skill_damage_multiplier += 0.15
+        if "specialization:vanguard" in progress_flags:
+            skill_guard_ratio = 0.25
+        if "skill:knight_last_stand" in progress_flags:
+            skill_guard_ratio = 0.40
+    elif hero == "ninja":
+        if "specialization:executioner" in progress_flags:
+            skill_damage_multiplier += 0.30
+        if "skill:assassin_final_cut" in progress_flags:
+            skill_damage_multiplier += 0.15
+        if "specialization:phantom" in progress_flags:
+            skill_crit_chance = 0.40
+        if "skill:assassin_afterimage" in progress_flags:
+            skill_crit_chance = 0.50
+    elif hero == "psionic":
+        if "specialization:arcanist" in progress_flags:
+            skill_damage_multiplier += 0.25
+        if "skill:mage_cataclysm" in progress_flags:
+            skill_damage_multiplier += 0.15
+        if "specialization:warden" in progress_flags:
+            skill_healing = 25
+            skill_guard_ratio = 0.25
+        if "skill:mage_aegis" in progress_flags:
+            skill_healing = 35
+            skill_guard_ratio = 0.40
+
     if action == "skill":
         cooldown = int(state.get("skill_cooldown", 0))
         if cooldown > 0:
             raise ValueError(f"Skill is on cooldown for {cooldown} more turn(s)")
-        hero = player["hero"] if "hero" in player.keys() else "cyborg"
         skill_names = {"cyborg": "Сокрушительный удар", "ninja": "Меткий выстрел", "psionic": "Импульс Бездны"}
         multiplier = {"cyborg": 1.7, "ninja": 1.4, "psionic": 1.35}.get(hero, 1.7)
-        damage = max(1, int(player_attack(player["damage"], attack_bonus) * multiplier))
-        if hero == "ninja" and random.random() < 0.25:
+        damage = max(1, int(player_attack(player["damage"], attack_bonus) * multiplier * skill_damage_multiplier))
+        if hero == "ninja" and random.random() < skill_crit_chance:
             damage *= 2
             log.append("🎯 Критический выстрел!")
         dealt = _deal_damage_to_enemy(state, damage, log)
@@ -102,7 +145,7 @@ def battle_turn(player, state, action):
             log.append(f"✨ {skill_names.get(hero, skill_names['cyborg'])}: нанесено {dealt} урона")
         if hero == "psionic":
             old_hp = state["player_hp"]
-            state["player_hp"] = min(player["hp"], old_hp + 15)
+            state["player_hp"] = min(player["hp"], old_hp + skill_healing)
             healed = state["player_hp"] - old_hp
             if healed:
                 log.append(f"🔮 Импульс восстановил {healed} HP")
@@ -161,6 +204,9 @@ def battle_turn(player, state, action):
         if action == "defend":
             damage = max(damage // 2, 1)
             log.append(f"🛡 Защита! Получено {damage} урона")
+        elif action == "skill" and skill_guard_ratio > 0:
+            damage = max(int(damage * (1 - skill_guard_ratio)), 1)
+            log.append(f"🛡 Специализация смягчает ответный удар на {int(skill_guard_ratio * 100)}%. Получено {damage} урона")
         else:
             log.append(f"🤖 Враг нанёс {damage} урона")
         state["player_hp"] = max(0, state["player_hp"] - damage)

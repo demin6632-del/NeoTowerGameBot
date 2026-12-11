@@ -97,6 +97,49 @@ class BattleTurnTests(unittest.TestCase):
                     battle_turn(player, state, "skill")
                 self.assertEqual(state["enemy_hp"], enemy_hp)
 
+
+    def test_juggernaut_specialization_increases_active_skill_damage(self):
+        player = player_record()
+        player["id"] = 101
+        state = start_battle(player, 1)
+        with patch("battle.get_story_progress", return_value={"flags": ["specialization:juggernaut"]}), \
+             patch("battle.player_attack", return_value=20), patch("battle.enemy_attack", return_value=1):
+            battle_turn(player, state, "skill")
+        self.assertEqual(state["enemy_hp"], 58)
+
+    def test_vanguard_specialization_reduces_retaliation_after_active_skill(self):
+        player = player_record(hp=100)
+        player["id"] = 102
+        state = start_battle(player, 1)
+        with patch("battle.get_story_progress", return_value={"flags": ["specialization:vanguard"]}), \
+             patch("battle.player_attack", return_value=1), patch("battle.enemy_attack", return_value=20):
+            battle_turn(player, state, "skill")
+        self.assertEqual(state["player_hp"], 85)
+        self.assertTrue(any("смягчает ответный удар на 25%" in line for line in state["log"]))
+
+    def test_ninja_phantom_specialization_improves_critical_chance(self):
+        player = player_record()
+        player["hero"] = "ninja"
+        player["id"] = 103
+        state = start_battle(player, 1)
+        with patch("battle.get_story_progress", return_value={"flags": ["specialization:phantom"]}), \
+             patch("battle.player_attack", return_value=20), patch("battle.enemy_attack", return_value=1), \
+             patch("battle.random.random", return_value=0.30):
+            battle_turn(player, state, "skill")
+        self.assertTrue(any("Критический выстрел" in line for line in state["log"]))
+
+    def test_psionic_warden_specialization_adds_healing_and_guard(self):
+        player = player_record(hp=100)
+        player["hero"] = "psionic"
+        player["id"] = 104
+        state = start_battle(player, 1)
+        state["player_hp"] = 50
+        with patch("battle.get_story_progress", return_value={"flags": ["specialization:warden"]}), \
+             patch("battle.player_attack", return_value=1), patch("battle.enemy_attack", return_value=20):
+            battle_turn(player, state, "skill")
+        self.assertEqual(state["player_hp"], 60)
+        self.assertTrue(any("Импульс восстановил 25 HP" in line for line in state["log"]))
+
     def test_equipment_stats_are_read_from_item_catalog(self):
         player = player_record(equipment="steel_sword,guardian_armor")
         from battle import get_equipment_bonus, get_equipment_armor_bonus
