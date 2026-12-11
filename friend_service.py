@@ -74,11 +74,18 @@ def friend_action(user_id, action, target_id=None, query=None, message=None):
     db = connect()
     try:
         db.execute("BEGIN IMMEDIATE")
-        target_player = db.execute("SELECT id FROM players WHERE id=?", (target,)).fetchone()
-        if not target_player:
+        low, high = _pair(uid, target)
+        # Lock both player rows in a stable order. This serializes all operations
+        # for the pair even when no friendship row exists yet (e.g. first request),
+        # and prevents a send racing with an unfriend/decline operation.
+        lock_suffix = " FOR UPDATE" if __import__("database").DATABASE_URL else ""
+        locked_players = db.execute(
+            "SELECT id FROM players WHERE id IN (?,?) ORDER BY id" + lock_suffix,
+            (low, high),
+        ).fetchall()
+        if len(locked_players) != 2:
             db.rollback()
             return {"ok": False, "error": "player_not_found"}
-        low, high = _pair(uid, target)
         friendship = db.execute(
             "SELECT * FROM player_friendships WHERE user_low=? AND user_high=?",
             (low, high),
