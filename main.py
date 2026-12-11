@@ -1058,7 +1058,20 @@ async def tower_command(message: Message):
 @dp.message(Command("battle"))
 @dp.message(Command("continue"))
 async def battle_command(message: Message):
-    await run_fight(message.from_user.id, message)
+    uid = message.from_user.id
+    logger.info("Battle command received")
+    try:
+        await run_fight(uid, message)
+        logger.info("Battle command finished")
+    except Exception:
+        logger.exception("Battle command failed")
+        try:
+            await message.answer(
+                "⚠️ Не удалось запустить бой из-за внутренней ошибки. "
+                "Попробуй ещё раз через минуту."
+            )
+        except Exception:
+            logger.exception("Could not send battle failure notice")
 
 
 @dp.message(Command("attack"))
