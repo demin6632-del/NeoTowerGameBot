@@ -274,8 +274,6 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(battle["is_my_turn"])
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
     def test_leader_can_promote_and_demote_officers(self):
@@ -309,3 +307,6 @@ if __name__ == "__main__":
         self.assertEqual(manage_guild_member(102, 101, "remove")["error"], "cannot_manage_leader")
         self.assertEqual(manage_guild_member(102, 102, "remove")["error"], "cannot_manage_self")
         self.assertEqual(manage_guild_member(102, 101, "promote")["error"], "cannot_manage_leader")
+
+if __name__ == "__main__":
+    unittest.main()
