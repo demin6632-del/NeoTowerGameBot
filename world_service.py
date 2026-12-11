@@ -4,6 +4,7 @@ import random
 
 from database import get_story_progress, grant_reward_once, resolve_world_event_once, set_story_progress, rest_player
 from quest_service import QUEST_STAGE_REQUIREMENTS
+from regional_world_service import get_regional_world_state
 from world import (
     COORDINATE_EVENTS,
     coordinate_event,
@@ -100,6 +101,9 @@ async def perform_world_action(user_id, action, choice=None):
                 region = region_for_coordinates(x, y)
                 threat = region["threat"]
                 hazard_chance = {1: 15, 2: 25, 3: 35}.get(threat, 15)
+                regional_state = get_regional_world_state(region["id"])
+                if regional_state:
+                    hazard_chance = max(5, min(60, hazard_chance + regional_state["hazard_delta"]))
                 roll = random.randrange(100)
                 if region["id"] == "ashen_reach":
                     # Preserve the original event roll for existing starting-area saves.
