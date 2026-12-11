@@ -379,7 +379,10 @@ async def world_action_handler(request):
                     "marta_not_here": 409, "scout_not_here": 409, "keeper_not_here": 409, "mire_not_here": 409, "cartographer_not_here": 409, "rest_not_here": 409, "not_enough_credits": 409, "hp_full": 409, "npc_not_here": 409, "dialogue_unavailable": 409}
         return _json_error(result["error"], statuses.get(result["error"], 400))
     player = await asyncio.to_thread(get_player, telegram_user["id"])
-    return _json_ok({"result": result, "player": serialize_player(player)})
+    response_data = {"result": result, "player": serialize_player(player)}
+    if result.get("status") == "world_battle":
+        response_data["battle"] = serialize_battle_state(result.get("battle_state"))
+    return _json_ok(response_data)
 
 
 async def equipment_handler(request):
@@ -580,6 +583,7 @@ def serialize_battle_state(state):
         enemy_max_hp = state["enemy_hp"]
     return {
         "active": True,
+        "mode": state.get("mode", "tower"),
         "battle": {
             "enemy": {
                 "name": enemy["name"],
