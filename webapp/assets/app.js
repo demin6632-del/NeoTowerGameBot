@@ -2247,7 +2247,7 @@
       button.classList.toggle("active", isActive);
       if (isActive) {
         button.setAttribute("aria-current", "page");
-        button.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
+        button.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
       } else {
         button.removeAttribute("aria-current");
       }
