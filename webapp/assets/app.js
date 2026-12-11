@@ -2263,7 +2263,8 @@
       button.classList.toggle("active", isActive);
       if (isActive) {
         button.setAttribute("aria-current", "page");
-        // Do not trigger an animated scroll on every tab change; it stutters on mobile.
+        // Keep the selected tab visible without starting a costly smooth-scroll animation.
+        button.scrollIntoView({ behavior: "instant", block: "nearest", inline: "nearest" });
       } else {
         button.removeAttribute("aria-current");
       }
