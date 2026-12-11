@@ -1150,9 +1150,11 @@
             expeditionPanel.append(element("p", "battle-meta", "Решения: " + expedition.votes.cast + "/" + expedition.votes.required));
           } else {
             expeditionPanel.append(element("p", "battle-meta", expedition.enemy_name + " · HP " + expedition.enemy_hp.toLocaleString("ru-RU") + "/" + expedition.max_hp.toLocaleString("ru-RU")));
+            expeditionPanel.append(element("p", "skill-status", "БОСС " + (expedition.boss_number || 1) + "/3 · " + (expedition.boss_phase || "Первая фаза")));
+            expeditionPanel.append(element("p", "battle-meta", "В подземелье три босса. После первых двух побед отряд продолжит бой без выдачи промежуточной награды."));
             expeditionPanel.append(element("p", "battle-meta", "Общий запас сил: " + expedition.team_hp.toLocaleString("ru-RU") + "/" + expedition.team_max_hp.toLocaleString("ru-RU") + " · раунд " + expedition.round));
             expeditionPanel.append(element("p", "battle-meta", "Ход: " + expedition.turn_name));
-            const attack = element("button", "primary-button", expedition.is_my_turn ? "АТАКОВАТЬ СТРАЖА" : "ОЖИДАНИЕ СВОЕГО ХОДА");
+            const attack = element("button", "primary-button", expedition.is_my_turn ? "АТАКОВАТЬ · БОСС " + (expedition.boss_number || 1) + "/3" : "ОЖИДАНИЕ СВОЕГО ХОДА");
             attack.type = "button"; attack.disabled = !expedition.is_my_turn;
             attack.addEventListener("click", () => partyExpeditionAction({action:"attack"}, attack));
             expeditionPanel.append(attack);
