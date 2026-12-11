@@ -211,6 +211,12 @@ def expedition_action(user_id, action, choice=None):
             db.rollback()
             return {"ok": False, "error": "not_in_guild"}
         guild_id = member["guild_id"]
+        if action == "start" and __import__("database").DATABASE_URL:
+            # There may be no active expedition row to lock yet. Lock the
+            # parent guild row so concurrent starts for different members
+            # serialize before checking/creating the guild's active expedition.
+            db.execute("SELECT guild_id FROM guilds WHERE guild_id=? FOR UPDATE",
+                       (guild_id,)).fetchone()
         row = _expedition_row(db, guild_id, lock=True)
 
         if action == "start":
