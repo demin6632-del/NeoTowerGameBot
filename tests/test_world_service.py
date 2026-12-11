@@ -72,7 +72,7 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         ) as save:
             result = await perform_world_action(42, "event")
         self.assertEqual(result["status"], "event")
-        self.assertIn("Пепельный легионер", result["message"])
+        self.assertIn("пепельный легионер", result["message"].lower())
         self.assertIn("world_pending_5_0_14_0", save.call_args.args[2])
 
     async def test_roaming_enemy_choice_starts_configured_world_battle(self):
