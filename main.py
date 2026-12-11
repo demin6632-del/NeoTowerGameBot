@@ -11,7 +11,7 @@ from miniapp import register_miniapp_routes, configure_telegram_menu_button
 from combat_service import battle_locks, execute_battle_action, battle_material_drop
 from story_service import choose_story
 from quest_service import build_quest_log
-from telegram_visuals import format_battle_status, format_battle_victory, format_battle_defeat, format_quest_log, format_daily_reward
+from telegram_visuals import format_battle_status, format_battle_victory, format_battle_defeat, format_quest_log, format_daily_reward, format_world_event, format_world_discovery, format_world_event_result
 from skill_service import build_skill_tree, learn_skill
 from dialogue_service import choose_dialogue
 from crafting_service import build_upgrade_catalog, upgrade_equipment
@@ -680,7 +680,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         flags.extend(extra_flags)
         await callback.answer("Находка записана.")
         await callback.message.answer(
-            f"🔎 Ты тщательно исследовал местность и обнаружил тайник.\n\nПолучено: {reward['xp']} XP и {reward['credits']} кредитов.",
+            format_world_discovery(reward),
             reply_markup=tile_keyboard(x, y, flags),
         )
         return
@@ -710,7 +710,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             save_flags()
         await callback.answer()
         await callback.message.answer(
-            event[0],
+            format_world_event(event[0]),
             reply_markup=coordinate_event_keyboard(x, y, event_index, event[1]),
         )
         return
@@ -753,7 +753,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         flags.append(event_flag)
         await callback.answer("Решение принято.")
         await callback.message.answer(
-            f"Твой выбор: {choice_label}.\nПолучено: {reward_xp} XP и {reward_credits} кредитов.",
+            format_world_event_result(choice_label, reward_xp, reward_credits),
             reply_markup=tile_keyboard(x, y, flags),
         )
         return
