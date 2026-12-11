@@ -1112,6 +1112,73 @@
       container.append(queuePanel);
     }
 
+    const friendsData = social.friends || { friends: [], incoming: [], outgoing: [], unread: 0 };
+    const friendsPanel = element("div", "social-panel");
+    friendsPanel.append(element("div", "eyebrow", "СВЯЗИ"));
+    friendsPanel.append(element("h3", "", "Друзья и личные сообщения"));
+    friendsPanel.append(element("p", "battle-meta", "Ищи игроков по имени, отправляй заявки и общайся с теми, кто принял приглашение."));
+    const friendSearch = element("input", "social-input");
+    friendSearch.placeholder = "Имя игрока · минимум 3 символа";
+    friendSearch.maxLength = 24;
+    const searchFriends = element("button", "item-action-button", "НАЙТИ ИГРОКА");
+    searchFriends.type = "button";
+    const searchResults = element("div", "social-offers");
+    searchFriends.addEventListener("click", async () => {
+      if (searchFriends.disabled) return;
+      searchFriends.disabled = true;
+      try {
+        const response = await api("/api/v1/friends/action", { method: "POST", body: { action: "search", query: friendSearch.value } });
+        searchResults.replaceChildren();
+        (response.result.results || []).forEach((player) => {
+          const row = element("div", "social-offer");
+          row.append(element("div", "item-copy", player.name + " · ур. " + player.level));
+          const request = element("button", "item-action-button", "ДОБАВИТЬ");
+          request.type = "button";
+          request.addEventListener("click", () => friendAction({ action: "request", target_id: player.user_id }, request));
+          row.append(request);
+          searchResults.append(row);
+        });
+        if (!response.result.results.length) searchResults.append(element("p", "battle-meta", "Игроки не найдены."));
+      } catch (error) {
+        window.alert(error.message === "search_query_too_short" ? "Введи не менее трёх символов." : "Не удалось найти игрока.");
+      } finally {
+        searchFriends.disabled = false;
+      }
+    });
+    friendsPanel.append(friendSearch, searchFriends, searchResults);
+    if (friendsData.incoming.length) {
+      friendsPanel.append(element("div", "eyebrow", "ВХОДЯЩИЕ ЗАЯВКИ"));
+      friendsData.incoming.forEach((player) => {
+        const row = element("div", "social-offer");
+        row.append(element("div", "item-copy", player.name + " · ур. " + player.level));
+        const accept = element("button", "item-action-button", "ПРИНЯТЬ");
+        accept.type = "button";
+        accept.addEventListener("click", () => friendAction({ action: "accept", target_id: player.user_id }, accept));
+        const decline = element("button", "item-action-button secondary", "ОТКЛОНИТЬ");
+        decline.type = "button";
+        decline.addEventListener("click", () => friendAction({ action: "decline", target_id: player.user_id }, decline));
+        row.append(accept, decline);
+        friendsPanel.append(row);
+      });
+    }
+    friendsPanel.append(element("div", "eyebrow", "МОИ ДРУЗЬЯ · " + friendsData.friends.length));
+    friendsData.friends.forEach((player) => {
+      const row = element("div", "social-offer");
+      row.append(element("div", "item-copy", player.name + " · ур. " + player.level));
+      const openChat = element("button", "item-action-button", "НАПИСАТЬ");
+      openChat.type = "button";
+      openChat.addEventListener("click", () => friendChat(player, friendsPanel));
+      const removeFriend = element("button", "item-action-button secondary", "УДАЛИТЬ");
+      removeFriend.type = "button";
+      removeFriend.addEventListener("click", () => friendAction({ action: "remove", target_id: player.user_id }, removeFriend));
+      row.append(openChat, removeFriend);
+      friendsPanel.append(row);
+    });
+    if (friendsData.outgoing.length) {
+      friendsPanel.append(element("p", "battle-meta", "Ожидают ответа: " + friendsData.outgoing.map((p) => p.name).join(", ")));
+    }
+    container.append(friendsPanel);
+
     const partyExpedition = social.party_expedition || { available: false, expedition: null };
     if (partyData.party && partyExpedition.available) {
       const expeditionPanel = element("div", "social-panel");
@@ -1692,6 +1759,62 @@
       };
       window.alert(messages[error.message] || "Не удалось выполнить действие с отрядом.");
       button.disabled = false;
+    }
+  }
+
+  async function friendAction(payload, button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      await api("/api/v1/friends/action", { method: "POST", body: payload });
+      await load();
+      renderTab("social");
+    } catch (error) {
+      const messages = {
+        friendship_already_exists: "Заявка уже существует или вы уже друзья.",
+        friend_request_not_found: "Заявка не найдена или уже обработана.",
+        players_not_friends: "Личные сообщения доступны только друзьям.",
+        friend_not_found: "Игрок не найден в списке друзей."
+      };
+      window.alert(messages[error.message] || "Не удалось выполнить действие.");
+      button.disabled = false;
+    }
+  }
+
+  async function friendChat(player, panel) {
+    try {
+      const response = await api("/api/v1/friends/action", { method: "POST", body: { action: "read", target_id: player.user_id } });
+      const old = panel.querySelector(".friend-chat");
+      if (old) old.remove();
+      const chat = element("div", "friend-chat social-panel");
+      chat.append(element("div", "eyebrow", "ЛИЧНЫЙ ЧАТ · " + player.name));
+      const transcript = element("div", "social-offers");
+      (response.result.messages || []).forEach((message) => {
+        const line = element("div", "social-offer");
+        line.append(element("p", "battle-meta", (message.from_me ? "ТЫ: " : player.name + ": ") + message.body));
+        transcript.append(line);
+      });
+      if (!(response.result.messages || []).length) transcript.append(element("p", "battle-meta", "Пока нет сообщений. Начни разговор."));
+      const input = element("textarea", "social-input");
+      input.maxLength = 500;
+      input.placeholder = "Сообщение · до 500 символов";
+      const send = element("button", "primary-button", "ОТПРАВИТЬ");
+      send.type = "button";
+      send.addEventListener("click", async () => {
+        if (send.disabled) return;
+        send.disabled = true;
+        try {
+          await api("/api/v1/friends/action", { method: "POST", body: { action: "send", target_id: player.user_id, message: input.value } });
+          await friendChat(player, panel);
+        } catch (error) {
+          window.alert(error.message === "invalid_private_message" ? "Сообщение не должно быть пустым или длиннее 500 символов." : "Не удалось отправить сообщение.");
+          send.disabled = false;
+        }
+      });
+      chat.append(transcript, input, send);
+      panel.append(chat);
+    } catch (_) {
+      window.alert("Не удалось открыть личный чат.");
     }
   }
 
