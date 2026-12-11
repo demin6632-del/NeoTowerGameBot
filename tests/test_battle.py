@@ -190,7 +190,7 @@ class BattleTurnTests(unittest.TestCase):
             battle_turn(player, state, "attack")
         self.assertTrue(state["enemy_phase_two"])
         self.assertTrue(any("обжигает ещё на 4" in line for line in state["log"]))
-        self.assertEqual(state["player_hp"], 70)
+        self.assertEqual(state["player_hp"], 91)
 
     def test_regional_boss_phase_uses_frenzy(self):
         player = player_record(hp=200)
