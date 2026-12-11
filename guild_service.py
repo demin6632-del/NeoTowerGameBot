@@ -11,6 +11,54 @@ def _lock_clause():
     return " FOR UPDATE" if __import__("database").DATABASE_URL else ""
 
 
+GUILD_UPGRADE_CATALOG = {
+    "arsenal": {
+        "name": "Боевой арсенал",
+        "description": "Увеличивает урон участников в совместном бою на 5% за ранг.",
+        "effect": "Урон в совместном бою +5% за ранг",
+        "costs": [500, 1000, 2000],
+        "required_levels": [2, 4, 6],
+    },
+    "bounty": {
+        "name": "Контрактная палата",
+        "description": "Увеличивает кредитную награду за победу над боссом гильдии на 5% за ранг.",
+        "effect": "Кредиты за победу +5% за ранг",
+        "costs": [500, 1000, 2000],
+        "required_levels": [2, 4, 6],
+    },
+    "lore": {
+        "name": "Архив древних знаний",
+        "description": "Увеличивает опыт за победу над боссом гильдии на 5% за ранг.",
+        "effect": "Опыт за победу +5% за ранг",
+        "costs": [500, 1000, 2000],
+        "required_levels": [2, 4, 6],
+    },
+}
+
+
+def _guild_upgrade_state(db, guild_id, guild_level, treasury):
+    rows = db.execute(
+        "SELECT upgrade_id,level FROM guild_upgrades WHERE guild_id=?", (guild_id,)
+    ).fetchall()
+    ranks = {row["upgrade_id"]: int(row["level"]) for row in rows}
+    upgrades = []
+    for upgrade_id, definition in GUILD_UPGRADE_CATALOG.items():
+        rank = min(3, max(0, ranks.get(upgrade_id, 0)))
+        index = rank
+        cost = definition["costs"][index] if index < 3 else None
+        required_level = definition["required_levels"][index] if index < 3 else None
+        upgrades.append({
+            "id": upgrade_id, "name": definition["name"],
+            "description": definition["description"], "effect": definition["effect"],
+            "level": rank, "max_level": 3, "next_cost": cost,
+            "required_guild_level": required_level,
+            "maxed": rank >= 3,
+            "unlocked": rank >= 3 or int(guild_level) >= required_level,
+            "can_purchase": rank < 3 and int(guild_level) >= required_level and int(treasury) >= cost,
+        })
+    return upgrades
+
+
 def guild_overview(user_id):
     db = connect()
     try:
@@ -32,12 +80,15 @@ def guild_overview(user_id):
                WHERE gm.guild_id=? ORDER BY gm.created_at DESC LIMIT 20""",
             (membership["guild_id"],),
         ).fetchall()
+        guild_level = int(guild["level"])
+        treasury = int(guild["treasury"])
         return {
             "guild": {"id": guild["guild_id"], "name": guild["name"],
                       "role": membership["role"], "leader_id": guild["leader_id"],
-                      "level": int(guild["level"]), "guild_xp": int(guild["guild_xp"]),
-                      "treasury": int(guild["treasury"]),
-                      "next_level_xp": int(guild["level"]) * 500},
+                      "level": guild_level, "guild_xp": int(guild["guild_xp"]),
+                      "treasury": treasury,
+                      "next_level_xp": guild_level * 500,
+                      "upgrades": _guild_upgrade_state(db, guild["guild_id"], guild_level, treasury)},
             "members": [dict(row) for row in members],
             "messages": [dict(row) for row in reversed(messages)],
         }
@@ -150,6 +201,7 @@ def leave_guild(user_id):
                 db.execute("UPDATE guilds SET leader_id=? WHERE guild_id=?", (successor["user_id"], member["guild_id"]))
         db.execute("DELETE FROM guild_members WHERE user_id=?", (user_id,))
         if member["role"] == "leader" and int(count) == 1:
+            db.execute("DELETE FROM guild_upgrades WHERE guild_id=?", (member["guild_id"],))
             db.execute("DELETE FROM guilds WHERE guild_id=?", (member["guild_id"],))
             db.execute("DELETE FROM guild_messages WHERE guild_id=?", (member["guild_id"],))
         db.commit()
@@ -367,6 +419,60 @@ def contribute_to_guild(user_id, amount):
         db.close()
 
 
+def upgrade_guild(user_id, upgrade_id):
+    """Spend shared guild treasury on a permanent cooperative-battle bonus."""
+    if not isinstance(upgrade_id, str) or upgrade_id not in GUILD_UPGRADE_CATALOG:
+        return {"ok": False, "error": "invalid_guild_upgrade"}
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        member = db.execute(
+            "SELECT guild_id FROM guild_members WHERE user_id=?" + _lock_clause(), (user_id,)
+        ).fetchone()
+        if not member:
+            db.rollback()
+            return {"ok": False, "error": "not_in_guild"}
+        guild = db.execute(
+            "SELECT level,treasury FROM guilds WHERE guild_id=?" + _lock_clause(),
+            (member["guild_id"],),
+        ).fetchone()
+        if not guild:
+            db.rollback()
+            return {"ok": False, "error": "guild_not_found"}
+        definition = GUILD_UPGRADE_CATALOG[upgrade_id]
+        current = db.execute(
+            "SELECT level FROM guild_upgrades WHERE guild_id=? AND upgrade_id=?" + _lock_clause(),
+            (member["guild_id"], upgrade_id),
+        ).fetchone()
+        rank = int(current["level"]) if current else 0
+        if rank >= 3:
+            db.rollback()
+            return {"ok": False, "error": "guild_upgrade_maxed"}
+        required_level = definition["required_levels"][rank]
+        if int(guild["level"]) < required_level:
+            db.rollback()
+            return {"ok": False, "error": "guild_upgrade_level_required", "required_level": required_level}
+        cost = definition["costs"][rank]
+        if int(guild["treasury"]) < cost:
+            db.rollback()
+            return {"ok": False, "error": "guild_treasury_insufficient", "cost": cost}
+        next_rank = rank + 1
+        db.execute("UPDATE guilds SET treasury=treasury-? WHERE guild_id=?", (cost, member["guild_id"]))
+        db.execute(
+            "INSERT INTO guild_upgrades(guild_id,upgrade_id,level,purchased_at) VALUES(?,?,?,?) "
+            "ON CONFLICT(guild_id,upgrade_id) DO UPDATE SET level=excluded.level,purchased_at=excluded.purchased_at",
+            (member["guild_id"], upgrade_id, next_rank, int(time.time())),
+        )
+        db.commit()
+        return {"ok": True, "upgrade_id": upgrade_id, "level": next_rank,
+                "spent": cost, "treasury": int(guild["treasury"]) - cost}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
 def list_guilds(limit=30):
     """Return a small public directory of guilds that still have room."""
     limit = max(1, min(int(limit), 30))
@@ -534,6 +640,12 @@ def attack_coop_battle(user_id):
         bonus = sum(ITEMS.get(item, {}).get("damage", 0)
                     for item in (player["equipment"] or "").split(","))
         damage = max(1, int(player["damage"]) + bonus)
+        arsenal = db.execute(
+            "SELECT gu.level FROM guild_upgrades gu WHERE gu.guild_id=? AND gu.upgrade_id='arsenal'",
+            (member["guild_id"],),
+        ).fetchone()
+        arsenal_rank = min(3, int(arsenal["level"])) if arsenal else 0
+        damage = max(1, damage * (100 + 5 * arsenal_rank) // 100)
         enemy_hp = max(0, int(row["enemy_hp"]) - damage)
         state["turn"] = (turn + 1) % len(ids)
         now = int(time.time())
@@ -542,6 +654,12 @@ def attack_coop_battle(user_id):
             floor = int(row["floor"])
             xp_reward = 200 + floor * 50
             credit_reward = int(TOWER[floor].get("reward", 100)) * 2
+            reward_rows = db.execute(
+                "SELECT upgrade_id,level FROM guild_upgrades WHERE guild_id=?", (member["guild_id"],)
+            ).fetchall()
+            reward_ranks = {item["upgrade_id"]: min(3, int(item["level"])) for item in reward_rows}
+            xp_reward = xp_reward * (100 + 5 * reward_ranks.get("lore", 0)) // 100
+            credit_reward = credit_reward * (100 + 5 * reward_ranks.get("bounty", 0)) // 100
             for participant_id in ids:
                 participant = db.execute(
                     "SELECT xp,level,hp,damage,armor,credits FROM players WHERE id=?" + _lock_clause(),

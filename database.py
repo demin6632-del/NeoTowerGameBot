@@ -268,6 +268,15 @@ def init_db():
     )
     """)
     cursor.execute("""
+    CREATE TABLE IF NOT EXISTS guild_upgrades(
+        guild_id TEXT NOT NULL,
+        upgrade_id TEXT NOT NULL,
+        level INTEGER NOT NULL DEFAULT 1,
+        purchased_at INTEGER NOT NULL,
+        PRIMARY KEY(guild_id, upgrade_id)
+    )
+    """)
+    cursor.execute("""
     CREATE TABLE IF NOT EXISTS guild_members(
         user_id INTEGER PRIMARY KEY,
         guild_id TEXT NOT NULL,

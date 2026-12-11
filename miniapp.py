@@ -34,7 +34,8 @@ from crafting_service import (build_crafting_catalog, build_upgrade_catalog, cra
 from dialogue_service import dialogue_for_location, choose_dialogue
 from guild_service import (guild_overview, create_guild, join_guild, leave_guild,
                            post_guild_message, contribute_to_guild, list_guilds, trade_offers, create_trade_offer, accept_trade,
-                           coop_overview, start_coop_battle, join_coop_battle, attack_coop_battle)
+                           coop_overview, start_coop_battle, join_coop_battle, attack_coop_battle,
+                           upgrade_guild)
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
 logger = logging.getLogger("neotower.feedback")
@@ -1121,12 +1122,16 @@ async def guild_action_handler(request):
         result = await asyncio.to_thread(post_guild_message, uid, payload["message"])
     elif action == "contribute" and set(payload) == {"action", "amount"} and type(payload["amount"]) is int:
         result = await asyncio.to_thread(contribute_to_guild, uid, payload["amount"])
+    elif action == "upgrade" and set(payload) == {"action", "upgrade_id"} and isinstance(payload["upgrade_id"], str):
+        result = await asyncio.to_thread(upgrade_guild, uid, payload["upgrade_id"])
     else:
         return _json_error("invalid_guild_action", 400)
     if not result["ok"]:
         statuses = {"already_in_guild": 409, "guild_name_taken": 409, "guild_not_found": 404,
                     "guild_full": 409, "not_in_guild": 409, "leader_must_transfer": 409,
-                    "insufficient_credits": 409, "invalid_contribution": 400}
+                    "insufficient_credits": 409, "invalid_contribution": 400,
+                    "guild_treasury_insufficient": 409, "guild_upgrade_level_required": 409,
+                    "guild_upgrade_maxed": 409, "invalid_guild_upgrade": 400}
         return _json_error(result["error"], statuses.get(result["error"], 400))
     return _json_ok(await asyncio.to_thread(guild_overview, uid))
 
