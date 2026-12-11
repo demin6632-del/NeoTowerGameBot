@@ -322,7 +322,7 @@ def init_db():
         cursor.execute("ALTER TABLE players ADD COLUMN tower_cleared INTEGER NOT NULL DEFAULT 0")
     if "current_hp" not in columns:
         cursor.execute("ALTER TABLE players ADD COLUMN current_hp INTEGER NOT NULL DEFAULT 0")
-    cursor.execute("UPDATE players SET current_hp=hp WHERE current_hp<=0 AND hp>0")
+        cursor.execute("UPDATE players SET current_hp=hp WHERE hp>0")
     if DATABASE_URL:
         _migrate_sqlite_progress(db)
     db.commit()
@@ -705,7 +705,7 @@ def resolve_world_event_once(user_id, reward_flag, credits_loss=0, remove_flags=
         payload = json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":"))
         maximum_hp = max(1, int(player["hp"] or 1))
         current_hp = max(0, min(int(player["current_hp"] or 0), maximum_hp))
-        new_hp = max(0, current_hp - hp_damage)
+        new_hp = max(1, current_hp - hp_damage)
         db.execute("UPDATE players SET credits=credits-?, current_hp=? WHERE id=?",
                    (actual_loss, new_hp, user_id))
         db.execute("UPDATE story_progress SET flags=? WHERE user_id=?", (payload, user_id))
