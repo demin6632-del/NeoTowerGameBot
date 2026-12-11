@@ -52,6 +52,11 @@ def remove_expedition_participant(db, guild_id, user_id):
     state = _load_state(row)
     turn = int(state.get("turn", 0)) % len(participants) if participants else 0
     participants.pop(removed_index)
+    remaining = {str(value) for value in participants}
+    for vote_key in ("route_votes", "hazard_votes"):
+        votes = state.get(vote_key, {})
+        if isinstance(votes, dict):
+            state[vote_key] = {key: value for key, value in votes.items() if key in remaining}
     if participants:
         if removed_index < turn:
             turn -= 1
