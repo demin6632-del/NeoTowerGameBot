@@ -1083,6 +1083,107 @@
     }
     container.append(partyPanel);
 
+    const partyExpedition = social.party_expedition || { available: false, expedition: null };
+    if (partyData.party && partyExpedition.available) {
+      const expeditionPanel = element("div", "social-panel");
+      expeditionPanel.append(element("div", "eyebrow", "СОВМЕСТНЫЙ ПОХОД"));
+      expeditionPanel.append(element("h3", "", "Экспедиция свободного отряда"));
+      const expedition = partyExpedition.expedition;
+      if (!expedition) {
+        expeditionPanel.append(element("p", "battle-meta", "Лидер может открыть экспедицию. Для выхода потребуется минимум два участника."));
+        if (party.is_leader) {
+          const difficulty = element("select", "social-input");
+          [["normal","Обычная сложность"],["hard","Сложная сложность"],["nightmare","Кошмар"]].forEach(([value,label]) => {
+            const option = element("option", "", label); option.value = value; difficulty.append(option);
+          });
+          const region = element("select", "social-input");
+          [["ashlands","Пепельные пустоши"],["sunken","Затонувший город"],["solar","Солнечный некрополь"],["frost","Мёрзлая граница"],["rift","Разлом Бездны"]].forEach(([value,label]) => {
+            const option = element("option", "", label); option.value = value; region.append(option);
+          });
+          const start = element("button", "primary-button", "СОЗДАТЬ ЭКСПЕДИЦИЮ");
+          start.type = "button";
+          start.addEventListener("click", () => partyExpeditionAction({action:"start",difficulty:difficulty.value,region:region.value}, start));
+          expeditionPanel.append(difficulty, region, start);
+        } else {
+          expeditionPanel.append(element("p", "battle-meta", "Ожидаем, пока лидер откроет экспедицию."));
+        }
+      } else {
+        expeditionPanel.append(element("p", "skill-status", expedition.stage_name.toUpperCase()));
+        expeditionPanel.append(element("p", "battle-meta", expedition.region_name + " · " + expedition.difficulty_label + " · " + expedition.participants.length + "/4 участников"));
+        const roster = element("div", "social-offers");
+        expedition.participants.forEach((member) => {
+          const row = element("div", "social-offer");
+          row.append(element("div", "item-copy", member.name + " · " + heroClassName(member.hero) + " · " + (member.role || "Участник") + " · ур. " + member.level));
+          if (member.role_bonus) row.append(element("small", "battle-meta", member.role_bonus));
+          roster.append(row);
+        });
+        expeditionPanel.append(roster);
+        if (expedition.status === "recruiting") {
+          if (!expedition.is_participant) {
+            const join = element("button", "primary-button", "ВСТУПИТЬ В ЭКСПЕДИЦИЮ");
+            join.type = "button"; join.addEventListener("click", () => partyExpeditionAction({action:"join"}, join));
+            expeditionPanel.append(join);
+          }
+          if (expedition.is_leader) {
+            const depart = element("button", "primary-button", "НАЧАТЬ ПОХОД");
+            depart.type = "button"; depart.disabled = expedition.participants.length < 2;
+            depart.addEventListener("click", () => partyExpeditionAction({action:"depart"}, depart));
+            expeditionPanel.append(depart);
+            const cancel = element("button", "item-action-button secondary", "ОТМЕНИТЬ СБОР");
+            cancel.type = "button"; cancel.addEventListener("click", () => partyExpeditionAction({action:"cancel"}, cancel));
+            expeditionPanel.append(cancel);
+          }
+        } else if (expedition.status === "active") {
+          if (expedition.stage < 2) {
+            expeditionPanel.append(element("p", "battle-meta", expedition.stage === 0
+              ? "Общий выбор маршрута: безопасный путь или опасный путь с большей добычей."
+              : "Преодолейте древнюю ловушку: обезвредить её или прорваться силой."));
+            const choices = expedition.stage === 0
+              ? [["safe","БЕЗОПАСНЫЙ МАРШРУТ"],["dangerous","ОПАСНЫЙ МАРШРУТ"]]
+              : [["disarm","ОБЕЗВРЕДИТЬ"],["rush","ПРОРВАТЬСЯ"]];
+            choices.forEach(([choice,label]) => {
+              const vote = element("button", "item-action-button", label);
+              vote.type = "button";
+              vote.addEventListener("click", () => partyExpeditionAction({action:expedition.stage === 0 ? "route" : "hazard",choice}, vote));
+              expeditionPanel.append(vote);
+            });
+            expeditionPanel.append(element("p", "battle-meta", "Решения: " + expedition.votes.cast + "/" + expedition.votes.required));
+          } else {
+            expeditionPanel.append(element("p", "battle-meta", expedition.enemy_name + " · HP " + expedition.enemy_hp.toLocaleString("ru-RU") + "/" + expedition.max_hp.toLocaleString("ru-RU")));
+            expeditionPanel.append(element("p", "battle-meta", "Общий запас сил: " + expedition.team_hp.toLocaleString("ru-RU") + "/" + expedition.team_max_hp.toLocaleString("ru-RU") + " · раунд " + expedition.round));
+            expeditionPanel.append(element("p", "battle-meta", "Ход: " + expedition.turn_name));
+            const attack = element("button", "primary-button", expedition.is_my_turn ? "АТАКОВАТЬ СТРАЖА" : "ОЖИДАНИЕ СВОЕГО ХОДА");
+            attack.type = "button"; attack.disabled = !expedition.is_my_turn;
+            attack.addEventListener("click", () => partyExpeditionAction({action:"attack"}, attack));
+            expeditionPanel.append(attack);
+            if (expedition.can_support) {
+              const support = element("button", "item-action-button", "ПСИ-ИМПУЛЬС · ЛЕЧИТЬ ОТРЯД");
+              support.type = "button";
+              support.addEventListener("click", () => partyExpeditionAction({action:"support"}, support));
+              expeditionPanel.append(support);
+            }
+          }
+          const retreat = element("button", "item-action-button secondary", "ОТСТУПИТЬ");
+          retreat.type = "button"; retreat.addEventListener("click", () => partyExpeditionAction({action:"retreat"}, retreat));
+          expeditionPanel.append(retreat);
+        } else if (expedition.status === "completed") {
+          expeditionPanel.append(element("p", "skill-status", "СТРАЖ ПОВЕРЖЕН · НАГРАДА КАЖДОМУ УЧАСТНИКУ"));
+          expeditionPanel.append(element("p", "battle-meta", "+" + expedition.reward_credits + " кредитов · +" + expedition.reward_xp + " XP"));
+        } else {
+          expeditionPanel.append(element("p", "battle-meta", "Экспедиция завершена без победы. Можно открыть новый поход."));
+        }
+        if (expedition.status !== "recruiting" && expedition.status !== "active" && expedition.is_leader) {
+          const restart = element("button", "primary-button", "ОТКРЫТЬ НОВУЮ ЭКСПЕДИЦИЮ");
+          restart.type = "button";
+          restart.addEventListener("click", () => partyExpeditionAction({
+            action: "start", difficulty: expedition.difficulty || "normal", region: expedition.region || "ashlands"
+          }, restart));
+          expeditionPanel.append(restart);
+        }
+      }
+      container.append(expeditionPanel);
+    }
+
     const boss = social.world_boss || null;
     if (boss) {
       const bossPanel = element("div", "social-panel");
@@ -1555,9 +1656,39 @@
         party_full: "В отряде уже четыре участника.",
         not_in_party: "Ты сейчас не состоишь в отряде.",
         invalid_party_code: "Код должен содержать шесть символов A–F или цифр.",
-        party_code_unavailable: "Не удалось создать код приглашения. Попробуй ещё раз."
+        party_code_unavailable: "Не удалось создать код приглашения. Попробуй ещё раз.",
+        party_expedition_active: "Нельзя покинуть отряд, пока идёт сбор или активный поход. Лидер может отменить сбор, а во время боя нужно отступить."
       };
       window.alert(messages[error.message] || "Не удалось выполнить действие с отрядом.");
+      button.disabled = false;
+    }
+  }
+
+  async function partyExpeditionAction(payload, button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const response = await api("/api/v1/party-expedition/action", { method: "POST", body: payload });
+      state.social = response.social;
+      await load();
+      renderTab("social");
+    } catch (error) {
+      const messages = {
+        not_in_party: "Сначала вступи в свободный отряд.",
+        party_leader_only: "Начать поход может только лидер отряда.",
+        expedition_exists: "У отряда уже есть незавершённая экспедиция.",
+        expedition_needs_two: "Для похода нужны минимум два участника.",
+        expedition_not_found: "Экспедиция не найдена.",
+        expedition_not_recruiting: "Сбор уже завершён.",
+        expedition_not_recruiting: "Набор в экспедицию уже закрыт.",
+        already_in_expedition: "Ты уже участвуешь в этом походе.",
+        expedition_party_full: "В экспедиции максимум четыре участника.",
+        not_your_expedition_turn: "Сейчас ход другого участника.",
+        expedition_support_used: "Ты уже использовал классовую поддержку в этом походе.",
+        class_skill_mismatch: "Эта способность доступна только классу Хранитель.",
+        expedition_wrong_stage: "Это действие недоступно на текущем этапе."
+      };
+      $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось выполнить действие экспедиции."));
       button.disabled = false;
     }
   }

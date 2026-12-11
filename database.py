@@ -349,6 +349,35 @@ def init_db():
     """)
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_party_members_party ON party_members(party_id)")
 
+    # Independent party expeditions and idempotent personal rewards.
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS party_expeditions(
+        expedition_id TEXT PRIMARY KEY,
+        party_id TEXT NOT NULL,
+        status TEXT NOT NULL,
+        stage INTEGER NOT NULL DEFAULT 0,
+        participants TEXT NOT NULL,
+        state TEXT NOT NULL DEFAULT '{}',
+        enemy_hp INTEGER NOT NULL DEFAULT 0,
+        max_hp INTEGER NOT NULL DEFAULT 0,
+        difficulty TEXT NOT NULL DEFAULT 'normal',
+        region TEXT NOT NULL DEFAULT 'ashlands',
+        updated_at INTEGER NOT NULL,
+        completed_at INTEGER
+    )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_party_expeditions_party ON party_expeditions(party_id,status,updated_at)")
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS party_expedition_rewards(
+        expedition_id TEXT NOT NULL,
+        user_id INTEGER NOT NULL,
+        credits INTEGER NOT NULL,
+        xp INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY(expedition_id,user_id)
+    )
+    """)
+
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS pvp_duels(
         duel_id TEXT PRIMARY KEY,
