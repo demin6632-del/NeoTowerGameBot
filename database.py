@@ -620,6 +620,22 @@ def init_db():
         cursor.execute("UPDATE players SET current_hp=hp WHERE hp>0")
     if DATABASE_URL:
         _migrate_sqlite_progress(db)
+
+    # Automatically remove legacy avatar history for every player on startup.
+    # Keep the newest currently active approved avatar and any pending replacement.
+    cursor.execute("""
+        DELETE FROM player_avatars
+        WHERE status = 'rejected'
+           OR (
+               status = 'approved'
+               AND id NOT IN (
+                   SELECT MAX(id)
+                   FROM player_avatars
+                   WHERE status = 'approved' AND is_active = 1
+                   GROUP BY user_id
+               )
+           )
+    """)
     db.commit()
     db.close()
 
