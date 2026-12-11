@@ -117,7 +117,7 @@ class IndependentPartyExpeditionTests(unittest.TestCase):
             db.close()
         for index in range(120):
             current = party_expedition_overview(201)["expedition"]
-            actor = 201 if index % 2 == 0 else 202
+            actor = 201 if current["is_my_turn"] else 202
             result = party_expedition_action(actor, "attack")
             self.assertTrue(result["ok"], result)
             if result["outcome"] == "victory":
