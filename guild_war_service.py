@@ -121,8 +121,7 @@ def war_overview(user_id):
         db.commit()
         return {"territories":_territory_rows(db),"wars":result,"guild_id":gid,
                 "season":{"key":season,"ranking":[dict(row) for row in ranking],"my_rank":my_rank},
-                "regional_bonus":{"owned_territories":int(owned_count),"credits_percent":min(10,int(owned_count)*2),
-                                  "xp_percent":min(10,int(owned_count)*2)}}
+                "regional_control":{"owned_territories":int(owned_count)}}
     finally:
         db.close()
 
