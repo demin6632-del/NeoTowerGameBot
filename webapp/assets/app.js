@@ -418,6 +418,18 @@
     if (world.region) {
       card.append(element("div", "coordinates", "РЕГИОН · " + world.region.name.toUpperCase() +
         " · УГРОЗА: " + world.region.threat_label.toUpperCase()));
+      const condition = world.region.world_state;
+      if (condition) {
+        card.append(element("div", "coordinates", "СОСТОЯНИЕ МИРА · " + condition.name.toUpperCase()));
+        card.append(element("p", "battle-meta", condition.description));
+        if (condition.event_active_here) {
+          card.append(element("p", "skill-status", "ОБЩИЙ ПРОГРЕСС РЕГИОНА · " + condition.progress_percent + "%"));
+        }
+        const effects = [];
+        if (condition.hazard_delta) effects.push("опасные встречи " + (condition.hazard_delta > 0 ? "+" : "") + condition.hazard_delta + " п.п.");
+        if (condition.loot_bonus_percent) effects.push("ценность находок +" + condition.loot_bonus_percent + "%");
+        if (effects.length) card.append(element("small", "battle-meta", "ВЛИЯНИЕ НА ИССЛЕДОВАНИЕ · " + effects.join(" · ")));
+      }
     }
     const regionPanel = element("div", "region-list");
     regionPanel.append(element("div", "quick-actions-heading", "ОБЛАСТИ ЭЙДРАСА"));

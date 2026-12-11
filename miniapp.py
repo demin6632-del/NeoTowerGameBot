@@ -41,6 +41,7 @@ from guild_war_service import war_overview, war_action
 from pvp_service import create_duel_challenge, duel_action, duel_overview
 from world_boss_service import world_boss_overview, world_boss_attack
 from world_event_service import world_event_overview, world_event_contribute
+from regional_world_service import get_regional_world_state
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
 logger = logging.getLogger("neotower.feedback")
@@ -265,6 +266,8 @@ async def world_handler(request):
     flags = [flag for flag in progress["flags"] if isinstance(flag, str)]
     x, y = position_from_flags(flags)
     tile = generate_tile(x, y)
+    region_data = dict(tile["region"])
+    region_data["world_state"] = await asyncio.to_thread(get_regional_world_state, region_data["id"])
     pending_prefix = f"world_pending_{x}_{y}_"
     pending_flag = next((flag for flag in flags if flag.startswith(pending_prefix)), None)
     pending_event = None
@@ -303,7 +306,7 @@ async def world_handler(request):
                      "relationship": dialogue.get("relationship", {"score": 0, "label": "Незнакомец"})})
     return _json_ok({
         "position": {"x": x, "y": y},
-        "region": tile["region"],
+        "region": region_data,
         "regions": region_catalog(flags, x, y),
         "location": {
             "name": tile["name"],
@@ -357,11 +360,13 @@ async def move_handler(request):
         return _json_error("stale_position_or_move_rejected", 409)
 
     tile = generate_tile(position["x"], position["y"])
+    region_data = dict(tile["region"])
+    region_data["world_state"] = get_regional_world_state(region_data["id"])
     progress = await asyncio.to_thread(get_story_progress, telegram_user["id"])
     flags = [flag for flag in progress["flags"] if isinstance(flag, str)]
     return _json_ok({
         "position": position,
-        "region": tile["region"],
+        "region": region_data,
         "regions": region_catalog(flags, position["x"], position["y"]),
         "location": {
             "name": tile["name"],
