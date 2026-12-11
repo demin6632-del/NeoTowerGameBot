@@ -131,7 +131,7 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         ) as resolve, patch("world_service.grant_reward_once") as reward:
             result = await perform_world_action(42, "resolve_event", choice="snatch")
         self.assertEqual(result["credits"], -4)
-        self.assertIn("защитная печать", result["message"])
+        self.assertIn("Защитная печать", result["message"])
         resolve.assert_called_once_with(42, "world_event_seen_0_0_5", 16, remove_flags=[pending])
         reward.assert_not_called()
 
