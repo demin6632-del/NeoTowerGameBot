@@ -42,6 +42,7 @@ class WorldBossTests(unittest.TestCase):
         self.assertEqual(world_boss_attack(101)["error"], "world_boss_action_used")
 
     def test_boss_victory_settles_rewards_once_and_rewards_top_guild(self):
+        world_boss_overview(101)
         db = database.connect()
         event = db.execute("SELECT * FROM world_boss_events").fetchone()
         db.execute("UPDATE world_boss_events SET current_hp=1 WHERE event_id=?", (event["event_id"],))
