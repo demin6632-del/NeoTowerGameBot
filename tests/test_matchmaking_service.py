@@ -84,6 +84,9 @@ class PublicMatchmakingTests(unittest.TestCase):
                 self.inner = sqlite3.connect(database.DATABASE)
                 self.inner.row_factory = sqlite3.Row
             def execute(self, query, params=()):
+                if "pg_advisory_xact_lock" in query:
+                    statements.append(query)
+                    return self.inner.execute("SELECT 1")
                 if "FOR UPDATE" in query:
                     statements.append(query)
                     query = query.replace(" FOR UPDATE", "")
