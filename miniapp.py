@@ -40,6 +40,7 @@ from guild_expedition_service import expedition_overview, expedition_action
 from guild_war_service import war_overview, war_action
 from pvp_service import create_duel_challenge, duel_action, duel_overview
 from world_boss_service import world_boss_overview, world_boss_attack
+from world_event_service import world_event_overview, world_event_contribute
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
 logger = logging.getLogger("neotower.feedback")
@@ -1086,7 +1087,8 @@ def _social_data(user_id):
     return {"guild": guild, "directory": list_guilds(), "offers": offers, "tradeable_items": tradeable,
             "coop": coop_overview(user_id), "expedition": expedition_overview(user_id),
             "duels": duel_overview(user_id), "wars": war_overview(user_id),
-            "world_boss": world_boss_overview(user_id)}
+            "world_boss": world_boss_overview(user_id),
+            "world_event": world_event_overview(user_id)}
 
 
 async def social_handler(request):
@@ -1273,6 +1275,30 @@ async def world_boss_action_handler(request):
     if not result["ok"]:
         statuses = {"world_boss_finished": 409, "world_boss_action_used": 409,
                     "player_not_found": 404, "invalid_world_boss_action": 400}
+        return _json_error(result["error"], statuses.get(result["error"], 400))
+    return _json_ok({"result": result, "social": await asyncio.to_thread(_social_data, uid)})
+
+
+
+async def world_event_action_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 512:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or set(payload) != {"action"} or payload.get("action") != "contribute":
+        return _json_error("invalid_world_event_action", 400)
+    uid = authenticated[0]["id"]
+    result = await asyncio.to_thread(world_event_contribute, uid)
+    if not result["ok"]:
+        statuses = {"world_event_finished": 409, "world_event_action_used": 409,
+                    "player_not_found": 404, "invalid_world_event_action": 400}
         return _json_error(result["error"], statuses.get(result["error"], 400))
     return _json_ok({"result": result, "social": await asyncio.to_thread(_social_data, uid)})
 
@@ -1520,6 +1546,7 @@ def register_miniapp_routes(app, bot_token):
     app.router.add_post("/api/v1/pvp/action", pvp_action_handler)
     app.router.add_post("/api/v1/guild-war/action", guild_war_action_handler)
     app.router.add_post("/api/v1/world-boss/action", world_boss_action_handler)
+    app.router.add_post("/api/v1/world-event/action", world_event_action_handler)
     app.router.add_get("/api/v1/crafting", crafting_handler)
     app.router.add_post("/api/v1/crafting/craft", craft_action_handler)
     app.router.add_post("/api/v1/crafting/upgrade", upgrade_equipment_handler)

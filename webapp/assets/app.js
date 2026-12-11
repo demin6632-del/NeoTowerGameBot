@@ -1071,6 +1071,43 @@
       container.append(bossPanel);
     }
 
+
+    const worldEvent = social.world_event || null;
+    if (worldEvent) {
+      const eventPanel = element("div", "social-panel");
+      eventPanel.append(element("div", "eyebrow", "ВРЕМЕННОЕ СОБЫТИЕ РЕГИОНА"));
+      eventPanel.append(element("h3", "", worldEvent.name));
+      eventPanel.append(element("p", "battle-meta", worldEvent.description));
+      const progressLabel = element("div", "skill-node-top");
+      progressLabel.append(element("span", "", "ОБЩИЙ ПРОГРЕСС"));
+      progressLabel.append(element("span", "", worldEvent.current_score.toLocaleString("ru-RU") + " / " + worldEvent.target_score.toLocaleString("ru-RU")));
+      eventPanel.append(progressLabel);
+      const progressTrack = element("div", "xp-track");
+      const progressFill = element("span");
+      progressFill.style.width = Math.max(0, Math.min(100, worldEvent.current_score / worldEvent.target_score * 100)) + "%";
+      progressTrack.append(progressFill);
+      eventPanel.append(progressTrack);
+      eventPanel.append(element("p", "battle-meta", "Регион: " + worldEvent.region_name + " · Участников: " + worldEvent.participants + " · Завершение: " + new Date(worldEvent.ends_at * 1000).toLocaleString()));
+      if (worldEvent.status === "active") {
+        const contribute = element("button", "primary-button", worldEvent.has_contributed ? "ТВОЙ ВКЛАД УЖЕ УЧТЁН" : "ВНЕСТИ ВКЛАД В СОБЫТИЕ");
+        contribute.type = "button";
+        contribute.disabled = worldEvent.has_contributed;
+        contribute.addEventListener("click", () => worldEventAction(contribute));
+        eventPanel.append(contribute);
+      } else {
+        eventPanel.append(element("p", "skill-status", worldEvent.status === "completed" ? "РЕГИОНАЛЬНОЕ СОБЫТИЕ УСПЕШНО ЗАВЕРШЕНО" : "СРОК СОБЫТИЯ ИСТЁК · НАГРАДЫ ВЫДАНЫ"));
+      }
+      if (worldEvent.my_score) eventPanel.append(element("p", "skill-bonus", "Твой вклад: " + worldEvent.my_score.toLocaleString("ru-RU") + " очков · место №" + worldEvent.my_rank + "."));
+      eventPanel.append(element("small", "battle-meta", worldEvent.reward));
+      if (worldEvent.guild_ranking.length) {
+        eventPanel.append(element("div", "quick-actions-heading", "ВКЛАД ГИЛЬДИЙ"));
+        worldEvent.guild_ranking.forEach((entry, index) => {
+          eventPanel.append(element("p", "social-message", (index + 1) + ". " + entry.name + " · " + entry.score.toLocaleString("ru-RU") + " очков · " + entry.participants + " участников"));
+        });
+      }
+      container.append(eventPanel);
+    }
+
     const duelPanel = element("div", "social-panel");
     duelPanel.append(element("div", "eyebrow", "АРЕНА ГИЛЬДИИ"));
     duelPanel.append(element("h3", "", "Дуэли между игроками"));
@@ -1371,6 +1408,28 @@
     if (!social.offers.length) offers.append(element("p", "battle-meta", "Пока нет открытых предложений."));
     tradePanel.append(offers);
     container.append(tradePanel);
+  }
+
+
+  async function worldEventAction(button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const result = await api("/api/v1/world-event/action", { method: "POST", body: { action: "contribute" } });
+      state.social = result.social;
+      await load();
+      renderTab("social");
+      $("section-content").prepend(element("p", "battle-notice",
+        "Вклад принят: +" + result.result.score.toLocaleString("ru-RU") + " очков. Спасибо, путник!"));
+    } catch (error) {
+      const messages = {
+        world_event_action_used: "Ты уже внёс вклад в это событие.",
+        world_event_finished: "Региональное событие уже завершено.",
+        player_not_found: "Персонаж не найден."
+      };
+      $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось внести вклад."));
+      button.disabled = false;
+    }
   }
 
   async function pvpAction(payload, button) {
