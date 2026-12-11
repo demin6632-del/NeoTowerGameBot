@@ -1074,7 +1074,7 @@
           expeditionPanel.append(button);
         });
       } else if (expedition.stage === 1) {
-        expeditionPanel.append(element("p", "battle-meta", "Перед отрядом древняя ловушка. Обезвредить её безопаснее, но быстрый проход даёт дополнительную награду и усиливает Стража."));
+        expeditionPanel.append(element("p", "battle-meta", "Перед отрядом древняя ловушка. Обезвредить её безопаснее, а быстрый проход ранит отряд, даёт дополнительную награду и усиливает Стража."));
         [["disarm","ОБЕЗВРЕДИТЬ ЛОВУШКУ"],["rush","ПРОРВАТЬСЯ · РИСК УРОНА"]].forEach(([choice,label]) => {
           const button = element("button", "item-action-button", label);
           button.type = "button";

@@ -1203,7 +1203,7 @@ async def expedition_action_handler(request):
             "not_in_guild": 409, "expedition_exists": 409, "expedition_not_found": 404,
             "expedition_not_recruiting": 409, "already_in_expedition": 409,
             "not_expedition_member": 403,
-            "expedition_party_full": 409, "not_expedition_member": 403,
+            "expedition_party_full": 409,
             "expedition_not_active": 409, "expedition_needs_two": 409,
             "expedition_wrong_stage": 409, "not_your_expedition_turn": 409,
             "invalid_expedition_choice": 400, "invalid_expedition_action": 400,
