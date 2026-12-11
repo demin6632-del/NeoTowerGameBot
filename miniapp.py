@@ -143,7 +143,6 @@ async def _authenticated_player(request):
 
 def serialize_player(player):
     return {
-        "id": int(player["id"]),
         "name": player["name"] or "Безымянный",
         "hero": player["hero"] or "unknown",
         "hp": int(player["hp"] or 0),
@@ -155,6 +154,7 @@ def serialize_player(player):
         "floor": int(player["floor"] or 1),
         "credits": int(player["credits"] or 0),
         "tower_cleared": bool(player["tower_cleared"]) if "tower_cleared" in player.keys() else False,
+        **({"id": int(player["id"])} if "id" in player.keys() else {}),
     }
 
 
