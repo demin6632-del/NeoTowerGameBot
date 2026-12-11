@@ -812,14 +812,18 @@ def manage_guild_member(actor_id, target_id, action):
     db = connect()
     try:
         db.execute("BEGIN IMMEDIATE")
-        actor = db.execute(
-            "SELECT guild_id,role FROM guild_members WHERE user_id=?" + _lock_clause(),
-            (actor_id,),
-        ).fetchone()
-        target = db.execute(
-            "SELECT guild_id,role FROM guild_members WHERE user_id=?" + _lock_clause(),
-            (target_id,),
-        ).fetchone()
+        # Lock both membership rows in a deterministic order. Opposing
+        # leader/officer actions must not acquire the same pair in reverse order.
+        member_ids = sorted((int(actor_id), target_id))
+        marks = ",".join("?" for _ in member_ids)
+        locked_members = db.execute(
+            "SELECT user_id,guild_id,role FROM guild_members "
+            f"WHERE user_id IN ({marks}) ORDER BY user_id" + _lock_clause(),
+            tuple(member_ids),
+        ).fetchall()
+        members_by_id = {int(row["user_id"]): row for row in locked_members}
+        actor = members_by_id.get(int(actor_id))
+        target = members_by_id.get(target_id)
         if not actor:
             db.rollback()
             return {"ok": False, "error": "not_in_guild"}
