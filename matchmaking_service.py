@@ -19,6 +19,9 @@ def matchmaking_action(user_id, action, difficulty="normal", region="ashlands"):
     db = connect()
     try:
         db.execute("BEGIN IMMEDIATE")
+        if __import__("database").DATABASE_URL:
+            # Serialize queue mutations across PostgreSQL workers; no schema lock row is needed.
+            db.execute("SELECT pg_advisory_xact_lock(734921004)")
         now = int(time.time())
         db.execute(
             "DELETE FROM matchmaking_queue WHERE status='waiting' AND queued_at<?",
