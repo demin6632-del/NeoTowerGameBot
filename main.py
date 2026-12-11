@@ -1098,7 +1098,6 @@ async def _enemy_command_unlocked(message: Message):
         save_battle_session(message.from_user.id, state)
     state = ensure_battle_id(state)
     save_battle_session(message.from_user.id, state)
-    active_battles[message.from_user.id] = state
     await visual_answer(message, f"👹 ПРОТИВНИК\n\n{state['enemy']['name']}\n❤️ HP: {state['enemy_hp']}\n"
         f"⚔️ Урон: {state['enemy']['damage']}\n🏰 Этаж: {p['floor']}", battle_keyboard())
 
@@ -1568,7 +1567,6 @@ async def _run_fight_unlocked(uid, message):
 
     state = ensure_battle_id(state)
     save_battle_session(uid, state)
-    active_battles[uid] = state
 
     await visual_answer(
         message,
@@ -1612,7 +1610,6 @@ async def _process_battle_action_unlocked(uid, message, action):
         await visual_answer(message, format_battle_defeat(result), main_keyboard())
         return
 
-    active_battles[uid] = state
     player = await asyncio.to_thread(get_player, uid)
     await visual_answer(
         message,
