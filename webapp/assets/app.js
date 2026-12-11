@@ -430,6 +430,11 @@
         if (condition.loot_bonus_percent) effects.push("ценность находок +" + condition.loot_bonus_percent + "%");
         if (effects.length) card.append(element("small", "battle-meta", "ВЛИЯНИЕ НА ИССЛЕДОВАНИЕ · " + effects.join(" · ")));
       }
+      const control = world.region.territory_control;
+      if (control && control.controlled) {
+        card.append(element("p", "skill-status", "ТЕРРИТОРИЯ ПОД ЗАЩИТОЙ ГИЛЬДИИ"));
+        card.append(element("small", "battle-meta", "Влияние контроля · опасные встречи −5 п.п. · ценность находок +5%"));
+      }
     }
     const regionPanel = element("div", "region-list");
     regionPanel.append(element("div", "quick-actions-heading", "ОБЛАСТИ ЭЙДРАСА"));
