@@ -90,5 +90,39 @@ class NpcDialogueTests(unittest.TestCase):
         )
 
 
+    def test_marta_is_available_in_the_village_alongside_her_quest(self):
+        user_id = 12350
+        set_story_progress(user_id, 0, ["world_pos_0_0"])
+        npc = dialogue_for_location(0, 0, ["world_pos_0_0"])
+        self.assertEqual(npc["id"], "marta")
+        self.assertEqual(npc["relationship"]["label"], "Незнакомец")
+        self.assertEqual({choice["id"] for choice in npc["choices"]}, {"village", "watchfire", "heir"})
+
+    def test_first_time_conversations_raise_trust_and_unlock_memory(self):
+        user_id = 12351
+        set_story_progress(user_id, 0, ["world_pos_0_0"])
+        first = choose_dialogue(user_id, "marta", "village")
+        self.assertEqual(first["relationship"]["score"], 1)
+        repeated = choose_dialogue(user_id, "marta", "village")
+        self.assertTrue(repeated["repeat"])
+        self.assertEqual(repeated["relationship"]["score"], 1)
+        second = choose_dialogue(user_id, "marta", "watchfire")
+        self.assertEqual(second["relationship"]["score"], 2)
+        npc = dialogue_for_location(0, 0, get_story_progress(user_id)["flags"])
+        self.assertIn("memory", {choice["id"] for choice in npc["choices"]})
+
+    def test_memory_topic_is_gated_and_persisted(self):
+        user_id = 12352
+        set_story_progress(user_id, 0, ["world_pos_0_0"])
+        denied = choose_dialogue(user_id, "marta", "memory")
+        self.assertFalse(denied["ok"])
+        self.assertEqual(denied["error"], "relationship_too_low")
+        choose_dialogue(user_id, "marta", "village")
+        choose_dialogue(user_id, "marta", "watchfire")
+        unlocked = choose_dialogue(user_id, "marta", "memory")
+        self.assertTrue(unlocked["ok"])
+        self.assertIn("npc_memory:marta", get_story_progress(user_id)["flags"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -292,7 +292,8 @@ async def world_handler(request):
     dialogue = dialogue_for_location(x, y, flags)
     if dialogue:
         npcs.append({"id": dialogue["id"], "name": dialogue["name"], "icon": "💬",
-                     "kind": "dialogue", "choices": dialogue["choices"]})
+                     "kind": "dialogue", "choices": dialogue["choices"],
+                     "relationship": dialogue.get("relationship", {"score": 0, "label": "Незнакомец"})})
     return _json_ok({
         "position": {"x": x, "y": y},
         "region": tile["region"],

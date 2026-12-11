@@ -10,7 +10,8 @@ def _restart_flags(flags):
     # Preserve reward and persistent world/quest markers so replay cannot farm rewards.
     return [
         flag for flag in flags
-        if flag.endswith("_rewarded") or flag.startswith("world_") or flag.startswith("quest_")
+        if flag.endswith("_rewarded")
+        or flag.startswith(("world_", "quest_", "npc_relation:", "npc_memory:", "dialogue:"))
     ]
 
 

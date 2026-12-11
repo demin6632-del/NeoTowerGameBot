@@ -62,7 +62,8 @@ class StoryServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("bypass", replay["flags"])
 
     async def test_restart_preserves_reward_and_world_quest_markers(self):
-        flags = ["forest", "chapter_rewarded", "world_pos_4_9", "quest_archive_started", "help"]
+        flags = ["forest", "chapter_rewarded", "world_pos_4_9", "quest_archive_started", "help",
+                 "npc_relation:marta:2", "npc_memory:marta", "dialogue:marta:village"]
         with patch("story_service.get_player", return_value=PLAYER), patch(
             "story_service.get_story_progress",
             return_value={"scene": 3, "flags": flags, "completed": True},
@@ -72,7 +73,8 @@ class StoryServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["scene"], 0)
         self.assertEqual(
             set(result["flags"]),
-            {"chapter_rewarded", "world_pos_4_9", "quest_archive_started"},
+            {"chapter_rewarded", "world_pos_4_9", "quest_archive_started",
+             "npc_relation:marta:2", "npc_memory:marta", "dialogue:marta:village"},
         )
         save.assert_called_once()
 
