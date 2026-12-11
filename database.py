@@ -1603,12 +1603,11 @@ def add_player_avatar(user_id, image_data, mime_type, max_slots=5):
     db = connect()
     try:
         with db:
-            count = db.execute(
-                "SELECT COUNT(*) AS count FROM player_avatars WHERE user_id=? AND status IN ('pending','approved')",
+            # Preserve the approved avatar while its replacement is reviewed.
+            db.execute(
+                "DELETE FROM player_avatars WHERE user_id=? AND status IN ('pending','rejected')",
                 (int(user_id),),
-            ).fetchone()["count"]
-            if int(count) >= int(max_slots):
-                return {"ok": False, "error": "avatar_limit"}
+            )
             params = (int(user_id), image_data, str(mime_type), int(time.time()))
             if DATABASE_URL:
                 row = db.execute(
@@ -1631,9 +1630,14 @@ def list_player_avatars(user_id):
     """Return only metadata; image bytes are served by an authenticated endpoint."""
     db = connect()
     try:
+        # Purge legacy gallery entries: retain only the active avatar and pending replacement.
+        db.execute(
+            "DELETE FROM player_avatars WHERE user_id=? AND status='approved' AND is_active=0",
+            (int(user_id),),
+        )
         rows = db.execute(
             """SELECT id,status,rejection_reason,is_active,created_at
-               FROM player_avatars WHERE user_id=? AND status IN ('pending','approved','rejected')
+               FROM player_avatars WHERE user_id=? AND status IN ('pending','approved')
                ORDER BY created_at DESC,id DESC""",
             (int(user_id),),
         ).fetchall()
@@ -1696,25 +1700,24 @@ def review_player_avatar(avatar_id, status, reason=None):
             ).fetchone()
             if not row or row["status"] != "pending":
                 return None
-            if status == "approved":
-                count = db.execute(
-                    "SELECT COUNT(*) AS count FROM player_avatars WHERE user_id=? AND status='approved'",
-                    (int(row["user_id"]),),
-                ).fetchone()["count"]
-                if int(count) >= 5:
-                    return {"ok": False, "error": "avatar_limit"}
             db.execute(
                 """UPDATE player_avatars SET status=?,rejection_reason=?,reviewed_at=?
                    WHERE id=? AND status='pending'""",
                 (status, reason if status == "rejected" else None, int(time.time()), int(avatar_id)),
             )
             if status == "approved":
-                active = db.execute(
-                    "SELECT COUNT(*) AS count FROM player_avatars WHERE user_id=? AND is_active=1",
-                    (int(row["user_id"]),),
-                ).fetchone()["count"]
-                if int(active) == 0:
-                    db.execute("UPDATE player_avatars SET is_active=1 WHERE id=?", (int(avatar_id),))
+                # Approval atomically replaces the previous avatar; no gallery/history remains.
+                db.execute(
+                    "DELETE FROM player_avatars WHERE user_id=? AND id<>?",
+                    (int(row["user_id"]), int(avatar_id)),
+                )
+                db.execute(
+                    "UPDATE player_avatars SET is_active=1 WHERE id=? AND user_id=?",
+                    (int(avatar_id), int(row["user_id"])),
+                )
+            else:
+                # Keep the rejection reason for the notification only, not as player history.
+                db.execute("DELETE FROM player_avatars WHERE id=?", (int(avatar_id),))
             return {"ok": True, "user_id": int(row["user_id"]), "status": status, "reason": reason}
     finally:
         db.close()
@@ -1729,5 +1732,16 @@ def delete_pending_player_avatar(avatar_id, user_id):
             (int(avatar_id), int(user_id)),
         )
         db.commit()
+    finally:
+        db.close()
+
+
+def remove_player_avatar(user_id):
+    """Remove the current avatar and any pending replacement upload."""
+    db = connect()
+    try:
+        with db:
+            db.execute("DELETE FROM player_avatars WHERE user_id=?", (int(user_id),))
+        return True
     finally:
         db.close()
