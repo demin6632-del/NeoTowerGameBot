@@ -62,7 +62,7 @@ def create_party(user_id):
     db = connect()
     try:
         db.execute("BEGIN IMMEDIATE")
-        player = db.execute("SELECT id FROM players WHERE id=?", (user_id,)).fetchone()
+        player = db.execute("SELECT id FROM players WHERE id=?" + _lock_clause(), (user_id,)).fetchone()
         if not player:
             db.rollback()
             return {"ok": False, "error": "player_not_found"}
@@ -168,6 +168,12 @@ def leave_party(user_id):
     db = connect()
     try:
         db.execute("BEGIN IMMEDIATE")
+        player = db.execute(
+            "SELECT id FROM players WHERE id=?" + _lock_clause(), (user_id,)
+        ).fetchone()
+        if not player:
+            db.rollback()
+            return {"ok": False, "error": "player_not_found"}
         membership = db.execute(
             "SELECT party_id,role FROM party_members WHERE user_id=?" + _lock_clause(),
             (user_id,),
