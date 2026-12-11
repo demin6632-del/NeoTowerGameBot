@@ -20,6 +20,7 @@ class OneTimeRewardTransactionTests(unittest.TestCase):
                 xp INTEGER NOT NULL,
                 level INTEGER NOT NULL,
                 hp INTEGER NOT NULL,
+                current_hp INTEGER NOT NULL,
                 damage INTEGER NOT NULL,
                 armor INTEGER NOT NULL,
                 credits INTEGER NOT NULL,
@@ -31,7 +32,7 @@ class OneTimeRewardTransactionTests(unittest.TestCase):
                 flags TEXT NOT NULL DEFAULT '[]',
                 completed INTEGER NOT NULL DEFAULT 0
             );
-            INSERT INTO players VALUES (42, 490, 1, 100, 20, 5, 100, 'iron_sword');
+            INSERT INTO players VALUES (42, 490, 1, 100, 100, 20, 5, 100, 'iron_sword');
             INSERT INTO story_progress VALUES (42, 2, '["world_pending_1_2", "keep_me"]', 0);
             """
         )
