@@ -127,3 +127,50 @@ def format_daily_reward(xp, credits):
         DIVIDER,
         "Возвращайся завтра за новым даром.",
     ])
+
+
+def format_world_event(event_text):
+    """Frame an exploration encounter as a scene with a clear decision prompt."""
+    return "\\n".join([
+        "🧭 СОБЫТИЕ В ПУТИ",
+        DIVIDER,
+        str(event_text).strip(),
+        "",
+        "✦ Внимательно оцени ситуацию и выбери, как поступить.",
+    ])
+
+
+def format_world_discovery(reward):
+    """Show discovered loot and progression rewards in one consistent block."""
+    lines = [
+        "🔎 ТАЙНИК ОБНАРУЖЕН",
+        DIVIDER,
+        "Ты исследовал местность и нашёл припасы.",
+        "",
+        "🎁 НАХОДКА",
+        f"✨ +{int(reward.get('xp', 0))} XP",
+        f"💰 +{int(reward.get('credits', 0))} кредитов",
+    ]
+    tier = reward.get("loot_tier_label")
+    if tier:
+        lines.append(f"💠 Качество находки: {tier}")
+    material = reward.get("material")
+    if material:
+        lines.append(f"🧱 Материал: {MATERIAL_NAMES.get(material, material)}")
+    lines.extend([DIVIDER, "Исследование этой местности завершено."])
+    return "\\n".join(lines)
+
+
+def format_world_event_result(choice_label, xp, credits):
+    """Present the consequence of a world-event choice as a reward summary."""
+    return "\\n".join([
+        "✦ РЕШЕНИЕ ПРИНЯТО",
+        DIVIDER,
+        f"Твой выбор: {str(choice_label).strip()}",
+        "",
+        "🎁 ПОЛУЧЕНО",
+        f"✨ +{int(xp)} XP",
+        f"💰 +{int(credits)} кредитов",
+        DIVIDER,
+        "Путь открыт. Впереди ждут новые события.",
+    ])
