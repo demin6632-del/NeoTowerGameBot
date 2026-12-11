@@ -425,6 +425,56 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertEqual(first["damage"], 110)  # includes the existing +10 equipped-gear bonus
         self.assertEqual(second["damage"], 126)  # +15% class passive after gear
 
+    def test_expedition_class_skills_taunt_and_shadow_strike(self):
+        from guild_expedition_service import expedition_action, expedition_overview
+        created = create_guild(101, "Классовые умения")
+        self.assertTrue(join_guild(102, created["guild_id"])["ok"])
+        db = database.connect()
+        try:
+            db.execute("UPDATE players SET hero='cyborg',current_hp=hp WHERE id=101")
+            db.execute("UPDATE players SET hero='ninja',current_hp=hp WHERE id=102")
+            db.execute("""UPDATE guild_expeditions SET status='active',stage=3,enemy_hp=1000,max_hp=1000,
+                       state=? WHERE guild_id=?""",
+                       ('{"turn":0,"boss_phase":1,"boss_round":0,"downed":[],"round_tactic":"guard"}',
+                        created["guild_id"]))
+            db.commit()
+        finally:
+            db.close()
+        self.assertTrue(expedition_action(101, "class_skill", "taunt")["ok"])
+        self.assertTrue(expedition_action(102, "class_skill", "shadow_strike")["ok"])
+        self.assertEqual(expedition_action(101, "class_skill", "taunt")["error"], "expedition_class_skill_used")
+        self.assertTrue(expedition_overview(102)["expedition"]["my_shadow_strike_ready"])
+        first = expedition_action(101, "attack")
+        self.assertTrue(first["ok"])
+        second = expedition_action(102, "attack")
+        self.assertTrue(second["ok"])
+        self.assertGreater(second["damage"], 20)
+        overview = expedition_overview(101)["expedition"]
+        self.assertEqual(overview["last_boss_target_name"], "Leader")
+        self.assertFalse(expedition_overview(102)["expedition"]["my_shadow_strike_ready"])
+
+    def test_expedition_psionic_group_pulse_heals_standing_party(self):
+        from guild_expedition_service import expedition_action, expedition_overview
+        from database import get_player
+        created = create_guild(101, "Пси-отряд")
+        self.assertTrue(join_guild(102, created["guild_id"])["ok"])
+        db = database.connect()
+        try:
+            db.execute("UPDATE players SET hero='psionic',current_hp=20 WHERE id=101")
+            db.execute("UPDATE players SET current_hp=30 WHERE id=102")
+            db.execute("""UPDATE guild_expeditions SET status='active',stage=3,enemy_hp=500,max_hp=500,
+                       state=? WHERE guild_id=?""",
+                       ('{"turn":0,"boss_phase":1,"boss_round":0,"downed":[],"round_tactic":"guard"}',
+                        created["guild_id"]))
+            db.commit()
+        finally:
+            db.close()
+        result = expedition_action(101, "class_skill", "group_pulse")
+        self.assertTrue(result["ok"])
+        self.assertGreater(get_player(101)["current_hp"], 20)
+        self.assertGreater(get_player(102)["current_hp"], 30)
+        self.assertTrue(expedition_overview(101)["expedition"]["my_class_skill_used"])
+
     def test_expedition_route_and_hazard_require_all_votes_and_use_safe_tie_break(self):
         from guild_expedition_service import expedition_action, expedition_overview
         created = create_guild(101, "Совет экспедиции")
