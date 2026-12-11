@@ -2491,13 +2491,19 @@
       state.social = social;
       state.story = story;
       state.battle = battle;
-      // Avatar metadata and image blobs are static between avatar actions.
-      // Load them once at startup instead of downloading them after every move.
-      if (firstLoad) await loadAvatars();
       state.initialized = true;
       renderHeader();
       show("game");
       renderTab(state.tab);
+      // Avatar images are optional profile decoration: never block the first
+      // playable screen on their API/blob downloads.
+      if (firstLoad) {
+        loadAvatars()
+          .then(() => renderHeader())
+          .catch(() => {
+            // The game remains usable when avatar metadata is unavailable.
+          });
+      }
     } catch (error) {
       $("error-message").textContent = error.message === "player_not_found"
         ? "Для этого Telegram-аккаунта не найден существующий персонаж. Создание нового персонажа через Mini App отключено."
