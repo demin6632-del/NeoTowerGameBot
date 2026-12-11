@@ -1097,7 +1097,8 @@ def _social_data(user_id):
             "duels": duel_overview(user_id), "wars": war_overview(user_id),
             "world_boss": world_boss_overview(user_id),
             "world_event": world_event_overview(user_id),
-            "party": party_overview(user_id), "party_expedition": party_expedition_overview(user_id),\n            "matchmaking": matchmaking_action(user_id, "status")}
+            "party": party_overview(user_id), "party_expedition": party_expedition_overview(user_id),
+            "matchmaking": matchmaking_action(user_id, "status")}
 
 
 async def social_handler(request):
