@@ -18,6 +18,13 @@ REGIONS = {
     "frost": "Мёрзлая граница",
     "rift": "Разлом Бездны",
 }
+DUNGEON_BOSSES = {
+    "ashlands": ["Страж Бездны", "Пепельный палач", "Сердце Разлома"],
+    "sunken": ["Утопленный надзиратель", "Хозяин глубин", "Левиафан руин"],
+    "solar": ["Солнечный жрец", "Погребальный голем", "Затмённый фараон"],
+    "frost": ["Ледяной дозорный", "Морозный палач", "Сердце вечной стужи"],
+    "rift": ["Разломанный страж", "Пожиратель эха", "Аватар Бездны"],
+}
 
 
 def _lock_clause():
@@ -191,7 +198,7 @@ def party_expedition_action(user_id, action, choice=None, difficulty="normal", r
             max_hp = max(1, int(base_hp * scale["hp"]))
             team_max = sum(max(1, int(p["hp"])) for p in members)
             state = {"turn": 0, "round": 0, "team_hp": team_max, "team_max_hp": team_max,
-                     "enemy_name": "Страж Бездны", "boss_phase": "Первая фаза", "route_votes": {}, "hazard_votes": {},
+                     "enemy_name": "Страж Бездны", "boss_phase": "Первая фаза", "boss_chain": DUNGEON_BOSSES[row["region"]], "route_votes": {}, "hazard_votes": {},
                      "reward_credits": 0, "reward_xp": 0, "support_used": []}
             db.execute("UPDATE party_expeditions SET status='active',stage=0,enemy_hp=0,max_hp=?,state=?,updated_at=? WHERE expedition_id=?",
                        (max_hp, json.dumps(state), now, row["expedition_id"]))
@@ -223,7 +230,7 @@ def party_expedition_action(user_id, action, choice=None, difficulty="normal", r
                 state["hazard"] = selected
                 state["hazard_votes"] = {}
                 max_hp = int(row["max_hp"]) * 110 // 100 if selected == "rush" else int(row["max_hp"])
-                state["enemy_name"] = "Страж Бездны"
+                state["enemy_name"] = state.get("boss_chain", DUNGEON_BOSSES[row["region"]])[0]
                 state["boss_phase"] = "Первая фаза"
                 db.execute("UPDATE party_expeditions SET stage=2,enemy_hp=?,max_hp=?,state=?,updated_at=? WHERE expedition_id=?",
                            (max_hp, max_hp, json.dumps(state), now, row["expedition_id"]))
@@ -270,7 +277,7 @@ def party_expedition_action(user_id, action, choice=None, difficulty="normal", r
             state["turn"] = (int(state.get("turn", 0)) + 1) % len(participants)
             if enemy_hp <= 0 and int(row["stage"]) < 4:
                 next_stage = int(row["stage"]) + 1
-                boss_names = {3: "Пепельный палач", 4: "Сердце Разлома"}
+                boss_names = {3: state.get("boss_chain", DUNGEON_BOSSES[row["region"]])[1], 4: state.get("boss_chain", DUNGEON_BOSSES[row["region"]])[2]}
                 boss_scale = {3: 1.25, 4: 1.55}[next_stage]
                 next_max_hp = max(1, int(row["max_hp"] * boss_scale))
                 state["enemy_name"] = boss_names[next_stage]
