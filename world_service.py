@@ -125,7 +125,7 @@ async def perform_world_action(user_id, action, choice=None):
                 if actual_loss is None:
                     return {"ok": False, "error": "event_already_rewarded"}
                 return {"ok": True, "status": "event_resolved",
-                        "message": f"Твой выбор: {choice_label}. При отступлении ты получил несколько ранений и потерял {actual_loss} кредитов на перевязку. Событие завершено.",
+                        "message": f"Твой выбор: {choice_label}. Получено ранение; потеряно {actual_loss} кредитов на лечение. Событие завершено.",
                         "xp": 0, "credits": -actual_loss}
 
             wound_flag = COORDINATE_EVENT_WOUNDS.get((event_index, choice_id))
