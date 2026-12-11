@@ -2,7 +2,7 @@
   "use strict";
 
   const tg = window.Telegram && window.Telegram.WebApp;
-  const state = { questOffer: null, me: null, avatars: [], avatarImages: {}, avatarNotice: "", inventory: [], shop: [], world: null, quests: null, skills: null, crafting: null, upgrades: [], social: null, story: null, battle: null, battleNotice: "", worldNotice: "", feedbackNotice: "", feedbackStatus: null, feedbackStatusLoading: false, tab: "character", inventoryFilter: "all" };
+  const state = { questOffer: null, me: null, initialized: false, avatars: [], avatarImages: {}, avatarNotice: "", inventory: [], shop: [], world: null, quests: null, skills: null, crafting: null, upgrades: [], social: null, story: null, battle: null, battleNotice: "", worldNotice: "", feedbackNotice: "", feedbackStatus: null, feedbackStatusLoading: false, tab: "character", inventoryFilter: "all" };
   const $ = (id) => document.getElementById(id);
 
   function show(id) {
@@ -2247,7 +2247,7 @@
       button.classList.toggle("active", isActive);
       if (isActive) {
         button.setAttribute("aria-current", "page");
-        button.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+        button.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
       } else {
         button.removeAttribute("aria-current");
       }
@@ -2434,7 +2434,10 @@
       show("outside");
       return;
     }
-    show("loading");
+    const firstLoad = !state.initialized;
+    // Keep the current screen visible during action refreshes; a full-screen
+    // loader on every move/choice made the Mini App feel like it was restarting.
+    if (firstLoad) show("loading");
     try {
       tg.ready();
       tg.expand();
@@ -2461,7 +2464,10 @@
       state.social = social;
       state.story = story;
       state.battle = battle;
-      await loadAvatars();
+      // Avatar metadata and image blobs are static between avatar actions.
+      // Load them once at startup instead of downloading them after every move.
+      if (firstLoad) await loadAvatars();
+      state.initialized = true;
       renderHeader();
       show("game");
       renderTab(state.tab);
