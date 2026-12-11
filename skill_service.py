@@ -14,12 +14,12 @@ SKILL_TREES = {
         ],
         "specializations": [
             {"id": "vanguard", "name": "Авангард", "description": "Несокрушимый защитник передовой.", "skills": [
-                {"id": "knight_vanguard", "name": "Несокрушимый бастион", "level": 8, "description": "Укрепляет стойкость и запас здоровья.", "armor": 5, "hp": 20, "damage": 0},
-                {"id": "knight_last_stand", "name": "Последний рубеж", "level": 10, "description": "Закаляет тело и усиливает защиту.", "armor": 5, "hp": 30, "damage": 0},
+                {"id": "knight_vanguard", "name": "Несокрушимый бастион", "level": 8, "description": "Укрепляет стойкость и запас здоровья. Особый навык снижает ответный урон на 25%.", "armor": 5, "hp": 20, "damage": 0},
+                {"id": "knight_last_stand", "name": "Последний рубеж", "level": 10, "description": "Закаляет тело. После особого навыка ответный урон снижается на 40%.", "armor": 5, "hp": 30, "damage": 0},
             ]},
             {"id": "juggernaut", "name": "Разрушитель", "description": "Тяжёлый боец, сокрушающий врагов.", "skills": [
-                {"id": "knight_juggernaut", "name": "Таран Бездны", "level": 8, "description": "Значительно усиливает атаку.", "armor": 0, "hp": 0, "damage": 8},
-                {"id": "knight_annihilation", "name": "Абсолютное сокрушение", "level": 10, "description": "Превращает силу в разрушительный урон.", "armor": 0, "hp": 10, "damage": 10},
+                {"id": "knight_juggernaut", "name": "Таран Бездны", "level": 8, "description": "Значительно усиливает атаку. Особый навык наносит на 25% больше урона.", "armor": 0, "hp": 0, "damage": 8},
+                {"id": "knight_annihilation", "name": "Абсолютное сокрушение", "level": 10, "description": "Превращает силу в разрушительный урон: ещё +15% к особой атаке.", "armor": 0, "hp": 10, "damage": 10},
             ]},
         ],
     },
@@ -32,12 +32,12 @@ SKILL_TREES = {
         ],
         "specializations": [
             {"id": "phantom", "name": "Фантом", "description": "Скорость, уклонение и точные удары.", "skills": [
-                {"id": "assassin_phantom", "name": "Шаг сквозь тень", "level": 8, "description": "Повышает защиту и силу точечных атак.", "armor": 3, "hp": 0, "damage": 5},
-                {"id": "assassin_afterimage", "name": "Призрачный след", "level": 10, "description": "Совершенствует смертоносную технику.", "armor": 2, "hp": 10, "damage": 7},
+                {"id": "assassin_phantom", "name": "Шаг сквозь тень", "level": 8, "description": "Повышает защиту и шанс критического особого удара до 40%.", "armor": 3, "hp": 0, "damage": 5},
+                {"id": "assassin_afterimage", "name": "Призрачный след", "level": 10, "description": "Совершенствует технику: шанс критического особого удара достигает 50%.", "armor": 2, "hp": 10, "damage": 7},
             ]},
             {"id": "executioner", "name": "Палач", "description": "Максимальный урон по опасным целям.", "skills": [
-                {"id": "assassin_executioner", "name": "Метка палача", "level": 8, "description": "Усиливает атаки по отмеченной цели.", "armor": 0, "hp": 0, "damage": 9},
-                {"id": "assassin_final_cut", "name": "Последний разрез", "level": 10, "description": "Увеличивает урон и запас здоровья.", "armor": 0, "hp": 15, "damage": 9},
+                {"id": "assassin_executioner", "name": "Метка палача", "level": 8, "description": "Усиливает особую атаку на 30%.", "armor": 0, "hp": 0, "damage": 9},
+                {"id": "assassin_final_cut", "name": "Последний разрез", "level": 10, "description": "Увеличивает запас здоровья и добавляет ещё 15% урона особой атаке.", "armor": 0, "hp": 15, "damage": 9},
             ]},
         ],
     },
@@ -50,12 +50,12 @@ SKILL_TREES = {
         ],
         "specializations": [
             {"id": "arcanist", "name": "Арканист", "description": "Мастер разрушительной энергии Бездны.", "skills": [
-                {"id": "mage_arcanist", "name": "Сфера распада", "level": 8, "description": "Усиливает магический урон.", "armor": 0, "hp": 0, "damage": 9},
-                {"id": "mage_cataclysm", "name": "Катаклизм", "level": 10, "description": "Увеличивает силу и жизненный резерв.", "armor": 0, "hp": 15, "damage": 10},
+                {"id": "mage_arcanist", "name": "Сфера распада", "level": 8, "description": "Усиливает особую атаку Арканиста на 25%.", "armor": 0, "hp": 0, "damage": 9},
+                {"id": "mage_cataclysm", "name": "Катаклизм", "level": 10, "description": "Увеличивает силу и жизненный резерв: ещё +15% к особой атаке.", "armor": 0, "hp": 15, "damage": 10},
             ]},
             {"id": "warden", "name": "Хранитель рун", "description": "Защитная магия и устойчивость.", "skills": [
-                {"id": "mage_warden", "name": "Печать хранителя", "level": 8, "description": "Укрепляет рунный барьер и здоровье.", "armor": 5, "hp": 15, "damage": 0},
-                {"id": "mage_aegis", "name": "Эгида Бездны", "level": 10, "description": "Создаёт мощную защиту и запас сил.", "armor": 6, "hp": 25, "damage": 0},
+                {"id": "mage_warden", "name": "Печать хранителя", "level": 8, "description": "Укрепляет барьер: особый навык лечит на 25 HP и снижает ответный урон на 25%.", "armor": 5, "hp": 15, "damage": 0},
+                {"id": "mage_aegis", "name": "Эгида Бездны", "level": 10, "description": "Усиливает барьер: особый навык лечит на 35 HP и снижает ответный урон на 40%.", "armor": 6, "hp": 25, "damage": 0},
             ]},
         ],
     },
