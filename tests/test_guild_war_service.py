@@ -48,6 +48,18 @@ class GuildWarTests(unittest.TestCase):
         db.close()
         self.assertEqual(status,"expired")
 
+    def test_expired_pending_war_cannot_be_accepted(self):
+        war=war_action(101,"declare",target_guild_id=self.b,territory_id="solar")["war_id"]
+        db=database.connect()
+        db.execute("UPDATE guild_wars SET ends_at=? WHERE war_id=?",(int(time.time())-1,war))
+        db.commit();db.close()
+        result=war_action(201,"accept",war_id=war)
+        self.assertEqual(result["error"],"war_response_unavailable")
+        db=database.connect()
+        status=db.execute("SELECT status FROM guild_wars WHERE war_id=?",(war,)).fetchone()["status"]
+        db.close()
+        self.assertEqual(status,"expired")
+
     def test_war_accept_and_each_member_can_contribute_once(self):
         war=war_action(101,"declare",target_guild_id=self.b,territory_id="ashlands")["war_id"]
         self.assertTrue(war_action(201,"accept",war_id=war)["ok"])
