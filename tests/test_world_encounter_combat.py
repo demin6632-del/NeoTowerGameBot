@@ -1,0 +1,85 @@
+import os
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import database
+from combat_service import execute_battle_action, start_world_encounter
+from heroes import HEROES
+
+
+class WorldEncounterCombatTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.old_database = database.DATABASE
+        database.DATABASE = os.path.join(self.temp_dir.name, "world-combat.db")
+        database.init_db()
+        hero = HEROES["cyborg"]
+        database.create_player(987654, "WorldCombatTester", "cyborg", hero["hp"], hero["damage"], hero["armor"])
+        database.set_story_progress(987654, 0, ["world_pending_2_3_7_0"])
+
+    def tearDown(self):
+        database.DATABASE = self.old_database
+        self.temp_dir.cleanup()
+
+    async def asyncTearDown(self):
+        from combat_service import battle_locks
+        battle_locks.pop(987654, None)
+
+    async def test_start_creates_separate_world_battle(self):
+        result = await start_world_encounter(
+            987654, "world_pending_2_3_7_0", "world_event_seen_2_3_0"
+        )
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["state"]["mode"], "world")
+        self.assertEqual(database.get_player(987654)["floor"], 1)
+        self.assertEqual(database.get_battle_session(987654)["enemy"]["name"], "Командир теневой засады")
+
+    async def test_victory_rewards_once_and_does_not_advance_tower(self):
+        await start_world_encounter(987654, "world_pending_2_3_7_0", "world_event_seen_2_3_0")
+        def lethal_turn(player, state, action):
+            state["enemy_hp"] = 0
+            state["player_hp"] -= 9
+            return state
+        with patch("combat_service.battle_turn", side_effect=lethal_turn):
+            result = await execute_battle_action(987654, "attack")
+        self.assertEqual(result["outcome"], "victory")
+        self.assertTrue(result["awarded"])
+        player = database.get_player(987654)
+        self.assertEqual(player["floor"], 1)
+        self.assertEqual(player["xp"], 26)
+        self.assertEqual(player["credits"], 18)
+        self.assertEqual(player["current_hp"], player["hp"] - 9)
+        flags = database.get_story_progress(987654)["flags"]
+        self.assertIn("world_event_seen_2_3_0", flags)
+        self.assertNotIn("world_pending_2_3_7_0", flags)
+        self.assertIsNone(database.get_battle_session(987654))
+
+    async def test_defeat_consumes_event_and_respawns_at_quarter_health(self):
+        await start_world_encounter(987654, "world_pending_2_3_7_0", "world_event_seen_2_3_0")
+        def lethal_enemy_turn(player, state, action):
+            state["player_hp"] = 0
+            state["enemy_hp"] = 10
+            return state
+        with patch("combat_service.battle_turn", side_effect=lethal_enemy_turn):
+            result = await execute_battle_action(987654, "attack")
+        self.assertEqual(result["outcome"], "defeat")
+        self.assertEqual(database.get_player(987654)["current_hp"], max(1, int(database.get_player(987654)["hp"] * 0.25)))
+        flags = database.get_story_progress(987654)["flags"]
+        self.assertIn("world_event_seen_2_3_0", flags)
+        self.assertNotIn("world_pending_2_3_7_0", flags)
+
+    async def test_escape_consumes_event_without_reward(self):
+        await start_world_encounter(987654, "world_pending_2_3_7_0", "world_event_seen_2_3_0")
+        result = await execute_battle_action(987654, "escape")
+        self.assertEqual(result["outcome"], "escaped")
+        player = database.get_player(987654)
+        self.assertEqual(player["xp"], 0)
+        self.assertEqual(player["credits"], 0)
+        flags = database.get_story_progress(987654)["flags"]
+        self.assertIn("world_event_seen_2_3_0", flags)
+        self.assertNotIn("world_pending_2_3_7_0", flags)
+
+
+if __name__ == "__main__":
+    unittest.main()

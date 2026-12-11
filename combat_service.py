@@ -12,6 +12,8 @@ from database import (
     remove_item,
     save_battle_session,
     update_current_hp,
+    grant_reward_once,
+    resolve_world_event_once,
 )
 from tower import MAX_FLOOR
 
@@ -28,6 +30,34 @@ def _battle_id(state):
     if not state.get("battle_id"):
         state["battle_id"] = uuid.uuid4().hex
     return state
+
+
+async def start_world_encounter(user_id, pending_flag, reward_flag, xp_reward=26, credit_reward=18):
+    """Start a persistent open-world encounter without touching tower progression."""
+    lock = battle_locks.setdefault(user_id, asyncio.Lock())
+    async with lock:
+        player = await asyncio.to_thread(get_player, user_id)
+        if not player:
+            return {"ok": False, "error": "player_not_found"}
+        existing = await asyncio.to_thread(get_battle_session, user_id)
+        if existing:
+            return {"ok": False, "error": "battle_already_active"}
+        maximum_hp = max(1, int(player["hp"]))
+        current_hp = max(1, min(int(player["current_hp"] if "current_hp" in player.keys() else maximum_hp), maximum_hp))
+        enemy_hp = max(90, int(maximum_hp * 1.15))
+        enemy_damage = max(8, int(player["damage"] * 0.55))
+        state = {
+            "battle_id": uuid.uuid4().hex, "mode": "world",
+            "world_encounter": {"pending_flag": pending_flag, "reward_flag": reward_flag,
+                "xp_reward": int(xp_reward), "credit_reward": int(credit_reward)},
+            "enemy": {"name": "Командир теневой засады", "hp": enemy_hp,
+                "damage": enemy_damage, "enemy_armor": 2, "reward": 0},
+            "player_hp": current_hp, "enemy_hp": enemy_hp,
+            "log": ["⚔️ Тени перекрывают дорогу. Начинается бой за право пройти дальше."],
+            "skill_cooldown": 0, "enemy_turns": 0, "enemy_phase_two": False,
+        }
+        await asyncio.to_thread(save_battle_session, user_id, state)
+        return {"ok": True, "state": state}
 
 
 async def execute_battle_action(user_id, action):
@@ -72,11 +102,29 @@ async def execute_battle_action(user_id, action):
 
         if action == "escape":
             await asyncio.to_thread(update_current_hp, user_id, state["player_hp"])
+            if state.get("mode") == "world":
+                encounter = state.get("world_encounter", {})
+                await asyncio.to_thread(resolve_world_event_once, user_id,
+                    encounter.get("reward_flag", ""), 0,
+                    remove_flags=[encounter.get("pending_flag", "")])
             await asyncio.to_thread(delete_battle_session, user_id)
-            return {"ok": True, "outcome": "escaped", "state": None, "current_hp": state["player_hp"]}
+            return {"ok": True, "outcome": "escaped", "state": None, "current_hp": state["player_hp"], "world_encounter": state.get("mode") == "world"}
 
         state = battle_turn(player, state, action)
         if state["enemy_hp"] <= 0:
+            if state.get("mode") == "world":
+                encounter = state.get("world_encounter", {})
+                await asyncio.to_thread(update_current_hp, user_id, state["player_hp"])
+                awarded = await asyncio.to_thread(grant_reward_once, user_id,
+                    encounter.get("reward_flag", ""), int(encounter.get("xp_reward", 0)),
+                    int(encounter.get("credit_reward", 0)),
+                    remove_flags=[encounter.get("pending_flag", "")])
+                await asyncio.to_thread(delete_battle_session, user_id)
+                return {"ok": True, "outcome": "victory", "state": state,
+                    "awarded": bool(awarded),
+                    "reward": int(encounter.get("credit_reward", 0)) if awarded else 0,
+                    "xp_reward": int(encounter.get("xp_reward", 0)) if awarded else 0,
+                    "enemy_name": state["enemy"]["name"], "world_encounter": True}
             defeated_floor = int(player["floor"])
             reward = int(state["enemy"].get("reward", 100))
             xp_reward = 100 + defeated_floor * 25
@@ -96,9 +144,14 @@ async def execute_battle_action(user_id, action):
 
         if state["player_hp"] <= 0:
             respawn_hp = max(1, int(player["hp"] * 0.25))
+            if state.get("mode") == "world":
+                encounter = state.get("world_encounter", {})
+                await asyncio.to_thread(resolve_world_event_once, user_id,
+                    encounter.get("reward_flag", ""), 0,
+                    remove_flags=[encounter.get("pending_flag", "")])
             await asyncio.to_thread(update_current_hp, user_id, respawn_hp)
             await asyncio.to_thread(delete_battle_session, user_id)
-            return {"ok": True, "outcome": "defeat", "state": state, "respawn_hp": respawn_hp}
+            return {"ok": True, "outcome": "defeat", "state": state, "respawn_hp": respawn_hp, "world_encounter": state.get("mode") == "world"}
 
         await asyncio.to_thread(update_current_hp, user_id, state["player_hp"])
         await asyncio.to_thread(save_battle_session, user_id, state)
