@@ -354,6 +354,8 @@ class GuildAndTradeTests(unittest.TestCase):
         battle = expedition_overview(101)["expedition"]
         self.assertEqual(battle["reward_bonus_pct"], 35)
         self.assertTrue(expedition_action(101, "attack")["ok"])
+        self.assertEqual(expedition_overview(101)["expedition"]["stage"], 3)
+        self.assertEqual(expedition_overview(101)["expedition"]["enemy_name"], "Страж разлома")
         # Turn order is shared and persisted across requests.
         self.assertTrue(expedition_action(102, "attack")["ok"])
         for _ in range(40):
@@ -367,6 +369,8 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertGreater(completed["reward_credits"], 0)
         self.assertGreater(get_player(101)["credits"], 0)
         self.assertGreater(get_player(102)["credits"], 0)
+        self.assertIn("beast_hide", get_player(101)["inventory"])
+        self.assertIn("beast_hide", get_player(102)["inventory"])
         self.assertEqual(expedition_action(101, "attack")["error"], "expedition_not_found")
         db = database.connect()
         try:
@@ -429,6 +433,14 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(expedition_action(101, "depart")["ok"])
         self.assertTrue(expedition_action(101, "route", "safe")["ok"])
         self.assertTrue(expedition_action(102, "hazard", "disarm")["ok"])
+        # Defeat the intermediate guardian before testing the final guardian's phases.
+        for _ in range(12):
+            current = expedition_overview(101)["expedition"]
+            if current["stage"] == 3:
+                break
+            actor = 101 if current["is_my_turn"] else 102
+            self.assertTrue(expedition_action(actor, "attack")["ok"])
+        self.assertEqual(expedition_overview(101)["expedition"]["stage"], 3)
         before = get_player(101)["current_hp"]
         self.assertTrue(expedition_action(101, "attack")["ok"])
         self.assertEqual(get_player(101)["current_hp"], before)

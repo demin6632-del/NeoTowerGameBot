@@ -1025,7 +1025,7 @@
     const expeditionPanel = element("div", "social-panel");
     expeditionPanel.append(element("div", "eyebrow", "ГИЛЬДЕЙСКИЙ ПОХОД"));
     expeditionPanel.append(element("h3", "", "Экспедиция в руины Бездны"));
-    expeditionPanel.append(element("p", "battle-meta", "Совместный поход из трёх этапов: выбор маршрута, преодоление древней ловушки и бой со Стражем разлома. Отряд — от двух до четырёх участников."));
+    expeditionPanel.append(element("p", "battle-meta", "Совместный поход из четырёх этапов: выбор маршрута, древняя ловушка, Смотритель печати и финальный бой со Стражем разлома. Отряд — от двух до четырёх участников."));
     const expeditionData = social.expedition || { available: false, expedition: null };
     if (!expeditionData.available) {
       expeditionPanel.append(element("p", "battle-meta", "Для экспедиции необходимо состоять в гильдии."));
@@ -1034,7 +1034,7 @@
         const previous = expeditionData.expedition;
         expeditionPanel.append(element("p", "skill-status", previous.status === "completed" ? "ПОСЛЕДНИЙ ПОХОД УСПЕШЕН" : previous.status === "defeated" ? "ОТРЯД ПАЛ В БОЮ" : previous.status === "abandoned" ? "ОТРЯД РАСПУЩЕН" : "ПОСЛЕДНИЙ ПОХОД ПРЕРВАН"));
         if (previous.status === "defeated") expeditionPanel.append(element("p", "battle-meta", "Страж одолел отряд. Награда не выдана; павшие герои восстановились до 25% здоровья."));
-        if (previous.status === "completed") expeditionPanel.append(element("p", "battle-meta", "Каждый участник получил " + previous.reward_credits + " кредитов и " + previous.reward_xp + " XP. Гильдия получила 500 кредитов в казну и 400 опыта."));
+        if (previous.status === "completed") expeditionPanel.append(element("p", "battle-meta", "Каждый участник получил " + previous.reward_credits + " кредитов, " + previous.reward_xp + " XP и материал: " + (previous.reward_item_name || "добыча") + ". Гильдия получила 500 кредитов в казну и 400 опыта."));
       }
       const startExpedition = element("button", "primary-button", "СОЗВАТЬ ЭКСПЕДИЦИЮ");
       startExpedition.type = "button";
@@ -1084,7 +1084,7 @@
         });
       } else {
         const hpLabel = element("div", "skill-node-top");
-        hpLabel.append(element("span", "", "СТРАЖ РАЗЛОМА"));
+        hpLabel.append(element("span", "", (expedition.enemy_name || (expedition.stage === 2 ? "СМОТРИТЕЛЬ ПЕЧАТИ" : "СТРАЖ РАЗЛОМА")).toUpperCase()));
         hpLabel.append(element("span", "", expedition.enemy_hp + " / " + expedition.max_hp));
         expeditionPanel.append(hpLabel);
         const hpTrack = element("div", "xp-track");
@@ -1092,11 +1092,12 @@
         hpFill.style.width = Math.max(0, Math.min(100, expedition.enemy_hp / expedition.max_hp * 100)) + "%";
         hpTrack.append(hpFill);
         expeditionPanel.append(hpTrack);
-        expeditionPanel.append(element("p", "battle-meta", "ФАЗА " + (expedition.boss_phase || 1) + " · " + ((expedition.boss_phase || 1) >= 2 ? "ЯРОСТЬ РАЗЛОМА" : "СТРАЖ ПРОБУЖДАЕТСЯ")));
+        if (expedition.stage === 3) expeditionPanel.append(element("p", "battle-meta", "ФАЗА " + (expedition.boss_phase || 1) + " · " + ((expedition.boss_phase || 1) >= 2 ? "ЯРОСТЬ РАЗЛОМА" : "СТРАЖ ПРОБУЖДАЕТСЯ")));
+        else expeditionPanel.append(element("p", "battle-meta", "Промежуточный хранитель преграждает путь к сердцу разлома."));
         if (expedition.boss_attack) expeditionPanel.append(element("p", "battle-notice", expedition.boss_attack + (expedition.last_boss_target_name ? " · цель: " + expedition.last_boss_target_name : "") + " · урон: " + expedition.last_boss_damage));
         expeditionPanel.append(element("p", "battle-meta", "Бонус к награде за решения отряда: +" + expedition.reward_bonus_pct + "%. Очерёдность хода: " + expedition.turn_name + "."));
         if (expedition.is_my_turn) {
-          const attack = element("button", "primary-button", "АТАКОВАТЬ СТРАЖА");
+          const attack = element("button", "primary-button", "АТАКОВАТЬ " + (expedition.enemy_name || "ПРОТИВНИКА").toUpperCase());
           attack.type = "button";
           attack.addEventListener("click", () => expeditionAction({ action: "attack" }, attack));
           expeditionPanel.append(attack);
