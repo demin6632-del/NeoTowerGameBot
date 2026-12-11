@@ -198,7 +198,7 @@ def party_expedition_action(user_id, action, choice=None, difficulty="normal", r
             max_hp = max(1, int(base_hp * scale["hp"]))
             team_max = sum(max(1, int(p["hp"])) for p in members)
             state = {"turn": 0, "round": 0, "team_hp": team_max, "team_max_hp": team_max,
-                     "enemy_name": "Страж Бездны", "boss_phase": "Первая фаза", "boss_chain": DUNGEON_BOSSES[row["region"]], "route_votes": {}, "hazard_votes": {},
+                     "enemy_name": "Страж Бездны", "boss_phase": "Первая фаза", "boss_chain": DUNGEON_BOSSES[row["region"]], "dungeon_boss_base_hp": max(1, max_hp // 3), "route_votes": {}, "hazard_votes": {},
                      "reward_credits": 0, "reward_xp": 0, "support_used": []}
             db.execute("UPDATE party_expeditions SET status='active',stage=0,enemy_hp=0,max_hp=?,state=?,updated_at=? WHERE expedition_id=?",
                        (max_hp, json.dumps(state), now, row["expedition_id"]))
@@ -229,7 +229,8 @@ def party_expedition_action(user_id, action, choice=None, difficulty="normal", r
                 selected = "rush" if sum(v == "rush" for v in votes.values()) > sum(v == "disarm" for v in votes.values()) else "disarm"
                 state["hazard"] = selected
                 state["hazard_votes"] = {}
-                max_hp = int(row["max_hp"]) * 110 // 100 if selected == "rush" else int(row["max_hp"])
+                base_boss_hp = max(1, int(state.get("dungeon_boss_base_hp", row["max_hp"] // 3)))
+                max_hp = base_boss_hp * 110 // 100 if selected == "rush" else base_boss_hp
                 state["enemy_name"] = state.get("boss_chain", DUNGEON_BOSSES[row["region"]])[0]
                 state["boss_phase"] = "Первая фаза"
                 db.execute("UPDATE party_expeditions SET stage=2,enemy_hp=?,max_hp=?,state=?,updated_at=? WHERE expedition_id=?",
@@ -279,7 +280,8 @@ def party_expedition_action(user_id, action, choice=None, difficulty="normal", r
                 next_stage = int(row["stage"]) + 1
                 boss_names = {3: state.get("boss_chain", DUNGEON_BOSSES[row["region"]])[1], 4: state.get("boss_chain", DUNGEON_BOSSES[row["region"]])[2]}
                 boss_scale = {3: 1.25, 4: 1.55}[next_stage]
-                next_max_hp = max(1, int(row["max_hp"] * boss_scale))
+                base_boss_hp = max(1, int(state.get("dungeon_boss_base_hp", row["max_hp"])))
+                next_max_hp = max(1, int(base_boss_hp * boss_scale))
                 state["enemy_name"] = boss_names[next_stage]
                 state["boss_phase"] = "Первая фаза"
                 state["bosses_defeated"] = int(state.get("bosses_defeated", 0)) + 1
