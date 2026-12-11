@@ -52,7 +52,7 @@
     $("player-level").textContent = "УРОВЕНЬ " + p.level;
     $("player-xp").textContent = p.xp + " XP";
     $("xp-fill").style.width = Math.max(0, Math.min(100, (p.xp % 500) / 5)) + "%";
-    $("player-hp").textContent = p.hp;
+    $("player-hp").textContent = (p.current_hp ?? p.hp) + " / " + p.hp;
     $("player-credits").textContent = p.credits.toLocaleString("ru-RU");
     $("player-damage").textContent = p.damage;
     $("player-armor").textContent = p.armor;
@@ -429,8 +429,9 @@
       controls.append(button);
     });
     container.append(card, controls);
-    const health = state.player
-      ? element("div", "battle-meta", "ЗДОРОВЬЕ  " + (state.player.current_hp ?? state.player.hp) + " / " + state.player.hp + " HP")
+    const player = state.me && state.me.player;
+    const health = player
+      ? element("div", "battle-meta", "ЗДОРОВЬЕ  " + (player.current_hp ?? player.hp) + " / " + player.hp + " HP")
       : null;
     if (health) container.append(health);
     const actions = element("div", "world-actions");
