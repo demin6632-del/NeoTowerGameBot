@@ -25,9 +25,17 @@ def matchmaking_action(user_id, action, difficulty="normal", region="ashlands"):
             (now - QUEUE_TTL_SECONDS,),
         )
         current = db.execute(
-            "SELECT * FROM matchmaking_queue WHERE user_id=?" ,
+            "SELECT * FROM matchmaking_queue WHERE user_id=?",
             (user_id,),
         ).fetchone()
+        if current and current["status"] == "matched":
+            membership = db.execute(
+                "SELECT party_id FROM party_members WHERE user_id=?",
+                (user_id,),
+            ).fetchone()
+            if not membership or membership["party_id"] != current["party_id"]:
+                db.execute("DELETE FROM matchmaking_queue WHERE user_id=?", (user_id,))
+                current = None
 
         if action == "status":
             if not current:
