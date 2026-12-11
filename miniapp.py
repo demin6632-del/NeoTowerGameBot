@@ -1207,6 +1207,7 @@ async def expedition_action_handler(request):
             "expedition_not_active": 409, "expedition_needs_two": 409,
             "expedition_wrong_stage": 409, "not_your_expedition_turn": 409,
             "invalid_expedition_choice": 400, "invalid_expedition_action": 400,
+            "expedition_player_down": 409,
         }
         return _json_error(result["error"], statuses.get(result["error"], 400))
     return _json_ok({"result": result, "social": await asyncio.to_thread(_social_data, telegram_user["id"])})
