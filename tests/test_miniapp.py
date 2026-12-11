@@ -140,7 +140,7 @@ class GuildActionRouteTests(unittest.IsolatedAsyncioTestCase):
                 json={"action": "contribute", "amount": 50},
             )
             self.assertEqual(response.status, 200)
-            self.assertEqual(await response.json(), overview)
+            self.assertEqual((await response.json())["data"], overview)
             contribute.assert_called_once_with(42, 50)
 
     async def test_contribution_rejects_boolean_amount_and_preserves_credit_error(self):
@@ -163,7 +163,7 @@ class GuildActionRouteTests(unittest.IsolatedAsyncioTestCase):
                 json={"action": "contribute", "amount": 250},
             )
             self.assertEqual(insufficient.status, 409)
-            self.assertEqual((await insufficient.json())["error"], "insufficient_credits")
+            self.assertEqual((await insufficient.json())["error"]["code"], "insufficient_credits")
             contribute.assert_called_once_with(42, 250)
 
 
