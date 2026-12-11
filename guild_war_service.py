@@ -78,6 +78,15 @@ def _settle_completed_seasons(db, now):
         )
 
 
+def _expire_pending(db, now):
+    """Release territories held by unanswered war declarations after 24 hours."""
+    db.execute(
+        "UPDATE guild_wars SET status='expired',updated_at=? "
+        "WHERE status='pending' AND ends_at<=?",
+        (now, now),
+    )
+
+
 def _finish_expired(db, war, now):
     if war["status"] != "active" or int(war["ends_at"]) > now:
         return
@@ -116,6 +125,7 @@ def war_overview(user_id):
     try:
         now = int(time.time())
         db.execute("BEGIN IMMEDIATE")
+        _expire_pending(db, now)
         for war in db.execute("SELECT * FROM guild_wars WHERE status='active' AND ends_at<=?", (now,)).fetchall():
             _finish_expired(db, war, now)
         _settle_completed_seasons(db, now)
@@ -205,6 +215,7 @@ def war_action(user_id, action, **kwargs):
             if not enemy or not territory or territory["owner_guild_id"] not in (None,target):
                 db.rollback()
                 return {"ok":False,"error":"territory_not_available"}
+            _expire_pending(db, now)
             active=db.execute("SELECT 1 FROM guild_wars WHERE territory_id=? AND status IN ('pending','active')",(territory_id,)).fetchone()
             if active:
                 db.rollback()

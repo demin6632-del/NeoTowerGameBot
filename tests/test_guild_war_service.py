@@ -36,6 +36,18 @@ class GuildWarTests(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(war_overview(202)["wars"][0]["status"],"pending")
 
+    def test_unanswered_war_declaration_expires_and_releases_territory(self):
+        first=war_action(101,"declare",target_guild_id=self.b,territory_id="frost")["war_id"]
+        db=database.connect()
+        db.execute("UPDATE guild_wars SET ends_at=? WHERE war_id=?",(int(time.time())-1,first))
+        db.commit();db.close()
+        second=war_action(201,"declare",target_guild_id=self.a,territory_id="frost")
+        self.assertTrue(second["ok"],second)
+        db=database.connect()
+        status=db.execute("SELECT status FROM guild_wars WHERE war_id=?",(first,)).fetchone()["status"]
+        db.close()
+        self.assertEqual(status,"expired")
+
     def test_war_accept_and_each_member_can_contribute_once(self):
         war=war_action(101,"declare",target_guild_id=self.b,territory_id="ashlands")["war_id"]
         self.assertTrue(war_action(201,"accept",war_id=war)["ok"])
