@@ -93,6 +93,15 @@ def _finish_expired(db, war, now):
     attacker_score, defender_score = int(war["attacker_score"]), int(war["defender_score"])
     # The defending guild keeps the territory on a tie.
     winner_id = war["attacker_guild_id"] if attacker_score > defender_score else war["defender_guild_id"]
+    # Claim settlement before applying rewards. The conditional update is the
+    # idempotency gate when multiple PostgreSQL workers process the same expiry.
+    claimed = db.execute(
+        "UPDATE guild_wars SET status='completed',winner_guild_id=?,updated_at=? "
+        "WHERE war_id=? AND status='active' AND ends_at<=?",
+        (winner_id, now, war["war_id"], now),
+    )
+    if claimed.rowcount != 1:
+        return
     territory = db.execute("SELECT owner_guild_id FROM guild_territories WHERE territory_id=?",
                            (war["territory_id"],)).fetchone()
     if territory is not None:
@@ -102,8 +111,6 @@ def _finish_expired(db, war, now):
                (winner_id,))
     winning_field = "territory_wins" if winner_id == war["attacker_guild_id"] else "territory_defenses"
     _add_season_score(db, winner_id, 100 if winning_field == "territory_wins" else 75, now, winning_field)
-    db.execute("UPDATE guild_wars SET status='completed',winner_guild_id=?,updated_at=? WHERE war_id=? AND status='active'",
-               (winner_id, now, war["war_id"]))
 
 
 def _territory_rows(db):
