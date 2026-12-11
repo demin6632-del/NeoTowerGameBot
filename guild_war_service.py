@@ -83,8 +83,15 @@ def war_overview(user_id):
             _finish_expired(db, war, now)
         member = db.execute("SELECT guild_id FROM guild_members WHERE user_id=?", (int(user_id),)).fetchone()
         if not member:
+            season = _season_key(now)
+            ranking = db.execute(
+                "SELECT s.guild_id,g.name,s.points,s.territory_wins,s.territory_defenses,s.contributions "
+                "FROM guild_season_scores s JOIN guilds g ON g.guild_id=s.guild_id "
+                "WHERE s.season_key=? ORDER BY s.points DESC,s.updated_at ASC LIMIT 10", (season,)
+            ).fetchall()
             db.commit()
-            return {"territories": _territory_rows(db), "wars": [], "guild_id": None}
+            return {"territories": _territory_rows(db), "wars": [], "guild_id": None,
+                    "season": {"key": season, "ranking": [dict(row) for row in ranking], "my_rank": None}}
         gid = member["guild_id"]
         wars = db.execute(
             """SELECT w.*, a.name AS attacker_name,d.name AS defender_name
