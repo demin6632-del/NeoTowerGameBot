@@ -503,7 +503,8 @@ def expedition_action(user_id, action, choice=None):
                     "last_boss_damage": int(state.get("last_boss_damage", 0))}
 
         db.commit()
-        return {"ok": True, "status": "updated"}
+        return {"ok": True, "status": "updated",
+                "outcome": "vote_resolved" if action in ("route", "hazard") else "updated"}
     except Exception:
         db.rollback()
         raise
