@@ -2,7 +2,7 @@
 import asyncio
 import random
 
-from database import get_story_progress, grant_reward_once, resolve_world_event_once, set_story_progress
+from database import get_story_progress, grant_reward_once, resolve_world_event_once, set_story_progress, rest_player
 from quest_service import QUEST_STAGE_REQUIREMENTS
 from world import (
     COORDINATE_EVENTS,
@@ -35,7 +35,7 @@ def _next_event_serial(flags, key):
 
 async def perform_world_action(user_id, action, choice=None):
     """Perform one server-validated action at the player's persisted coordinates."""
-    if action not in {"search", "event", "resolve_event", "marta", "scout", "keeper", "mire", "cartographer"}:
+    if action not in {"search", "event", "resolve_event", "rest", "marta", "scout", "keeper", "mire", "cartographer"}:
         return {"ok": False, "error": "invalid_world_action"}
 
     lock = world_action_locks.setdefault(user_id, asyncio.Lock())
@@ -44,6 +44,19 @@ async def perform_world_action(user_id, action, choice=None):
         flags = [flag for flag in progress["flags"] if isinstance(flag, str)]
         x, y = position_from_flags(flags)
         key = coordinate_key(x, y)
+
+        if action == "rest":
+            if (x, y) != (0, 0):
+                return {"ok": False, "error": "rest_not_here"}
+            result = await asyncio.to_thread(rest_player, user_id, 20, 40)
+            if not result["ok"]:
+                return result
+            return {
+                "ok": True, "status": "rested",
+                "message": f"Ты отдохнул в Пепельной деревне. Восстановлено {result['healed']} HP за {result['credits_spent']} кредитов.",
+                "hp": result["current_hp"], "max_hp": result["max_hp"],
+                "credits": -result["credits_spent"],
+            }
 
         if action == "search":
             reward_flag = f"world_found_{key}"
