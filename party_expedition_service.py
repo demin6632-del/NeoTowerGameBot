@@ -78,7 +78,7 @@ def party_expedition_overview(user_id):
                            "Завершена" if row["status"] == "completed" else
                            "Отряд отступил" if row["status"] == "retreated" else
                            "Отряд пал" if row["status"] == "defeated" else
-                           "Сбор отменён" if row["status"] == "cancelled" else stages[min(4, int(row["stage"]))]),
+                           "Сбор отменён" if row["status"] == "cancelled" else (state.get("enemy_name") or stages[min(4, int(row["stage"]))])),
             "participants": [{"id": uid, "name": (players[uid]["name"] or "Путник") if uid in players else "Путник",
                               "hero": (players[uid]["hero"] or "cyborg") if uid in players else "cyborg",
                               "role": {"cyborg": "Страж", "ninja": "Штурмовик", "psionic": "Хранитель"} .get(players[uid]["hero"] if uid in players else "cyborg", "Страж"),
