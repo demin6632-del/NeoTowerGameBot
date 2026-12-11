@@ -798,7 +798,7 @@ async def avatar_upload_handler(request):
         try:
             notify_bot = Bot(token=request.app["miniapp_bot_token"])
             await notify_bot.send_message(telegram_user["id"],
-                "✅ Аватарка прошла автоматическую проверку и добавлена в твою коллекцию. Её можно выбрать в разделе «Герой».")
+                "✅ Аватарка прошла автоматическую проверку и установлена вместо предыдущей.")
             await notify_bot.session.close()
         except Exception:
             logger.exception("Could not notify player about automatically approved avatar")
