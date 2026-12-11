@@ -348,6 +348,19 @@ def init_db():
     )
     """)
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_party_members_party ON party_members(party_id)")
+    # Public matchmaking queue; rows are retained after a match for idempotent status checks.
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS matchmaking_queue(
+        user_id INTEGER PRIMARY KEY,
+        difficulty TEXT NOT NULL,
+        region TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'waiting',
+        queued_at INTEGER NOT NULL,
+        match_id TEXT,
+        party_id TEXT
+    )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_matchmaking_queue_search ON matchmaking_queue(status,difficulty,region,queued_at)")
 
     # Independent party expeditions and idempotent personal rewards.
     cursor.execute("""

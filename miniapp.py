@@ -44,6 +44,7 @@ from world_event_service import world_event_overview, world_event_contribute
 from regional_world_service import get_regional_world_state
 from party_service import party_overview, create_party, join_party, leave_party
 from party_expedition_service import party_expedition_overview, party_expedition_action
+from matchmaking_service import matchmaking_action
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
 logger = logging.getLogger("neotower.feedback")
@@ -1096,7 +1097,8 @@ def _social_data(user_id):
             "duels": duel_overview(user_id), "wars": war_overview(user_id),
             "world_boss": world_boss_overview(user_id),
             "world_event": world_event_overview(user_id),
-            "party": party_overview(user_id), "party_expedition": party_expedition_overview(user_id)}
+            "party": party_overview(user_id), "party_expedition": party_expedition_overview(user_id),
+            "matchmaking": matchmaking_action(user_id, "status")}
 
 
 async def social_handler(request):
@@ -1193,6 +1195,38 @@ async def party_action_handler(request):
         }
         return _json_error(result["error"], statuses.get(result["error"], 400))
     return _json_ok({"result": result, "social": await asyncio.to_thread(_social_data, uid)})
+
+
+async def matchmaking_action_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or not isinstance(payload.get("action"), str):
+        return _json_error("invalid_matchmaking_action", 400)
+    action = payload["action"]
+    if action in {"status", "leave"} and set(payload) == {"action"}:
+        difficulty, region = "normal", "ashlands"
+    elif action == "join" and set(payload) == {"action", "difficulty", "region"}:
+        if not isinstance(payload["difficulty"], str) or not isinstance(payload["region"], str):
+            return _json_error("invalid_matchmaking_settings", 400)
+        difficulty, region = payload["difficulty"], payload["region"]
+    else:
+        return _json_error("invalid_matchmaking_action", 400)
+    result = await asyncio.to_thread(matchmaking_action, authenticated[0]["id"], action, difficulty, region)
+    if not result["ok"]:
+        statuses = {"already_in_party": 409, "already_queued": 409, "match_already_found": 409,
+                    "player_not_found": 404, "party_code_unavailable": 503,
+                    "invalid_matchmaking_settings": 400}
+        return _json_error(result["error"], statuses.get(result["error"], 400))
+    return _json_ok({"result": result, "social": await asyncio.to_thread(_social_data, authenticated[0]["id"])})
 
 
 async def party_expedition_action_handler(request):
@@ -1625,6 +1659,7 @@ def register_miniapp_routes(app, bot_token):
     app.router.add_post("/api/v1/guild/action", guild_action_handler)
     app.router.add_post("/api/v1/trade/action", trade_action_handler)
     app.router.add_post("/api/v1/party/action", party_action_handler)
+    app.router.add_post("/api/v1/matchmaking/action", matchmaking_action_handler)
     app.router.add_post("/api/v1/party-expedition/action", party_expedition_action_handler)
     app.router.add_post("/api/v1/coop/action", coop_action_handler)
     app.router.add_post("/api/v1/expedition/action", expedition_action_handler)
