@@ -70,9 +70,9 @@ def party_expedition_overview(user_id):
                            "Завершена" if row["status"] == "completed" else
                            "Отряд отступил" if row["status"] == "retreated" else
                            "Отряд пал" if row["status"] == "defeated" else stages[min(2, int(row["stage"]))]),
-            "participants": [{"id": uid, "name": players.get(uid, {}).get("name") or "Путник",
-                              "hero": players.get(uid, {}).get("hero") or "cyborg",
-                              "level": int(players.get(uid, {}).get("level") or 1)} for uid in participants],
+            "participants": [{"id": uid, "name": (players[uid]["name"] or "Путник") if uid in players else "Путник",
+                              "hero": (players[uid]["hero"] or "cyborg") if uid in players else "cyborg",
+                              "level": int(players[uid]["level"] or 1) if uid in players else 1} for uid in participants],
             "is_leader": int(db.execute("SELECT leader_id FROM player_parties WHERE party_id=?", (party_id,)).fetchone()["leader_id"]) == int(user_id),
             "is_participant": int(user_id) in participants,
             "is_my_turn": bool(participants and participants[turn] == int(user_id)),
