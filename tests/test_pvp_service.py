@@ -74,6 +74,22 @@ class PvPDuelTests(unittest.TestCase):
         db.close()
         self.assertEqual(old["status"], "expired")
 
+    def test_expired_pending_challenge_cannot_be_accepted(self):
+        import time
+        duel_id = create_duel_challenge(101, 202)["duel_id"]
+        db = database.connect()
+        db.execute("UPDATE pvp_duels SET created_at=? WHERE duel_id=?",
+                   (int(time.time()) - 86401, duel_id))
+        db.commit()
+        db.close()
+
+        result = duel_action(202, duel_id, "accept")
+        self.assertEqual(result["error"], "duel_response_unavailable")
+        db = database.connect()
+        status = db.execute("SELECT status FROM pvp_duels WHERE duel_id=?", (duel_id,)).fetchone()["status"]
+        db.close()
+        self.assertEqual(status, "expired")
+
     def test_declined_challenge_disappears_from_overview(self):
         duel_id = create_duel_challenge(101, 202)["duel_id"]
         self.assertTrue(duel_action(202, duel_id, "decline")["ok"])
