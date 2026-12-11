@@ -15,6 +15,7 @@ from world import (
     position_from_flags,
     region_for_coordinates,
     COORDINATE_EVENT_PENALTIES,
+    COORDINATE_EVENT_PENALTY_TEXT,
 )
 
 world_action_locks = {}
@@ -120,8 +121,12 @@ async def perform_world_action(user_id, action, choice=None):
                 )
                 if actual_loss is None:
                     return {"ok": False, "error": "event_already_rewarded"}
+                consequence = COORDINATE_EVENT_PENALTY_TEXT.get(
+                    (event_index, choice_id),
+                    "Опасное решение обошлось тебе дорого.",
+                )
                 return {"ok": True, "status": "event_resolved",
-                        "message": f"Твой выбор: {choice_label}. Ловушка нанесла ущерб: потеряно {actual_loss} кредитов. Событие завершено.",
+                        "message": f"Твой выбор: {choice_label}. {consequence} Потеряно {actual_loss} кредитов. Событие завершено.",
                         "xp": 0, "credits": -actual_loss}
             granted = await asyncio.to_thread(
                 grant_reward_once, user_id, reward_flag, reward_xp, reward_credits,
