@@ -1,0 +1,174 @@
+"""Guild territorial wars. One contribution per member, 24-hour rounds, idempotent settlement."""
+import json
+import time
+import uuid
+
+from database import connect
+
+TERRITORIES = [
+    {"id":"ashlands","name":"Пепельные пустоши","region":"Пепельные земли","level":1},
+    {"id":"sunken","name":"Затонувший рубеж","region":"Затонувшие топи","level":5},
+    {"id":"solar","name":"Солнечный бастион","region":"Солнечные руины","level":10},
+    {"id":"frost","name":"Ледяная цитадель","region":"Северные пределы","level":15},
+    {"id":"rift","name":"Разлом бездны","region":"Бездна","level":20},
+]
+WAR_DURATION = 86400
+
+
+def _finish_expired(db, war, now):
+    if war["status"] != "active" or int(war["ends_at"]) > now:
+        return
+    attacker_score, defender_score = int(war["attacker_score"]), int(war["defender_score"])
+    # The defending guild keeps the territory on a tie.
+    winner_id = war["attacker_guild_id"] if attacker_score > defender_score else war["defender_guild_id"]
+    territory = db.execute("SELECT owner_guild_id FROM guild_territories WHERE territory_id=?",
+                           (war["territory_id"],)).fetchone()
+    if territory is not None:
+        db.execute("UPDATE guild_territories SET owner_guild_id=?,updated_at=? WHERE territory_id=?",
+                   (winner_id, now, war["territory_id"]))
+    db.execute("UPDATE guilds SET treasury=treasury+300,guild_xp=guild_xp+250 WHERE guild_id=?",
+               (winner_id,))
+    db.execute("UPDATE guild_wars SET status='completed',winner_guild_id=?,updated_at=? WHERE war_id=? AND status='active'",
+               (winner_id, now, war["war_id"]))
+
+
+def _territory_rows(db):
+    rows = db.execute(
+        """SELECT t.territory_id,t.owner_guild_id,t.updated_at,g.name AS owner_name
+           FROM guild_territories t LEFT JOIN guilds g ON g.guild_id=t.owner_guild_id
+           ORDER BY t.territory_id"""
+    ).fetchall()
+    by_id = {row["territory_id"]: row for row in rows}
+    return [{
+        **item,
+        "owner_guild_id": by_id[item["id"]]["owner_guild_id"] if item["id"] in by_id else None,
+        "owner_name": by_id[item["id"]]["owner_name"] if item["id"] in by_id else None,
+    } for item in TERRITORIES]
+
+
+def war_overview(user_id):
+    db = connect()
+    try:
+        now = int(time.time())
+        db.execute("BEGIN IMMEDIATE")
+        for war in db.execute("SELECT * FROM guild_wars WHERE status='active' AND ends_at<=?", (now,)).fetchall():
+            _finish_expired(db, war, now)
+        member = db.execute("SELECT guild_id FROM guild_members WHERE user_id=?", (int(user_id),)).fetchone()
+        if not member:
+            db.commit()
+            return {"territories": _territory_rows(db), "wars": [], "guild_id": None}
+        gid = member["guild_id"]
+        wars = db.execute(
+            """SELECT w.*, a.name AS attacker_name,d.name AS defender_name
+               FROM guild_wars w JOIN guilds a ON a.guild_id=w.attacker_guild_id
+               JOIN guilds d ON d.guild_id=w.defender_guild_id
+               WHERE (w.attacker_guild_id=? OR w.defender_guild_id=?)
+                 AND w.status IN ('pending','active')
+               ORDER BY w.created_at DESC LIMIT 10""", (gid,gid)
+        ).fetchall()
+        result=[]
+        for war in wars:
+            own_side = "attacker" if war["attacker_guild_id"] == gid else "defender"
+            acted = db.execute("SELECT 1 FROM guild_war_actions WHERE war_id=? AND user_id=?",
+                               (war["war_id"],int(user_id))).fetchone()
+            result.append({
+                "id":war["war_id"],"status":war["status"],"territory_id":war["territory_id"],
+                "territory_name":next((t["name"] for t in TERRITORIES if t["id"]==war["territory_id"]),war["territory_id"]),
+                "attacker_guild_id":war["attacker_guild_id"],"defender_guild_id":war["defender_guild_id"],
+                "attacker_name":war["attacker_name"],"defender_name":war["defender_name"],
+                "attacker_score":int(war["attacker_score"]),"defender_score":int(war["defender_score"]),
+                "ends_at":int(war["ends_at"]),"own_side":own_side,"has_acted":bool(acted),
+            })
+        db.commit()
+        return {"territories":_territory_rows(db),"wars":result,"guild_id":gid}
+    finally:
+        db.close()
+
+
+def war_action(user_id, action, **kwargs):
+    if type(user_id) is not int:
+        return {"ok":False,"error":"invalid_war_action"}
+    db=connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        now=int(time.time())
+        member=db.execute("SELECT guild_id,role FROM guild_members WHERE user_id=?"+(" FOR UPDATE" if __import__("database").DATABASE_URL else ""),(user_id,)).fetchone()
+        if not member:
+            db.rollback()
+            return {"ok":False,"error":"not_in_guild"}
+        gid=member["guild_id"]
+        if action=="declare":
+            if member["role"] not in ("leader","officer"):
+                db.rollback()
+                return {"ok":False,"error":"war_leader_only"}
+            target=kwargs.get("target_guild_id")
+            territory_id=kwargs.get("territory_id")
+            if not isinstance(target,str) or not isinstance(territory_id,str) or target==gid or territory_id not in {t["id"] for t in TERRITORIES}:
+                db.rollback()
+                return {"ok":False,"error":"invalid_war_target"}
+            enemy=db.execute("SELECT guild_id FROM guilds WHERE guild_id=?",(target,)).fetchone()
+            territory=db.execute("SELECT owner_guild_id FROM guild_territories WHERE territory_id=?",(territory_id,)).fetchone()
+            if not enemy or not territory or territory["owner_guild_id"] not in (None,target):
+                db.rollback()
+                return {"ok":False,"error":"territory_not_available"}
+            active=db.execute("SELECT 1 FROM guild_wars WHERE territory_id=? AND status IN ('pending','active')",(territory_id,)).fetchone()
+            if active:
+                db.rollback()
+                return {"ok":False,"error":"territory_under_siege"}
+            war_id=uuid.uuid4().hex
+            db.execute("INSERT INTO guild_wars(war_id,territory_id,attacker_guild_id,defender_guild_id,status,attacker_score,defender_score,created_at,ends_at,updated_at) VALUES(?,?,?,?,'pending',0,0,?,?,?)",
+                       (war_id,territory_id,gid,target,now,now+WAR_DURATION,now))
+            db.commit()
+            return {"ok":True,"war_id":war_id,"status":"pending"}
+        war_id=kwargs.get("war_id")
+        if not isinstance(war_id,str) or len(war_id)!=32:
+            db.rollback()
+            return {"ok":False,"error":"invalid_war_action"}
+        war=db.execute("SELECT * FROM guild_wars WHERE war_id=?"+(" FOR UPDATE" if __import__("database").DATABASE_URL else ""),(war_id,)).fetchone()
+        if not war:
+            db.rollback()
+            return {"ok":False,"error":"war_not_found"}
+        if gid not in (war["attacker_guild_id"],war["defender_guild_id"]):
+            db.rollback()
+            return {"ok":False,"error":"not_war_participant"}
+        if action in ("accept","decline"):
+            if gid!=war["defender_guild_id"] or war["status"]!="pending" or member["role"] not in ("leader","officer"):
+                db.rollback()
+                return {"ok":False,"error":"war_response_unavailable"}
+            if action=="decline":
+                db.execute("UPDATE guild_wars SET status='declined',updated_at=? WHERE war_id=?",(now,war_id))
+                db.commit()
+                return {"ok":True,"status":"declined"}
+            db.execute("UPDATE guild_wars SET status='active',ends_at=?,updated_at=? WHERE war_id=?",
+                       (now+WAR_DURATION,now,war_id))
+            db.commit()
+            return {"ok":True,"status":"active","ends_at":now+WAR_DURATION}
+        if action=="attack":
+            if war["status"]!="active":
+                db.rollback()
+                return {"ok":False,"error":"war_not_active"}
+            if int(war["ends_at"])<=now:
+                _finish_expired(db,war,now)
+                db.commit()
+                return {"ok":False,"error":"war_expired"}
+            if db.execute("SELECT 1 FROM guild_war_actions WHERE war_id=? AND user_id=?",(war_id,user_id)).fetchone():
+                db.rollback()
+                return {"ok":False,"error":"war_action_used"}
+            player=db.execute("SELECT level,damage,armor FROM players WHERE id=?",(user_id,)).fetchone()
+            if not player:
+                db.rollback()
+                return {"ok":False,"error":"player_not_found"}
+            score=max(1,int(player["damage"] or 1)*2+int(player["armor"] or 0)+int(player["level"] or 1)*3)
+            side="attacker" if gid==war["attacker_guild_id"] else "defender"
+            db.execute(f"UPDATE guild_wars SET {side}_score={side}_score+?,updated_at=? WHERE war_id=?",(score,now,war_id))
+            db.execute("INSERT INTO guild_war_actions(war_id,user_id,guild_id,score,acted_at) VALUES(?,?,?,?,?)",
+                       (war_id,user_id,gid,score,now))
+            db.commit()
+            return {"ok":True,"score_added":score,"side":side}
+        db.rollback()
+        return {"ok":False,"error":"invalid_war_action"}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()

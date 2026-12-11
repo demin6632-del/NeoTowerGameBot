@@ -921,6 +921,53 @@
         upgradePanel.append(card);
       });
       guildPanel.append(upgradePanel);
+      const warPanel = element("div", "social-panel");
+      warPanel.append(element("div", "eyebrow", "ТЕРРИТОРИИ И ВОЙНЫ"));
+      warPanel.append(element("h3", "", "Гильдейские войны"));
+      warPanel.append(element("p", "battle-meta", "Глава или офицер может вызвать другую гильдию на бой за нейтральную территорию или владение соперника. После принятия у участников есть 24 часа: каждый может внести один боевой вклад. Побеждает сторона с большим общим счётом; при равенстве территория остаётся защитнику."));
+      const warData = guild.wars || { territories: [], wars: [] };
+      (warData.territories || []).forEach((territory) => {
+        const card = element("article", "skill-node " + (territory.owner_guild_id === guild.guild.id ? "available" : "locked"));
+        card.append(element("strong", "", territory.name));
+        card.append(element("p", "battle-meta", territory.region + " · " + (territory.owner_name ? "Владелец: " + territory.owner_name : "Нейтральная территория")));
+        if (guild.guild.role === "leader" || guild.guild.role === "officer") {
+          const targets = (guild.directory || []).filter((entry) => entry.guild_id !== guild.guild.id &&
+            (!territory.owner_guild_id || entry.guild_id === territory.owner_guild_id));
+          targets.forEach((target) => {
+            const declare = element("button", "item-action-button", "ВЫЗОВ · " + target.name);
+            declare.type = "button";
+            declare.addEventListener("click", () => socialAction({ action: "declare_war", target_guild_id: target.guild_id, territory_id: territory.id }, declare));
+            card.append(declare);
+          });
+        }
+        warPanel.append(card);
+      });
+      (warData.wars || []).forEach((war) => {
+        const card = element("article", "skill-node available");
+        const sideName = war.own_side === "attacker" ? war.defender_name : war.attacker_name;
+        card.append(element("strong", "", war.territory_name + " · " + sideName));
+        card.append(element("p", "battle-meta", "Счёт: " + war.attacker_name + " " + war.attacker_score + " — " + war.defender_score + " " + war.defender_name));
+        if (war.status === "pending") {
+          card.append(element("p", "skill-status", war.own_side === "defender" ? "ОЖИДАЕТ ОТВЕТА" : "ВЫЗОВ ОТПРАВЛЕН"));
+          if (war.own_side === "defender" && (guild.guild.role === "leader" || guild.guild.role === "officer")) {
+            [["accept_war","ПРИНЯТЬ"],["decline_war","ОТКЛОНИТЬ"]].forEach(([action,label]) => {
+              const button = element("button", "item-action-button", label);
+              button.type = "button";
+              button.addEventListener("click", () => socialAction({ action, war_id: war.id }, button));
+              card.append(button);
+            });
+          }
+        } else {
+          card.append(element("p", "battle-meta", "До завершения: " + new Date(war.ends_at * 1000).toLocaleString()));
+          const attack = element("button", "item-action-button", war.has_acted ? "ВКЛАД УЖЕ ВНЕСЁН" : "ВНЕСТИ БОЕВОЙ ВКЛАД");
+          attack.type = "button";
+          attack.disabled = war.has_acted;
+          attack.addEventListener("click", () => socialAction({ action: "war_attack", war_id: war.id }, attack));
+          card.append(attack);
+        }
+        warPanel.append(card);
+      });
+      guildPanel.append(warPanel);
       const members = element("div", "social-members");
       guild.members.forEach((member) => {
         const row = element("div", "social-member" + (member.is_founder ? " social-member-founder" : ""));
@@ -1283,6 +1330,35 @@
   }
 
   async function pvpAction(payload, button) {
+    if (payload.action === "declare_war" || payload.action === "accept_war" ||
+        payload.action === "decline_war" || payload.action === "war_attack") {
+      const actionMap = { declare_war: "declare", accept_war: "accept", decline_war: "decline", war_attack: "attack" };
+      const body = { action: actionMap[payload.action] };
+      if (payload.action === "declare_war") {
+        body.target_guild_id = payload.target_guild_id;
+        body.territory_id = payload.territory_id;
+      } else body.war_id = payload.war_id;
+      if (button.disabled) return;
+      button.disabled = true;
+      try {
+        const response = await api("/api/v1/guild-war/action", { method: "POST", body });
+        state.social = response.social;
+        renderTab("social");
+      } catch (error) {
+        const messages = {
+          war_leader_only: "Объявлять войну могут только глава и офицеры.",
+          territory_not_available: "Эта территория уже не принадлежит выбранной гильдии или недоступна.",
+          territory_under_siege: "За эту территорию уже идёт война.",
+          war_response_unavailable: "Ответ на этот вызов уже недоступен.",
+          war_action_used: "Ты уже внёс боевой вклад в этой войне.",
+          war_expired: "Время войны истекло. Обнови раздел."
+        };
+        window.alert(messages[error.message] || "Не удалось выполнить действие войны.");
+        button.disabled = false;
+      }
+      return;
+    }
+
     if (button.disabled) return;
     button.disabled = true;
     try {
