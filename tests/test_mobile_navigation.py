@@ -26,6 +26,13 @@ class MobileNavigationSourceTests(unittest.TestCase):
         self.assertIn('button.setAttribute("aria-current", "page")', js)
         self.assertIn('button.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" })', js)
 
+    def test_initial_game_screen_is_shown_before_avatar_download_finishes(self):
+        js = (ROOT / "webapp" / "assets" / "app.js").read_text(encoding="utf-8")
+        load = js.split("async function load()", 1)[1].split("\n  }", 1)[0]
+        self.assertLess(load.index('show("game")'), load.index("loadAvatars()"))
+        self.assertNotIn("await loadAvatars()", load)
+        self.assertIn("loadAvatars()", load)
+
     def test_world_movement_refreshes_only_world_instead_of_all_game_sections(self):
         js = (ROOT / "webapp" / "assets" / "app.js").read_text(encoding="utf-8")
         move = js.split("async function moveWorld", 1)[1].split("async function load()", 1)[0]
