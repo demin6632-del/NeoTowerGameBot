@@ -1119,6 +1119,8 @@ async def guild_action_handler(request):
         result = await asyncio.to_thread(leave_guild, uid)
     elif action == "message" and set(payload) == {"action", "message"}:
         result = await asyncio.to_thread(post_guild_message, uid, payload["message"])
+    elif action == "contribute" and set(payload) == {"action", "amount"} and type(payload["amount"]) is int:
+        result = await asyncio.to_thread(contribute_to_guild, uid, payload["amount"])
     else:
         return _json_error("invalid_guild_action", 400)
     if not result["ok"]:
