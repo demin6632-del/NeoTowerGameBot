@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from world_service import perform_world_action
 
@@ -74,6 +74,25 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "event")
         self.assertIn("Пепельный легионер", result["message"])
         self.assertIn("world_pending_5_0_14_0", save.call_args.args[2])
+
+    async def test_roaming_enemy_choice_starts_configured_world_battle(self):
+        from world import REGIONAL_ROAMING_ENCOUNTERS
+        progress = {
+            "scene": 0,
+            "flags": ["world_pos_5_0", "world_pending_5_0_14_0"],
+            "completed": False,
+        }
+        started = {"ok": True, "state": {"enemy": {"name": "Пепельный легионер"}}}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.start_world_encounter", new=AsyncMock(return_value=started), create=True
+        ) as battle:
+            result = await perform_world_action(42, "resolve_event", "fight")
+        self.assertEqual(result["status"], "world_battle")
+        self.assertEqual(result["battle_state"]["enemy"]["name"], "Пепельный легионер")
+        args = battle.await_args.args
+        self.assertEqual(args[3], REGIONAL_ROAMING_ENCOUNTERS[14]["xp"])
+        self.assertEqual(args[4], REGIONAL_ROAMING_ENCOUNTERS[14]["credits"])
+        self.assertEqual(args[5], REGIONAL_ROAMING_ENCOUNTERS[14])
 
     async def test_random_event_can_be_resolved_and_rewarded_once(self):
         from world import COORDINATE_EVENTS
