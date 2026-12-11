@@ -462,6 +462,19 @@ def init_db():
         PRIMARY KEY(war_id,user_id)
     )
     """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS guild_season_scores(
+        season_key TEXT NOT NULL,
+        guild_id TEXT NOT NULL,
+        points INTEGER NOT NULL DEFAULT 0,
+        territory_wins INTEGER NOT NULL DEFAULT 0,
+        territory_defenses INTEGER NOT NULL DEFAULT 0,
+        contributions INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY(season_key,guild_id)
+    )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_guild_season_scores_rank ON guild_season_scores(season_key,points DESC)")
     for territory_id in ("ashlands","sunken","solar","frost","rift"):
         cursor.execute("INSERT INTO guild_territories(territory_id,owner_guild_id,updated_at) VALUES(?,NULL,0) ON CONFLICT(territory_id) DO NOTHING",(territory_id,))
 
