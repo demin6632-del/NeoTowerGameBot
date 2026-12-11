@@ -131,6 +131,14 @@ def join_party(user_id, invite_code):
         if not party or party["status"] != "forming":
             db.rollback()
             return {"ok": False, "error": "party_not_found"}
+        expedition = db.execute(
+            "SELECT expedition_id FROM party_expeditions WHERE party_id=? "
+            "AND status IN ('recruiting','active') LIMIT 1",
+            (party["party_id"],),
+        ).fetchone()
+        if expedition:
+            db.rollback()
+            return {"ok": False, "error": "party_expedition_active"}
         count = db.execute(
             "SELECT COUNT(*) AS count FROM party_members WHERE party_id=?",
             (party["party_id"],),
