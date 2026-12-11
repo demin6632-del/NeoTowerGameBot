@@ -91,7 +91,8 @@ def expedition_overview(user_id):
                 "id": row["expedition_id"], "status": row["status"], "stage": stage,
                 "stage_name": "Сбор отряда" if row["status"] == "recruiting" else (
                     "Экспедиция завершена" if row["status"] == "completed" else
-                    "Экспедиция прервана" if row["status"] == "retreated" else stages[min(stage, 2)]["name"]
+                    "Экспедиция прервана" if row["status"] == "retreated" else
+                    "Отряд распущен" if row["status"] == "abandoned" else stages[min(stage, 2)]["name"]
                 ),
                 "stage_description": stages[min(stage, 2)]["description"],
                 "stages": stages,

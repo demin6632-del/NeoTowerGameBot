@@ -1029,10 +1029,10 @@
     const expeditionData = social.expedition || { available: false, expedition: null };
     if (!expeditionData.available) {
       expeditionPanel.append(element("p", "battle-meta", "Для экспедиции необходимо состоять в гильдии."));
-    } else if (!expeditionData.expedition || ["completed", "retreated"].includes(expeditionData.expedition.status)) {
+    } else if (!expeditionData.expedition || ["completed", "retreated", "abandoned"].includes(expeditionData.expedition.status)) {
       if (expeditionData.expedition) {
         const previous = expeditionData.expedition;
-        expeditionPanel.append(element("p", "skill-status", previous.status === "completed" ? "ПОСЛЕДНИЙ ПОХОД УСПЕШЕН" : "ПОСЛЕДНИЙ ПОХОД ПРЕРВАН"));
+        expeditionPanel.append(element("p", "skill-status", previous.status === "completed" ? "ПОСЛЕДНИЙ ПОХОД УСПЕШЕН" : previous.status === "abandoned" ? "ОТРЯД РАСПУЩЕН" : "ПОСЛЕДНИЙ ПОХОД ПРЕРВАН"));
         if (previous.status === "completed") expeditionPanel.append(element("p", "battle-meta", "Каждый участник получил " + previous.reward_credits + " кредитов и " + previous.reward_xp + " XP. Гильдия получила 500 кредитов в казну и 400 опыта."));
       }
       const startExpedition = element("button", "primary-button", "СОЗВАТЬ ЭКСПЕДИЦИЮ");
