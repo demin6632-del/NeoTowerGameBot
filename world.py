@@ -382,9 +382,47 @@ def tile_text(x, y, flags):
             f"Регион: {tile['region']['name']} · Угроза: {tile['threat_label']}\n"
             f"Координаты: {x}, {y}\n\n{tile['description']}\n\n{risk}\n{status}")
 
+LOOT_TIERS = {
+    1: {"id": "common", "label": "Обычная"},
+    2: {"id": "uncommon", "label": "Улучшенная"},
+    3: {"id": "rare", "label": "Редкая"},
+}
+
+REGIONAL_EVENT_IDS = {
+    "forgotten_mires": 9,
+    "sunfractured_frontier": 10,
+    "northern_wastes": 11,
+    "drowned_coast": 12,
+}
+
+REGIONAL_BOSS_ENCOUNTERS = {
+    9: {"region_id": "forgotten_mires", "name": "Болотный пожиратель", "hp_multiplier": 1.08, "damage_multiplier": 0.58, "armor": 2, "xp": 38, "credits": 28, "loot_tier": "uncommon"},
+    10: {"region_id": "sunfractured_frontier", "name": "Солнечный автоматон", "hp_multiplier": 1.28, "damage_multiplier": 0.72, "armor": 5, "xp": 55, "credits": 45, "loot_tier": "rare"},
+    11: {"region_id": "northern_wastes", "name": "Рыцарь инея", "hp_multiplier": 1.42, "damage_multiplier": 0.82, "armor": 6, "xp": 70, "credits": 55, "loot_tier": "rare"},
+    12: {"region_id": "drowned_coast", "name": "Капитан утонувших", "hp_multiplier": 1.20, "damage_multiplier": 0.68, "armor": 4, "xp": 50, "credits": 50, "loot_tier": "uncommon"},
+}
+
+
+def regional_event_candidates(region_id, hazardous=False):
+    """Return region-aware event indices while retaining common world events."""
+    region_event = REGIONAL_EVENT_IDS.get(region_id)
+    if hazardous:
+        return [5, 6, 7, 8] + ([region_event] if region_event is not None else [])
+    return [0, 1, 2, 3, 4] + ([region_event] if region_event is not None else [])
+
+
+def regional_loot_tier(x, y):
+    threat = region_for_coordinates(x, y)["threat"]
+    return dict(LOOT_TIERS[threat])
+
+
 def coordinate_search_reward(x, y):
     digest = hashlib.sha256(f"loot:{int(x)}:{int(y)}".encode("utf-8")).digest()
-    return {"xp": 12 + digest[0] % 19, "credits": 8 + digest[1] % 28}
+    tier = regional_loot_tier(x, y)
+    threat = region_for_coordinates(x, y)["threat"]
+    return {"xp": 12 + digest[0] % 19 + (threat - 1) * 8,
+            "credits": 8 + digest[1] % 28 + (threat - 1) * 10,
+            "loot_tier": tier["id"], "loot_tier_label": tier["label"]}
 
 COORDINATE_EVENTS = [
     ("🧳 На обочине лежит дорожный мешок. Внутри слышится слабый стук.", "Осторожно открыть", 18, 12),
@@ -396,6 +434,10 @@ COORDINATE_EVENTS = [
     ("🩸 Из тумана выходит измождённый мародёр. Он требует плату за проход и тянется к твоему кошелю.", "Пережить встречу", 0, 0),
     ("⚔️ Из развалин вырываются вооружённые тени. Они пытаются окружить тебя, отрезая путь к дороге.", "Отбиться от засады", 0, 0),
     ("💎 Под обломками святилища мерцает древняя реликвия. Вокруг неё видны тонкие линии защитной печати.", "Проверить опасную находку", 0, 0),
+    ("🌿 Из чёрной трясины поднимается болотный пожиратель, оплетённый корнями и костями дозорных.", "Сразиться с болотным пожирателем", 0, 0),
+    ("☀️ Из расколотой стены крепости выходит солнечный автоматон. Его ядро вспыхивает, распознавая чужака.", "Остановить солнечный автоматон", 0, 0),
+    ("❄️ На перевале путь преграждает рыцарь инея. Под забралом нет лица — только ледяной свет.", "Бросить вызов рыцарю инея", 0, 0),
+    ("⚓ Из затопленного трюма поднимается капитан утонувших. Он требует назвать имя того, кто послал тебя.", "Сразиться с капитаном утонувших", 0, 0),
 ]
 
 # Несколько реальных решений для каждого случайного события.
@@ -445,6 +487,26 @@ COORDINATE_EVENT_CHOICES = {
         ("disarm", "🛠 Обезвредить печать и забрать реликвию", 30, 35),
         ("snatch", "💎 Схватить реликвию, не проверяя ловушку", 0, 0),
         ("leave", "↩️ Не рисковать и оставить находку", 6, 0),
+    ],
+    9: [
+        ("fight", "⚔️ Сразиться с болотным пожирателем", 38, 28),
+        ("harvest", "🌿 Собрать светящиеся корни, пока тварь не заметила", 18, 12),
+        ("retreat", "↩️ Отступить на сухую тропу", 5, 0),
+    ],
+    10: [
+        ("fight", "⚔️ Остановить солнечный автоматон", 55, 45),
+        ("disable", "🔧 Попытаться отключить ядро", 24, 20),
+        ("retreat", "↩️ Отступить за стены", 5, 0),
+    ],
+    11: [
+        ("fight", "⚔️ Принять вызов рыцаря инея", 70, 55),
+        ("hide", "❄️ Переждать ледяной шквал", 14, 8),
+        ("retreat", "↩️ Спуститься с перевала", 5, 0),
+    ],
+    12: [
+        ("fight", "⚔️ Сразиться с капитаном утонувших", 50, 50),
+        ("answer", "🗝 Ответить на вопрос капитана", 30, 30),
+        ("retreat", "↩️ Отступить к берегу", 5, 0),
     ],
 }
 

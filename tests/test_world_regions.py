@@ -54,6 +54,30 @@ class OpenWorldRegionTests(unittest.TestCase):
         from world import region_is_unlocked
         self.assertTrue(region_is_unlocked("sunfractured_frontier", [], current_region="sunfractured_frontier"))
 
+    def test_each_outer_region_has_its_own_regional_encounter(self):
+        from world import REGIONAL_EVENT_IDS, regional_event_candidates
+        expected = {
+            "forgotten_mires": 9,
+            "sunfractured_frontier": 10,
+            "northern_wastes": 11,
+            "drowned_coast": 12,
+        }
+        self.assertEqual(REGIONAL_EVENT_IDS, expected)
+        for region_id, event_id in expected.items():
+            self.assertIn(event_id, regional_event_candidates(region_id, hazardous=False))
+            self.assertIn(event_id, regional_event_candidates(region_id, hazardous=True))
+
+    def test_regional_loot_quality_and_rewards_scale_with_threat(self):
+        from world import coordinate_search_reward, regional_loot_tier
+        self.assertEqual(regional_loot_tier(0, 0)["id"], "common")
+        self.assertEqual(regional_loot_tier(-4, 0)["id"], "uncommon")
+        self.assertEqual(regional_loot_tier(4, 0)["id"], "rare")
+        common = coordinate_search_reward(0, 0)
+        rare = coordinate_search_reward(4, 0)
+        self.assertGreater(rare["xp"], common["xp"])
+        self.assertGreater(rare["credits"], common["credits"])
+        self.assertEqual(rare["loot_tier_label"], "Редкая")
+
     def test_existing_landmarks_keep_their_coordinates_and_names(self):
         self.assertEqual(generate_tile(0, 0)["name"], "Пепельная деревня")
         self.assertEqual(generate_tile(2, 0)["name"], "Старая обсерватория")

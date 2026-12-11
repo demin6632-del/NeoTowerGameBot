@@ -516,8 +516,14 @@
     const pendingEvent = world.event_pending;
     if (pendingEvent) {
       const eventPanel = element("div", "story-panel world-event-panel");
-      eventPanel.append(element("div", "eyebrow", "СЛУЧАЙНОЕ СОБЫТИЕ"));
+      eventPanel.append(element("div", "eyebrow", pendingEvent.enemy_name
+        ? "РЕГИОНАЛЬНЫЙ ПРОТИВНИК · " + (pendingEvent.region_name || "").toUpperCase()
+        : "СОБЫТИЕ · " + (pendingEvent.region_name || "ЭЙДРАС").toUpperCase()));
       eventPanel.append(element("p", "story-narrative", pendingEvent.message));
+      if (pendingEvent.loot_tier) {
+        const tiers = { common: "Обычная добыча", uncommon: "Улучшенная добыча", rare: "Редкая добыча" };
+        eventPanel.append(element("div", "coordinates", "КЛАСС НАХОДОК · " + (tiers[pendingEvent.loot_tier] || pendingEvent.loot_tier).toUpperCase()));
+      }
       const choices = element("div", "story-choices");
       const eventChoices = Array.isArray(pendingEvent.choices) && pendingEvent.choices.length
         ? pendingEvent.choices
@@ -1212,7 +1218,8 @@
       const messages = {
         active: "Ход выполнен. Состояние боя сохранено.",
         victory: result.awarded
-          ? "Победа! Получено " + result.credits + " кредитов и " + result.xp + " XP."
+          ? "Победа! Получено " + result.credits + " кредитов и " + result.xp + " XP." +
+            (result.loot_tier ? " Класс добычи: " + ({ common: "обычный", uncommon: "улучшенный", rare: "редкий" }[result.loot_tier] || result.loot_tier) + "." : "")
           : "Победа уже была засчитана ранее.",
         defeat: "Поражение. Бой завершён.",
         escaped: "Ты покинул сражение."
@@ -1324,7 +1331,8 @@
       } else if (["marta", "scout", "keeper", "mire", "cartographer"].includes(action)) {
         state.questOffer = null;
       }
-      state.worldNotice = result.message + (result.xp ? " Получено: " + result.xp + " XP и " + result.credits + " кредитов." : "");
+      const lootNotice = result.loot_tier_label ? " · Класс добычи: " + result.loot_tier_label.toLowerCase() : "";
+      state.worldNotice = result.message + (result.xp ? " Получено: " + result.xp + " XP и " + result.credits + " кредитов." : "") + lootNotice;
       await load();
       renderTab(state.tab);
     } catch (error) {

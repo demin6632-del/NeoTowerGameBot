@@ -51,6 +51,18 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         saved_flags = save.call_args.args[2]
         self.assertIn(f"world_pending_0_0_{event_index}_0", saved_flags)
 
+    async def test_outer_region_can_roll_its_unique_regional_enemy(self):
+        progress = {"scene": 0, "flags": ["world_pos_-4_0"], "completed": False}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.random.randrange", return_value=99
+        ), patch("world_service.random.choice", return_value=9), patch(
+            "world_service.set_story_progress"
+        ) as save:
+            result = await perform_world_action(42, "event")
+        self.assertEqual(result["status"], "event")
+        self.assertIn("болотный пожиратель", result["message"])
+        self.assertIn("world_pending_-4_0_9_0", save.call_args.args[2])
+
     async def test_random_event_can_be_resolved_and_rewarded_once(self):
         from world import COORDINATE_EVENTS
         event_index = 2

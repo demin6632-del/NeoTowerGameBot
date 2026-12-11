@@ -24,7 +24,7 @@ from feedback_moderation import inspect_feedback_text
 from combat_service import execute_battle_action
 from inventory import ITEMS
 from shop_catalog import SHOP_PRICES, serialize_shop_catalog
-from world import generate_tile, position_from_flags, coordinate_event, coordinate_event_was_seen, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, region_catalog, region_for_coordinates, region_is_unlocked
+from world import generate_tile, position_from_flags, coordinate_event, coordinate_event_was_seen, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, region_catalog, region_for_coordinates, region_is_unlocked, REGIONAL_BOSS_ENCOUNTERS, regional_loot_tier
 from story import story_keyboard, story_text, story_image_url
 from story_service import choose_story
 from world_service import perform_world_action
@@ -265,7 +265,12 @@ async def world_handler(request):
         try:
             event_index = int(pending_flag[len(pending_prefix):].split("_", 1)[0])
             event = COORDINATE_EVENTS[event_index]
+            region = tile["region"]
+            boss = REGIONAL_BOSS_ENCOUNTERS.get(event_index)
             pending_event = {"message": event[0], "choice_label": event[1],
+                             "region_name": region["name"],
+                             "loot_tier": boss.get("loot_tier") if boss else regional_loot_tier(x, y)["id"],
+                             "enemy_name": boss.get("name") if boss else None,
                              "choices": [{"id": item[0], "label": item[1]} for item in COORDINATE_EVENT_CHOICES.get(event_index, [])]}
         except (ValueError, IndexError):
             pending_event = None
