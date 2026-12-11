@@ -871,6 +871,31 @@
       });
       guildProgress.append(contributionActions);
       guildPanel.append(guildProgress);
+
+      const contractsPanel = element("div", "social-panel");
+      contractsPanel.append(element("div", "quick-actions-heading", "КОНТРАКТЫ ГИЛЬДИИ"));
+      contractsPanel.append(element("p", "battle-meta", "Общие цели обновляются каждую неделю по UTC. Вклад каждого участника учитывается в общем прогрессе; награда за цель начисляется автоматически один раз."));
+      (guild.guild.contracts || []).forEach((contract) => {
+        const card = element("article", "skill-node " + (contract.completed ? "available" : "locked"));
+        const top = element("div", "skill-node-top");
+        top.append(element("strong", "", contract.name));
+        top.append(element("span", "skill-status", contract.completed ? "ВЫПОЛНЕНО" : "В РАБОТЕ"));
+        card.append(top);
+        card.append(element("p", "battle-meta", contract.description));
+        const progressLabel = element("div", "skill-node-top");
+        progressLabel.append(element("span", "", "ОБЩИЙ ПРОГРЕСС"));
+        progressLabel.append(element("span", "", contract.progress + " / " + contract.goal + " " + contract.unit));
+        card.append(progressLabel);
+        const track = element("div", "xp-track");
+        const fill = element("span");
+        fill.style.width = Math.max(0, Math.min(100, contract.progress / contract.goal * 100)) + "%";
+        track.append(fill);
+        card.append(track);
+        card.append(element("small", "skill-bonus", "Награда: " + contract.reward_text));
+        if (contract.completed) card.append(element("span", "skill-status", "НАГРАДА УЖЕ ВЫДАНА ГИЛЬДИИ"));
+        contractsPanel.append(card);
+      });
+      guildPanel.append(contractsPanel);
       const upgradePanel = element("div", "social-panel");
       upgradePanel.append(element("div", "quick-actions-heading", "УЛУЧШЕНИЯ ГИЛЬДИИ"));
       upgradePanel.append(element("p", "battle-meta", "Постоянные бонусы для совместных боёв. Казна общая: улучшения доступны всем участникам."));

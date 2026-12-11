@@ -277,6 +277,16 @@ def init_db():
     )
     """)
     cursor.execute("""
+    CREATE TABLE IF NOT EXISTS guild_contracts(
+        guild_id TEXT NOT NULL,
+        contract_id TEXT NOT NULL,
+        period_key TEXT NOT NULL,
+        progress INTEGER NOT NULL DEFAULT 0,
+        completed_at INTEGER,
+        PRIMARY KEY(guild_id, contract_id, period_key)
+    )
+    """)
+    cursor.execute("""
     CREATE TABLE IF NOT EXISTS guild_members(
         user_id INTEGER PRIMARY KEY,
         guild_id TEXT NOT NULL,

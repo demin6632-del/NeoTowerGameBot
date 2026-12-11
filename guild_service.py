@@ -36,6 +36,108 @@ GUILD_UPGRADE_CATALOG = {
 }
 
 
+GUILD_CONTRACT_CATALOG = {
+    "provisions": {
+        "name": "Снабжение оплота",
+        "description": "Внесите в общую казну 1 000 кредитов. Взносы всех участников суммируются.",
+        "goal": 1000, "unit": "кредитов",
+        "reward_treasury": 250, "reward_xp": 200,
+        "reward_text": "+250 в казну · +200 опыта гильдии",
+    },
+    "guardian": {
+        "name": "Падение хранителя",
+        "description": "Победите босса в совместном испытании гильдии хотя бы один раз.",
+        "goal": 1, "unit": "побед",
+        "reward_treasury": 500, "reward_xp": 300,
+        "reward_text": "+500 в казну · +300 опыта гильдии",
+    },
+}
+
+
+def _guild_contract_period():
+    return time.strftime("%G-W%V", time.gmtime())
+
+
+def _ensure_guild_contracts(db, guild_id):
+    period = _guild_contract_period()
+    for contract_id in GUILD_CONTRACT_CATALOG:
+        db.execute(
+            "INSERT INTO guild_contracts(guild_id,contract_id,period_key,progress,completed_at) "
+            "VALUES(?,?,?,0,NULL) ON CONFLICT(guild_id,contract_id,period_key) DO NOTHING",
+            (guild_id, contract_id, period),
+        )
+    return period
+
+
+def _apply_guild_contract_reward(db, guild_id, xp_reward, treasury_reward):
+    guild = db.execute(
+        "SELECT level,guild_xp,treasury FROM guilds WHERE guild_id=?" + _lock_clause(),
+        (guild_id,),
+    ).fetchone()
+    if not guild:
+        return
+    level = int(guild["level"])
+    xp = int(guild["guild_xp"]) + int(xp_reward)
+    treasury = int(guild["treasury"]) + int(treasury_reward)
+    while level < 10 and xp >= level * 500:
+        xp -= level * 500
+        level += 1
+    db.execute(
+        "UPDATE guilds SET level=?,guild_xp=?,treasury=? WHERE guild_id=?",
+        (level, xp, treasury, guild_id),
+    )
+
+
+def _record_guild_contract_progress(db, guild_id, contract_id, amount):
+    definition = GUILD_CONTRACT_CATALOG[contract_id]
+    period = _ensure_guild_contracts(db, guild_id)
+    row = db.execute(
+        "SELECT progress,completed_at FROM guild_contracts "
+        "WHERE guild_id=? AND contract_id=? AND period_key=?" + _lock_clause(),
+        (guild_id, contract_id, period),
+    ).fetchone()
+    if not row or row["completed_at"] is not None:
+        return False
+    progress = min(int(definition["goal"]), int(row["progress"]) + int(amount))
+    completed_at = int(time.time()) if progress >= int(definition["goal"]) else None
+    db.execute(
+        "UPDATE guild_contracts SET progress=?,completed_at=? "
+        "WHERE guild_id=? AND contract_id=? AND period_key=?",
+        (progress, completed_at, guild_id, contract_id, period),
+    )
+    if completed_at is not None:
+        _apply_guild_contract_reward(
+            db, guild_id, definition["reward_xp"], definition["reward_treasury"]
+        )
+        return True
+    return False
+
+
+def _guild_contract_state(db, guild_id):
+    period = _ensure_guild_contracts(db, guild_id)
+    rows = db.execute(
+        "SELECT contract_id,progress,completed_at FROM guild_contracts "
+        "WHERE guild_id=? AND period_key=?",
+        (guild_id, period),
+    ).fetchall()
+    by_id = {row["contract_id"]: row for row in rows}
+    contracts = []
+    for contract_id, definition in GUILD_CONTRACT_CATALOG.items():
+        row = by_id.get(contract_id)
+        progress = min(int(definition["goal"]), int(row["progress"])) if row else 0
+        completed = bool(row and row["completed_at"] is not None)
+        contracts.append({
+            "id": contract_id, "name": definition["name"],
+            "description": definition["description"],
+            "progress": progress, "goal": int(definition["goal"]),
+            "unit": definition["unit"], "completed": completed,
+            "reward_treasury": definition["reward_treasury"],
+            "reward_xp": definition["reward_xp"],
+            "reward_text": definition["reward_text"],
+        })
+    return {"period": period, "contracts": contracts}
+
+
 def _guild_upgrade_state(db, guild_id, guild_level, treasury):
     rows = db.execute(
         "SELECT upgrade_id,level FROM guild_upgrades WHERE guild_id=?", (guild_id,)
@@ -82,13 +184,17 @@ def guild_overview(user_id):
         ).fetchall()
         guild_level = int(guild["level"])
         treasury = int(guild["treasury"])
+        contract_state = _guild_contract_state(db, membership["guild_id"])
+        db.commit()
         return {
             "guild": {"id": guild["guild_id"], "name": guild["name"],
                       "role": membership["role"], "leader_id": guild["leader_id"],
                       "level": guild_level, "guild_xp": int(guild["guild_xp"]),
                       "treasury": treasury,
                       "next_level_xp": guild_level * 500,
-                      "upgrades": _guild_upgrade_state(db, guild["guild_id"], guild_level, treasury)},
+                      "upgrades": _guild_upgrade_state(db, guild["guild_id"], guild_level, treasury),
+                      "contracts": contract_state["contracts"],
+                      "contract_period": contract_state["period"]},
             "members": [dict(row) for row in members],
             "messages": [dict(row) for row in reversed(messages)],
         }
@@ -202,6 +308,7 @@ def leave_guild(user_id):
         db.execute("DELETE FROM guild_members WHERE user_id=?", (user_id,))
         if member["role"] == "leader" and int(count) == 1:
             db.execute("DELETE FROM guild_upgrades WHERE guild_id=?", (member["guild_id"],))
+            db.execute("DELETE FROM guild_contracts WHERE guild_id=?", (member["guild_id"],))
             db.execute("DELETE FROM guilds WHERE guild_id=?", (member["guild_id"],))
             db.execute("DELETE FROM guild_messages WHERE guild_id=?", (member["guild_id"],))
         db.commit()
@@ -409,6 +516,7 @@ def contribute_to_guild(user_id, amount):
             "UPDATE guilds SET level=?,guild_xp=?,treasury=? WHERE guild_id=?",
             (level, xp, treasury, member["guild_id"]),
         )
+        _record_guild_contract_progress(db, member["guild_id"], "provisions", amount)
         db.commit()
         return {"ok": True, "contributed": amount, "level": level,
                 "guild_xp": xp, "treasury": treasury, "leveled_up": leveled_up}
@@ -676,6 +784,7 @@ def attack_coop_battle(user_id):
                 )
             db.execute("UPDATE coop_battles SET enemy_hp=0,status='won',participants=?,updated_at=? WHERE battle_id=?",
                        (json.dumps(state, separators=(",", ":")), now, row["battle_id"]))
+            _record_guild_contract_progress(db, member["guild_id"], "guardian", 1)
             outcome = "victory"
         else:
             db.execute("UPDATE coop_battles SET enemy_hp=?,participants=?,updated_at=? WHERE battle_id=?",
