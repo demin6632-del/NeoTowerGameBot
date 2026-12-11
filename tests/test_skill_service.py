@@ -78,9 +78,6 @@ class SkillTreeTests(unittest.TestCase):
         self.assertEqual(tree["class_name"], "Рыцарь")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
     def test_learning_hp_skill_increases_max_and_current_hp_once(self):
         import json
@@ -210,3 +207,7 @@ if __name__ == "__main__":
             self.assertTrue(result["ok"])
             self.assertEqual(result["tree"]["class_name"], "Рыцарь")
             self.assertIn("skill:knight_guard", read_progress(77)["flags"])
+
+
+if __name__ == "__main__":
+    unittest.main()
