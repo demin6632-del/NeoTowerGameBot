@@ -1123,6 +1123,27 @@
             });
           }
           if (expedition.is_participant && !expedition.is_downed) {
+            const classSkills = {
+              cyborg: ["taunt", "ПРОВОКАЦИЯ · ПРИНЯТЬ УДАР"],
+              ninja: ["shadow_strike", "ТЕНЕВОЙ ВЫПАД · +50% СЛЕДУЮЩЕЙ АТАКИ"],
+              psionic: ["group_pulse", "ПСИ-ИМПУЛЬС · ЛЕЧЕНИЕ ОТРЯДА"]
+            };
+            const ownMember = expedition.participants.find((member) => Number(member.id) === Number(state.me.player.id));
+            const classSkill = classSkills[ownMember ? ownMember.hero : state.me.player.hero];
+            expeditionPanel.append(element("p", "battle-meta", "ЛИЧНАЯ СПОСОБНОСТЬ КЛАССА · один раз за экспедицию."));
+            if (expedition.my_class_skill_used) {
+              expeditionPanel.append(element("p", "skill-status", "КЛАССОВАЯ СПОСОБНОСТЬ УЖЕ ИСПОЛЬЗОВАНА."));
+            } else if (classSkill) {
+              const classButton = element("button", "item-action-button", classSkill[1]);
+              classButton.type = "button";
+              classButton.addEventListener("click", () => expeditionAction({ action: "class_skill", choice: classSkill[0] }, classButton));
+              expeditionPanel.append(classButton);
+            }
+            if (expedition.my_shadow_strike_ready) expeditionPanel.append(element("p", "skill-status", "ТЕНЕВОЙ ВЫПАД ГОТОВ К СЛЕДУЮЩЕЙ АТАКЕ."));
+            if (expedition.taunt_target) {
+              const tank = expedition.participants.find((member) => Number(member.id) === Number(expedition.taunt_target));
+              expeditionPanel.append(element("p", "skill-status", "ПРОВОКАЦИЯ · следующая атака босса направлена на " + (tank ? tank.name : "Стража") + "."));
+            }
             expeditionPanel.append(element("p", "battle-meta", expedition.my_support_used
               ? "КОМАНДНАЯ СПОСОБНОСТЬ УЖЕ ИСПОЛЬЗОВАНА В ЭТОЙ ЭКСПЕДИЦИИ."
               : "КОМАНДНАЯ СПОСОБНОСТЬ · каждый участник может применить её один раз за поход."));
@@ -1307,6 +1328,8 @@
         expedition_tactic_vote_required: "Сначала каждый участник отряда должен выбрать тактику раунда.",
         expedition_tactic_locked: "Тактика этого раунда уже утверждена отрядом.",
         expedition_support_used: "Ты уже использовал командную способность в этой экспедиции.",
+        expedition_class_skill_used: "Личная способность класса уже использована в этой экспедиции.",
+        class_skill_mismatch: "Эта способность недоступна твоему классу.",
         invalid_expedition_target: "Выбранный союзник не состоит в отряде.",
         expedition_target_downed: "На павшего союзника сначала нужно применить лечение."
       };

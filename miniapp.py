@@ -1188,7 +1188,7 @@ async def expedition_action_handler(request):
     if not isinstance(payload, dict) or not isinstance(payload.get("action"), str):
         return _json_error("invalid_expedition_action", 400)
     action = payload["action"]
-    if action in ("route", "hazard", "tactic", "support"):
+    if action in ("route", "hazard", "tactic", "support", "class_skill"):
         if set(payload) != {"action", "choice"} or not isinstance(payload.get("choice"), str):
             return _json_error("invalid_expedition_action", 400)
         choice = payload["choice"]
@@ -1209,7 +1209,8 @@ async def expedition_action_handler(request):
             "invalid_expedition_choice": 400, "invalid_expedition_action": 400,
             "expedition_player_down": 409,
             "expedition_tactic_vote_required": 409, "expedition_tactic_locked": 409,
-            "expedition_support_used": 409, "invalid_expedition_target": 400,
+            "expedition_support_used": 409, "expedition_class_skill_used": 409,
+            "class_skill_mismatch": 409, "invalid_expedition_target": 400,
             "expedition_target_downed": 409,
         }
         return _json_error(result["error"], statuses.get(result["error"], 400))
