@@ -267,7 +267,7 @@ async def world_handler(request):
     x, y = position_from_flags(flags)
     tile = generate_tile(x, y)
     region_data = dict(tile["region"])
-    region_data["world_state"] = get_regional_world_state(region_data["id"])
+    region_data["world_state"] = await asyncio.to_thread(get_regional_world_state, region_data["id"])
     pending_prefix = f"world_pending_{x}_{y}_"
     pending_flag = next((flag for flag in flags if flag.startswith(pending_prefix)), None)
     pending_event = None
