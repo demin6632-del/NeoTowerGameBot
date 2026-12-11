@@ -846,6 +846,31 @@
     } else {
       guildPanel.append(element("h3", "", guild.guild.name));
       guildPanel.append(element("p", "battle-meta", "Код приглашения: " + guild.guild.id + " · " + (guild.guild.role === "leader" ? "Глава" : "Участник")));
+      const guildProgress = element("div", "social-panel");
+      const guildLevel = Number(guild.guild.level || 1);
+      const guildXp = Number(guild.guild.guild_xp || 0);
+      const nextXp = Number(guild.guild.next_level_xp || guildLevel * 500);
+      guildProgress.append(element("div", "quick-actions-heading", "РАЗВИТИЕ ГИЛЬДИИ"));
+      guildProgress.append(element("h3", "", "Уровень " + guildLevel + " · Казна " + Number(guild.guild.treasury || 0) + " кредитов"));
+      const progressLabel = element("div", "skill-node-top");
+      progressLabel.append(element("span", "", "ОПЫТ ГИЛЬДИИ"));
+      progressLabel.append(element("span", "", guildXp + " / " + nextXp));
+      guildProgress.append(progressLabel);
+      const progressTrack = element("div", "xp-track");
+      const progressFill = element("span");
+      progressFill.style.width = Math.max(0, Math.min(100, guildXp / nextXp * 100)) + "%";
+      progressTrack.append(progressFill);
+      guildProgress.append(progressTrack);
+      guildProgress.append(element("p", "battle-meta", "Добровольные взносы пополняют казну и дают гильдии опыт. Для следующего уровня нужно " + nextXp + " опыта."));
+      const contributionActions = element("div", "social-actions");
+      [50, 100, 250].forEach((amount) => {
+        const donate = element("button", "item-action-button", "ВНЕСТИ " + amount);
+        donate.type = "button";
+        donate.addEventListener("click", () => socialAction({ action: "contribute", amount }, donate));
+        contributionActions.append(donate);
+      });
+      guildProgress.append(contributionActions);
+      guildPanel.append(guildProgress);
       const members = element("div", "social-members");
       guild.members.forEach((member) => {
         const row = element("div", "social-member" + (member.is_founder ? " social-member-founder" : ""));
@@ -982,6 +1007,8 @@
         leader_must_transfer: "Глава должен передать руководство перед выходом.",
         not_in_guild: "Сначала вступи в гильдию.",
         invalid_message: "Сообщение пустое или слишком длинное.",
+        insufficient_credits: "Недостаточно кредитов для такого взноса.",
+        invalid_contribution: "Выбери один из предложенных размеров взноса.",
         item_not_owned: "Этого предмета больше нет в сумке.",
         item_equipped: "Сними предмет перед выставлением на обмен.",
         trade_offer_exists: "Этот предмет уже выставлен. Сначала сними текущее предложение.",

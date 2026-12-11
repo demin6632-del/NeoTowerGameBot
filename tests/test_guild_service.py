@@ -53,6 +53,36 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertEqual(directory[0]["member_count"], 2)
         self.assertEqual(directory[0]["leader_level"], 1)
 
+    def test_guild_contribution_increases_treasury_and_levels_guild(self):
+        from guild_service import contribute_to_guild
+        db = database.connect()
+        try:
+            db.execute("UPDATE players SET credits=600 WHERE id=101")
+            db.commit()
+        finally:
+            db.close()
+        created = create_guild(101, "Казна Бездны")
+        self.assertTrue(created["ok"])
+        first = contribute_to_guild(101, 250)
+        self.assertTrue(first["ok"])
+        self.assertEqual(first["treasury"], 250)
+        self.assertEqual(first["guild_xp"], 250)
+        second = contribute_to_guild(101, 250)
+        self.assertTrue(second["ok"])
+        self.assertTrue(second["leveled_up"])
+        overview = guild_overview(101)["guild"]
+        self.assertEqual(overview["level"], 2)
+        self.assertEqual(overview["guild_xp"], 0)
+        self.assertEqual(overview["treasury"], 500)
+        self.assertEqual(database.get_player(101)["credits"], 100)
+
+    def test_guild_contribution_rejects_insufficient_funds_and_invalid_amount(self):
+        from guild_service import contribute_to_guild
+        self.assertTrue(create_guild(101, "Пустая казна")["ok"])
+        self.assertEqual(contribute_to_guild(101, 50)["error"], "insufficient_credits")
+        self.assertEqual(contribute_to_guild(101, 75)["error"], "invalid_contribution")
+        self.assertEqual(guild_overview(101)["guild"]["treasury"], 0)
+
     def test_player_cannot_join_two_guilds(self):
         first = create_guild(101, "Первый дозор")
         second = create_guild(102, "Второй дозор")

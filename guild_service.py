@@ -34,7 +34,10 @@ def guild_overview(user_id):
         ).fetchall()
         return {
             "guild": {"id": guild["guild_id"], "name": guild["name"],
-                      "role": membership["role"], "leader_id": guild["leader_id"]},
+                      "role": membership["role"], "leader_id": guild["leader_id"],
+                      "level": int(guild["level"]), "guild_xp": int(guild["guild_xp"]),
+                      "treasury": int(guild["treasury"]),
+                      "next_level_xp": int(guild["level"]) * 500},
             "members": [dict(row) for row in members],
             "messages": [dict(row) for row in reversed(messages)],
         }
@@ -309,6 +312,59 @@ def accept_trade(user_id, offer_id):
         db.close()
 
 
+
+
+def contribute_to_guild(user_id, amount):
+    """Convert a voluntary fixed credit donation into guild XP and treasury."""
+    if amount not in (50, 100, 250):
+        return {"ok": False, "error": "invalid_contribution"}
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        member = db.execute(
+            "SELECT guild_id FROM guild_members WHERE user_id=?" + _lock_clause(),
+            (user_id,),
+        ).fetchone()
+        if not member:
+            db.rollback()
+            return {"ok": False, "error": "not_in_guild"}
+        player = db.execute(
+            "SELECT credits FROM players WHERE id=?" + _lock_clause(), (user_id,)
+        ).fetchone()
+        if not player:
+            db.rollback()
+            return {"ok": False, "error": "player_not_found"}
+        if int(player["credits"]) < amount:
+            db.rollback()
+            return {"ok": False, "error": "insufficient_credits"}
+        guild = db.execute(
+            "SELECT level,guild_xp,treasury FROM guilds WHERE guild_id=?" + _lock_clause(),
+            (member["guild_id"],),
+        ).fetchone()
+        if not guild:
+            db.rollback()
+            return {"ok": False, "error": "guild_not_found"}
+        level = int(guild["level"])
+        xp = int(guild["guild_xp"]) + amount
+        treasury = int(guild["treasury"]) + amount
+        leveled_up = False
+        while level < 10 and xp >= level * 500:
+            xp -= level * 500
+            level += 1
+            leveled_up = True
+        db.execute("UPDATE players SET credits=credits-? WHERE id=?", (amount, user_id))
+        db.execute(
+            "UPDATE guilds SET level=?,guild_xp=?,treasury=? WHERE guild_id=?",
+            (level, xp, treasury, member["guild_id"]),
+        )
+        db.commit()
+        return {"ok": True, "contributed": amount, "level": level,
+                "guild_xp": xp, "treasury": treasury, "leveled_up": leveled_up}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
 
 
 def list_guilds(limit=30):
