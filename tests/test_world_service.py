@@ -84,7 +84,7 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         }
         started = {"ok": True, "state": {"enemy": {"name": "Пепельный легионер"}}}
         with patch("world_service.get_story_progress", return_value=progress), patch(
-            "world_service.start_world_encounter", new=AsyncMock(return_value=started), create=True
+            "combat_service.start_world_encounter", new=AsyncMock(return_value=started)
         ) as battle:
             result = await perform_world_action(42, "resolve_event", "fight")
         self.assertEqual(result["status"], "world_battle")
