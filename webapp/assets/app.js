@@ -115,19 +115,36 @@
     const heading = element("div", "avatar-manager-heading");
     const title = element("div", "avatar-manager-title");
     title.append(element("span", "avatar-manager-mark", "✦"), element("div", "", "АВАТАР ПУТНИКА"));
-    heading.append(title, element("span", "avatar-count", state.avatars.length + "/5"));
+    heading.append(title);
     panel.append(heading);
-    panel.append(element("p", "avatar-description", "Добавь до пяти изображений. Автопроверка защитит профиль; спорные случаи отправляются на ручную проверку."));
+    panel.append(element("p", "avatar-description",
+      "У персонажа может быть только один аватар. Его можно заменить или убрать. Каждое новое изображение проходит обязательную автоматическую проверку; спорные случаи проверяются вручную."));
     if (state.avatarNotice) panel.append(element("p", "avatar-notice", state.avatarNotice));
+
+    const current = state.avatars.find((avatar) => avatar.status === "approved" && avatar.is_active);
+    const pending = state.avatars.find((avatar) => avatar.status === "pending");
+    if (current && state.avatarImages[current.id]) {
+      const preview = element("div", "avatar-current-preview");
+      const image = element("img", "avatar-thumb");
+      image.src = state.avatarImages[current.id];
+      image.alt = "Текущий аватар персонажа";
+      preview.append(image, element("span", "", "ТЕКУЩИЙ АВАТАР"));
+      panel.append(preview);
+    } else if (!current) {
+      panel.append(element("p", "avatar-empty", "Сейчас установлен стандартный символ персонажа."));
+    }
+    if (pending) {
+      panel.append(element("p", "avatar-notice", "Новое изображение проходит проверку. Текущий аватар останется установленным до одобрения."));
+    }
 
     const picker = element("div", "avatar-picker");
     const upload = element("input", "avatar-file-input");
     upload.type = "file";
     upload.accept = "image/jpeg,image/png,image/webp";
     upload.setAttribute("aria-label", "Выбрать изображение для аватара");
-    const choose = element("button", "avatar-choose-button", "＋  ВЫБРАТЬ ИЗОБРАЖЕНИЕ");
+    const choose = element("button", "avatar-choose-button", current ? "＋  ВЫБРАТЬ НОВЫЙ АВАТАР" : "＋  ВЫБРАТЬ АВАТАР");
     choose.type = "button";
-    choose.disabled = state.avatars.filter((avatar) => avatar.status !== "rejected").length >= 5;
+    choose.disabled = Boolean(pending);
     const selectedFile = element("span", "avatar-file-name", "JPG · PNG · WEBP · до 2 МБ");
     upload.addEventListener("change", () => {
       selectedFile.textContent = upload.files && upload.files[0] ? upload.files[0].name : "JPG · PNG · WEBP · до 2 МБ";
@@ -139,7 +156,7 @@
 
     const send = element("button", "primary-button avatar-upload-button", "ОТПРАВИТЬ НА ПРОВЕРКУ");
     send.type = "button";
-    send.disabled = choose.disabled;
+    send.disabled = Boolean(pending);
     send.addEventListener("click", async () => {
       const file = upload.files && upload.files[0];
       if (!file) { state.avatarNotice = "Сначала выбери изображение."; renderAvatarManager($("avatar-modal-content")); return; }
@@ -152,17 +169,16 @@
       try {
         const uploadResult = await api("/api/v1/avatars", { method: "POST", body: form });
         if (uploadResult.status === "approved") {
-          state.avatarNotice = "✓ Изображение прошло автоматическую проверку и добавлено в коллекцию.";
+          state.avatarNotice = "✓ Проверка пройдена. Новый аватар установлен.";
         } else if (uploadResult.status === "rejected") {
-          state.avatarNotice = "Изображение отклонено: " + (uploadResult.reason || "оно не соответствует правилам.");
+          state.avatarNotice = "Изображение отклонено: " + (uploadResult.reason || "оно не соответствует правилам.") + " Текущий аватар не изменён.";
         } else {
-          state.avatarNotice = "Изображение отправлено на дополнительную проверку.";
+          state.avatarNotice = "Изображение отправлено на дополнительную ручную проверку. Текущий аватар пока остаётся.";
         }
         await loadAvatars();
         renderHeader();
       } catch (error) {
         const messages = {
-          avatar_limit: "Достигнут лимит: не более 5 ожидающих проверки и одобренных аватарок.",
           avatar_too_large: "Файл больше 2 МБ.",
           unsupported_avatar_format: "Поддерживаются только JPG, PNG и WebP.",
           animated_avatar_not_allowed: "Анимированные изображения не принимаются.",
@@ -176,40 +192,23 @@
     });
     panel.append(send);
 
-    const list = element("div", "avatar-list");
-    state.avatars.forEach((avatar) => {
-      const row = element("div", "avatar-row");
-      if (avatar.status === "approved" && state.avatarImages[avatar.id]) {
-        const image = element("img", "avatar-thumb");
-        image.src = state.avatarImages[avatar.id];
-        image.alt = "Аватарка";
-        row.append(image);
-      } else {
-        row.append(element("div", "avatar-thumb avatar-placeholder", avatar.status === "pending" ? "…" : "N"));
-      }
-      const details = element("div", "avatar-copy");
-      const status = avatar.status === "approved" ? (avatar.is_active ? "Установлена" : "Одобрена") : avatar.status === "pending" ? "Дополнительная проверка" : "Отклонена";
-      details.append(element("strong", "", "Аватар №" + avatar.id), element("small", "", status));
-      if (avatar.status === "rejected" && avatar.rejection_reason) details.append(element("small", "avatar-rejection", "Причина: " + avatar.rejection_reason));
-      row.append(details);
-      if (avatar.status === "approved" && !avatar.is_active) {
-        const chooseAvatar = element("button", "avatar-select-button", "УСТАНОВИТЬ");
-        chooseAvatar.type = "button";
-        chooseAvatar.addEventListener("click", async () => {
-          try {
-            await api("/api/v1/avatars/select", { method: "POST", body: { avatar_id: avatar.id } });
-            await loadAvatars();
-            state.avatarNotice = "Аватар персонажа обновлён.";
-            renderHeader();
-            renderAvatarManager($("avatar-modal-content"));
-          } catch (_) { state.avatarNotice = "Не удалось выбрать аватарку."; renderAvatarManager($("avatar-modal-content")); }
-        });
-        row.append(chooseAvatar);
-      }
-      list.append(row);
-    });
-    if (!state.avatars.length) list.append(element("p", "avatar-empty", "Коллекция пока пуста — добавь первое изображение."));
-    panel.append(list);
+    if (current || pending) {
+      const remove = element("button", "avatar-select-button", "УБРАТЬ АВАТАР");
+      remove.type = "button";
+      remove.addEventListener("click", async () => {
+        remove.disabled = true;
+        try {
+          await api("/api/v1/avatars", { method: "DELETE" });
+          state.avatarNotice = "Аватар убран. Используется стандартный символ.";
+          await loadAvatars();
+          renderHeader();
+        } catch (_) {
+          state.avatarNotice = "Не удалось убрать аватар. Попробуй ещё раз.";
+        }
+        renderAvatarManager($("avatar-modal-content"));
+      });
+      panel.append(remove);
+    }
     container.append(panel);
   }
 
