@@ -1038,6 +1038,7 @@ async def battle_action_handler(request):
         "xp": result.get("xp_reward", 0),
         "enemy_name": result.get("enemy_name"),
         "floor": result.get("floor"),
+        "world_encounter": result.get("world_encounter", False),
     })
 
 
