@@ -1,6 +1,25 @@
 """Shared quest journal projection built from existing persistent story flags."""
 
 
+QUEST_METADATA = {
+    # id: (difficulty, label, type, type label)
+    "archive_help": ("normal", "Обычная", "side", "Поручение"),
+    "scout_traces": ("hard", "Сложная", "side", "Поручение"),
+    "keeper_seal": ("hard", "Сложная", "side", "Поручение"),
+    "mire_signal": ("hard", "Сложная", "side", "Поручение"),
+    "observatory_map": ("very_hard", "Очень сложная", "side", "Поручение"),
+    "watchfire_chain": ("legendary", "Легендарная", "chain", "Цепочка"),
+    "story_first_episode": ("story", "Сюжетная", "main", "Основная история"),
+    "help_traveler": ("normal", "Обычная", "story_side", "Сюжетное поручение"),
+    "ancient_rune": ("normal", "Обычная", "exploration", "Исследование"),
+    "first_victory": ("easy", "Простая", "challenge", "Испытание"),
+    "fourth_floor": ("hard", "Сложная", "challenge", "Испытание"),
+    "daily_reward": ("easy", "Простая", "daily", "Ежедневное"),
+    "five_hundred_credits": ("normal", "Обычная", "challenge", "Испытание"),
+    "silent_name": ("very_hard", "Очень сложная", "hidden", "Скрытое поручение"),
+}
+
+
 def build_quest_log(player, progress, daily_claim=None, today=None):
     # sqlite3.Row supports keyed access but not dict.get(); normalize once.
     player = dict(player)
@@ -126,6 +145,26 @@ def build_quest_log(player, progress, daily_claim=None, today=None):
             "progress": {"current": 2 if silent_name_done else 1, "total": 2},
             "reward": "140 XP · 110 кредитов",
         })
+
+    # Additive presentation metadata: legacy flags and quest state remain unchanged.
+    for quest in quests:
+        difficulty, difficulty_label, quest_type, type_label = QUEST_METADATA.get(
+            quest["id"], ("normal", "Обычная", "side", "Поручение")
+        )
+        quest["difficulty"] = difficulty
+        quest["difficulty_label"] = difficulty_label
+        quest["quest_type"] = quest_type
+        quest["type_label"] = type_label
+        current = int(quest.get("progress", {}).get("current", 0))
+        total = int(quest.get("progress", {}).get("total", 1))
+        if quest["status"] == "completed":
+            quest["stage_label"] = "Все этапы завершены"
+        elif total > 1 and quest["status"] == "active":
+            quest["stage_label"] = f"Этап {min(current + 1, total)} из {total}"
+        elif total > 1:
+            quest["stage_label"] = f"Предусмотрено этапов: {total}"
+        else:
+            quest["stage_label"] = "Одно условие"
 
     completed_count = sum(q["status"] == "completed" for q in quests)
     return {"story_scene":scene,"story_completed":bool(progress.get("completed")),
