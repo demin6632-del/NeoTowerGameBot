@@ -581,13 +581,13 @@ def expedition_action(user_id, action, choice=None):
                             state["boss_attack"] = "Импульс расколотого ядра" if phase >= 2 else "Пульс разлома"
                             boss_damage = max(4, 8 + int(target["level"]) * 2 + (6 if phase >= 2 else 0)
                                               - int(target["armor"]) // 3)
-                            if target["hero"] == "cyborg":
-                                boss_damage = max(1, boss_damage * 80 // 100)
                             if target_id in {int(value) for value in state.get("warded", [])}:
                                 boss_damage = max(1, boss_damage // 2)
                                 state["warded"] = [value for value in state.get("warded", []) if int(value) != target_id]
                             if round_tactic == "guard":
                                 boss_damage = max(1, boss_damage * 65 // 100)
+                        if target["hero"] == "cyborg":
+                            boss_damage = max(1, boss_damage * 80 // 100)
                         current_hp = max(0, min(int(target["current_hp"]), int(target["hp"])))
                         new_hp = max(0, current_hp - boss_damage)
                         db.execute("UPDATE players SET current_hp=? WHERE id=?", (new_hp, target_id))

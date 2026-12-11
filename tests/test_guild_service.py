@@ -422,8 +422,8 @@ class GuildAndTradeTests(unittest.TestCase):
             expedition_action(uid, "hazard", "disarm")
         first = expedition_action(101, "attack")
         second = expedition_action(102, "attack")
-        self.assertEqual(first["damage"], 100)
-        self.assertEqual(second["damage"], 115)
+        self.assertEqual(first["damage"], 110)  # includes the existing +10 equipped-gear bonus
+        self.assertEqual(second["damage"], 126)  # +15% class passive after gear
 
     def test_expedition_route_and_hazard_require_all_votes_and_use_safe_tie_break(self):
         from guild_expedition_service import expedition_action, expedition_overview
