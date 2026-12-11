@@ -1129,6 +1129,9 @@
             depart.type = "button"; depart.disabled = expedition.participants.length < 2;
             depart.addEventListener("click", () => partyExpeditionAction({action:"depart"}, depart));
             expeditionPanel.append(depart);
+            const cancel = element("button", "item-action-button secondary", "ОТМЕНИТЬ СБОР");
+            cancel.type = "button"; cancel.addEventListener("click", () => partyExpeditionAction({action:"cancel"}, cancel));
+            expeditionPanel.append(cancel);
           }
         } else if (expedition.status === "active") {
           if (expedition.stage < 2) {
@@ -1653,7 +1656,8 @@
         party_full: "В отряде уже четыре участника.",
         not_in_party: "Ты сейчас не состоишь в отряде.",
         invalid_party_code: "Код должен содержать шесть символов A–F или цифр.",
-        party_code_unavailable: "Не удалось создать код приглашения. Попробуй ещё раз."
+        party_code_unavailable: "Не удалось создать код приглашения. Попробуй ещё раз.",
+        party_expedition_active: "Нельзя покинуть отряд, пока идёт сбор или активный поход. Лидер может отменить сбор, а во время боя нужно отступить."
       };
       window.alert(messages[error.message] || "Не удалось выполнить действие с отрядом.");
       button.disabled = false;
@@ -1675,6 +1679,7 @@
         expedition_exists: "У отряда уже есть незавершённая экспедиция.",
         expedition_needs_two: "Для похода нужны минимум два участника.",
         expedition_not_found: "Экспедиция не найдена.",
+        expedition_not_recruiting: "Сбор уже завершён.",
         expedition_not_recruiting: "Набор в экспедицию уже закрыт.",
         already_in_expedition: "Ты уже участвуешь в этом походе.",
         expedition_party_full: "В экспедиции максимум четыре участника.",
