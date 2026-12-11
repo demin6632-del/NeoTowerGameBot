@@ -95,6 +95,46 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         resolve.assert_called_once_with(42, "world_event_seen_0_0_3", 12, remove_flags=[pending])
         reward.assert_not_called()
 
+    async def test_ambush_escape_applies_bounded_treatment_cost(self):
+        pending = "world_pending_0_0_7_4"
+        progress = {**PLAYER_PROGRESS, "flags": [pending]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.resolve_world_event_once", return_value=9
+        ) as resolve, patch("world_service.grant_reward_once") as reward:
+            result = await perform_world_action(42, "resolve_event", choice="break")
+        self.assertEqual(result["status"], "event_resolved")
+        self.assertEqual(result["credits"], -9)
+        self.assertIn("засаду", result["message"])
+        self.assertIn("ранение", result["message"])
+        resolve.assert_called_once_with(42, "world_event_seen_0_0_4", 22, remove_flags=[pending])
+        reward.assert_not_called()
+
+    async def test_carefully_disarming_rare_relic_grants_large_one_time_reward(self):
+        from world import COORDINATE_EVENTS
+        pending = "world_pending_0_0_8_2"
+        progress = {**PLAYER_PROGRESS, "flags": [pending]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.grant_reward_once", return_value=True
+        ) as reward:
+            result = await perform_world_action(42, "resolve_event", choice="disarm")
+        self.assertEqual(result["status"], "event_resolved")
+        self.assertEqual((result["xp"], result["credits"]), (30, 35))
+        self.assertIn("world_event_seen_0_0_2", reward.call_args.args)
+        self.assertEqual(reward.call_args.args[2:4], (30, 35))
+        self.assertEqual(reward.call_args.kwargs["remove_flags"], [pending])
+
+    async def test_grabbing_rare_relic_triggers_treatment_cost_instead_of_reward(self):
+        pending = "world_pending_0_0_8_5"
+        progress = {**PLAYER_PROGRESS, "flags": [pending]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.resolve_world_event_once", return_value=4
+        ) as resolve, patch("world_service.grant_reward_once") as reward:
+            result = await perform_world_action(42, "resolve_event", choice="snatch")
+        self.assertEqual(result["credits"], -4)
+        self.assertIn("защитная печать", result["message"])
+        resolve.assert_called_once_with(42, "world_event_seen_0_0_5", 16, remove_flags=[pending])
+        reward.assert_not_called()
+
     async def test_declining_hazard_has_no_penalty(self):
         pending = "world_pending_0_0_5_0"
         progress = {**PLAYER_PROGRESS, "flags": [pending]}
