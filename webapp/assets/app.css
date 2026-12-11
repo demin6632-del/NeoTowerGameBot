@@ -1637,3 +1637,34 @@ footer { color: #7d8797; }
     transform: translateY(-1px);
   }
 }
+
+
+/* Mobile scroll performance: avoid fixed-background repaints and costly blur while swiping. */
+@media (max-width: 700px) {
+  body { background-attachment: scroll; }
+  .inventory-filters { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+.optional-help-panel {
+  text-align: left;
+  align-items: stretch;
+  overflow-wrap: anywhere;
+}
+.optional-help-panel p,
+.optional-help-panel li {
+  max-width: 100%;
+  text-align: left;
+  text-indent: 0;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+.optional-help-panel ul { padding-left: 22px; }
+.optional-help-panel li { padding-left: 2px; }
+.guide-intro { max-width: 100%; text-align: left; }
+.guide-card { min-width: 0; }
+.guide-card-title { align-items: flex-start; line-height: 1.4; }
+.guide-card-title > span { flex: 0 0 24px; text-align: center; }
+.guide-card-text { text-align: left; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  body { background-attachment: scroll !important; }
+  .avatar-modal-backdrop { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
