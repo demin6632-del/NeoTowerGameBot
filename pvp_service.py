@@ -15,6 +15,13 @@ def _lock_clause():
 
 
 def _active_for_user(db, user_id):
+    # Expire unanswered challenges consistently with duel_overview's 24-hour window.
+    cutoff = int(time.time()) - 86400
+    db.execute(
+        "UPDATE pvp_duels SET status='expired',updated_at=? WHERE status='pending' AND created_at<? "
+        "AND (challenger_id=? OR opponent_id=?)",
+        (int(time.time()), cutoff, int(user_id), int(user_id)),
+    )
     return db.execute(
         "SELECT duel_id FROM pvp_duels WHERE (challenger_id=? OR opponent_id=?) "
         "AND status IN ('pending','active') LIMIT 1" + _lock_clause(),

@@ -6,6 +6,7 @@ from unittest.mock import patch
 import database
 from database import create_player, init_db
 from party_service import create_party, join_party, leave_party, party_overview
+from party_expedition_service import party_expedition_action
 
 
 class IndependentPartyTests(unittest.TestCase):
@@ -66,6 +67,15 @@ class IndependentPartyTests(unittest.TestCase):
         self.assertTrue(leave_party(101)["ok"])
         self.assertIsNone(party_overview(101)["party"])
         self.assertEqual(leave_party(101)["error"], "not_in_party")
+
+    def test_new_members_cannot_join_during_recruiting_or_active_expedition(self):
+        created = create_party(101)
+        self.assertTrue(join_party(102, created["invite_code"])["ok"])
+        self.assertTrue(party_expedition_action(101, "start")["ok"])
+        self.assertTrue(party_expedition_action(102, "join")["ok"])
+        self.assertEqual(join_party(103, created["invite_code"])["error"], "party_expedition_active")
+        self.assertTrue(party_expedition_action(101, "depart")["ok"])
+        self.assertEqual(join_party(104, created["invite_code"])["error"], "party_expedition_active")
 
     def test_invalid_invitation_codes_are_rejected(self):
         self.assertEqual(join_party(101, "bad!")["error"], "invalid_party_code")
