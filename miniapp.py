@@ -37,6 +37,7 @@ from guild_service import (guild_overview, create_guild, join_guild, leave_guild
                            coop_overview, start_coop_battle, join_coop_battle, attack_coop_battle,
                            upgrade_guild, manage_guild_member)
 from guild_expedition_service import expedition_overview, expedition_action
+from pvp_service import create_duel_challenge, duel_action, duel_overview
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
 logger = logging.getLogger("neotower.feedback")
@@ -1080,7 +1081,8 @@ def _social_data(user_id):
     for offer in offers:
         offer["can_accept"] = int(offer["seller_id"]) != int(user_id)
     return {"guild": guild, "directory": list_guilds(), "offers": offers, "tradeable_items": tradeable,
-            "coop": coop_overview(user_id), "expedition": expedition_overview(user_id)}
+            "coop": coop_overview(user_id), "expedition": expedition_overview(user_id),
+            "duels": duel_overview(user_id)}
 
 
 async def social_handler(request):
@@ -1212,6 +1214,43 @@ async def expedition_action_handler(request):
             "expedition_support_used": 409, "expedition_class_skill_used": 409,
             "class_skill_mismatch": 409, "invalid_expedition_target": 400,
             "expedition_target_downed": 409,
+        }
+        return _json_error(result["error"], statuses.get(result["error"], 400))
+    return _json_ok({"result": result, "social": await asyncio.to_thread(_social_data, telegram_user["id"])})
+
+
+async def pvp_action_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or set(payload) not in (
+        {"action", "opponent_id"}, {"action", "duel_id"}
+    ):
+        return _json_error("invalid_duel_action", 400)
+    telegram_user, _player = authenticated
+    if payload["action"] == "challenge" and set(payload) == {"action", "opponent_id"}:
+        if type(payload["opponent_id"]) is not int:
+            return _json_error("invalid_duel_opponent", 400)
+        result = await asyncio.to_thread(create_duel_challenge, telegram_user["id"], payload["opponent_id"])
+    elif payload["action"] in {"accept", "decline", "attack", "skill", "defend", "surrender"} and set(payload) == {"action", "duel_id"}:
+        result = await asyncio.to_thread(duel_action, telegram_user["id"], payload["duel_id"], payload["action"])
+    else:
+        return _json_error("invalid_duel_action", 400)
+    if not result["ok"]:
+        statuses = {
+            "player_not_found": 404, "duel_not_found": 404,
+            "not_duel_participant": 403, "duel_same_guild_required": 409,
+            "duel_already_active": 409, "duel_response_unavailable": 409,
+            "duel_not_active": 409, "not_your_duel_turn": 409,
+            "duel_skill_used": 409,
         }
         return _json_error(result["error"], statuses.get(result["error"], 400))
     return _json_ok({"result": result, "social": await asyncio.to_thread(_social_data, telegram_user["id"])})
@@ -1420,6 +1459,7 @@ def register_miniapp_routes(app, bot_token):
     app.router.add_post("/api/v1/trade/action", trade_action_handler)
     app.router.add_post("/api/v1/coop/action", coop_action_handler)
     app.router.add_post("/api/v1/expedition/action", expedition_action_handler)
+    app.router.add_post("/api/v1/pvp/action", pvp_action_handler)
     app.router.add_get("/api/v1/crafting", crafting_handler)
     app.router.add_post("/api/v1/crafting/craft", craft_action_handler)
     app.router.add_post("/api/v1/crafting/upgrade", upgrade_equipment_handler)

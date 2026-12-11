@@ -327,6 +327,20 @@ def init_db():
     )
     """)
 
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS pvp_duels(
+        duel_id TEXT PRIMARY KEY,
+        challenger_id INTEGER NOT NULL,
+        opponent_id INTEGER NOT NULL,
+        status TEXT NOT NULL,
+        state TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+    )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_pvp_duels_challenger ON pvp_duels(challenger_id,status)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_pvp_duels_opponent ON pvp_duels(opponent_id,status)")
+
     # Additive storage for persistent multi-stage guild expeditions.
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS guild_expeditions(
