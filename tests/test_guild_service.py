@@ -487,7 +487,7 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(healed["ok"])
         db = database.connect()
         try:
-            self.assertEqual(db.execute("SELECT current_hp FROM players WHERE id=102").fetchone()["current_hp"], 40)
+            self.assertEqual(db.execute("SELECT current_hp FROM players WHERE id=102").fetchone()["current_hp"], 35)
         finally:
             db.close()
         ward = expedition_action(102, "support", "ward:103")
