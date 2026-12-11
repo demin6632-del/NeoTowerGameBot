@@ -309,8 +309,11 @@ def expedition_action(user_id, action, choice=None):
                 state["boss_attack"] = ""
                 state["last_boss_damage"] = 0
                 state["last_boss_target"] = 0
-                next_standing = _next_active_index(participants, downed, turn)
-                state["turn"] = next_standing if next_standing is not None else 0
+                # Start the final guardian's round at the first standing party slot.
+                # This prevents a false round-wrap when the intermediate guardian falls
+                # on the last participant's turn.
+                first_standing = _next_active_index(participants, downed, len(participants) - 1)
+                state["turn"] = first_standing if first_standing is not None else 0
                 db.execute(
                     "UPDATE guild_expeditions SET stage=3,enemy_hp=?,max_hp=?,state=?,updated_at=? WHERE expedition_id=? AND status='active'",
                     (final_hp, final_hp, json.dumps(state, separators=(",", ":")), now, row["expedition_id"]),
