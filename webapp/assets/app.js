@@ -592,7 +592,9 @@
     }
     const card = element("div", "battle-card");
     card.append(element("h3", "", battle.battle.enemy.name));
-    card.append(element("div", "battle-meta", "Противник · " + (battle.battle.boss ? "Босс" : "Обычный враг")));
+    card.append(element("div", "battle-meta", battle.mode === "world"
+      ? "Случайная засада · Открытый мир · Без продвижения по Башне"
+      : "Противник · " + (battle.battle.boss ? "Босс" : "Обычный враг")));
     card.append(addDetailGrid([
       ["ЗДОРОВЬЕ ГЕРОЯ", battle.battle.player_hp + " HP"],
       ["ЗДОРОВЬЕ ВРАГА", battle.battle.enemy.hp + " / " + battle.battle.enemy.max_hp],
@@ -1292,6 +1294,11 @@
       const response = await api("/api/v1/world/action", { method: "POST", body });
       const result = response.result;
       state.me.player = response.player;
+      if (result.status === "world_battle") {
+        state.battle = response.battle;
+        state.tab = "battle";
+        state.battleNotice = result.message;
+      }
       if (result.status === "quest_offer") {
         state.questOffer = { action, message: result.message, choices: result.choices || [] };
       } else if (["marta", "scout", "keeper", "mire", "cartographer"].includes(action)) {
