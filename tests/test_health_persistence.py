@@ -31,12 +31,13 @@ class PersistentHealthTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_treatment_restores_health_and_charges_once_per_action(self):
         database.update_current_hp(7654321, 50)
+        database.add_reward(7654321, 0, 50)
         result = database.rest_player(7654321, cost=20, healing=40)
         player = database.get_player(7654321)
         self.assertTrue(result["ok"])
         self.assertEqual(result["healed"], 40)
         self.assertEqual(player["current_hp"], 90)
-        self.assertEqual(player["credits"], -0 if False else 0)
+        self.assertEqual(player["credits"], 30)
 
     async def test_world_hazard_damage_is_atomic_and_consumes_pending_event(self):
         database.set_story_progress(7654321, 0, ["world_pending_0_0_7_0"])
