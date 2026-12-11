@@ -1869,8 +1869,7 @@
     try {
       const response = await api("/api/v1/matchmaking/action", { method: "POST", body: payload });
       state.social = response.social;
-      await load();
-      renderTab("social");
+      await refreshSocial();
     } catch (error) {
       const messages = {
         already_in_party: "Сначала покинь текущий отряд.",
@@ -1889,8 +1888,7 @@
     try {
       const response = await api("/api/v1/party-expedition/action", { method: "POST", body: payload });
       state.social = response.social;
-      await load();
-      renderTab("social");
+      await refreshSocial();
     } catch (error) {
       const messages = {
         not_in_party: "Сначала вступи в свободный отряд.",
@@ -1959,8 +1957,7 @@
     try {
       const result = await api("/api/v1/world-boss/action", { method: "POST", body: { action: "attack" } });
       state.social = result.social;
-      await load();
-      renderTab("social");
+      await refreshSocial();
       const message = result.result.outcome === "victory"
         ? "Сокрушительный удар! Мировой босс повержен, награды распределены между участниками."
         : "Удар нанесён: " + result.result.damage.toLocaleString("ru-RU") + " урона. Осталось HP: " + result.result.remaining_hp.toLocaleString("ru-RU") + ".";
