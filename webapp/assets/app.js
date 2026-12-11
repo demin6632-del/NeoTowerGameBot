@@ -1027,6 +1027,42 @@
     }
     container.append(guildPanel);
 
+    const boss = social.world_boss || null;
+    if (boss) {
+      const bossPanel = element("div", "social-panel");
+      bossPanel.append(element("div", "eyebrow", "ОБЩЕМИРОВОЕ СОБЫТИЕ"));
+      bossPanel.append(element("h3", "", "Мировой босс · " + boss.name));
+      bossPanel.append(element("p", "battle-meta", "Общий противник для всех игроков и гильдий. Каждый герой может нанести один удар за неделю; общий урон гильдий формирует рейтинг."));
+      const hpLabel = element("div", "skill-node-top");
+      hpLabel.append(element("span", "", "ЗДОРОВЬЕ БОССА"));
+      hpLabel.append(element("span", "", boss.hp.toLocaleString("ru-RU") + " / " + boss.max_hp.toLocaleString("ru-RU")));
+      bossPanel.append(hpLabel);
+      const hpTrack = element("div", "xp-track");
+      const hpFill = element("span");
+      hpFill.style.width = Math.max(0, Math.min(100, boss.hp / boss.max_hp * 100)) + "%";
+      hpTrack.append(hpFill);
+      bossPanel.append(hpTrack);
+      bossPanel.append(element("p", "battle-meta", "Участников: " + boss.participants + " · Нанесено урона: " + boss.total_damage.toLocaleString("ru-RU") + " · До завершения: " + new Date(boss.ends_at * 1000).toLocaleString()));
+      if (boss.status === "active") {
+        const attack = element("button", "primary-button", boss.has_attacked ? "ТЫ УЖЕ АТАКОВАЛ НА ЭТОЙ НЕДЕЛЕ" : "АТАКОВАТЬ МИРОВОГО БОССА");
+        attack.type = "button";
+        attack.disabled = boss.has_attacked;
+        attack.addEventListener("click", () => worldBossAction(attack));
+        bossPanel.append(attack);
+      } else {
+        bossPanel.append(element("p", "skill-status", boss.status === "defeated" ? "БОСС ПОВЕРЖЕН · НАГРАДЫ НАЧИСЛЕНЫ" : "СОБЫТИЕ ЗАВЕРШЕНО · НАГРАДЫ НАЧИСЛЕНЫ"));
+      }
+      if (boss.my_damage) bossPanel.append(element("p", "skill-bonus", "Твой вклад: " + boss.my_damage.toLocaleString("ru-RU") + " урона."));
+      bossPanel.append(element("small", "battle-meta", boss.reward));
+      if (boss.guild_ranking.length) {
+        bossPanel.append(element("div", "quick-actions-heading", "РЕЙТИНГ ГИЛЬДИЙ"));
+        boss.guild_ranking.forEach((entry, index) => {
+          bossPanel.append(element("p", "social-message", (index + 1) + ". " + entry.name + " · " + entry.damage.toLocaleString("ru-RU") + " урона · " + entry.participants + " участников"));
+        });
+      }
+      container.append(bossPanel);
+    }
+
     const duelPanel = element("div", "social-panel");
     duelPanel.append(element("div", "eyebrow", "АРЕНА ГИЛЬДИИ"));
     duelPanel.append(element("h3", "", "Дуэли между игроками"));
@@ -1418,6 +1454,29 @@
         buyer_already_owns_item: "У покупателя уже есть такой предмет."
       };
       $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Действие не выполнено."));
+      button.disabled = false;
+    }
+  }
+
+  async function worldBossAction(button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const result = await api("/api/v1/world-boss/action", { method: "POST", body: { action: "attack" } });
+      state.social = result.social;
+      await load();
+      renderTab("social");
+      const message = result.result.outcome === "victory"
+        ? "Сокрушительный удар! Мировой босс повержен, награды распределены между участниками."
+        : "Удар нанесён: " + result.result.damage.toLocaleString("ru-RU") + " урона. Осталось HP: " + result.result.remaining_hp.toLocaleString("ru-RU") + ".";
+      $("section-content").prepend(element("p", "battle-notice", message));
+    } catch (error) {
+      const messages = {
+        world_boss_action_used: "Ты уже атаковал мирового босса на этой неделе.",
+        world_boss_finished: "Это мировое событие уже завершено.",
+        player_not_found: "Персонаж не найден."
+      };
+      $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось атаковать мирового босса."));
       button.disabled = false;
     }
   }

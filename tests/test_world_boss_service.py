@@ -1,0 +1,81 @@
+import os
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+import database
+from database import create_player, init_db
+from guild_service import create_guild, join_guild
+from world_boss_service import world_boss_attack, world_boss_overview
+
+
+class WorldBossTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.patches = [patch.object(database, "DATABASE", os.path.join(self.temp.name, "boss.db")),
+                        patch.object(database, "DATABASE_URL", None)]
+        for item in self.patches:
+            item.start()
+        init_db()
+        create_player(101, "GuildOne", "cyborg", 120, 20, 10)
+        create_player(102, "GuildTwo", "ninja", 100, 15, 8)
+        create_player(201, "Solo", "psionic", 110, 12, 9)
+        self.guild = create_guild(101, "Пепельные клинки")["guild_id"]
+        self.other = create_guild(102, "Стражи разлома")["guild_id"]
+
+    def tearDown(self):
+        for item in reversed(self.patches):
+            item.stop()
+        self.temp.cleanup()
+
+    def test_world_boss_is_shared_between_guilds_and_solo_players(self):
+        first = world_boss_attack(101)
+        second = world_boss_attack(102)
+        solo = world_boss_attack(201)
+        self.assertTrue(first["ok"] and second["ok"] and solo["ok"])
+        self.assertEqual(world_boss_overview(201)["participants"], 3)
+        self.assertEqual(world_boss_overview(101)["guild_ranking"][0]["name"], "Пепельные клинки")
+
+    def test_each_player_can_attack_only_once_per_week(self):
+        self.assertTrue(world_boss_attack(101)["ok"])
+        self.assertEqual(world_boss_attack(101)["error"], "world_boss_action_used")
+
+    def test_boss_victory_settles_rewards_once_and_rewards_top_guild(self):
+        world_boss_overview(101)
+        db = database.connect()
+        event = db.execute("SELECT * FROM world_boss_events").fetchone()
+        db.execute("UPDATE world_boss_events SET current_hp=1 WHERE event_id=?", (event["event_id"],))
+        db.commit()
+        db.close()
+        result = world_boss_attack(101)
+        self.assertEqual(result["outcome"], "victory")
+        db = database.connect()
+        status = db.execute("SELECT status FROM world_boss_events").fetchone()["status"]
+        player = db.execute("SELECT credits,xp FROM players WHERE id=101").fetchone()
+        guild = db.execute("SELECT treasury,guild_xp FROM guilds WHERE guild_id=?", (self.guild,)).fetchone()
+        self.assertEqual(status, "defeated")
+        self.assertGreater(player["credits"], 0)
+        self.assertGreater(player["xp"], 0)
+        self.assertEqual((guild["treasury"], guild["guild_xp"]), (500, 300))
+        db.close()
+        overview = world_boss_overview(101)
+        self.assertEqual(overview["status"], "defeated")
+        db = database.connect()
+        self.assertEqual(db.execute("SELECT COUNT(*) AS n FROM world_boss_rewards").fetchone()["n"], 1)
+        db.close()
+
+    def test_expired_event_pays_participants_and_closes(self):
+        world_boss_attack(101)
+        db = database.connect()
+        db.execute("UPDATE world_boss_events SET ends_at=?",
+                   (int(time.time()) - 1,))
+        db.commit()
+        db.close()
+        result = world_boss_overview(101)
+        self.assertEqual(result["status"], "expired")
+        self.assertEqual(result["participants"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
