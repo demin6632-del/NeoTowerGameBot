@@ -1683,3 +1683,110 @@ footer { color: #7d8797; }
   .quick-action-button { min-width: 0; }
   .quick-action-icon { font-family: Georgia, serif; }
 }
+
+
+/* Traveler guide: force a real, viewport-sized dialog on mobile WebViews. */
+#optional-help {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483000 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  margin: 0 !important;
+  padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px)) !important;
+  overflow: hidden !important;
+  background: rgba(3, 5, 9, .88) !important;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+#optional-help.hidden { display: none !important; }
+#optional-help > .optional-help-panel {
+  display: block !important;
+  position: relative !important;
+  flex: 0 1 560px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 560px !important;
+  max-height: 100% !important;
+  height: auto !important;
+  margin: auto !important;
+  padding: 18px 16px 30px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid rgba(208,177,124,.48) !important;
+  border-radius: 18px !important;
+  color: #f1eee8 !important;
+  background: linear-gradient(145deg,#1a1e27,#10131b) !important;
+  box-shadow: 0 20px 70px rgba(0,0,0,.7) !important;
+  font: 16px/1.55 Inter, system-ui, sans-serif !important;
+  text-align: left !important;
+  overflow-wrap: anywhere !important;
+}
+#optional-help .optional-help-head {
+  position: sticky !important;
+  top: -18px !important;
+  z-index: 5 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  margin: -18px -16px 14px !important;
+  padding: 14px 16px 12px !important;
+  background: #191d26 !important;
+  border-bottom: 1px solid rgba(208,177,124,.18) !important;
+}
+#optional-help .optional-help-head h2 {
+  margin: 0 !important;
+  color: #f0d39a !important;
+  font: 500 21px/1.25 Georgia, serif !important;
+}
+#optional-help .optional-help-close {
+  flex: 0 0 auto !important;
+  min-height: 38px !important;
+  padding: 7px 11px !important;
+  border: 1px solid rgba(208,177,124,.35) !important;
+  border-radius: 9px !important;
+  color: #f1eee8 !important;
+  background: rgba(255,255,255,.07) !important;
+  font: 600 13px/1.2 system-ui, sans-serif !important;
+}
+#optional-help .optional-help-panel p,
+#optional-help .optional-help-panel li {
+  max-width: 100% !important;
+  color: #d0d4dc !important;
+  font-size: 14px !important;
+  line-height: 1.6 !important;
+  overflow-wrap: anywhere !important;
+}
+#optional-help .optional-help-panel h3 {
+  color: #e4c48f !important;
+  font: 500 18px/1.35 Georgia, serif !important;
+  scroll-margin-top: 58px !important;
+}
+#optional-help .optional-help-toc {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  width: 100% !important;
+  margin: 14px 0 18px !important;
+}
+#optional-help .optional-help-toc a {
+  min-width: 0 !important;
+  overflow-wrap: anywhere !important;
+}
+#navigation.bottom-nav { z-index: 20 !important; }
+@media (max-width: 420px) {
+  #optional-help { padding: max(8px, env(safe-area-inset-top, 0px)) 8px max(8px, env(safe-area-inset-bottom, 0px)) !important; }
+  #optional-help > .optional-help-panel { padding: 15px 13px 28px !important; }
+  #optional-help .optional-help-head { margin: -15px -13px 12px !important; padding: 12px 13px 10px !important; }
+  #optional-help .optional-help-head h2 { font-size: 19px !important; }
+  #optional-help .optional-help-panel p,
+  #optional-help .optional-help-panel li { font-size: 13px !important; line-height: 1.55 !important; }
+  #optional-help .optional-help-toc { grid-template-columns: 1fr !important; }
+}
