@@ -143,6 +143,7 @@ def serialize_player(player):
         "name": player["name"] or "Безымянный",
         "hero": player["hero"] or "unknown",
         "hp": int(player["hp"] or 0),
+        "current_hp": int(player["current_hp"] if "current_hp" in player.keys() else player["hp"] or 0),
         "damage": int(player["damage"] or 0),
         "armor": int(player["armor"] or 0),
         "level": int(player["level"] or 1),
@@ -375,7 +376,7 @@ async def world_action_handler(request):
         result = await perform_world_action(telegram_user["id"], action, choice=choice)
     if not result["ok"]:
         statuses = {"event_unavailable": 409, "event_already_rewarded": 409,
-                    "marta_not_here": 409, "scout_not_here": 409, "keeper_not_here": 409, "mire_not_here": 409, "cartographer_not_here": 409, "npc_not_here": 409, "dialogue_unavailable": 409}
+                    "marta_not_here": 409, "scout_not_here": 409, "keeper_not_here": 409, "mire_not_here": 409, "cartographer_not_here": 409, "rest_not_here": 409, "not_enough_credits": 409, "hp_full": 409, "npc_not_here": 409, "dialogue_unavailable": 409}
         return _json_error(result["error"], statuses.get(result["error"], 400))
     player = await asyncio.to_thread(get_player, telegram_user["id"])
     return _json_ok({"result": result, "player": serialize_player(player)})
