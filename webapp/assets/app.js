@@ -1162,6 +1162,14 @@
         } else {
           expeditionPanel.append(element("p", "battle-meta", "Экспедиция завершена без победы. Можно открыть новый поход."));
         }
+        if (expedition.status !== "recruiting" && expedition.status !== "active" && expedition.is_leader) {
+          const restart = element("button", "primary-button", "ОТКРЫТЬ НОВУЮ ЭКСПЕДИЦИЮ");
+          restart.type = "button";
+          restart.addEventListener("click", () => partyExpeditionAction({
+            action: "start", difficulty: expedition.difficulty || "normal", region: expedition.region || "ashlands"
+          }, restart));
+          expeditionPanel.append(restart);
+        }
       }
       container.append(expeditionPanel);
     }
