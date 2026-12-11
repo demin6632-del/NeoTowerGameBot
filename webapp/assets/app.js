@@ -1686,14 +1686,41 @@
   }
 
 
+  async function refreshSocial() {
+    const [me, social] = await Promise.all([
+      api("/api/v1/me"),
+      api("/api/v1/social")
+    ]);
+    state.me = me;
+    state.social = social;
+    renderHeader();
+    renderTab("social");
+  }
+
+  async function refreshWorldAction() {
+    const [inventory, world, quests, story, battle] = await Promise.all([
+      api("/api/v1/inventory"),
+      api("/api/v1/world"),
+      api("/api/v1/quests"),
+      api("/api/v1/story"),
+      api("/api/v1/battle")
+    ]);
+    state.inventory = inventory.items;
+    state.world = world;
+    state.quests = quests;
+    state.story = story;
+    state.battle = battle;
+    renderHeader();
+    renderTab(state.tab);
+  }
+
   async function worldEventAction(button) {
     if (button.disabled) return;
     button.disabled = true;
     try {
       const result = await api("/api/v1/world-event/action", { method: "POST", body: { action: "contribute" } });
       state.social = result.social;
-      await load();
-      renderTab("social");
+      await refreshSocial();
       $("section-content").prepend(element("p", "battle-notice",
         "Вклад принят: +" + result.result.score.toLocaleString("ru-RU") + " очков. Спасибо, путник!"));
     } catch (error) {
@@ -1764,8 +1791,7 @@
     try {
       const response = await api("/api/v1/party/action", { method: "POST", body: payload });
       state.social = response.social;
-      await load();
-      renderTab("social");
+      await refreshSocial();
     } catch (error) {
       const messages = {
         player_not_found: "Персонаж не найден.",
@@ -1787,8 +1813,7 @@
     button.disabled = true;
     try {
       await api("/api/v1/friends/action", { method: "POST", body: payload });
-      await load();
-      renderTab("social");
+      await refreshSocial();
     } catch (error) {
       const messages = {
         friendship_already_exists: "Заявка уже существует или вы уже друзья.",
@@ -1844,8 +1869,7 @@
     try {
       const response = await api("/api/v1/matchmaking/action", { method: "POST", body: payload });
       state.social = response.social;
-      await load();
-      renderTab("social");
+      await refreshSocial();
     } catch (error) {
       const messages = {
         already_in_party: "Сначала покинь текущий отряд.",
@@ -1864,8 +1888,7 @@
     try {
       const response = await api("/api/v1/party-expedition/action", { method: "POST", body: payload });
       state.social = response.social;
-      await load();
-      renderTab("social");
+      await refreshSocial();
     } catch (error) {
       const messages = {
         not_in_party: "Сначала вступи в свободный отряд.",
@@ -1892,8 +1915,7 @@
     button.disabled = true;
     try {
       await api(isTrade ? "/api/v1/trade/action" : "/api/v1/guild/action", { method: "POST", body: payload });
-      await load();
-      renderTab("social");
+      await refreshSocial();
     } catch (error) {
       const messages = {
         invalid_guild_name: "Название должно содержать 3–24 допустимых символа.",
@@ -1935,8 +1957,7 @@
     try {
       const result = await api("/api/v1/world-boss/action", { method: "POST", body: { action: "attack" } });
       state.social = result.social;
-      await load();
-      renderTab("social");
+      await refreshSocial();
       const message = result.result.outcome === "victory"
         ? "Сокрушительный удар! Мировой босс повержен, награды распределены между участниками."
         : "Удар нанесён: " + result.result.damage.toLocaleString("ru-RU") + " урона. Осталось HP: " + result.result.remaining_hp.toLocaleString("ru-RU") + ".";
@@ -1958,8 +1979,7 @@
     try {
       const result = await api("/api/v1/coop/action", { method: "POST", body: { action } });
       state.social = result.social;
-      await load();
-      renderTab("social");
+      await refreshSocial();
       if (result.result.outcome === "vote_pending") {
         $("section-content").prepend(element("p", "battle-notice", "Голос учтён: " + result.result.votes_cast + " из " + result.result.votes_required + ". Остальные участники должны проголосовать; выбор можно изменить до завершения голосования."));
       } else if (result.result.outcome === "victory") {
@@ -1984,8 +2004,7 @@
     try {
       const result = await api("/api/v1/expedition/action", { method: "POST", body: payload });
       state.social = result.social;
-      await load();
-      renderTab("social");
+      await refreshSocial();
       if (result.result.outcome === "victory") {
         $("section-content").prepend(element("p", "battle-notice", "Экспедиция завершена! Общие награды начислены участникам и гильдии."));
       } else if (result.result.outcome === "defeat") {
@@ -2012,8 +2031,7 @@
       };
       $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось выполнить действие экспедиции."));
       button.disabled = false;
-      await load();
-      renderTab("social");
+      await refreshSocial();
     }
   }
 
@@ -2121,7 +2139,6 @@
         already_owned: "Этот предмет уже есть в сумке."
       };
       $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось создать предмет."));
-      await load();
       renderTab("crafting");
     }
   }
@@ -2142,7 +2159,6 @@
         upgrade_max_level: "У этой вещи уже максимальный уровень."
       };
       $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось усилить экипировку."));
-      await load();
       renderTab("crafting");
     }
   }
@@ -2230,7 +2246,6 @@
       };
       const notice = element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось изучить навык. Обнови данные.");
       $("section-content").prepend(notice);
-      await load();
       renderTab("skills");
     }
   }
@@ -2275,7 +2290,16 @@
       };
       state.battleNotice = messages[result.outcome] || "";
       if (result.world_encounter) state.tab = "world";
-      await load();
+      const refreshes = [api("/api/v1/me"), api("/api/v1/battle")];
+      const inventoryIndex = result.outcome === "victory" ? refreshes.push(api("/api/v1/inventory")) - 1 : -1;
+      const worldIndex = result.world_encounter ? refreshes.push(api("/api/v1/world")) - 1 : -1;
+      const refreshed = await Promise.all(refreshes);
+      state.me = refreshed[0];
+      state.battle = refreshed[1];
+      if (inventoryIndex >= 0) state.inventory = refreshed[inventoryIndex].items;
+      if (worldIndex >= 0) state.world = refreshed[worldIndex];
+      renderHeader();
+      renderTab(state.tab);
     } catch (error) {
       const messages = {
         skill_on_cooldown: "Навык ещё перезаряжается.",
@@ -2285,7 +2309,7 @@
         stale_position_or_move_rejected: "Состояние изменилось. Обнови данные."
       };
       state.battleNotice = messages[error.message] || "Не удалось выполнить действие. Обнови данные и попробуй снова.";
-      await load();
+      state.battle = await api("/api/v1/battle");
       renderTab("battle");
     }
   }
@@ -2384,8 +2408,7 @@
       const materialNames = { scrap_metal: "металлолом", beast_hide: "шкура чудовища", abyss_crystal: "кристалл Бездны" };
       const materialNotice = result.material ? " Получен материал: " + (materialNames[result.material] || result.material) + "." : "";
       state.worldNotice = result.message + (result.xp ? " Получено: " + result.xp + " XP и " + result.credits + " кредитов." : "") + lootNotice + materialNotice;
-      await load();
-      renderTab(state.tab);
+      await refreshWorldAction();
     } catch (error) {
       const messages = {
         event_unavailable: "Это событие уже завершено или недоступно.",
@@ -2397,7 +2420,7 @@
         relationship_too_low: "Персонаж пока не готов говорить об этом. Сначала укрепи доверие."
       };
       state.worldNotice = messages[error.message] || "Не удалось выполнить действие. Обнови данные и попробуй снова.";
-      await load();
+      state.world = await api("/api/v1/world");
       renderTab("world");
     }
   }
@@ -2414,10 +2437,14 @@
           y: state.world.position.y
         }
       });
-      await load();
+      // Movement changes only the map state. Avoid reloading every game
+      // endpoint (inventory, shop, guilds, skills, story, etc.) on each tile.
+      state.world = await api("/api/v1/world");
+      renderTab("world");
     } catch (error) {
       if (error.message === "stale_position_or_move_rejected") {
-        await load();
+        state.world = await api("/api/v1/world");
+        renderTab("world");
         return;
       }
       const message = error.message === "region_locked"
