@@ -67,6 +67,24 @@ class WorldMovementTransactionTests(unittest.TestCase):
         self.assertIn("world_pos_6_-3", flags)
         self.assertNotIn("world_pos_5_-3", flags)
 
+    def test_locked_region_requires_its_quest_before_crossing(self):
+        connection = sqlite3.connect(self.db_path)
+        connection.execute("UPDATE story_progress SET flags=? WHERE user_id=42", (json.dumps(["world_pos_-2_0"]),))
+        connection.commit()
+        connection.close()
+        self.assertIsNone(database.move_world_position(42, -2, 0, "west"))
+        self.assertIn("world_pos_-2_0", json.loads(self.read_progress()[1]))
+
+    def test_completed_quest_unlocks_region_and_discovery_is_persisted(self):
+        connection = sqlite3.connect(self.db_path)
+        connection.execute("UPDATE story_progress SET flags=? WHERE user_id=42", (json.dumps(["world_pos_-2_0", "quest_mire_done"]),))
+        connection.commit()
+        connection.close()
+        position = database.move_world_position(42, -2, 0, "west")
+        self.assertEqual(position, {"x": -3, "y": 0})
+        flags = json.loads(self.read_progress()[1])
+        self.assertIn("world_region_discovered_forgotten_mires", flags)
+
     def test_stale_position_is_rejected_without_overwriting_progress(self):
         self.assertIsNone(database.move_world_position(42, 4, -3, "east"))
         self.assertEqual(self.read_progress()[1], '["help","quest_archive_started","world_pos_5_-3","world_looted_sunken_archive"]')

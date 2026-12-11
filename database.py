@@ -1218,8 +1218,20 @@ def move_world_position(user_id, expected_x, expected_y, direction):
         if abs(new_x) > 1_000_000_000 or abs(new_y) > 1_000_000_000:
             db.rollback()
             return None
+
+        # Check region access in the same transaction as the position update.
+        # Existing saves already inside a region retain access to that region.
+        from world import region_for_coordinates, region_is_unlocked
+        current_region = region_for_coordinates(current_x, current_y)["id"]
+        target_region = region_for_coordinates(new_x, new_y)["id"]
+        if not region_is_unlocked(target_region, flags, current_region=current_region):
+            db.rollback()
+            return None
+
         flags = [flag for flag in flags if not flag.startswith("world_pos_")]
         flags.append(f"world_pos_{new_x}_{new_y}")
+        if target_region != "ashen_reach":
+            flags.append(f"world_region_discovered_{target_region}")
         payload = json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":"))
         db.execute("UPDATE story_progress SET flags=? WHERE user_id=?", (payload, user_id))
         db.commit()

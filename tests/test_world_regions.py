@@ -36,6 +36,24 @@ class OpenWorldRegionTests(unittest.TestCase):
             self.assertLessEqual(tile["threat"], 3)
             self.assertTrue(tile["threat_label"])
 
+    def test_region_unlocks_are_tied_to_existing_quest_progress(self):
+        from world import region_catalog, region_is_unlocked
+        self.assertTrue(region_is_unlocked("ashen_reach", []))
+        self.assertFalse(region_is_unlocked("forgotten_mires", []))
+        self.assertTrue(region_is_unlocked("forgotten_mires", ["quest_mire_done"]))
+        self.assertTrue(region_is_unlocked("sunfractured_frontier", ["quest_observatory_done"]))
+        self.assertTrue(region_is_unlocked("northern_wastes", ["quest_keeper_done"]))
+        self.assertTrue(region_is_unlocked("drowned_coast", ["quest_archive_done"]))
+        catalog = region_catalog(["quest_mire_done"], 0, 0)
+        mire = next(region for region in catalog if region["id"] == "forgotten_mires")
+        self.assertTrue(mire["unlocked"])
+        self.assertFalse(mire["discovered"])
+        self.assertEqual(mire["recommended_level"], 3)
+
+    def test_legacy_player_inside_region_keeps_access(self):
+        from world import region_is_unlocked
+        self.assertTrue(region_is_unlocked("sunfractured_frontier", [], current_region="sunfractured_frontier"))
+
     def test_existing_landmarks_keep_their_coordinates_and_names(self):
         self.assertEqual(generate_tile(0, 0)["name"], "Пепельная деревня")
         self.assertEqual(generate_tile(2, 0)["name"], "Старая обсерватория")

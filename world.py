@@ -167,6 +167,62 @@ REGIONS = {
     },
 }
 
+REGION_UNLOCK_REQUIREMENTS = {
+    "ashen_reach": None,
+    "forgotten_mires": "quest_mire_done",
+    "sunfractured_frontier": "quest_observatory_done",
+    "northern_wastes": "quest_keeper_done",
+    "drowned_coast": "quest_archive_done",
+}
+
+REGION_UNLOCK_HINTS = {
+    "ashen_reach": "Стартовая область доступна с самого начала.",
+    "forgotten_mires": "Заверши поручение искательницы Иары в Чёрном болоте.",
+    "sunfractured_frontier": "Помоги картографу Севиру восстановить карту обсерватории.",
+    "northern_wastes": "Выполни поручение смотрителя Эдрика на Кладбище безымянных.",
+    "drowned_coast": "Найди страницу с печатью Эйдраса для Марты.",
+}
+
+REGION_RECOMMENDED_LEVELS = {
+    "ashen_reach": 1,
+    "forgotten_mires": 3,
+    "sunfractured_frontier": 6,
+    "northern_wastes": 7,
+    "drowned_coast": 4,
+}
+
+
+def region_is_unlocked(region_id, flags, current_region=None):
+    """Check region access without invalidating legacy saves already inside a region."""
+    if region_id not in REGIONS:
+        return False
+    if region_id == "ashen_reach" or region_id == current_region:
+        return True
+    if f"world_region_discovered_{region_id}" in flags:
+        return True
+    requirement = REGION_UNLOCK_REQUIREMENTS.get(region_id)
+    return requirement is None or requirement in flags
+
+
+def region_catalog(flags, x=0, y=0):
+    current = region_for_coordinates(x, y)["id"]
+    result = []
+    for region_id, region in REGIONS.items():
+        unlocked = region_is_unlocked(region_id, flags, current_region=current)
+        discovered = (region_id == current or
+                      f"world_region_discovered_{region_id}" in flags)
+        result.append({
+            "id": region_id,
+            **region,
+            "recommended_level": REGION_RECOMMENDED_LEVELS[region_id],
+            "unlocked": unlocked,
+            "discovered": discovered,
+            "current": region_id == current,
+            "unlock_hint": REGION_UNLOCK_HINTS[region_id],
+        })
+    return result
+
+
 def region_for_coordinates(x, y):
     """Return a stable region definition for any world coordinate."""
     x, y = int(x), int(y)
