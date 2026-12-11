@@ -12,7 +12,7 @@ class QuestJournalTests(unittest.TestCase):
         result = build_quest_log(self.player, self.progress)
         quest = next(q for q in result["quests"] if q["id"] == "archive_help")
         self.assertEqual(quest["status"], "available")
-        self.assertEqual(quest["progress"], {"current": 0, "total": 2})
+        self.assertEqual(quest["progress"], {"current": 0, "total": 3})
 
     def test_archive_quest_tracks_both_steps_without_new_database_state(self):
         progress = {**self.progress, "flags": ["quest_archive_started", "world_looted_sunken_archive"]}
