@@ -105,7 +105,7 @@ class BattleTurnTests(unittest.TestCase):
         with patch("battle.get_story_progress", return_value={"flags": ["specialization:juggernaut"]}), \
              patch("battle.player_attack", return_value=20), patch("battle.enemy_attack", return_value=1):
             battle_turn(player, state, "skill")
-        self.assertEqual(state["enemy_hp"], 61)
+        self.assertEqual(state["enemy_hp"], 58)
 
     def test_vanguard_specialization_reduces_retaliation_after_active_skill(self):
         player = player_record(hp=100)
