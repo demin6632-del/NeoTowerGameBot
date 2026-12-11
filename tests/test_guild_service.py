@@ -308,5 +308,52 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertEqual(manage_guild_member(102, 102, "remove")["error"], "cannot_manage_self")
         self.assertEqual(manage_guild_member(102, 101, "promote")["error"], "cannot_manage_leader")
 
+    def test_weekly_supply_contract_progress_is_shared_and_rewarded_once(self):
+        from guild_service import contribute_to_guild
+        created = create_guild(101, "Общий обоз")
+        self.assertTrue(created["ok"])
+        self.assertTrue(join_guild(102, created["guild_id"])["ok"])
+        db = database.connect()
+        try:
+            db.execute("UPDATE players SET credits=500 WHERE id IN (101,102)")
+            db.commit()
+        finally:
+            db.close()
+        self.assertTrue(contribute_to_guild(101, 250)["ok"])
+        self.assertTrue(contribute_to_guild(102, 250)["ok"])
+        self.assertTrue(contribute_to_guild(101, 250)["ok"])
+        self.assertTrue(contribute_to_guild(102, 250)["ok"])
+        contract = next(item for item in guild_overview(101)["guild"]["contracts"] if item["id"] == "provisions")
+        self.assertEqual(contract["progress"], 1000)
+        self.assertTrue(contract["completed"])
+        overview = guild_overview(101)["guild"]
+        self.assertEqual(overview["treasury"], 1250)
+        self.assertEqual(overview["guild_xp"], 700)
+        self.assertTrue(contribute_to_guild(101, 50)["ok"])
+        contract_after = next(item for item in guild_overview(102)["guild"]["contracts"] if item["id"] == "provisions")
+        self.assertTrue(contract_after["completed"])
+        self.assertEqual(guild_overview(101)["guild"]["treasury"], 1550)
+
+    def test_weekly_guardian_contract_completes_on_coop_boss_victory(self):
+        from guild_service import start_coop_battle, attack_coop_battle
+        created = create_guild(101, "Охотники на стражей")
+        self.assertTrue(created["ok"])
+        self.assertTrue(start_coop_battle(101)["ok"])
+        db = database.connect()
+        try:
+            db.execute("UPDATE coop_battles SET enemy_hp=1 WHERE guild_id=?", (created["guild_id"],))
+            db.commit()
+        finally:
+            db.close()
+        result = attack_coop_battle(101)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["outcome"], "victory")
+        contract = next(item for item in guild_overview(101)["guild"]["contracts"] if item["id"] == "guardian")
+        self.assertTrue(contract["completed"])
+        self.assertEqual(contract["progress"], 1)
+        self.assertEqual(guild_overview(101)["guild"]["treasury"], 500)
+        self.assertEqual(guild_overview(101)["guild"]["guild_xp"], 300)
+
+
 if __name__ == "__main__":
     unittest.main()
