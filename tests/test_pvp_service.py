@@ -60,6 +60,20 @@ class PvPDuelTests(unittest.TestCase):
         self.assertTrue(create_duel_challenge(101, 202)["ok"])
         self.assertEqual(create_duel_challenge(202, 101)["error"], "duel_already_active")
 
+    def test_expired_pending_challenge_does_not_block_new_duel(self):
+        import time
+        first = create_duel_challenge(101, 202)
+        db = database.connect()
+        db.execute("UPDATE pvp_duels SET created_at=? WHERE duel_id=?", (int(time.time()) - 86401, first["duel_id"]))
+        db.commit()
+        db.close()
+        second = create_duel_challenge(202, 101)
+        self.assertTrue(second["ok"])
+        db = database.connect()
+        old = db.execute("SELECT status FROM pvp_duels WHERE duel_id=?", (first["duel_id"],)).fetchone()
+        db.close()
+        self.assertEqual(old["status"], "expired")
+
     def test_declined_challenge_disappears_from_overview(self):
         duel_id = create_duel_challenge(101, 202)["duel_id"]
         self.assertTrue(duel_action(202, duel_id, "decline")["ok"])
