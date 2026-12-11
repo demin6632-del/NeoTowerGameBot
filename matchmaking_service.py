@@ -22,6 +22,17 @@ def matchmaking_action(user_id, action, difficulty="normal", region="ashlands"):
         if __import__("database").DATABASE_URL:
             # Serialize queue mutations across PostgreSQL workers; no schema lock row is needed.
             db.execute("SELECT pg_advisory_xact_lock(734921004)")
+        if action == "join":
+            # Share the player-row mutex with party creation/joining so queue
+            # membership and party membership cannot be created concurrently.
+            player = db.execute(
+                "SELECT id FROM players WHERE id=?" +
+                (" FOR UPDATE" if __import__("database").DATABASE_URL else ""),
+                (user_id,),
+            ).fetchone()
+            if not player:
+                db.rollback()
+                return {"ok": False, "error": "player_not_found"}
         now = int(time.time())
         db.execute(
             "DELETE FROM matchmaking_queue WHERE status='waiting' AND queued_at<?",
