@@ -41,6 +41,14 @@ class CombatServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result["state"]["battle_id"])
         self.assertEqual(database.get_battle_session(87654), result["state"])
 
+    async def test_exploration_wound_reduces_only_next_battle_hp_and_is_consumed(self):
+        database.set_story_progress(87654, 0, ["world_wound_pending"], False)
+        result = await execute_battle_action(87654, "start")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["state"]["player_hp"], HEROES["cyborg"]["hp"] - 15)
+        self.assertTrue(any("ранение" in line for line in result["state"]["log"]))
+        self.assertNotIn("world_wound_pending", database.get_story_progress(87654)["flags"])
+
     async def test_attack_updates_the_same_saved_battle(self):
         await execute_battle_action(87654, "start")
         before = database.get_battle_session(87654)

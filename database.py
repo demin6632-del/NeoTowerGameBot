@@ -555,7 +555,7 @@ def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
 
         inventory = [value for value in (player["inventory"] or "").split(",") if value]
         if item:
-            if item in inventory and item != "health_potion":
+            if item in inventory and ITEMS.get(item, {}).get("type") not in ("consumable", "material"):
                 db.rollback()
                 return False
             inventory.append(item)
@@ -623,6 +623,40 @@ def resolve_world_event_once(user_id, reward_flag, credits_loss=0, remove_flags=
         db.execute("UPDATE story_progress SET flags=? WHERE user_id=?", (payload, user_id))
         db.commit()
         return actual_loss
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+def consume_story_flag_once(user_id, flag):
+    """Atomically consume a one-time story/world status marker."""
+    if not isinstance(flag, str) or not flag:
+        return False
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        lock_clause = " FOR UPDATE" if DATABASE_URL else ""
+        row = db.execute(
+            "SELECT flags FROM story_progress WHERE user_id=?" + lock_clause,
+            (user_id,),
+        ).fetchone()
+        if not row:
+            db.rollback()
+            return False
+        try:
+            flags = json.loads(row["flags"] or "[]")
+        except (TypeError, ValueError):
+            flags = []
+        if not isinstance(flags, list) or flag not in flags:
+            db.rollback()
+            return False
+        flags = [value for value in flags if value != flag]
+        payload = json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":"))
+        db.execute("UPDATE story_progress SET flags=? WHERE user_id=?", (payload, user_id))
+        db.commit()
+        return True
     except Exception:
         db.rollback()
         raise

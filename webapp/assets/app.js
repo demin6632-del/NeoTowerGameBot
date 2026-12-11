@@ -429,6 +429,9 @@
       controls.append(button);
     });
     container.append(card, controls);
+    if (world.wounded) {
+      container.append(element("p", "battle-meta battle-notice", "🩸 Ранение: в следующем бою потеряешь до 15 HP. Зелье поможет восстановиться."));
+    }
     const actions = element("div", "world-actions");
     const eventPending = Boolean(world.event_pending);
     const explore = element("button", "world-explore-button",

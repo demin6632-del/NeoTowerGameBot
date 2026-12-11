@@ -89,6 +89,27 @@ class OneTimeRewardTransactionTests(unittest.TestCase):
         self.assertNotIn("bad_reward", json.loads(progress[1]))
         self.assertNotIn("bad_item", json.loads(progress[1]))
 
+    def test_rare_materials_can_stack_from_separate_one_time_events(self):
+        self.assertTrue(database.grant_reward_once(
+            42, "rare_crystal_1", item="abyss_crystal"
+        ))
+        self.assertTrue(database.grant_reward_once(
+            42, "rare_crystal_2", item="abyss_crystal"
+        ))
+        player, progress = self.read_state()
+        self.assertEqual(player[6], "iron_sword,abyss_crystal,abyss_crystal")
+        flags = json.loads(progress[1])
+        self.assertIn("rare_crystal_1", flags)
+        self.assertIn("rare_crystal_2", flags)
+
+    def test_story_status_flag_is_consumed_once_without_dropping_other_flags(self):
+        self.assertTrue(database.consume_story_flag_once(42, "keep_me"))
+        self.assertFalse(database.consume_story_flag_once(42, "keep_me"))
+        player, progress = self.read_state()
+        flags = json.loads(progress[1])
+        self.assertNotIn("keep_me", flags)
+        self.assertIn("world_pending_1_2", flags)
+
     def test_item_reward_and_marker_are_committed_once_together(self):
         self.assertTrue(database.grant_reward_once(
             42, "quest_potion_rewarded", item="health_potion"

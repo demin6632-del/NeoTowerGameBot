@@ -43,7 +43,7 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         from world import COORDINATE_EVENTS
         event_index = 2
         with patch("world_service.get_story_progress", return_value=PLAYER_PROGRESS), patch(
-            "world_service.random.randrange", return_value=event_index
+            "world_service.random.randrange", side_effect=[50, event_index]
         ), patch("world_service.set_story_progress") as save:
             result = await perform_world_action(42, "event")
         self.assertEqual(result["status"], "event")
@@ -122,11 +122,46 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         flags = ["world_event_seen_0_0_0"]
         progress = {**PLAYER_PROGRESS, "flags": flags}
         with patch("world_service.get_story_progress", return_value=progress), patch(
-            "world_service.random.randrange", return_value=4
+            "world_service.random.randrange", side_effect=[50, 4]
         ), patch("world_service.set_story_progress") as save:
             result = await perform_world_action(42, "event")
         self.assertEqual(result["status"], "event")
         self.assertIn("world_pending_0_0_4_1", save.call_args.args[2])
+
+    async def test_ambush_escape_applies_a_bounded_treatment_cost(self):
+        pending = "world_pending_0_0_7_2"
+        progress = {**PLAYER_PROGRESS, "flags": [pending]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.resolve_world_event_once", return_value=9
+        ) as resolve, patch("world_service.grant_reward_once") as reward:
+            result = await perform_world_action(42, "resolve_event", choice="flee")
+        self.assertEqual(result["credits"], -9)
+        self.assertIn("потеряно 9 кредитов", result["message"])
+        resolve.assert_called_once_with(42, "world_event_seen_0_0_2", 14, remove_flags=[pending])
+        reward.assert_not_called()
+
+    async def test_wound_is_saved_as_temporary_status_not_permanent_player_damage(self):
+        pending = "world_pending_0_0_8_4"
+        progress = {**PLAYER_PROGRESS, "flags": [pending]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.grant_reward_once", return_value=True
+        ) as reward:
+            result = await perform_world_action(42, "resolve_event", choice="dash")
+        self.assertTrue(result["wounded"])
+        self.assertEqual(result["xp"], 16)
+        self.assertIn("world_wound_pending", reward.call_args.kwargs["extra_flags"])
+        self.assertEqual(reward.call_args.kwargs["remove_flags"], [pending])
+
+    async def test_rare_find_grants_stackable_abyss_crystal(self):
+        pending = "world_pending_0_0_9_5"
+        progress = {**PLAYER_PROGRESS, "flags": [pending]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.grant_reward_once", return_value=True
+        ) as reward:
+            result = await perform_world_action(42, "resolve_event", choice="take")
+        self.assertEqual(result["item"], "abyss_crystal")
+        self.assertEqual(reward.call_args.kwargs["item"], "abyss_crystal")
+        self.assertIn("Кристалл Бездны", result["message"])
 
     async def test_marta_starts_and_completes_existing_archive_quest(self):
         with patch("world_service.get_story_progress", return_value=PLAYER_PROGRESS), patch(
