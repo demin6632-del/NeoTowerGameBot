@@ -456,6 +456,56 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(attack["ok"])
         self.assertGreaterEqual(attack["damage"], 120)
 
+    def test_expedition_support_heals_wards_and_rallies_the_party(self):
+        from guild_expedition_service import expedition_action, expedition_overview
+        from database import update_stats, update_current_hp
+        create_player(103, "Support", "cyborg", 120, 100, 8)
+        created = create_guild(101, "Щит разлома")
+        self.assertTrue(join_guild(102, created["guild_id"])["ok"])
+        self.assertTrue(join_guild(103, created["guild_id"])["ok"])
+        for uid in (101, 102, 103):
+            update_stats(uid, damage=100)
+        self.assertTrue(expedition_action(101, "start")["ok"])
+        self.assertTrue(expedition_action(102, "join")["ok"])
+        self.assertTrue(expedition_action(103, "join")["ok"])
+        self.assertTrue(expedition_action(101, "depart")["ok"])
+        for uid in (101, 102, 103):
+            expedition_action(uid, "route", "safe")
+        for uid in (101, 102, 103):
+            expedition_action(uid, "hazard", "disarm")
+        for _ in range(30):
+            current = expedition_overview(101)["expedition"]
+            if current["stage"] == 3:
+                break
+            actor = next(p["id"] for p in current["participants"] if p["id"] == current["turn_id"]) if "turn_id" in current else (
+                101 if current["is_my_turn"] else 102 if expedition_overview(102)["expedition"]["is_my_turn"] else 103
+            )
+            self.assertTrue(expedition_action(actor, "attack")["ok"])
+        self.assertEqual(expedition_overview(101)["expedition"]["stage"], 3)
+        update_current_hp(102, 10)
+        healed = expedition_action(101, "support", "heal:102")
+        self.assertTrue(healed["ok"])
+        db = database.connect()
+        try:
+            self.assertEqual(db.execute("SELECT current_hp FROM players WHERE id=102").fetchone()["current_hp"], 40)
+        finally:
+            db.close()
+        ward = expedition_action(102, "support", "ward:103")
+        self.assertTrue(ward["ok"])
+        rally = expedition_action(103, "support", "rally")
+        self.assertEqual(rally["rally_bonus_pct"], 15)
+        overview = expedition_overview(101)["expedition"]
+        self.assertIn(103, overview["warded"])
+        self.assertEqual(overview["rally_bonus_pct"], 15)
+        for uid in (101, 102, 103):
+            self.assertEqual(expedition_action(uid, "tactic", "assault")["ok"], True)
+        current = expedition_overview(101)["expedition"]
+        actor = 101 if current["is_my_turn"] else 102 if expedition_overview(102)["expedition"]["is_my_turn"] else 103
+        attack = expedition_action(actor, "attack")
+        self.assertTrue(attack["ok"])
+        self.assertEqual(attack["damage"], 138)
+        self.assertEqual(expedition_action(103, "support", "rally")["error"], "expedition_support_used")
+
     def test_expedition_requires_two_guild_members_and_supports_retreat(self):
         from guild_expedition_service import expedition_action, expedition_overview
         created = create_guild(101, "Отступающий дозор")

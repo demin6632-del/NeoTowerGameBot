@@ -1112,6 +1112,32 @@
               expeditionPanel.append(button);
             });
           }
+          if (expedition.is_participant && !expedition.is_downed) {
+            expeditionPanel.append(element("p", "battle-meta", expedition.my_support_used
+              ? "КОМАНДНАЯ СПОСОБНОСТЬ УЖЕ ИСПОЛЬЗОВАНА В ЭТОЙ ЭКСПЕДИЦИИ."
+              : "КОМАНДНАЯ СПОСОБНОСТЬ · каждый участник может применить её один раз за поход."));
+            if (expedition.rally_bonus_pct) expeditionPanel.append(element("p", "skill-status", "БОЕВОЙ КЛИЧ · +" + expedition.rally_bonus_pct + "% урона до контратаки босса."));
+            if (!expedition.my_support_used) {
+              const rally = element("button", "item-action-button", "БОЕВОЙ КЛИЧ · +15% УРОНА ОТРЯДА");
+              rally.type = "button";
+              rally.addEventListener("click", () => expeditionAction({ action: "support", choice: "rally" }, rally));
+              expeditionPanel.append(rally);
+              expedition.participants.forEach((member) => {
+                if (member.current_hp < member.hp || member.downed) {
+                  const heal = element("button", "item-action-button", "ЛЕЧЕНИЕ · " + member.name + " (" + member.current_hp + "/" + member.hp + " HP)");
+                  heal.type = "button";
+                  heal.addEventListener("click", () => expeditionAction({ action: "support", choice: "heal:" + member.id }, heal));
+                  expeditionPanel.append(heal);
+                }
+                if (!member.downed) {
+                  const ward = element("button", "item-action-button", "ЗАЩИТНАЯ ПЕЧАТЬ · " + member.name);
+                  ward.type = "button";
+                  ward.addEventListener("click", () => expeditionAction({ action: "support", choice: "ward:" + member.id }, ward));
+                  expeditionPanel.append(ward);
+                }
+              });
+            }
+          }
         } else expeditionPanel.append(element("p", "battle-meta", "Промежуточный хранитель преграждает путь к сердцу разлома."));
         if (expedition.boss_attack) expeditionPanel.append(element("p", "battle-notice", expedition.boss_attack + (expedition.last_boss_target_name ? " · цель: " + expedition.last_boss_target_name : "") + " · урон: " + expedition.last_boss_damage));
         expeditionPanel.append(element("p", "battle-meta", "Бонус к награде за решения отряда: +" + expedition.reward_bonus_pct + "%. Очерёдность хода: " + expedition.turn_name + "."));
@@ -1269,7 +1295,10 @@
         expedition_not_active: "Экспедиция сейчас не активна.",
         expedition_player_down: "Герой выбыл из боя. Дождись исхода экспедиции.",
         expedition_tactic_vote_required: "Сначала каждый участник отряда должен выбрать тактику раунда.",
-        expedition_tactic_locked: "Тактика этого раунда уже утверждена отрядом."
+        expedition_tactic_locked: "Тактика этого раунда уже утверждена отрядом.",
+        expedition_support_used: "Ты уже использовал командную способность в этой экспедиции.",
+        invalid_expedition_target: "Выбранный союзник не состоит в отряде.",
+        expedition_target_downed: "На павшего союзника сначала нужно применить лечение."
       };
       $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось выполнить действие экспедиции."));
       button.disabled = false;
