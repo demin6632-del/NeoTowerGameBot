@@ -10,4 +10,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Wake Neo Tower
-        run: curl -fsS --max-time 20 https://neotowergamebot.onrender.com/ >/dev/null
+        run: curl -fsS --connect-timeout 15 --max-time 60 --retry 3 --retry-all-errors --retry-delay 10 https://neotowergamebot.onrender.com/ >/dev/null
