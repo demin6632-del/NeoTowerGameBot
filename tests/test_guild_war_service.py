@@ -79,6 +79,41 @@ class GuildWarTests(unittest.TestCase):
         db.commit();db.close()
         self.assertEqual(war_overview(101)["territories"][4]["owner_guild_id"],self.b)
 
+    def test_owned_territories_boost_normal_pve_rewards(self):
+        db=database.connect()
+        db.execute("UPDATE guild_territories SET owner_guild_id=? WHERE territory_id IN ('ashlands','sunken','solar')",(self.a,))
+        db.commit();db.close()
+        database.add_reward(102,100,100)
+        db=database.connect()
+        player=db.execute("SELECT xp,credits FROM players WHERE id=102").fetchone()
+        db.close()
+        self.assertEqual((player["xp"],player["credits"]),(106,106))
+        self.assertEqual(war_overview(102)["regional_control"]["credits_percent"],6)
+
+    def test_season_top_three_rewards_settle_once(self):
+        db=database.connect()
+        current=time.gmtime()
+        old_year=current.tm_year-1
+        season=f"{old_year}-S4"
+        db.execute("INSERT INTO guild_season_scores(season_key,guild_id,points,updated_at) VALUES(?,?,?,?)",(season,self.a,300,1))
+        db.execute("INSERT INTO guild_season_scores(season_key,guild_id,points,updated_at) VALUES(?,?,?,?)",(season,self.b,200,2))
+        before=db.execute("SELECT treasury,guild_xp FROM guilds WHERE guild_id=?",(self.a,)).fetchone()
+        db.commit();db.close()
+        overview=war_overview(101)
+        db=database.connect()
+        reward=db.execute("SELECT rank,treasury_reward,xp_reward FROM guild_season_rewards WHERE season_key=? AND guild_id=?",(season,self.a)).fetchone()
+        after=db.execute("SELECT treasury,guild_xp FROM guilds WHERE guild_id=?",(self.a,)).fetchone()
+        settlement=db.execute("SELECT participant_count FROM guild_season_settlements WHERE season_key=?",(season,)).fetchone()
+        db.close()
+        self.assertEqual((reward["rank"],reward["treasury_reward"],reward["xp_reward"]),(1,1500,750))
+        self.assertEqual((after["treasury"]-before["treasury"],after["guild_xp"]-before["guild_xp"]),(1500,750))
+        self.assertEqual(settlement["participant_count"],2)
+        war_overview(101)
+        db=database.connect()
+        after_again=db.execute("SELECT treasury,guild_xp FROM guilds WHERE guild_id=?",(self.a,)).fetchone()
+        db.close()
+        self.assertEqual((after_again["treasury"],after_again["guild_xp"]),(after["treasury"],after["guild_xp"]))
+
     def test_contributions_add_season_points_and_ranking(self):
         war=war_action(101,"declare",target_guild_id=self.b,territory_id="ashlands")["war_id"]
         war_action(201,"accept",war_id=war)
