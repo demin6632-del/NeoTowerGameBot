@@ -7,7 +7,7 @@ from unittest.mock import patch
 import database
 from database import create_player, init_db
 from guild_service import create_guild, join_guild, manage_guild_member
-from guild_war_service import war_action, war_overview
+from guild_war_service import _finish_expired, war_action, war_overview
 
 
 class GuildWarTests(unittest.TestCase):
@@ -120,6 +120,32 @@ class GuildWarTests(unittest.TestCase):
         guild=db.execute("SELECT treasury,guild_xp FROM guilds WHERE guild_id=?",(self.a,)).fetchone()
         self.assertEqual((guild["treasury"],guild["guild_xp"]),(300,250))
         db.close()
+
+    def test_expired_war_settlement_requires_successful_claim_before_rewards(self):
+        class Cursor:
+            rowcount = 0
+
+        class LostClaimConnection:
+            def __init__(self):
+                self.statements = []
+            def execute(self, query, params=()):
+                self.statements.append(query)
+                return Cursor()
+
+        db = LostClaimConnection()
+        war = {
+            "status": "active",
+            "ends_at": int(time.time()) - 1,
+            "attacker_score": 500,
+            "defender_score": 100,
+            "attacker_guild_id": self.a,
+            "defender_guild_id": self.b,
+            "territory_id": "solar",
+            "war_id": "a" * 32,
+        }
+        _finish_expired(db, war, int(time.time()))
+        self.assertEqual(len(db.statements), 1)
+        self.assertIn("status='active' AND ends_at<=?", db.statements[0])
 
     def test_tie_defends_territory(self):
         war=war_action(101,"declare",target_guild_id=self.b,territory_id="rift")["war_id"]
