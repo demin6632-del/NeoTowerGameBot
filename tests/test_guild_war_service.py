@@ -7,7 +7,7 @@ from unittest.mock import patch
 import database
 from database import create_player, init_db
 from guild_service import create_guild, join_guild, manage_guild_member
-from guild_war_service import _finish_expired, war_action, war_overview
+from guild_war_service import _finish_expired, _settle_completed_seasons, war_action, war_overview
 
 
 class GuildWarTests(unittest.TestCase):
@@ -120,6 +120,36 @@ class GuildWarTests(unittest.TestCase):
         guild=db.execute("SELECT treasury,guild_xp FROM guilds WHERE guild_id=?",(self.a,)).fetchone()
         self.assertEqual((guild["treasury"],guild["guild_xp"]),(300,250))
         db.close()
+
+    def test_season_settlement_requires_successful_claim_before_rewards(self):
+        class Cursor:
+            def __init__(self, rows=None, row=None, rowcount=0):
+                self.rows = rows or []
+                self.row = row
+                self.rowcount = rowcount
+            def fetchall(self):
+                return self.rows
+            def fetchone(self):
+                return self.row
+
+        class LostClaimConnection:
+            def __init__(self):
+                self.statements = []
+            def execute(self, query, params=()):
+                self.statements.append(query)
+                if query.startswith("SELECT DISTINCT season_key"):
+                    return Cursor(rows=[{"season_key": "2020-S1"}])
+                if query.startswith("SELECT 1 FROM guild_season_settlements"):
+                    return Cursor(row=None)
+                if query.startswith("INSERT INTO guild_season_settlements"):
+                    return Cursor(rowcount=0)
+                return Cursor()
+
+        db = LostClaimConnection()
+        _settle_completed_seasons(db, int(time.time()))
+        self.assertTrue(any("INSERT INTO guild_season_settlements" in q for q in db.statements))
+        self.assertFalse(any("INSERT INTO guild_season_rewards" in q for q in db.statements))
+        self.assertFalse(any("UPDATE guilds SET treasury" in q for q in db.statements))
 
     def test_expired_war_settlement_requires_successful_claim_before_rewards(self):
         class Cursor:
