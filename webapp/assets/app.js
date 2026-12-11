@@ -805,6 +805,44 @@
       joinButton.type = "button";
       joinButton.addEventListener("click", () => socialAction({ action: "join", guild_id: joinCode.value }, joinButton));
       guildPanel.append(createName, createButton, joinCode, joinButton);
+
+      const directoryHeading = element("div", "quick-actions-heading");
+      directoryHeading.textContent = "ОТКРЫТЫЕ ГИЛЬДИИ";
+      guildPanel.append(directoryHeading);
+      const directorySearch = element("input", "social-input");
+      directorySearch.placeholder = "Поиск гильдии по названию";
+      directorySearch.maxLength = 24;
+      const directoryList = element("div", "social-offers");
+      const renderDirectory = () => {
+        directoryList.replaceChildren();
+        const query = directorySearch.value.trim().toLocaleLowerCase();
+        const entries = (social.directory || []).filter((entry) =>
+          entry.name.toLocaleLowerCase().includes(query)
+        );
+        if (!entries.length) {
+          directoryList.append(element("p", "battle-meta", query
+            ? "По этому запросу гильдий не найдено."
+            : "Пока нет гильдий для вступления."));
+          return;
+        }
+        entries.forEach((entry) => {
+          const row = element("div", "social-offer");
+          const info = element("div", "item-copy");
+          info.append(element("strong", "", entry.name));
+          info.append(element("small", "", "Глава: " + entry.leader_name +
+            " · ур. " + entry.leader_level + " · " + entry.member_count + "/20 участников"));
+          row.append(info);
+          const join = element("button", "item-action-button", "ВСТУПИТЬ");
+          join.type = "button";
+          join.addEventListener("click", () =>
+            socialAction({ action: "join", guild_id: entry.guild_id }, join));
+          row.append(join);
+          directoryList.append(row);
+        });
+      };
+      directorySearch.addEventListener("input", renderDirectory);
+      guildPanel.append(directorySearch, directoryList);
+      renderDirectory();
     } else {
       guildPanel.append(element("h3", "", guild.guild.name));
       guildPanel.append(element("p", "battle-meta", "Код приглашения: " + guild.guild.id + " · " + (guild.guild.role === "leader" ? "Глава" : "Участник")));

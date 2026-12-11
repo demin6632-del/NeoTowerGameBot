@@ -310,6 +310,32 @@ def accept_trade(user_id, offer_id):
 
 
 
+
+def list_guilds(limit=30):
+    """Return a small public directory of guilds that still have room."""
+    limit = max(1, min(int(limit), 30))
+    db = connect()
+    try:
+        rows = db.execute(
+            """SELECT g.guild_id, g.name, g.created_at,
+                      p.name AS leader_name, p.level AS leader_level,
+                      (SELECT COUNT(*) FROM guild_members gm
+                       WHERE gm.guild_id=g.guild_id) AS member_count
+               FROM guilds g
+               JOIN players p ON p.id=g.leader_id
+               ORDER BY member_count DESC, g.created_at ASC, g.name ASC
+               LIMIT ?""",
+            (limit,),
+        ).fetchall()
+        return [
+            {**dict(row), "member_count": int(row["member_count"]),
+             "leader_level": int(row["leader_level"])}
+            for row in rows
+        ]
+    finally:
+        db.close()
+
+
 def coop_overview(user_id):
     import json
     db = connect()

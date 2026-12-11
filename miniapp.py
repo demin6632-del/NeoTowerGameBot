@@ -33,7 +33,7 @@ from skill_service import build_skill_tree, learn_skill
 from crafting_service import (build_crafting_catalog, build_upgrade_catalog, craft_item, upgrade_equipment, equipment_upgrade_levels)
 from dialogue_service import dialogue_for_location, choose_dialogue
 from guild_service import (guild_overview, create_guild, join_guild, leave_guild,
-                           post_guild_message, trade_offers, create_trade_offer, accept_trade,
+                           post_guild_message, list_guilds, trade_offers, create_trade_offer, accept_trade,
                            coop_overview, start_coop_battle, join_coop_battle, attack_coop_battle)
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
@@ -1077,7 +1077,7 @@ def _social_data(user_id):
                  for item in inventory if item in ITEMS and item not in equipped]
     for offer in offers:
         offer["can_accept"] = int(offer["seller_id"]) != int(user_id)
-    return {"guild": guild, "offers": offers, "tradeable_items": tradeable,
+    return {"guild": guild, "directory": list_guilds(), "offers": offers, "tradeable_items": tradeable,
             "coop": coop_overview(user_id)}
 
 

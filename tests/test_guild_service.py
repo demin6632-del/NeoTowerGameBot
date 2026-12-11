@@ -41,6 +41,18 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(leave_guild(102)["ok"])
         self.assertIsNone(guild_overview(102)["guild"])
 
+    def test_public_guild_directory_lists_capacity_and_leader(self):
+        from guild_service import list_guilds
+        created = create_guild(101, "Пепельный дозор")
+        self.assertTrue(created["ok"])
+        self.assertTrue(join_guild(102, created["guild_id"])["ok"])
+        directory = list_guilds()
+        self.assertEqual(len(directory), 1)
+        self.assertEqual(directory[0]["guild_id"], created["guild_id"])
+        self.assertEqual(directory[0]["leader_name"], "Leader")
+        self.assertEqual(directory[0]["member_count"], 2)
+        self.assertEqual(directory[0]["leader_level"], 1)
+
     def test_player_cannot_join_two_guilds(self):
         first = create_guild(101, "Первый дозор")
         second = create_guild(102, "Второй дозор")
