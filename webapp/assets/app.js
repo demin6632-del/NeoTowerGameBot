@@ -1054,6 +1054,14 @@
       }
       if (boss.my_damage) bossPanel.append(element("p", "skill-bonus", "Твой вклад: " + boss.my_damage.toLocaleString("ru-RU") + " урона."));
       bossPanel.append(element("small", "battle-meta", boss.reward));
+      if (boss.my_rank) bossPanel.append(element("p", "skill-bonus", "Твоё место среди героев: №" + boss.my_rank));
+      if (boss.player_ranking && boss.player_ranking.length) {
+        bossPanel.append(element("div", "quick-actions-heading", "ЛИЧНЫЙ РЕЙТИНГ ГЕРОЕВ"));
+        boss.player_ranking.forEach((entry, index) => {
+          bossPanel.append(element("p", entry.is_me ? "social-message skill-bonus" : "social-message",
+            (index + 1) + ". " + entry.name + (entry.is_me ? " · ТЫ" : "") + " · " + entry.damage.toLocaleString("ru-RU") + " урона"));
+        });
+      }
       if (boss.guild_ranking.length) {
         bossPanel.append(element("div", "quick-actions-heading", "РЕЙТИНГ ГИЛЬДИЙ"));
         boss.guild_ranking.forEach((entry, index) => {
