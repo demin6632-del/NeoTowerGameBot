@@ -376,6 +376,41 @@ def init_db():
     for territory_id in ("ashlands","sunken","solar","frost","rift"):
         cursor.execute("INSERT INTO guild_territories(territory_id,owner_guild_id,updated_at) VALUES(?,NULL,0) ON CONFLICT(territory_id) DO NOTHING",(territory_id,))
 
+    # Additive storage for the cross-guild weekly world boss.
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS world_boss_events(
+        event_id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        max_hp INTEGER NOT NULL,
+        current_hp INTEGER NOT NULL,
+        status TEXT NOT NULL,
+        starts_at INTEGER NOT NULL,
+        ends_at INTEGER NOT NULL,
+        settled_at INTEGER
+    )
+    """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS world_boss_actions(
+        event_id TEXT NOT NULL,
+        user_id INTEGER NOT NULL,
+        guild_id TEXT,
+        damage INTEGER NOT NULL,
+        attacked_at INTEGER NOT NULL,
+        PRIMARY KEY(event_id,user_id)
+    )
+    """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS world_boss_rewards(
+        event_id TEXT NOT NULL,
+        user_id INTEGER NOT NULL,
+        credits INTEGER NOT NULL,
+        xp INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY(event_id,user_id)
+    )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_world_boss_actions_guild ON world_boss_actions(event_id,guild_id)")
+
     # Additive storage for persistent multi-stage guild expeditions.
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS guild_expeditions(
