@@ -361,6 +361,31 @@ def init_db():
     )
     """)
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_matchmaking_queue_search ON matchmaking_queue(status,difficulty,region,queued_at)")
+    # Player friendship and private-message data; independent of guild/party membership.
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS player_friendships(
+        user_low INTEGER NOT NULL,
+        user_high INTEGER NOT NULL,
+        requested_by INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY(user_low,user_high),
+        CHECK(user_low < user_high)
+    )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_friendships_high_status ON player_friendships(user_high,status)")
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS player_messages(
+        message_id TEXT PRIMARY KEY,
+        sender_id INTEGER NOT NULL,
+        recipient_id INTEGER NOT NULL,
+        body TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        read_at INTEGER
+    )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_player_messages_pair ON player_messages(sender_id,recipient_id,created_at)")
 
     # Independent party expeditions and idempotent personal rewards.
     cursor.execute("""

@@ -45,6 +45,7 @@ from regional_world_service import get_regional_world_state
 from party_service import party_overview, create_party, join_party, leave_party
 from party_expedition_service import party_expedition_overview, party_expedition_action
 from matchmaking_service import matchmaking_action
+from friend_service import friends_overview, friend_action
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
 logger = logging.getLogger("neotower.feedback")
@@ -1098,7 +1099,7 @@ def _social_data(user_id):
             "world_boss": world_boss_overview(user_id),
             "world_event": world_event_overview(user_id),
             "party": party_overview(user_id), "party_expedition": party_expedition_overview(user_id),
-            "matchmaking": matchmaking_action(user_id, "status")}
+            "matchmaking": matchmaking_action(user_id, "status"), "friends": friends_overview(user_id)}
 
 
 async def social_handler(request):
@@ -1195,6 +1196,52 @@ async def party_action_handler(request):
         }
         return _json_error(result["error"], statuses.get(result["error"], 400))
     return _json_ok({"result": result, "social": await asyncio.to_thread(_social_data, uid)})
+
+
+async def friend_action_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 4096:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or not isinstance(payload.get("action"), str):
+        return _json_error("invalid_friend_action", 400)
+    action = payload["action"]
+    allowed = {
+        "search": {"action", "query"},
+        "request": {"action", "target_id"},
+        "accept": {"action", "target_id"},
+        "decline": {"action", "target_id"},
+        "remove": {"action", "target_id"},
+        "send": {"action", "target_id", "message"},
+        "read": {"action", "target_id"},
+    }
+    if action not in allowed or set(payload) != allowed[action]:
+        return _json_error("invalid_friend_action", 400)
+    if action == "search":
+        if not isinstance(payload["query"], str):
+            return _json_error("search_query_too_short", 400)
+        result = await asyncio.to_thread(friend_action, authenticated[0]["id"], action, query=payload["query"])
+    else:
+        if isinstance(payload["target_id"], bool) or not isinstance(payload["target_id"], int):
+            return _json_error("invalid_friend_target", 400)
+        if action == "send" and not isinstance(payload["message"], str):
+            return _json_error("invalid_private_message", 400)
+        result = await asyncio.to_thread(friend_action, authenticated[0]["id"], action,
+                                         target_id=payload["target_id"], message=payload.get("message"))
+    if not result["ok"]:
+        statuses = {"player_not_found": 404, "friendship_already_exists": 409,
+                    "friend_request_not_found": 404, "friend_not_found": 404,
+                    "players_not_friends": 403, "invalid_friend_target": 400,
+                    "search_query_too_short": 400, "invalid_private_message": 400}
+        return _json_error(result["error"], statuses.get(result["error"], 400))
+    return _json_ok({"result": result, "social": await asyncio.to_thread(_social_data, authenticated[0]["id"])})
 
 
 async def matchmaking_action_handler(request):
@@ -1660,6 +1707,7 @@ def register_miniapp_routes(app, bot_token):
     app.router.add_post("/api/v1/trade/action", trade_action_handler)
     app.router.add_post("/api/v1/party/action", party_action_handler)
     app.router.add_post("/api/v1/matchmaking/action", matchmaking_action_handler)
+    app.router.add_post("/api/v1/friends/action", friend_action_handler)
     app.router.add_post("/api/v1/party-expedition/action", party_expedition_action_handler)
     app.router.add_post("/api/v1/coop/action", coop_action_handler)
     app.router.add_post("/api/v1/expedition/action", expedition_action_handler)
