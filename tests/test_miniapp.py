@@ -107,6 +107,7 @@ class MiniAppRouteTests(unittest.TestCase):
         self.assertIn(("POST", "/api/v1/world/action"), routes)
         self.assertIn(("POST", "/api/v1/equipment"), routes)
         self.assertIn(("POST", "/api/v1/battle/action"), routes)
+        self.assertIn(("POST", "/api/v1/expedition/action"), routes)
         self.assertIn(("GET", "/api/v1/shop"), routes)
         self.assertIn(("POST", "/api/v1/shop/action"), routes)
         self.assertIn(("GET", "/api/v1/story"), routes)

@@ -36,6 +36,7 @@ from guild_service import (guild_overview, create_guild, join_guild, leave_guild
                            post_guild_message, contribute_to_guild, list_guilds, trade_offers, create_trade_offer, accept_trade,
                            coop_overview, start_coop_battle, join_coop_battle, attack_coop_battle,
                            upgrade_guild, manage_guild_member)
+from guild_expedition_service import expedition_overview, expedition_action
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
 logger = logging.getLogger("neotower.feedback")
@@ -1079,7 +1080,7 @@ def _social_data(user_id):
     for offer in offers:
         offer["can_accept"] = int(offer["seller_id"]) != int(user_id)
     return {"guild": guild, "directory": list_guilds(), "offers": offers, "tradeable_items": tradeable,
-            "coop": coop_overview(user_id)}
+            "coop": coop_overview(user_id), "expedition": expedition_overview(user_id)}
 
 
 async def social_handler(request):
@@ -1170,6 +1171,45 @@ async def coop_action_handler(request):
         return _json_error(result["error"], statuses.get(result["error"], 400))
     social = await asyncio.to_thread(_social_data, telegram_user["id"])
     return _json_ok({"result": result, "social": social})
+
+
+async def expedition_action_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or not isinstance(payload.get("action"), str):
+        return _json_error("invalid_expedition_action", 400)
+    action = payload["action"]
+    if action in ("route", "hazard"):
+        if set(payload) != {"action", "choice"} or not isinstance(payload.get("choice"), str):
+            return _json_error("invalid_expedition_action", 400)
+        choice = payload["choice"]
+    elif set(payload) == {"action"}:
+        choice = None
+    else:
+        return _json_error("invalid_expedition_action", 400)
+    telegram_user, _player = authenticated
+    result = await asyncio.to_thread(expedition_action, telegram_user["id"], action, choice)
+    if not result["ok"]:
+        statuses = {
+            "not_in_guild": 409, "expedition_exists": 409, "expedition_not_found": 404,
+            "expedition_not_recruiting": 409, "already_in_expedition": 409,
+            "not_expedition_member": 403,
+            "expedition_party_full": 409,
+            "expedition_not_active": 409, "expedition_needs_two": 409,
+            "expedition_wrong_stage": 409, "not_your_expedition_turn": 409,
+            "invalid_expedition_choice": 400, "invalid_expedition_action": 400,
+        }
+        return _json_error(result["error"], statuses.get(result["error"], 400))
+    return _json_ok({"result": result, "social": await asyncio.to_thread(_social_data, telegram_user["id"])})
 
 
 async def trade_action_handler(request):
@@ -1374,6 +1414,7 @@ def register_miniapp_routes(app, bot_token):
     app.router.add_post("/api/v1/guild/action", guild_action_handler)
     app.router.add_post("/api/v1/trade/action", trade_action_handler)
     app.router.add_post("/api/v1/coop/action", coop_action_handler)
+    app.router.add_post("/api/v1/expedition/action", expedition_action_handler)
     app.router.add_get("/api/v1/crafting", crafting_handler)
     app.router.add_post("/api/v1/crafting/craft", craft_action_handler)
     app.router.add_post("/api/v1/crafting/upgrade", upgrade_equipment_handler)
