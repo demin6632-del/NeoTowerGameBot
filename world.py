@@ -142,8 +142,8 @@ def pending_encounter(flags, location_id):
 # --- Unbounded coordinate world -------------------------------------------------
 import hashlib
 
-# Named regions are broad geographic zones, not movement boundaries. The world
-# remains open: players can cross every border without a level gate.
+# Regions form the travel map. Their boundaries remain traversable after the
+# corresponding regional quest has been completed.
 REGIONS = {
     "ashen_reach": {
         "name": "Пепельные земли", "description": "Сердце павшего Эйдраса: деревни, леса и затонувшие архивы.",

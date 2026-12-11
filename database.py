@@ -1230,6 +1230,10 @@ def move_world_position(user_id, expected_x, expected_y, direction):
 
         flags = [flag for flag in flags if not flag.startswith("world_pos_")]
         flags.append(f"world_pos_{new_x}_{new_y}")
+        # Preserve access for a legacy save that was already inside a region
+        # before region discovery markers existed.
+        if current_region != "ashen_reach":
+            flags.append(f"world_region_discovered_{current_region}")
         if target_region != "ashen_reach":
             flags.append(f"world_region_discovered_{target_region}")
         payload = json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":"))

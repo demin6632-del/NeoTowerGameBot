@@ -85,6 +85,12 @@ class WorldMovementTransactionTests(unittest.TestCase):
         flags = json.loads(self.read_progress()[1])
         self.assertIn("world_region_discovered_forgotten_mires", flags)
 
+    def test_legacy_region_is_recorded_when_player_first_leaves_it(self):
+        position = database.move_world_position(42, 5, -3, "west")
+        self.assertEqual(position, {"x": 4, "y": -3})
+        flags = json.loads(self.read_progress()[1])
+        self.assertIn("world_region_discovered_sunfractured_frontier", flags)
+
     def test_stale_position_is_rejected_without_overwriting_progress(self):
         self.assertIsNone(database.move_world_position(42, 4, -3, "east"))
         self.assertEqual(self.read_progress()[1], '["help","quest_archive_started","world_pos_5_-3","world_looted_sunken_archive"]')
