@@ -307,6 +307,24 @@ def init_db():
         updated_at INTEGER NOT NULL
     )
     """)
+    # Additive guild progression migration; existing guilds start at level 1.
+    if DATABASE_URL:
+        guild_columns = {
+            row["column_name"]
+            for row in cursor.execute(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_schema = current_schema() AND table_name = 'guilds'"
+            ).fetchall()
+        }
+    else:
+        guild_columns = {row["name"] for row in cursor.execute("PRAGMA table_info(guilds)").fetchall()}
+    if "level" not in guild_columns:
+        cursor.execute("ALTER TABLE guilds ADD COLUMN level INTEGER NOT NULL DEFAULT 1")
+    if "guild_xp" not in guild_columns:
+        cursor.execute("ALTER TABLE guilds ADD COLUMN guild_xp INTEGER NOT NULL DEFAULT 0")
+    if "treasury" not in guild_columns:
+        cursor.execute("ALTER TABLE guilds ADD COLUMN treasury INTEGER NOT NULL DEFAULT 0")
+
     # Migrate existing databases without deleting player progress.
     if DATABASE_URL:
         columns = {

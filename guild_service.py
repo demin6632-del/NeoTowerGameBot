@@ -34,7 +34,7 @@ def guild_overview(user_id):
         ).fetchall()
         return {
             "guild": {"id": guild["guild_id"], "name": guild["name"],
-                      "role": membership["role"], "leader_id": guild["leader_id"]},
+                      "role": membership["role"], "leader_id": guild["leader_id"],\n                      "level": int(guild["level"]), "guild_xp": int(guild["guild_xp"]),\n                      "treasury": int(guild["treasury"]),\n                      "next_level_xp": int(guild["level"]) * 500},
             "members": [dict(row) for row in members],
             "messages": [dict(row) for row in reversed(messages)],
         }
