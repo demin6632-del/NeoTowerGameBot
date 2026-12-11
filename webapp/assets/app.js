@@ -1113,7 +1113,8 @@
         const roster = element("div", "social-offers");
         expedition.participants.forEach((member) => {
           const row = element("div", "social-offer");
-          row.append(element("div", "item-copy", member.name + " · " + heroClassName(member.hero) + " · ур. " + member.level));
+          row.append(element("div", "item-copy", member.name + " · " + heroClassName(member.hero) + " · " + (member.role || "Участник") + " · ур. " + member.level));
+          if (member.role_bonus) row.append(element("small", "battle-meta", member.role_bonus));
           roster.append(row);
         });
         expeditionPanel.append(roster);
@@ -1152,6 +1153,12 @@
             attack.type = "button"; attack.disabled = !expedition.is_my_turn;
             attack.addEventListener("click", () => partyExpeditionAction({action:"attack"}, attack));
             expeditionPanel.append(attack);
+            if (expedition.can_support) {
+              const support = element("button", "item-action-button", "ПСИ-ИМПУЛЬС · ЛЕЧИТЬ ОТРЯД");
+              support.type = "button";
+              support.addEventListener("click", () => partyExpeditionAction({action:"support"}, support));
+              expeditionPanel.append(support);
+            }
           }
           const retreat = element("button", "item-action-button secondary", "ОТСТУПИТЬ");
           retreat.type = "button"; retreat.addEventListener("click", () => partyExpeditionAction({action:"retreat"}, retreat));
@@ -1672,6 +1679,8 @@
         already_in_expedition: "Ты уже участвуешь в этом походе.",
         expedition_party_full: "В экспедиции максимум четыре участника.",
         not_your_expedition_turn: "Сейчас ход другого участника.",
+        expedition_support_used: "Ты уже использовал классовую поддержку в этом походе.",
+        class_skill_mismatch: "Эта способность доступна только классу Хранитель.",
         expedition_wrong_stage: "Это действие недоступно на текущем этапе."
       };
       $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось выполнить действие экспедиции."));
