@@ -1043,6 +1043,16 @@
     } else {
       const expedition = expeditionData.expedition;
       expeditionPanel.append(element("p", "battle-meta", expedition.stage_name + " · Отряд: " + expedition.participants.map((p) => p.name).join(", ")));
+      const roles = element("div", "social-offers");
+      expedition.participants.forEach((member) => {
+        const role = element("div", "social-offer");
+        const copy = element("div", "item-copy");
+        copy.append(element("strong", "", member.name + " · " + (member.role || "Боец")));
+        copy.append(element("small", "battle-meta", member.role_bonus || "Без классового бонуса"));
+        role.append(copy);
+        roles.append(role);
+      });
+      expeditionPanel.append(roles);
       const roster = element("div", "social-offers");
       expedition.stages.forEach((stage, index) => {
         const item = element("div", "skill-node " + (index < expedition.stage ? "available" : index === expedition.stage ? "available" : "locked"));

@@ -401,6 +401,30 @@ class GuildAndTradeTests(unittest.TestCase):
         finally:
             db.close()
 
+    def test_expedition_class_roles_and_ninja_damage_passive(self):
+        from guild_expedition_service import expedition_action, expedition_overview
+        from database import update_stats
+        created = create_guild(101, "Клинки и щиты")
+        self.assertTrue(join_guild(102, created["guild_id"])["ok"])
+        update_stats(101, damage=100)
+        update_stats(102, damage=100)
+        self.assertTrue(expedition_action(101, "start")["ok"])
+        self.assertTrue(expedition_action(102, "join")["ok"])
+        self.assertTrue(expedition_action(101, "depart")["ok"])
+        roles = expedition_overview(101)["expedition"]["participants"]
+        self.assertEqual(roles[0]["role"], "Страж")
+        self.assertEqual(roles[0]["role_bonus"], "−20% урона от босса")
+        self.assertEqual(roles[1]["role"], "Штурмовик")
+        self.assertEqual(roles[1]["role_bonus"], "+15% урона в бою")
+        for uid in (101, 102):
+            expedition_action(uid, "route", "safe")
+        for uid in (101, 102):
+            expedition_action(uid, "hazard", "disarm")
+        first = expedition_action(101, "attack")
+        second = expedition_action(102, "attack")
+        self.assertEqual(first["damage"], 110)  # includes the existing +10 equipped-gear bonus
+        self.assertEqual(second["damage"], 126)  # +15% class passive after gear
+
     def test_expedition_route_and_hazard_require_all_votes_and_use_safe_tie_break(self):
         from guild_expedition_service import expedition_action, expedition_overview
         created = create_guild(101, "Совет экспедиции")
