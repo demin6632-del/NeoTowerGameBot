@@ -425,10 +425,10 @@ async def avatar_approve_command(message: Message):
         return
     result = review_player_avatar(int(parts[1]), "approved")
     if not result or not result.get("ok"):
-        await message.answer("Аватар не найден, уже рассмотрен или превышен лимит одобренных изображений.")
+        await message.answer("Аватар не найден или уже рассмотрен.")
         return
     try:
-        await bot.send_message(result["user_id"], "✅ Твоя аватарка одобрена и добавлена в коллекцию. Теперь её можно выбрать в Mini App.")
+        await bot.send_message(result["user_id"], "✅ Твоя аватарка одобрена и установлена вместо предыдущей.")
     except Exception:
         logger.exception("Could not notify player about approved avatar")
     await message.answer(f"✅ Аватар №{parts[1]} одобрен для игрока {result['user_id']}.")
