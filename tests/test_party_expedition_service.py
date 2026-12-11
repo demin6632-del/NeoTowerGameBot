@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import database
 from database import create_player, init_db, connect
-from party_service import create_party, join_party
+from party_service import create_party, join_party, leave_party
 from party_expedition_service import party_expedition_action, party_expedition_overview
 
 
@@ -45,6 +45,12 @@ class IndependentPartyExpeditionTests(unittest.TestCase):
         self.assertEqual(party_expedition_action(202, "start")["error"], "party_leader_only")
         party_expedition_action(201, "start")
         self.assertEqual(party_expedition_action(201, "depart")["error"], "expedition_needs_two")
+
+    def test_party_cannot_be_disbanded_during_recruitment_but_leader_can_cancel(self):
+        self.assertTrue(party_expedition_action(201, "start")["ok"])
+        self.assertEqual(leave_party(201)["error"], "party_expedition_active")
+        self.assertTrue(party_expedition_action(201, "cancel")["ok"])
+        self.assertTrue(leave_party(201)["ok"])
 
     def test_expedition_is_independent_from_guild_membership(self):
         self._open_expedition()
