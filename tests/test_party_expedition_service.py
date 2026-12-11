@@ -64,6 +64,28 @@ class IndependentPartyExpeditionTests(unittest.TestCase):
         self.assertEqual(overview["difficulty"], "hard")
         self.assertGreaterEqual(overview["max_hp"], 1400)
 
+    def test_psionic_role_can_heal_the_party_once(self):
+        join_party(203, self.party_code)
+        party_expedition_action(201, "start")
+        party_expedition_action(202, "join")
+        party_expedition_action(203, "join")
+        party_expedition_action(201, "depart")
+        for uid in (201, 202, 203):
+            party_expedition_action(uid, "route", "safe")
+        for uid in (201, 202, 203):
+            party_expedition_action(uid, "hazard", "disarm")
+        before = party_expedition_overview(201)["expedition"]
+        self.assertTrue(before["can_support"] is False)
+        party_expedition_action(201, "attack")
+        party_expedition_action(202, "attack")
+        party_expedition_action(203, "attack")
+        after_round = party_expedition_overview(203)["expedition"]
+        self.assertTrue(after_round["can_support"])
+        healed = party_expedition_action(203, "support")
+        self.assertTrue(healed["ok"])
+        self.assertGreater(healed["healed"], 0)
+        self.assertEqual(party_expedition_action(203, "support")["error"], "expedition_support_used")
+
     def test_victory_rewards_are_paid_once_to_each_participant(self):
         self._open_expedition()
         outcome = None
