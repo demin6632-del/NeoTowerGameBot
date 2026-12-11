@@ -1458,6 +1458,29 @@
     }
   }
 
+  async function worldBossAction(button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const result = await api("/api/v1/world-boss/action", { method: "POST", body: { action: "attack" } });
+      state.social = result.social;
+      await load();
+      renderTab("social");
+      const message = result.result.outcome === "victory"
+        ? "Сокрушительный удар! Мировой босс повержен, награды распределены между участниками."
+        : "Удар нанесён: " + result.result.damage.toLocaleString("ru-RU") + " урона. Осталось HP: " + result.result.remaining_hp.toLocaleString("ru-RU") + ".";
+      $("section-content").prepend(element("p", "battle-notice", message));
+    } catch (error) {
+      const messages = {
+        world_boss_action_used: "Ты уже атаковал мирового босса на этой неделе.",
+        world_boss_finished: "Это мировое событие уже завершено.",
+        player_not_found: "Персонаж не найден."
+      };
+      $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось атаковать мирового босса."));
+      button.disabled = false;
+    }
+  }
+
   async function coopAction(action, button) {
     if (button.disabled) return;
     button.disabled = true;
