@@ -470,6 +470,10 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(expedition_action(101, "route", "safe")["ok"])
         self.assertTrue(expedition_action(102, "hazard", "disarm")["ok"])
         self.assertTrue(expedition_action(101, "attack")["ok"])
+        first_boss_round = expedition_action(102, "attack")
+        self.assertTrue(first_boss_round["ok"])
+        self.assertEqual(first_boss_round["outcome"], "active")
+        # The surviving member continues alone and faces the guardian's next strike.
         result = expedition_action(102, "attack")
         self.assertTrue(result["ok"])
         self.assertEqual(result["outcome"], "defeat")
