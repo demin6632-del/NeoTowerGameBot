@@ -78,5 +78,136 @@ class SkillTreeTests(unittest.TestCase):
         self.assertEqual(tree["class_name"], "Рыцарь")
 
 
+
+    def test_learning_hp_skill_increases_max_and_current_hp_once(self):
+        import json
+        import sqlite3
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from skill_service import learn_skill
+
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "skills.sqlite"
+            connection = sqlite3.connect(database_path)
+            connection.row_factory = sqlite3.Row
+            connection.execute(
+                "CREATE TABLE players (id INTEGER PRIMARY KEY, hero TEXT, level INTEGER, "
+                "hp INTEGER, current_hp INTEGER, damage INTEGER, armor INTEGER)"
+            )
+            connection.execute(
+                "CREATE TABLE story_progress (user_id INTEGER PRIMARY KEY, scene INTEGER, "
+                "flags TEXT, completed INTEGER)"
+            )
+            connection.execute(
+                "INSERT INTO players VALUES (42, 'cyborg', 4, 200, 120, 30, 20)"
+            )
+            connection.execute(
+                "INSERT INTO story_progress VALUES (42, 0, ?, 0)",
+                (json.dumps(["skill:knight_guard"]),),
+            )
+            connection.commit()
+            connection.close()
+
+            def connect_test_db():
+                db = sqlite3.connect(database_path)
+                db.row_factory = sqlite3.Row
+                return db
+
+            def read_player(user_id):
+                db = connect_test_db()
+                try:
+                    return db.execute("SELECT * FROM players WHERE id=?", (user_id,)).fetchone()
+                finally:
+                    db.close()
+
+            def read_progress(user_id):
+                db = connect_test_db()
+                try:
+                    row = db.execute(
+                        "SELECT flags FROM story_progress WHERE user_id=?", (user_id,)
+                    ).fetchone()
+                    return {"flags": json.loads(row["flags"])}
+                finally:
+                    db.close()
+
+            with patch("skill_service.connect", side_effect=connect_test_db), patch(
+                "skill_service.get_player", side_effect=read_player
+            ), patch("skill_service.get_story_progress", side_effect=read_progress):
+                learned = learn_skill(42, "knight_heart")
+                duplicate = learn_skill(42, "knight_heart")
+
+            self.assertTrue(learned["ok"])
+            self.assertEqual(learned["tree"]["points_spent"], 2)
+            self.assertEqual(duplicate, {"ok": False, "error": "skill_already_learned"})
+
+            db = connect_test_db()
+            try:
+                player = db.execute("SELECT * FROM players WHERE id=42").fetchone()
+            finally:
+                db.close()
+            self.assertEqual(player["hp"], 225)
+            self.assertEqual(player["current_hp"], 145)
+            self.assertEqual(player["damage"], 30)
+            self.assertEqual(player["armor"], 20)
+
+    def test_legacy_unknown_hero_can_learn_default_tree_skill(self):
+        import json
+        import sqlite3
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from skill_service import learn_skill
+
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "legacy.sqlite"
+            connection = sqlite3.connect(database_path)
+            connection.row_factory = sqlite3.Row
+            connection.execute(
+                "CREATE TABLE players (id INTEGER PRIMARY KEY, hero TEXT, level INTEGER, "
+                "hp INTEGER, current_hp INTEGER, damage INTEGER, armor INTEGER)"
+            )
+            connection.execute(
+                "CREATE TABLE story_progress (user_id INTEGER PRIMARY KEY, scene INTEGER, "
+                "flags TEXT, completed INTEGER)"
+            )
+            connection.execute(
+                "INSERT INTO players VALUES (77, 'legacy_unknown', 2, 200, 200, 30, 20)"
+            )
+            connection.commit()
+            connection.close()
+
+            def connect_test_db():
+                db = sqlite3.connect(database_path)
+                db.row_factory = sqlite3.Row
+                return db
+
+            def read_player(user_id):
+                db = connect_test_db()
+                try:
+                    return db.execute("SELECT * FROM players WHERE id=?", (user_id,)).fetchone()
+                finally:
+                    db.close()
+
+            def read_progress(user_id):
+                db = connect_test_db()
+                try:
+                    row = db.execute(
+                        "SELECT flags FROM story_progress WHERE user_id=?", (user_id,)
+                    ).fetchone()
+                    return {"flags": json.loads(row["flags"] or "[]")} if row else {"flags": []}
+                finally:
+                    db.close()
+
+            with patch("skill_service.connect", side_effect=connect_test_db), patch(
+                "skill_service.get_player", side_effect=read_player
+            ), patch("skill_service.get_story_progress", side_effect=read_progress):
+                result = learn_skill(77, "knight_guard")
+
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["tree"]["class_name"], "Рыцарь")
+            self.assertIn("skill:knight_guard", read_progress(77)["flags"])
+
+
 if __name__ == "__main__":
     unittest.main()

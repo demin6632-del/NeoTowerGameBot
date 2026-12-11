@@ -1026,6 +1026,7 @@ async def learn_skill_command(message: Message):
             "level_too_low": "Пока не достигнут нужный уровень.",
             "skill_prerequisite": "Сначала изучи предыдущий навык ветки.",
             "skill_already_learned": "Этот навык уже изучен.",
+            "specialization_locked": "Ты уже выбрал другую специализацию.",
             "unknown_skill": "Такого навыка нет в твоей ветке."
         }
         await message.answer(errors.get(result["error"], "Не удалось изучить навык.") + " Используй /skills.")
