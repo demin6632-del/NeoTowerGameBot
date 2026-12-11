@@ -76,6 +76,27 @@ class PublicMatchmakingTests(unittest.TestCase):
         self.assertEqual(result["status"], "waiting")
         self.assertEqual(len(statements), 1)
 
+    def test_queue_join_locks_player_row_on_postgres(self):
+        import sqlite3
+        statements = []
+        class TrackingConnection:
+            def __init__(self):
+                self.inner = sqlite3.connect(database.DATABASE)
+                self.inner.row_factory = sqlite3.Row
+            def execute(self, query, params=()):
+                if "FOR UPDATE" in query:
+                    statements.append(query)
+                    query = query.replace(" FOR UPDATE", "")
+                return self.inner.execute(query, params)
+            def commit(self): return self.inner.commit()
+            def rollback(self): return self.inner.rollback()
+            def close(self): return self.inner.close()
+        with patch.object(database, "DATABASE_URL", "postgres://test"):
+            with patch("matchmaking_service.connect", side_effect=TrackingConnection):
+                result = matchmaking_action(305, "join", "normal", "rift")
+        self.assertTrue(result["ok"], result)
+        self.assertTrue(any("FROM players WHERE id=?" in q for q in statements))
+
     def test_party_member_cannot_enter_public_queue(self):
         from party_service import create_party
         create_party(301)
