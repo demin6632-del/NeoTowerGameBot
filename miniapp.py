@@ -1189,6 +1189,7 @@ async def party_action_handler(request):
             "player_not_found": 404, "already_in_party": 409, "party_not_found": 404,
             "party_full": 409, "not_in_party": 409, "invalid_party_code": 400,
             "party_code_unavailable": 503,
+            "party_expedition_active": 409,
         }
         return _json_error(result["error"], statuses.get(result["error"], 400))
     return _json_ok({"result": result, "social": await asyncio.to_thread(_social_data, uid)})
