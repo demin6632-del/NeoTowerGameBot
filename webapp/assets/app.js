@@ -478,6 +478,9 @@
     npcs.forEach((npc) => {
       if (npc.kind === "dialogue") {
         actions.append(element("div", "quick-actions-heading", npc.icon + " " + npc.name));
+        if (npc.relationship) {
+          actions.append(element("p", "battle-meta", "ОТНОШЕНИЕ · " + npc.relationship.label));
+        }
         (npc.choices || []).forEach((topic) => {
           const button = element("button", "item-action-button secondary", "💬 " + topic.label);
           button.type = "button";
@@ -1353,7 +1356,8 @@
         invalid_world_action: "Это действие недоступно.",
         invalid_event_choice: "Такой вариант выбора больше недоступен.",
         npc_not_here: "Этот персонаж находится в другой области.",
-        dialogue_unavailable: "Эта тема разговора больше недоступна."
+        dialogue_unavailable: "Эта тема разговора больше недоступна.",
+        relationship_too_low: "Персонаж пока не готов говорить об этом. Сначала укрепи доверие."
       };
       state.worldNotice = messages[error.message] || "Не удалось выполнить действие. Обнови данные и попробуй снова.";
       await load();
