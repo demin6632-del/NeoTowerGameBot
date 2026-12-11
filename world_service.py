@@ -146,7 +146,7 @@ async def perform_world_action(user_id, action, choice=None):
                     "Опасное решение обошлось тебе дорого.",
                 )
                 damage_text = f" Получено {hp_damage} урона." if hp_damage else ""
-                credit_text = f" Потеряно {actual_loss} кредитов." if actual_loss else ""
+                credit_text = f" потеряно {actual_loss} кредитов." if actual_loss else ""
                 return {"ok": True, "status": "event_resolved",
                         "message": f"Твой выбор: {choice_label}. {consequence}{damage_text}{credit_text} Событие завершено.",
                         "xp": 0, "credits": -actual_loss, "hp_damage": hp_damage}
