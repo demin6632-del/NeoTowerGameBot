@@ -15,6 +15,8 @@ from world import (
     position_from_flags,
     region_for_coordinates,
     COORDINATE_EVENT_PENALTIES,
+    COORDINATE_EVENT_WOUNDS,
+    COORDINATE_EVENT_ITEMS,
 )
 
 world_action_locks = {}
@@ -78,8 +80,10 @@ async def perform_world_action(user_id, action, choice=None):
                 threat = region_for_coordinates(x, y)["threat"]
                 hazard_chance = {1: 15, 2: 25, 3: 35}.get(threat, 15)
                 roll = random.randrange(100)
-                if roll < hazard_chance:
-                    event_index = random.randrange(5, len(COORDINATE_EVENTS))
+                if roll < 5:
+                    event_index = 9
+                elif roll < 5 + hazard_chance:
+                    event_index = random.randrange(5, 9)
                 else:
                     event_index = random.randrange(0, 5)
                 event = COORDINATE_EVENTS[event_index]
@@ -100,7 +104,7 @@ async def perform_world_action(user_id, action, choice=None):
             try:
                 pending_parts = pending[len(pending_prefix):].split("_", 1)
                 event_index = int(pending_parts[0])
-                serial = int(pending_parts[1]) if len(pending_parts) > 1 else _next_event_serial(flags, key)
+                serial = int(pending_parts[1]) if len(pending_parts) > 1 else event_index
                 event = COORDINATE_EVENTS[event_index]
             except (TypeError, ValueError, IndexError):
                 return {"ok": False, "error": "event_unavailable"}
@@ -121,17 +125,26 @@ async def perform_world_action(user_id, action, choice=None):
                 if actual_loss is None:
                     return {"ok": False, "error": "event_already_rewarded"}
                 return {"ok": True, "status": "event_resolved",
-                        "message": f"Твой выбор: {choice_label}. Ловушка нанесла ущерб: потеряно {actual_loss} кредитов. Событие завершено.",
+                        "message": f"Твой выбор: {choice_label}. При отступлении ты получил несколько ранений и потерял {actual_loss} кредитов на перевязку. Событие завершено.",
                         "xp": 0, "credits": -actual_loss}
+
+            wound_flag = COORDINATE_EVENT_WOUNDS.get((event_index, choice_id))
+            item = COORDINATE_EVENT_ITEMS.get((event_index, choice_id))
+            extra_flags = [wound_flag] if wound_flag else []
             granted = await asyncio.to_thread(
                 grant_reward_once, user_id, reward_flag, reward_xp, reward_credits,
-                remove_flags=[pending]
+                item=item, extra_flags=extra_flags, remove_flags=[pending]
             )
             if not granted:
                 return {"ok": False, "error": "event_already_rewarded"}
-            return {"ok": True, "status": "event_resolved",
-                    "message": f"Твой выбор: {choice_label}. Исследование завершено.",
-                    "xp": reward_xp, "credits": reward_credits}
+            message = f"Твой выбор: {choice_label}. Исследование завершено."
+            if wound_flag:
+                message += " Ты получил ранение: в следующем бою начнёшь с потерей до 15 HP. Зелье поможет восстановиться."
+            if item:
+                message += " Редкая находка добавлена в сумку: Кристалл Бездны."
+            return {"ok": True, "status": "event_resolved", "message": message,
+                    "xp": reward_xp, "credits": reward_credits,
+                    "wounded": bool(wound_flag), "item": item}
 
         quests = {
             "marta": {
