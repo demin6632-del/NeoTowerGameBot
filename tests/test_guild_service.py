@@ -83,6 +83,87 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertEqual(contribute_to_guild(101, 75)["error"], "invalid_contribution")
         self.assertEqual(guild_overview(101)["guild"]["treasury"], 0)
 
+
+    def test_guild_treasury_upgrades_require_level_and_spend_shared_funds(self):
+        from guild_service import upgrade_guild
+        created = create_guild(101, "Кузница дозора")
+        self.assertTrue(created["ok"])
+        db = database.connect()
+        try:
+            db.execute("UPDATE guilds SET level=2,treasury=500 WHERE guild_id=?", (created["guild_id"],))
+            db.commit()
+        finally:
+            db.close()
+        first = upgrade_guild(101, "arsenal")
+        self.assertTrue(first["ok"])
+        self.assertEqual(first["level"], 1)
+        self.assertEqual(first["spent"], 500)
+        self.assertEqual(guild_overview(101)["guild"]["treasury"], 0)
+        self.assertEqual(guild_overview(101)["guild"]["upgrades"][0]["level"], 1)
+        self.assertEqual(upgrade_guild(101, "arsenal")["error"], "guild_treasury_insufficient")
+
+    def test_guild_treasury_upgrade_level_gate_and_max_rank(self):
+        from guild_service import upgrade_guild
+        created = create_guild(101, "Архив дозора")
+        self.assertTrue(created["ok"])
+        db = database.connect()
+        try:
+            db.execute("UPDATE guilds SET level=1,treasury=10000 WHERE guild_id=?", (created["guild_id"],))
+            db.commit()
+        finally:
+            db.close()
+        self.assertEqual(upgrade_guild(101, "lore")["error"], "guild_upgrade_level_required")
+        db = database.connect()
+        try:
+            db.execute("UPDATE guilds SET level=6 WHERE guild_id=?", (created["guild_id"],))
+            db.commit()
+        finally:
+            db.close()
+        self.assertEqual(upgrade_guild(101, "lore")["level"], 1)
+        self.assertEqual(upgrade_guild(101, "lore")["level"], 2)
+        self.assertEqual(upgrade_guild(101, "lore")["level"], 3)
+        self.assertEqual(upgrade_guild(101, "lore")["error"], "guild_upgrade_maxed")
+
+    def test_arsenal_upgrade_increases_cooperative_boss_damage(self):
+        from database import update_stats
+        from guild_service import upgrade_guild, start_coop_battle, join_coop_battle, attack_coop_battle
+        created = create_guild(101, "Стальной заслон")
+        self.assertTrue(created["ok"])
+        self.assertTrue(join_guild(102, created["guild_id"])["ok"])
+        update_stats(101, damage=100)
+        update_stats(102, damage=100)
+        db = database.connect()
+        try:
+            db.execute("UPDATE guilds SET level=2,treasury=500 WHERE guild_id=?", (created["guild_id"],))
+            db.commit()
+        finally:
+            db.close()
+        self.assertTrue(upgrade_guild(101, "arsenal")["ok"])
+        self.assertTrue(start_coop_battle(101)["ok"])
+        self.assertTrue(join_coop_battle(102)["ok"])
+        result = attack_coop_battle(101)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["damage"], 105)
+
+    def test_guild_upgrades_are_removed_when_last_member_deletes_guild(self):
+        from guild_service import upgrade_guild
+        created = create_guild(101, "Последний архив")
+        self.assertTrue(created["ok"])
+        db = database.connect()
+        try:
+            db.execute("UPDATE guilds SET level=2,treasury=500 WHERE guild_id=?", (created["guild_id"],))
+            db.commit()
+        finally:
+            db.close()
+        self.assertTrue(upgrade_guild(101, "arsenal")["ok"])
+        self.assertTrue(leave_guild(101)["ok"])
+        db = database.connect()
+        try:
+            count = db.execute("SELECT COUNT(*) AS count FROM guild_upgrades WHERE guild_id=?", (created["guild_id"],)).fetchone()["count"]
+            self.assertEqual(count, 0)
+        finally:
+            db.close()
+
     def test_player_cannot_join_two_guilds(self):
         first = create_guild(101, "Первый дозор")
         second = create_guild(102, "Второй дозор")

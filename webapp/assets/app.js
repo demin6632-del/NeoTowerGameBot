@@ -871,6 +871,31 @@
       });
       guildProgress.append(contributionActions);
       guildPanel.append(guildProgress);
+      const upgradePanel = element("div", "social-panel");
+      upgradePanel.append(element("div", "quick-actions-heading", "УЛУЧШЕНИЯ ГИЛЬДИИ"));
+      upgradePanel.append(element("p", "battle-meta", "Постоянные бонусы для совместных боёв. Казна общая: улучшения доступны всем участникам."));
+      (guild.guild.upgrades || []).forEach((upgrade) => {
+        const card = element("article", "skill-node " + (upgrade.maxed ? "available" : upgrade.can_purchase ? "available" : "locked"));
+        const top = element("div", "skill-node-top");
+        top.append(element("strong", "", upgrade.name));
+        top.append(element("span", "skill-status", "РАНГ " + upgrade.level + "/" + upgrade.max_level));
+        card.append(top);
+        card.append(element("p", "battle-meta", upgrade.description));
+        card.append(element("small", "skill-bonus", upgrade.effect));
+        if (upgrade.maxed) {
+          card.append(element("span", "skill-status", "МАКСИМУМ ДОСТИГНУТ"));
+        } else {
+          const requirement = "Требуется уровень гильдии " + upgrade.required_guild_level + " · Цена " + upgrade.next_cost + " ◈";
+          card.append(element("small", "battle-meta", requirement));
+          const buyUpgrade = element("button", "item-action-button", upgrade.unlocked ? "УЛУЧШИТЬ · " + upgrade.next_cost : "ЗАБЛОКИРОВАНО");
+          buyUpgrade.type = "button";
+          buyUpgrade.disabled = !upgrade.can_purchase;
+          buyUpgrade.addEventListener("click", () => socialAction({ action: "upgrade", upgrade_id: upgrade.id }, buyUpgrade));
+          card.append(buyUpgrade);
+        }
+        upgradePanel.append(card);
+      });
+      guildPanel.append(upgradePanel);
       const members = element("div", "social-members");
       guild.members.forEach((member) => {
         const row = element("div", "social-member" + (member.is_founder ? " social-member-founder" : ""));
@@ -1009,6 +1034,10 @@
         invalid_message: "Сообщение пустое или слишком длинное.",
         insufficient_credits: "Недостаточно кредитов для такого взноса.",
         invalid_contribution: "Выбери один из предложенных размеров взноса.",
+        guild_treasury_insufficient: "В казне недостаточно средств для улучшения.",
+        guild_upgrade_level_required: "Сначала повысь уровень гильдии.",
+        guild_upgrade_maxed: "Это улучшение уже достигло максимального ранга.",
+        invalid_guild_upgrade: "Неизвестное улучшение гильдии.",
         item_not_owned: "Этого предмета больше нет в сумке.",
         item_equipped: "Сними предмет перед выставлением на обмен.",
         trade_offer_exists: "Этот предмет уже выставлен. Сначала сними текущее предложение.",
