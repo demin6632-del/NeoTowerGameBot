@@ -1067,17 +1067,21 @@
           expeditionPanel.append(depart);
         }
       } else if (expedition.stage === 0) {
-        expeditionPanel.append(element("p", "battle-meta", "Безопасный путь сохраняет силы. Опасный маршрут увеличит здоровье босса, но повысит награду."));
+        const votes = expedition.votes || { safe: 0, dangerous: 0, cast: 0, required: expedition.participants.length };
+        expeditionPanel.append(element("p", "battle-meta", "Каждый участник голосует. Решение вступит в силу после голосования всего отряда; при равенстве выбирается безопасный маршрут."));
+        expeditionPanel.append(element("p", "skill-status", "ГОЛОСА · безопасный " + votes.safe + " / опасный " + votes.dangerous + " · подано " + votes.cast + " из " + votes.required));
         [["safe","БЕЗОПАСНЫЙ МАРШРУТ"],["dangerous","ОПАСНЫЙ МАРШРУТ · БОЛЬШАЯ НАГРАДА"]].forEach(([choice,label]) => {
-          const button = element("button", "item-action-button", label);
+          const button = element("button", "item-action-button", (votes.my_vote === choice ? "✓ " : "") + label);
           button.type = "button";
           button.addEventListener("click", () => expeditionAction({ action: "route", choice }, button));
           expeditionPanel.append(button);
         });
       } else if (expedition.stage === 1) {
-        expeditionPanel.append(element("p", "battle-meta", "Перед отрядом древняя ловушка. Обезвредить её безопаснее, а быстрый проход ранит отряд, даёт дополнительную награду и усиливает Стража."));
+        const votes = expedition.votes || { disarm: 0, rush: 0, cast: 0, required: expedition.participants.length };
+        expeditionPanel.append(element("p", "battle-meta", "Отряд совместно выбирает тактику. Обезвредить ловушку безопаснее; прорыв ранит героев, но увеличивает награду и силу Стража. Решение фиксируется после голосования всех."));
+        expeditionPanel.append(element("p", "skill-status", "ГОЛОСА · обезвредить " + votes.disarm + " / прорваться " + votes.rush + " · подано " + votes.cast + " из " + votes.required));
         [["disarm","ОБЕЗВРЕДИТЬ ЛОВУШКУ"],["rush","ПРОРВАТЬСЯ · РИСК УРОНА"]].forEach(([choice,label]) => {
-          const button = element("button", "item-action-button", label);
+          const button = element("button", "item-action-button", (votes.my_vote === choice ? "✓ " : "") + label);
           button.type = "button";
           button.addEventListener("click", () => expeditionAction({ action: "hazard", choice }, button));
           expeditionPanel.append(button);
@@ -1207,7 +1211,9 @@
       state.social = result.social;
       await load();
       renderTab("social");
-      if (result.result.outcome === "victory") {
+      if (result.result.outcome === "vote_pending") {
+        $("section-content").prepend(element("p", "battle-notice", "Голос учтён: " + result.result.votes_cast + " из " + result.result.votes_required + ". Остальные участники должны проголосовать; выбор можно изменить до завершения голосования."));
+      } else if (result.result.outcome === "victory") {
         $("section-content").prepend(element("p", "battle-notice", "Победа отряда! Награда начислена всем участникам."));
       }
     } catch (error) {

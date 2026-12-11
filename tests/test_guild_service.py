@@ -347,7 +347,8 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(expedition_action(102, "join")["ok"])
         self.assertTrue(expedition_action(101, "depart")["ok"])
         self.assertEqual(expedition_overview(102)["expedition"]["status"], "active")
-        self.assertTrue(expedition_action(102, "route", "dangerous")["ok"])
+        self.assertEqual(expedition_action(102, "route", "dangerous")["outcome"], "vote_pending")
+        self.assertTrue(expedition_action(101, "route", "dangerous")["ok"])
         self.assertEqual(expedition_overview(101)["expedition"]["stage"], 1)
         self.assertTrue(expedition_action(101, "hazard", "disarm")["ok"])
         self.assertEqual(expedition_overview(102)["expedition"]["stage"], 2)
@@ -391,6 +392,31 @@ class GuildAndTradeTests(unittest.TestCase):
         finally:
             db.close()
 
+    def test_expedition_route_and_hazard_require_all_votes_and_use_safe_tie_break(self):
+        from guild_expedition_service import expedition_action, expedition_overview
+        created = create_guild(101, "Совет экспедиции")
+        self.assertTrue(join_guild(102, created["guild_id"])["ok"])
+        self.assertTrue(expedition_action(101, "start")["ok"])
+        self.assertTrue(expedition_action(102, "join")["ok"])
+        self.assertTrue(expedition_action(101, "depart")["ok"])
+        first = expedition_action(101, "route", "dangerous")
+        self.assertEqual(first["outcome"], "vote_pending")
+        self.assertEqual(expedition_overview(102)["expedition"]["stage"], 0)
+        revised = expedition_action(101, "route", "safe")
+        self.assertEqual(revised["votes_cast"], 1)
+        self.assertEqual(expedition_action(102, "route", "dangerous")["outcome"], "updated")
+        overview = expedition_overview(101)["expedition"]
+        self.assertEqual(overview["stage"], 1)
+        self.assertEqual(overview["route"], "safe")
+        self.assertEqual(overview["reward_bonus_pct"], 0)
+        self.assertEqual(expedition_action(101, "hazard", "rush")["outcome"], "vote_pending")
+        self.assertEqual(expedition_overview(102)["expedition"]["stage"], 1)
+        self.assertTrue(expedition_action(102, "hazard", "disarm")["ok"])
+        overview = expedition_overview(101)["expedition"]
+        self.assertEqual(overview["stage"], 2)
+        self.assertEqual(overview["tactic"], "disarm")
+        self.assertEqual(overview["reward_bonus_pct"], 10)
+
     def test_expedition_requires_two_guild_members_and_supports_retreat(self):
         from guild_expedition_service import expedition_action, expedition_overview
         created = create_guild(101, "Отступающий дозор")
@@ -411,7 +437,8 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(expedition_action(102, "join")["ok"])
         self.assertTrue(expedition_action(101, "depart")["ok"])
         self.assertTrue(expedition_action(102, "route", "safe")["ok"])
-        self.assertTrue(expedition_action(101, "hazard", "rush")["ok"])
+        self.assertEqual(expedition_action(101, "hazard", "rush")["outcome"], "vote_pending")
+        self.assertTrue(expedition_action(102, "hazard", "rush")["ok"])
         self.assertEqual(get_player(101)["current_hp"], 108)
         self.assertEqual(get_player(102)["current_hp"], 90)
         self.assertTrue(leave_guild(102)["ok"])
@@ -442,8 +469,10 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(expedition_action(101, "start")["ok"])
         self.assertTrue(expedition_action(102, "join")["ok"])
         self.assertTrue(expedition_action(101, "depart")["ok"])
-        self.assertTrue(expedition_action(101, "route", "safe")["ok"])
-        self.assertTrue(expedition_action(102, "hazard", "disarm")["ok"])
+        self.assertEqual(expedition_action(101, "route", "safe")["outcome"], "vote_pending")
+        self.assertTrue(expedition_action(102, "route", "safe")["ok"])
+        self.assertEqual(expedition_action(102, "hazard", "disarm")["outcome"], "vote_pending")
+        self.assertTrue(expedition_action(101, "hazard", "disarm")["ok"])
         # Defeat the intermediate guardian before testing the final guardian's phases.
         for _ in range(12):
             current = expedition_overview(101)["expedition"]

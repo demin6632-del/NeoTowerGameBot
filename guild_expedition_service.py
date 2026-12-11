@@ -117,6 +117,18 @@ def expedition_overview(user_id):
                 "enemy_hp": int(row["enemy_hp"]), "max_hp": int(row["max_hp"]),
                 "enemy_name": state.get("enemy_name", "Страж разлома" if stage == 3 else "Смотритель печати"),
                 "route": state.get("route"), "tactic": state.get("tactic"),
+                "vote_stage": "route" if stage == 0 else "hazard" if stage == 1 else None,
+                "votes": ({
+                    "safe": sum(1 for value in state.get("route_votes", {}).values() if value == "safe"),
+                    "dangerous": sum(1 for value in state.get("route_votes", {}).values() if value == "dangerous"),
+                    "cast": len(state.get("route_votes", {})), "required": len(ids),
+                    "my_vote": state.get("route_votes", {}).get(str(int(user_id))),
+                } if stage == 0 else {
+                    "disarm": sum(1 for value in state.get("hazard_votes", {}).values() if value == "disarm"),
+                    "rush": sum(1 for value in state.get("hazard_votes", {}).values() if value == "rush"),
+                    "cast": len(state.get("hazard_votes", {})), "required": len(ids),
+                    "my_vote": state.get("hazard_votes", {}).get(str(int(user_id))),
+                } if stage == 1 else None),
                 "reward_bonus_pct": int(state.get("reward_bonus_pct", 0)),
                 "reward_credits": int(state.get("reward_credits", 0)),
                 "reward_xp": int(state.get("reward_xp", 0)),
@@ -220,7 +232,21 @@ def expedition_action(user_id, action, choice=None):
             if int(row["stage"]) != 0:
                 db.rollback()
                 return {"ok": False, "error": "expedition_wrong_stage"}
+            votes = state.setdefault("route_votes", {})
+            votes[str(int(user_id))] = choice
+            if len(votes) < len(participants):
+                db.execute(
+                    "UPDATE guild_expeditions SET state=?,updated_at=? WHERE expedition_id=?",
+                    (json.dumps(state, separators=(",", ":")), now, row["expedition_id"]),
+                )
+                db.commit()
+                return {"ok": True, "outcome": "vote_pending", "votes_cast": len(votes),
+                        "votes_required": len(participants), "my_vote": choice}
+            safe_votes = sum(1 for value in votes.values() if value == "safe")
+            dangerous_votes = sum(1 for value in votes.values() if value == "dangerous")
+            choice = "dangerous" if dangerous_votes > safe_votes else "safe"
             state["route"] = choice
+            state["route_votes"] = {}
             state["reward_bonus_pct"] = 25 if choice == "dangerous" else 0
             db.execute(
                 "UPDATE guild_expeditions SET stage=1,state=?,updated_at=? WHERE expedition_id=?",
@@ -230,7 +256,21 @@ def expedition_action(user_id, action, choice=None):
             if int(row["stage"]) != 1:
                 db.rollback()
                 return {"ok": False, "error": "expedition_wrong_stage"}
+            votes = state.setdefault("hazard_votes", {})
+            votes[str(int(user_id))] = choice
+            if len(votes) < len(participants):
+                db.execute(
+                    "UPDATE guild_expeditions SET state=?,updated_at=? WHERE expedition_id=?",
+                    (json.dumps(state, separators=(",", ":")), now, row["expedition_id"]),
+                )
+                db.commit()
+                return {"ok": True, "outcome": "vote_pending", "votes_cast": len(votes),
+                        "votes_required": len(participants), "my_vote": choice}
+            disarm_votes = sum(1 for value in votes.values() if value == "disarm")
+            rush_votes = sum(1 for value in votes.values() if value == "rush")
+            choice = "rush" if rush_votes > disarm_votes else "disarm"
             state["tactic"] = choice
+            state["hazard_votes"] = {}
             state["reward_bonus_pct"] = int(state.get("reward_bonus_pct", 0)) + (10 if choice == "disarm" else 15)
             boss = db.execute(
                 "SELECT p.id,p.level,p.damage FROM players p WHERE p.id IN (" +
