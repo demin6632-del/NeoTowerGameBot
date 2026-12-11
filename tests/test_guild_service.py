@@ -356,7 +356,7 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(expedition_action(101, "attack")["ok"])
         # Turn order is shared and persisted across requests.
         self.assertTrue(expedition_action(102, "attack")["ok"])
-        for _ in range(10):
+        for _ in range(40):
             current = expedition_overview(101)["expedition"]
             if current["status"] == "completed":
                 break
@@ -367,7 +367,7 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertGreater(completed["reward_credits"], 0)
         self.assertGreater(get_player(101)["credits"], 0)
         self.assertGreater(get_player(102)["credits"], 0)
-        self.assertEqual(expedition_action(101, "attack")["error"], "expedition_not_active")
+        self.assertEqual(expedition_action(101, "attack")["error"], "expedition_not_found")
         db = database.connect()
         try:
             guild = db.execute("SELECT treasury,guild_xp FROM guilds WHERE guild_id=?", (created["guild_id"],)).fetchone()

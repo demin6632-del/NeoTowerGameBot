@@ -223,7 +223,6 @@ def expedition_action(user_id, action, choice=None):
             enemy_hp = max(0, int(row["enemy_hp"]) - damage)
             state["turn"] = (turn + 1) % len(participants)
             if enemy_hp <= 0:
-                from tower import TOWER
                 guild = db.execute(
                     "SELECT level,guild_xp,treasury FROM guilds WHERE guild_id=?" + _lock_clause(), (guild_id,)
                 ).fetchone()
