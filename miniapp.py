@@ -19,7 +19,7 @@ from aiohttp import web
 from aiogram import Bot
 from aiogram.types import BufferedInputFile
 
-from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, buy_item, sell_item, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, add_player_avatar, list_player_avatars, get_player_avatar_image, select_player_avatar, delete_pending_player_avatar, review_player_avatar
+from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, buy_item, sell_item, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, add_player_avatar, list_player_avatars, get_player_avatar_image, select_player_avatar, delete_pending_player_avatar, review_player_avatar, remove_player_avatar
 from feedback_moderation import inspect_feedback_text
 from combat_service import execute_battle_action
 from inventory import ITEMS
@@ -741,7 +741,7 @@ async def avatars_list_handler(request):
         return error
     telegram_user, _player = authenticated
     avatars = await asyncio.to_thread(list_player_avatars, telegram_user["id"])
-    return _json_ok({"avatars": avatars, "max_count": AVATAR_MAX_COUNT})
+    return _json_ok({"avatars": avatars, "max_count": 1})
 
 
 async def avatar_upload_handler(request):
@@ -822,6 +822,15 @@ async def avatar_upload_handler(request):
             await admin_bot.session.close()
     return _json_ok({"avatar_id": avatar_id, "status": "pending", "reason": moderation["reason"]})
 
+
+
+async def avatar_remove_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, _player = authenticated
+    await asyncio.to_thread(remove_player_avatar, telegram_user["id"])
+    return _json_ok({"removed": True})
 
 
 async def avatar_select_handler(request):
@@ -1699,6 +1708,7 @@ def register_miniapp_routes(app, bot_token):
     app.router.add_get("/api/v1/me", me_handler)
     app.router.add_get("/api/v1/avatars", avatars_list_handler)
     app.router.add_post("/api/v1/avatars", avatar_upload_handler)
+    app.router.add_delete("/api/v1/avatars", avatar_remove_handler)
     app.router.add_post("/api/v1/avatars/select", avatar_select_handler)
     app.router.add_get("/api/v1/avatars/{avatar_id}/image", avatar_image_handler)
     app.router.add_get("/api/v1/inventory", inventory_handler)
