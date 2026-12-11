@@ -43,7 +43,8 @@ def _settle_event(db, event, now):
         )
         if marker.rowcount == 1:
             db.execute("UPDATE players SET credits=credits+?,xp=xp+? WHERE id=?", (credits, xp, uid))
-    if winning_guild:
+    # Guild victory rewards are reserved for an actual boss defeat.
+    if defeated and winning_guild:
         db.execute(
             "UPDATE guilds SET treasury=treasury+500,guild_xp=guild_xp+300 WHERE guild_id=?",
             (winning_guild,),

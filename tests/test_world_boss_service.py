@@ -81,6 +81,23 @@ class WorldBossTests(unittest.TestCase):
         self.assertEqual(result["status"], "expired")
         self.assertEqual(result["participants"], 1)
 
+    def test_expired_boss_does_not_award_guild_victory_bonus(self):
+        world_boss_attack(101)
+        db = database.connect()
+        db.execute("UPDATE world_boss_events SET ends_at=?", (int(time.time()) - 1,))
+        before = db.execute("SELECT treasury,guild_xp FROM guilds WHERE guild_id=?", (self.guild,)).fetchone()
+        db.commit()
+        db.close()
+
+        result = world_boss_overview(101)
+        self.assertEqual(result["status"], "expired")
+        db = database.connect()
+        after = db.execute("SELECT treasury,guild_xp FROM guilds WHERE guild_id=?", (self.guild,)).fetchone()
+        reward_count = db.execute("SELECT COUNT(*) AS n FROM world_boss_rewards").fetchone()["n"]
+        db.close()
+        self.assertEqual((after["treasury"], after["guild_xp"]), (before["treasury"], before["guild_xp"]))
+        self.assertEqual(reward_count, 1)
+
 
 if __name__ == "__main__":
     unittest.main()
