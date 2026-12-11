@@ -24,7 +24,7 @@ class MobileNavigationSourceTests(unittest.TestCase):
         self.assertIn("scroll-snap-type: x proximity", css)
         self.assertIn("min-height: 52px", css)
         self.assertIn('button.setAttribute("aria-current", "page")', js)
-        self.assertIn('button.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" })', js)
+        self.assertIn('button.scrollIntoView({ behavior: "instant", block: "nearest", inline: "nearest" })', js)
 
     def test_initial_game_screen_is_shown_before_avatar_download_finishes(self):
         js = (ROOT / "webapp" / "assets" / "app.js").read_text(encoding="utf-8")
