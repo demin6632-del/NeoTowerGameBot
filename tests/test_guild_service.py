@@ -276,3 +276,32 @@ class GuildAndTradeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_leader_can_promote_and_demote_officers(self):
+        from guild_service import manage_guild_member
+        created = create_guild(101, "Совет пепла")
+        self.assertTrue(join_guild(102, created["guild_id"])["ok"])
+        self.assertTrue(manage_guild_member(101, 102, "promote")["ok"])
+        self.assertEqual(guild_overview(102)["guild"]["role"], "officer")
+        self.assertTrue(manage_guild_member(101, 102, "demote")["ok"])
+        self.assertEqual(guild_overview(102)["guild"]["role"], "member")
+
+    def test_officer_can_remove_regular_member_but_not_other_officers(self):
+        from guild_service import manage_guild_member
+        create_player(103, "Third", "cyborg", 120, 12, 8)
+        created = create_guild(101, "Стражи архива")
+        self.assertTrue(join_guild(102, created["guild_id"])["ok"])
+        self.assertTrue(join_guild(103, created["guild_id"])["ok"])
+        self.assertTrue(manage_guild_member(101, 102, "promote")["ok"])
+        self.assertEqual(manage_guild_member(102, 103, "remove")["error"], "insufficient_guild_permissions")
+        self.assertIsNone(guild_overview(103)["guild"])
+
+    def test_officer_cannot_promote_remove_leader_or_manage_self(self):
+        from guild_service import manage_guild_member
+        created = create_guild(101, "Караул бездны")
+        self.assertTrue(join_guild(102, created["guild_id"])["ok"])
+        self.assertTrue(manage_guild_member(101, 102, "promote")["ok"])
+        self.assertEqual(manage_guild_member(102, 101, "remove")["error"], "cannot_manage_leader")
+        self.assertEqual(manage_guild_member(102, 102, "remove")["error"], "cannot_manage_self")
+        self.assertEqual(manage_guild_member(102, 101, "promote")["error"], "cannot_manage_leader")
