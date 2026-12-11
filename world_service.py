@@ -187,6 +187,51 @@ async def perform_world_action(user_id, action, choice=None):
                         "message": "Марта соединяет страницу Эйдраса, карту Рена и знак Иары. На полях проступает схема трёх сигнальных огней. «Теперь мы знаем, что дозор не исчез — он получил приказ молчать». Цепочка «Три огня дозора» завершена.",
                         "xp": 90, "credits": 80}
             return {"ok": True, "status": "quest_done", "message": quest["repeat"]}
+        if choice == "offer":
+            if quest["started"] in flags:
+                message = quest["waiting"]
+                choices = [
+                    {"id": "continue", "label": "ПРОДОЛЖИТЬ ЗАДАНИЕ"},
+                    {"id": "decline", "label": "ОТКАЗАТЬСЯ / ОТМЕНИТЬ"},
+                ]
+            else:
+                message = quest["start"].replace(" Задание принято:", " Предлагает тебе задание:")
+                choices = [
+                    {"id": "accept", "label": "ПРИНЯТЬ ЗАДАНИЕ"},
+                    {"id": "decline", "label": "ОТКАЗАТЬСЯ"},
+                ]
+            return {"ok": True, "status": "quest_offer", "message": message, "choices": choices}
+        if choice == "decline":
+            was_active = quest["started"] in flags
+            flags = [flag for flag in flags if flag != quest["started"]]
+            flags = [flag for flag in flags if flag != f"{quest['started']}_declined"]
+            flags.append(f"{quest['started']}_declined")
+            await asyncio.to_thread(
+                set_story_progress, user_id, progress["scene"], flags,
+                progress["completed"]
+            )
+            message = ("Поручение отменено. Найденные предметы и открытия сохранены; "
+                       "ты сможешь принять его позже." if was_active else
+                       "Ты отказался от поручения. Никаких ресурсов и наград не потеряно; "
+                       "можно вернуться к этому предложению позже.")
+            return {"ok": True, "status": "quest_declined", "message": message}
+        if choice == "accept":
+            if quest["started"] in flags:
+                return {"ok": True, "status": "quest_active",
+                        "message": "Это поручение уже принято. " + quest["waiting"]}
+            flags = [flag for flag in flags if flag != f"{quest['started']}_declined"]
+            flags.append(quest["started"])
+            await asyncio.to_thread(
+                set_story_progress, user_id, progress["scene"], flags,
+                progress["completed"]
+            )
+            return {"ok": True, "status": "quest_started", "message": quest["start"]}
+        if choice == "continue":
+            if quest["started"] not in flags:
+                return {"ok": False, "error": "quest_not_active"}
+            return {"ok": True, "status": "quest_waiting", "message": quest["waiting"]}
+        if choice is not None:
+            return {"ok": False, "error": "invalid_quest_choice"}
         if quest["started"] not in flags:
             flags.append(quest["started"])
             await asyncio.to_thread(

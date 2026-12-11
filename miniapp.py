@@ -362,7 +362,8 @@ async def world_action_handler(request):
     choice = payload.get("choice")
     if not isinstance(action, str) or (choice is not None and not isinstance(choice, str)):
         return _json_error("invalid_world_action", 400)
-    if "choice" in payload and action not in {"resolve_event", "dialogue"}:
+    quest_actions = {"marta", "scout", "keeper", "mire", "cartographer"}
+    if "choice" in payload and action not in ({"resolve_event", "dialogue"} | quest_actions):
         return _json_error("invalid_world_action", 400)
     telegram_user, _player = authenticated
     if action == "dialogue":
