@@ -1085,7 +1085,8 @@ def _social_data(user_id):
         offer["can_accept"] = int(offer["seller_id"]) != int(user_id)
     return {"guild": guild, "directory": list_guilds(), "offers": offers, "tradeable_items": tradeable,
             "coop": coop_overview(user_id), "expedition": expedition_overview(user_id),
-            "duels": duel_overview(user_id), "wars": war_overview(user_id),\n            "world_boss": world_boss_overview(user_id)}
+            "duels": duel_overview(user_id), "wars": war_overview(user_id),
+            "world_boss": world_boss_overview(user_id)}
 
 
 async def social_handler(request):
