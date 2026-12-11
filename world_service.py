@@ -114,20 +114,29 @@ async def perform_world_action(user_id, action, choice=None):
             choice_id, choice_label, reward_xp, reward_credits = selected
             reward_flag = f"world_event_seen_{key}_{serial}"
             penalty = COORDINATE_EVENT_PENALTIES.get((event_index, choice_id), 0)
-            if penalty:
-                actual_loss = await asyncio.to_thread(
-                    resolve_world_event_once, user_id, reward_flag, penalty,
-                    remove_flags=[pending]
-                )
+            hp_damage = {(7, "break"): 18, (8, "snatch"): 12}.get((event_index, choice_id), 0)
+            if penalty or hp_damage:
+                if hp_damage:
+                    actual_loss = await asyncio.to_thread(
+                        resolve_world_event_once, user_id, reward_flag, penalty,
+                        remove_flags=[pending], hp_damage=hp_damage
+                    )
+                else:
+                    actual_loss = await asyncio.to_thread(
+                        resolve_world_event_once, user_id, reward_flag, penalty,
+                        remove_flags=[pending]
+                    )
                 if actual_loss is None:
                     return {"ok": False, "error": "event_already_rewarded"}
                 consequence = COORDINATE_EVENT_PENALTY_TEXT.get(
                     (event_index, choice_id),
                     "Опасное решение обошлось тебе дорого.",
                 )
+                damage_text = f" Получено {hp_damage} урона." if hp_damage else ""
+                credit_text = f" Потеряно {actual_loss} кредитов." if actual_loss else ""
                 return {"ok": True, "status": "event_resolved",
-                        "message": f"Твой выбор: {choice_label}. {consequence} потеряно {actual_loss} кредитов. Событие завершено.",
-                        "xp": 0, "credits": -actual_loss}
+                        "message": f"Твой выбор: {choice_label}. {consequence}{damage_text}{credit_text} Событие завершено.",
+                        "xp": 0, "credits": -actual_loss, "hp_damage": hp_damage}
             granted = await asyncio.to_thread(
                 grant_reward_once, user_id, reward_flag, reward_xp, reward_credits,
                 remove_flags=[pending]
