@@ -1825,7 +1825,7 @@ footer { color: #7d8797; }
   position:relative; z-index:1; width:66px; height:66px; display:block; object-fit:cover;
   border:2px solid rgba(240,211,154,.85); border-radius:50%; background:#10141d;
   box-shadow:0 0 0 5px rgba(240,211,154,.08),0 0 25px rgba(196,161,106,.27);
-  animation:founder-portrait-breathe 4s ease-in-out infinite;
+  animation:founder-portrait-breathe 4s ease-in-out infinite, founder-portrait-motion 6s ease-in-out infinite;
 }
 .founder-orbit { position:absolute; inset:2px; border:1px solid rgba(240,211,154,.35); border-radius:50%; }
 .founder-orbit-one { animation:founder-orbit-spin 13s linear infinite; }
@@ -1872,4 +1872,11 @@ footer { color: #7d8797; }
 @media (max-width:390px) {
   .hero-panel > .founder-showcase { margin-bottom:13px; }
   .founder-avatar-manage { flex-basis:28px; width:28px; height:28px; }
+}
+
+@keyframes founder-portrait-motion {
+  0%,100% { transform:translateY(0) scale(1) rotate(-1.5deg); filter:brightness(1) saturate(1); }
+  25% { transform:translateY(-2px) scale(1.035) rotate(1deg); filter:brightness(1.12) saturate(1.08); }
+  50% { transform:translateY(0) scale(1.015) rotate(2deg); filter:brightness(1.2) saturate(1.14); }
+  75% { transform:translateY(1px) scale(1.03) rotate(-.5deg); filter:brightness(1.08) saturate(1.05); }
 }
