@@ -440,6 +440,11 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertEqual(overview["last_boss_target_name"], "Leader")
         self.assertGreater(overview["last_boss_damage"], 0)
         self.assertEqual(overview["boss_phase"], 1)
+        for _ in range(2):
+            current = expedition_overview(101)["expedition"]
+            actor = 101 if current["is_my_turn"] else 102
+            self.assertTrue(expedition_action(actor, "attack")["ok"])
+        self.assertEqual(expedition_overview(101)["expedition"]["last_boss_target_name"], "Member")
         for _ in range(20):
             current = expedition_overview(101)["expedition"]
             if current["boss_phase"] == 2 or current["status"] != "active":

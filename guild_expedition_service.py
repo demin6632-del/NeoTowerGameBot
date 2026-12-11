@@ -340,7 +340,12 @@ def expedition_action(user_id, action, choice=None):
                 next_turn = _next_active_index(participants, downed, turn)
                 round_finished = next_turn is not None and next_turn <= turn
                 if round_finished:
-                    target_id = int(participants[next_turn])
+                    # Rotate the guardian's target so damage is shared across the party.
+                    target_index = _next_active_index(
+                        participants, downed,
+                        (int(state.get("boss_round", 0)) - 1) % len(participants),
+                    )
+                    target_id = int(participants[target_index])
                     target = db.execute(
                         "SELECT hp,current_hp,armor,level FROM players WHERE id=?" + _lock_clause(),
                         (target_id,),
@@ -359,7 +364,8 @@ def expedition_action(user_id, action, choice=None):
                         if new_hp <= 0:
                             downed.add(target_id)
                             state["downed"] = sorted(downed)
-                        next_standing = _next_active_index(participants, downed, next_turn)
+                        next_standing = (next_turn if int(participants[next_turn]) not in downed
+                                         else _next_active_index(participants, downed, next_turn))
                         if next_standing is None:
                             # A wiped party receives the same emergency recovery used by world defeat.
                             for participant_id in participants:
