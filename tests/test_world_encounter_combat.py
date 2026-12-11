@@ -64,7 +64,7 @@ class WorldEncounterCombatTests(unittest.IsolatedAsyncioTestCase):
         with patch("combat_service.battle_turn", side_effect=lethal_enemy_turn):
             result = await execute_battle_action(987654, "attack")
         self.assertEqual(result["outcome"], "defeat")
-        self.assertEqual(database.get_player(987654)["current_hp"], 30)
+        self.assertEqual(database.get_player(987654)["current_hp"], max(1, int(database.get_player(987654)["hp"] * 0.25)))
         flags = database.get_story_progress(987654)["flags"]
         self.assertIn("world_event_seen_2_3_0", flags)
         self.assertNotIn("world_pending_2_3_7_0", flags)
