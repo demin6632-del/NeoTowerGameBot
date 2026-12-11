@@ -217,7 +217,10 @@ def expedition_action(user_id, action, choice=None):
                 # The fast route damages each participant, but never knocks them below 1 HP.
                 for participant_id in participants:
                     db.execute(
-                        "UPDATE players SET current_hp=MAX(1,current_hp-MAX(5,hp/10)) WHERE id=?",
+                        """UPDATE players SET current_hp=CASE
+                           WHEN current_hp-(CASE WHEN hp/10 > 5 THEN hp/10 ELSE 5 END) < 1 THEN 1
+                           ELSE current_hp-(CASE WHEN hp/10 > 5 THEN hp/10 ELSE 5 END) END
+                           WHERE id=?""",
                         (participant_id,),
                     )
             if state.get("route") == "dangerous":

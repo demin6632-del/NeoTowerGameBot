@@ -387,6 +387,31 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(expedition_action(102, "retreat")["ok"])
         self.assertEqual(expedition_overview(101)["expedition"]["status"], "retreated")
 
+    def test_rush_hazard_costs_health_and_leaving_removes_member_from_expedition(self):
+        from guild_expedition_service import expedition_action, expedition_overview
+        from database import get_player
+        created = create_guild(101, "Испытатели разлома")
+        self.assertTrue(join_guild(102, created["guild_id"])["ok"])
+        self.assertTrue(expedition_action(101, "start")["ok"])
+        self.assertTrue(expedition_action(102, "join")["ok"])
+        self.assertTrue(expedition_action(101, "depart")["ok"])
+        self.assertTrue(expedition_action(102, "route", "safe")["ok"])
+        self.assertTrue(expedition_action(101, "hazard", "rush")["ok"])
+        self.assertEqual(get_player(101)["current_hp"], 108)
+        self.assertEqual(get_player(102)["current_hp"], 108)
+        self.assertTrue(leave_guild(102)["ok"])
+        expedition = expedition_overview(101)["expedition"]
+        self.assertEqual([p["id"] for p in expedition["participants"]], [101])
+        self.assertTrue(expedition["is_my_turn"])
+        db = database.connect()
+        try:
+            self.assertEqual(db.execute(
+                "SELECT COUNT(*) AS count FROM guild_expeditions WHERE guild_id=? AND status='active'",
+                (created["guild_id"],),
+            ).fetchone()["count"], 1)
+        finally:
+            db.close()
+
     def test_weekly_guardian_contract_completes_on_coop_boss_victory(self):
         from guild_service import start_coop_battle, join_coop_battle, attack_coop_battle
         created = create_guild(101, "Охотники на стражей")
