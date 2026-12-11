@@ -196,6 +196,7 @@ def war_action(user_id, action, **kwargs):
     try:
         db.execute("BEGIN IMMEDIATE")
         now=int(time.time())
+        _expire_pending(db, now)
         member=db.execute("SELECT guild_id,role FROM guild_members WHERE user_id=?"+(" FOR UPDATE" if __import__("database").DATABASE_URL else ""),(user_id,)).fetchone()
         if not member:
             db.rollback()
