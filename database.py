@@ -327,6 +327,28 @@ def init_db():
     )
     """)
 
+    # Independent parties are separate from guild membership.
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS player_parties(
+        party_id TEXT PRIMARY KEY,
+        leader_id INTEGER NOT NULL,
+        invite_code TEXT NOT NULL UNIQUE,
+        status TEXT NOT NULL DEFAULT 'forming',
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+    )
+    """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS party_members(
+        party_id TEXT NOT NULL,
+        user_id INTEGER NOT NULL UNIQUE,
+        role TEXT NOT NULL DEFAULT 'member',
+        joined_at INTEGER NOT NULL,
+        PRIMARY KEY(party_id,user_id)
+    )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_party_members_party ON party_members(party_id)")
+
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS pvp_duels(
         duel_id TEXT PRIMARY KEY,

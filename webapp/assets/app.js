@@ -1039,6 +1039,50 @@
     }
     container.append(guildPanel);
 
+    const partyPanel = element("div", "social-panel");
+    partyPanel.append(element("div", "eyebrow", "ОТРЯД ПУТНИКОВ"));
+    partyPanel.append(element("h3", "", "Свободный совместный отряд"));
+    partyPanel.append(element("p", "battle-meta", "Создай отряд до четырёх игроков. Гильдия не требуется: пригласи друзей по коду или вступи в чужой отряд."));
+    const partyData = social.party || { party: null };
+    if (partyData.party) {
+      const party = partyData.party;
+      partyPanel.append(element("p", "skill-status", "ОТРЯД СОБРАН · " + party.member_count + "/" + party.max_members));
+      partyPanel.append(element("p", "battle-meta", "Код приглашения: " + party.invite_code + " · Передай его другим игрокам."));
+      const roster = element("div", "social-offers");
+      party.members.forEach((member) => {
+        const row = element("div", "social-offer");
+        const copy = element("div", "item-copy");
+        copy.append(element("strong", "", member.name + (member.is_me ? " · ТЫ" : "")));
+        copy.append(element("small", "battle-meta", (member.role === "leader" ? "ЛИДЕР ОТРЯДА" : "УЧАСТНИК") + " · " +
+          heroClassName(member.hero) + " · ур. " + member.level));
+        row.append(copy);
+        roster.append(row);
+      });
+      partyPanel.append(roster);
+      const leaveParty = element("button", "item-action-button secondary", "ПОКИНУТЬ ОТРЯД");
+      leaveParty.type = "button";
+      leaveParty.addEventListener("click", () => partyAction({ action: "leave" }, leaveParty));
+      partyPanel.append(leaveParty);
+    } else {
+      const inviteInput = element("input", "social-input");
+      inviteInput.type = "text";
+      inviteInput.maxLength = 6;
+      inviteInput.autocomplete = "off";
+      inviteInput.placeholder = "КОД ПРИГЛАШЕНИЯ · 6 СИМВОЛОВ";
+      inviteInput.setAttribute("aria-label", "Код приглашения в отряд");
+      inviteInput.addEventListener("input", () => {
+        inviteInput.value = inviteInput.value.toUpperCase().replace(/[^A-F0-9]/g, "").slice(0, 6);
+      });
+      const joinParty = element("button", "primary-button", "ПРИСОЕДИНИТЬСЯ ПО КОДУ");
+      joinParty.type = "button";
+      joinParty.addEventListener("click", () => partyAction({ action: "join", invite_code: inviteInput.value }, joinParty));
+      const createParty = element("button", "item-action-button", "СОЗДАТЬ НОВЫЙ ОТРЯД");
+      createParty.type = "button";
+      createParty.addEventListener("click", () => partyAction({ action: "create" }, createParty));
+      partyPanel.append(inviteInput, joinParty, createParty);
+    }
+    container.append(partyPanel);
+
     const boss = social.world_boss || null;
     if (boss) {
       const bossPanel = element("div", "social-panel");
@@ -1491,6 +1535,29 @@
         not_duel_participant: "Ты не участвуешь в этой дуэли."
       };
       window.alert(messages[error.message] || "Не удалось выполнить действие дуэли. Обнови раздел и попробуй снова.");
+      button.disabled = false;
+    }
+  }
+
+  async function partyAction(payload, button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const response = await api("/api/v1/party/action", { method: "POST", body: payload });
+      state.social = response.social;
+      await load();
+      renderTab("social");
+    } catch (error) {
+      const messages = {
+        player_not_found: "Персонаж не найден.",
+        already_in_party: "Ты уже состоишь в отряде. Сначала покинь текущий.",
+        party_not_found: "Отряд с таким кодом не найден или набор уже закрыт.",
+        party_full: "В отряде уже четыре участника.",
+        not_in_party: "Ты сейчас не состоишь в отряде.",
+        invalid_party_code: "Код должен содержать шесть символов A–F или цифр.",
+        party_code_unavailable: "Не удалось создать код приглашения. Попробуй ещё раз."
+      };
+      window.alert(messages[error.message] || "Не удалось выполнить действие с отрядом.");
       button.disabled = false;
     }
   }
