@@ -1828,6 +1828,18 @@ footer { color: #7d8797; }
   animation:founder-portrait-aura 4.8s ease-in-out infinite;
   pointer-events:none;
 }
+.founder-portrait-wrap::after {
+  content:""; position:absolute; z-index:2; inset:9px; border-radius:50%;
+  background:
+    radial-gradient(ellipse at 24% 28%, rgba(255,218,153,.48), transparent 38%),
+    radial-gradient(ellipse at 76% 66%, rgba(78,205,255,.32), transparent 43%),
+    radial-gradient(ellipse at 52% 96%, rgba(185,112,255,.26), transparent 46%);
+  background-size:145% 145%;
+  background-position:0% 20%;
+  mix-blend-mode:screen; opacity:.48; filter:blur(3px) saturate(1.25);
+  animation:founder-portrait-life 5.6s ease-in-out infinite;
+  pointer-events:none;
+}
 .founder-portrait {
   position:relative; z-index:1; width:66px; height:66px; display:block; object-fit:cover;
   border:2px solid rgba(240,211,154,.85); border-radius:50%; background:#10141d;
@@ -1858,6 +1870,12 @@ footer { color: #7d8797; }
   0%,100% { opacity:.68; transform:scale(.88); filter:blur(10px) hue-rotate(0deg); }
   50% { opacity:1; transform:scale(1.12); filter:blur(13px) hue-rotate(9deg); }
 }
+@keyframes founder-portrait-life {
+  0%,100% { opacity:.34; background-position:0% 20%; transform:rotate(-5deg) scale(.98); filter:blur(3px) saturate(1.1); }
+  28% { opacity:.62; background-position:65% 5%; transform:rotate(3deg) scale(1.035); filter:blur(2px) saturate(1.35); }
+  56% { opacity:.42; background-position:100% 80%; transform:rotate(7deg) scale(1.01); filter:blur(4px) saturate(1.2); }
+  78% { opacity:.68; background-position:20% 100%; transform:rotate(-2deg) scale(1.045); filter:blur(2px) saturate(1.4); }
+}
 @media (max-width:390px) {
   .founder-showcase { padding:12px 12px 10px; }
   .founder-showcase-main { gap:10px; }
@@ -1866,7 +1884,7 @@ footer { color: #7d8797; }
   .founder-showcase-copy p { font-size:9px; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .founder-showcase,.founder-showcase::before,.founder-live-mark i,.founder-sigil,.founder-orbit-one,.founder-orbit-two,.founder-portrait { animation:none !important; }
+  .founder-showcase,.founder-showcase::before,.founder-live-mark i,.founder-sigil,.founder-orbit-one,.founder-orbit-two,.founder-portrait,.founder-portrait-wrap::before,.founder-portrait-wrap::after { animation:none !important; }
 }
 
 
