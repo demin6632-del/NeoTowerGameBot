@@ -37,10 +37,6 @@ class TelegramVisualRefreshTests(unittest.TestCase):
         self.assertIn("тактику", keyboard.input_field_placeholder)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 from telegram_visuals import (
     format_battle_status,
     format_battle_victory,
@@ -107,3 +103,7 @@ class TelegramMessageLayoutTests(unittest.TestCase):
         text = format_daily_reward(50, 250)
         self.assertIn("+50 опыта", text)
         self.assertIn("+250 кредитов", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
