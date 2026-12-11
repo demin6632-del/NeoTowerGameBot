@@ -364,7 +364,7 @@ def expedition_action(user_id, action, choice=None):
                             # A wiped party receives the same emergency recovery used by world defeat.
                             for participant_id in participants:
                                 db.execute(
-                                    "UPDATE players SET current_hp=CASE WHEN hp>0 THEN MAX(1,hp/4) ELSE 0 END WHERE id=?",
+                                    "UPDATE players SET current_hp=CASE WHEN hp>0 AND hp/4<1 THEN 1 WHEN hp>0 THEN hp/4 ELSE 0 END WHERE id=?",
                                     (participant_id,),
                                 )
                             state["turn"] = 0
