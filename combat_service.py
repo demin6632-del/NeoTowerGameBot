@@ -5,6 +5,7 @@ import uuid
 from battle import battle_turn, start_battle
 from database import (
     complete_battle_victory,
+    consume_story_flag_once,
     delete_battle_session,
     get_battle_session,
     get_inventory,
@@ -46,6 +47,15 @@ async def execute_battle_action(user_id, action):
                 if player["tower_cleared"]:
                     return {"ok": False, "error": "tower_completed"}
                 state = start_battle(player, player["floor"])
+                wounded = await asyncio.to_thread(
+                    consume_story_flag_once, user_id, "world_wound_pending"
+                )
+                if wounded:
+                    injury = min(15, max(0, int(state["player_hp"]) - 1))
+                    state["player_hp"] -= injury
+                    state["log"].append(
+                        f"🩸 Старое ранение даёт о себе знать: перед боем потеряно {injury} HP."
+                    )
             state = _battle_id(state)
             await asyncio.to_thread(save_battle_session, user_id, state)
             return {"ok": True, "outcome": "active", "state": state}
