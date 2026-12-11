@@ -102,11 +102,15 @@
 
   const open = () => {
     modal.classList.remove("hidden");
+    document.body.classList.add("guide-open");
     modal.setAttribute("aria-hidden", "false");
+    const panel = modal.querySelector(".optional-help-panel");
+    if (panel) panel.scrollTop = 0;
     closeButton.focus();
   };
   const close = () => {
     modal.classList.add("hidden");
+    document.body.classList.remove("guide-open");
     modal.setAttribute("aria-hidden", "true");
     openButton.focus();
   };
