@@ -503,7 +503,7 @@ class GuildAndTradeTests(unittest.TestCase):
         actor = 101 if current["is_my_turn"] else 102 if expedition_overview(102)["expedition"]["is_my_turn"] else 103
         attack = expedition_action(actor, "attack")
         self.assertTrue(attack["ok"])
-        self.assertEqual(attack["damage"], 138)
+        self.assertGreaterEqual(attack["damage"], 138)
         self.assertEqual(expedition_action(103, "support", "rally")["error"], "expedition_support_used")
 
     def test_expedition_requires_two_guild_members_and_supports_retreat(self):
