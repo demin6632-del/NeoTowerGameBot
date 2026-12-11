@@ -109,6 +109,13 @@ def duel_action(user_id, duel_id, action):
         state = json.loads(duel["state"])
         now = int(time.time())
         if action in {"accept", "decline"}:
+            if duel["status"] == "pending" and int(duel["created_at"]) <= now - 86400:
+                db.execute(
+                    "UPDATE pvp_duels SET status='expired',updated_at=? WHERE duel_id=? AND status='pending'",
+                    (now, duel_id),
+                )
+                db.commit()
+                return {"ok": False, "error": "duel_response_unavailable"}
             if user_id != opponent_id or duel["status"] != "pending":
                 db.rollback()
                 return {"ok": False, "error": "duel_response_unavailable"}
