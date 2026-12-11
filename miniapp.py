@@ -41,7 +41,7 @@ from guild_war_service import war_overview, war_action
 from pvp_service import create_duel_challenge, duel_action, duel_overview
 from world_boss_service import world_boss_overview, world_boss_attack
 from world_event_service import world_event_overview, world_event_contribute
-from regional_world_service import get_regional_world_state
+from regional_world_service import get_regional_world_state, get_territory_control_effect
 from party_service import party_overview, create_party, join_party, leave_party
 from party_expedition_service import party_expedition_overview, party_expedition_action
 from matchmaking_service import matchmaking_action
@@ -272,6 +272,10 @@ async def world_handler(request):
     tile = generate_tile(x, y)
     region_data = dict(tile["region"])
     region_data["world_state"] = await asyncio.to_thread(get_regional_world_state, region_data["id"])
+    region_data["territory_control"] = await asyncio.to_thread(
+        get_territory_control_effect,
+        telegram_user["id"], region_data["id"]
+    )
     pending_prefix = f"world_pending_{x}_{y}_"
     pending_flag = next((flag for flag in flags if flag.startswith(pending_prefix)), None)
     pending_event = None
@@ -366,6 +370,10 @@ async def move_handler(request):
     tile = generate_tile(position["x"], position["y"])
     region_data = dict(tile["region"])
     region_data["world_state"] = get_regional_world_state(region_data["id"])
+    region_data["territory_control"] = await asyncio.to_thread(
+        get_territory_control_effect,
+        telegram_user["id"], region_data["id"]
+    )
     progress = await asyncio.to_thread(get_story_progress, telegram_user["id"])
     flags = [flag for flag in progress["flags"] if isinstance(flag, str)]
     return _json_ok({

@@ -111,3 +111,51 @@ def get_regional_world_state(region_id, now=None):
             "hazard_delta": 10,
         })
     return result
+
+
+TERRITORY_REGION_MAP = {
+    "ashlands": "ashen_reach",
+    "sunken": "drowned_coast",
+    "solar": "sunfractured_frontier",
+    "frost": "northern_wastes",
+    "rift": "forgotten_mires",
+}
+
+
+def get_territory_control_effect(user_id, region_id):
+    """Return the active player's guild control bonus for one world region."""
+    if region_id not in REGION_LABELS:
+        return {"controlled": False, "hazard_delta": 0, "loot_bonus_percent": 0}
+    db = connect()
+    try:
+        try:
+            membership = db.execute(
+                "SELECT guild_id FROM guild_members WHERE user_id=?", (int(user_id),)
+            ).fetchone()
+            if not membership:
+                return {"controlled": False, "hazard_delta": 0, "loot_bonus_percent": 0}
+            territory_ids = [territory_id for territory_id, mapped_region in TERRITORY_REGION_MAP.items()
+                             if mapped_region == region_id]
+            if not territory_ids:
+                return {"controlled": False, "hazard_delta": 0, "loot_bonus_percent": 0}
+            placeholders = ",".join("?" for _ in territory_ids)
+            owned = db.execute(
+                f"SELECT COUNT(*) AS n FROM guild_territories WHERE owner_guild_id=? "
+                f"AND territory_id IN ({placeholders})",
+                (membership["guild_id"], *territory_ids),
+            ).fetchone()["n"]
+        except Exception as exc:
+            message = str(exc).lower()
+            if ("guild_members" in message or "guild_territories" in message) and (
+                "no such table" in message or "does not exist" in message
+            ):
+                return {"controlled": False, "hazard_delta": 0, "loot_bonus_percent": 0}
+            raise
+        controlled = int(owned) > 0
+        return {
+            "controlled": controlled,
+            "hazard_delta": -5 if controlled else 0,
+            "loot_bonus_percent": 5 if controlled else 0,
+        }
+    finally:
+        db.close()
