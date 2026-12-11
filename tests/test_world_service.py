@@ -80,6 +80,33 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["credits"], selected[3])
         self.assertEqual(reward.call_args.args[2:4], selected[2:4])
 
+    async def test_high_risk_event_uses_explicit_capped_penalty_and_consumes_pending_marker(self):
+        from world import COORDINATE_EVENT_PENALTIES
+        event_index = 5
+        pending = f"world_pending_0_0_{event_index}_3"
+        progress = {**PLAYER_PROGRESS, "flags": [pending]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.resolve_world_event_once", return_value=7
+        ) as resolve, patch("world_service.grant_reward_once") as reward:
+            result = await perform_world_action(42, "resolve_event", choice="rush")
+        self.assertEqual(result["status"], "event_resolved")
+        self.assertEqual(result["credits"], -7)
+        self.assertIn("потеряно 7 кредитов", result["message"])
+        resolve.assert_called_once_with(42, "world_event_seen_0_0_3", 12, remove_flags=[pending])
+        reward.assert_not_called()
+
+    async def test_declining_hazard_has_no_penalty(self):
+        pending = "world_pending_0_0_5_0"
+        progress = {**PLAYER_PROGRESS, "flags": [pending]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.grant_reward_once", return_value=True
+        ) as reward, patch("world_service.resolve_world_event_once") as resolve:
+            result = await perform_world_action(42, "resolve_event", choice="retreat")
+        self.assertEqual(result["status"], "event_resolved")
+        self.assertEqual(result["credits"], 0)
+        resolve.assert_not_called()
+        reward.assert_called_once()
+
     async def test_random_event_rejects_unknown_choice_without_reward(self):
         pending = "world_pending_0_0_2_0"
         progress = {**PLAYER_PROGRESS, "flags": [pending]}

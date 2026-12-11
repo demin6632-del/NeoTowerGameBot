@@ -2,7 +2,7 @@
 import asyncio
 import random
 
-from database import get_story_progress, grant_reward_once, set_story_progress
+from database import get_story_progress, grant_reward_once, resolve_world_event_once, set_story_progress
 from quest_service import QUEST_STAGE_REQUIREMENTS
 from world import (
     COORDINATE_EVENTS,
@@ -13,6 +13,8 @@ from world import (
     coordinate_search_reward,
     COORDINATE_EVENT_CHOICES,
     position_from_flags,
+    region_for_coordinates,
+    COORDINATE_EVENT_PENALTIES,
 )
 
 world_action_locks = {}
@@ -73,7 +75,13 @@ async def perform_world_action(user_id, action, choice=None):
                         return {"ok": True, "status": "event",
                                 "message": event[0], "choice_label": event[1],
                                 "choices": [{"id": item[0], "label": item[1]} for item in COORDINATE_EVENT_CHOICES.get(event_index, [])]}
-                event_index = random.randrange(len(COORDINATE_EVENTS))
+                threat = region_for_coordinates(x, y)["threat"]
+                hazard_chance = {1: 15, 2: 25, 3: 35}.get(threat, 15)
+                roll = random.randrange(100)
+                if roll < hazard_chance:
+                    event_index = random.randrange(5, len(COORDINATE_EVENTS))
+                else:
+                    event_index = random.randrange(0, 5)
                 event = COORDINATE_EVENTS[event_index]
                 serial = _next_event_serial(flags, key)
                 pending_flag = f"{pending_prefix}{event_index}_{serial}"
@@ -104,6 +112,17 @@ async def perform_world_action(user_id, action, choice=None):
                 return {"ok": False, "error": "invalid_event_choice"}
             choice_id, choice_label, reward_xp, reward_credits = selected
             reward_flag = f"world_event_seen_{key}_{serial}"
+            penalty = COORDINATE_EVENT_PENALTIES.get((event_index, choice_id), 0)
+            if penalty:
+                actual_loss = await asyncio.to_thread(
+                    resolve_world_event_once, user_id, reward_flag, penalty,
+                    remove_flags=[pending]
+                )
+                if actual_loss is None:
+                    return {"ok": False, "error": "event_already_rewarded"}
+                return {"ok": True, "status": "event_resolved",
+                        "message": f"Твой выбор: {choice_label}. Ловушка нанесла ущерб: потеряно {actual_loss} кредитов. Событие завершено.",
+                        "xp": 0, "credits": -actual_loss}
             granted = await asyncio.to_thread(
                 grant_reward_once, user_id, reward_flag, reward_xp, reward_credits,
                 remove_flags=[pending]
