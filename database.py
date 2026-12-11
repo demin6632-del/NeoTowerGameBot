@@ -277,8 +277,6 @@ def init_db():
     )
     """)
     cursor.execute("""
-
-    cursor.execute("""
     CREATE TABLE IF NOT EXISTS guild_contracts(
         guild_id TEXT NOT NULL,
         contract_id TEXT NOT NULL,
@@ -288,6 +286,7 @@ def init_db():
         PRIMARY KEY(guild_id, contract_id, period_key)
     )
     """)
+    cursor.execute("""
     CREATE TABLE IF NOT EXISTS guild_members(
         user_id INTEGER PRIMARY KEY,
         guild_id TEXT NOT NULL,
