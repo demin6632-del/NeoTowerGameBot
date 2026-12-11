@@ -95,7 +95,7 @@ def expedition_overview(user_id):
         if ids:
             placeholders = ",".join("?" for _ in ids)
             player_rows = db.execute(
-                f"SELECT id,name,hp,current_hp FROM players WHERE id IN ({placeholders})", tuple(ids)
+                f"SELECT id,name,hp,current_hp,hero FROM players WHERE id IN ({placeholders})", tuple(ids)
             ).fetchall()
             names = {int(p["id"]): p["name"] for p in player_rows}
             player_stats = {int(p["id"]): p for p in player_rows}
@@ -122,6 +122,9 @@ def expedition_overview(user_id):
                 "stages": stages,
                 "participants": [{
                     "id": uid, "name": names.get(uid, "Путник"),
+                    "hero": player_stats[uid]["hero"] if uid in player_stats else "cyborg",
+                    "role": {"cyborg": "Страж", "ninja": "Штурмовик", "psionic": "Хранитель"}.get(player_stats[uid]["hero"] if uid in player_stats else "cyborg", "Страж"),
+                    "role_bonus": {"cyborg": "−20% урона от босса", "ninja": "+15% урона в бою", "psionic": "+10% к лечению союзников"}.get(player_stats[uid]["hero"] if uid in player_stats else "cyborg", "−20% урона от босса"),
                     "hp": int(player_stats[uid]["hp"]) if uid in player_stats else 0,
                     "current_hp": int(player_stats[uid]["current_hp"]) if uid in player_stats else 0,
                     "downed": uid in {int(value) for value in state.get("downed", [])},
@@ -376,6 +379,9 @@ def expedition_action(user_id, action, choice=None):
                     maximum = max(1, int(target["hp"]))
                     current = max(0, min(maximum, int(target["current_hp"] or 0)))
                     restored = max(25, maximum // 4)
+                    healer = db.execute("SELECT hero FROM players WHERE id=?", (user_id,)).fetchone()
+                    if healer and healer["hero"] == "psionic":
+                        restored += maximum // 10
                     new_hp = min(maximum, current + restored)
                     db.execute("UPDATE players SET current_hp=? WHERE id=?", (new_hp, target_id))
                     state["downed"] = [value for value in state.get("downed", []) if int(value) != target_id]
@@ -445,7 +451,7 @@ def expedition_action(user_id, action, choice=None):
                 db.rollback()
                 return {"ok": False, "error": "not_your_expedition_turn"}
             player = db.execute(
-                "SELECT damage,equipment FROM players WHERE id=?" + _lock_clause(), (user_id,)
+                "SELECT damage,equipment,hero FROM players WHERE id=?" + _lock_clause(), (user_id,)
             ).fetchone()
             if not player:
                 db.rollback()
@@ -453,6 +459,8 @@ def expedition_action(user_id, action, choice=None):
             bonus = sum(ITEMS.get(item, {}).get("damage", 0)
                         for item in (player["equipment"] or "").split(","))
             damage = max(1, int(player["damage"]) + bonus)
+            if player["hero"] == "ninja":
+                damage = damage * 115 // 100
             arsenal = db.execute(
                 "SELECT level FROM guild_upgrades WHERE guild_id=? AND upgrade_id='arsenal'", (guild_id,)
             ).fetchone()
@@ -561,7 +569,7 @@ def expedition_action(user_id, action, choice=None):
                     )
                     target_id = int(participants[target_index])
                     target = db.execute(
-                        "SELECT hp,current_hp,armor,level FROM players WHERE id=?" + _lock_clause(),
+                        "SELECT hp,current_hp,armor,level,hero FROM players WHERE id=?" + _lock_clause(),
                         (target_id,),
                     ).fetchone()
                     if target:
@@ -573,6 +581,8 @@ def expedition_action(user_id, action, choice=None):
                             state["boss_attack"] = "Импульс расколотого ядра" if phase >= 2 else "Пульс разлома"
                             boss_damage = max(4, 8 + int(target["level"]) * 2 + (6 if phase >= 2 else 0)
                                               - int(target["armor"]) // 3)
+                            if target["hero"] == "cyborg":
+                                boss_damage = max(1, boss_damage * 80 // 100)
                             if target_id in {int(value) for value in state.get("warded", [])}:
                                 boss_damage = max(1, boss_damage // 2)
                                 state["warded"] = [value for value in state.get("warded", []) if int(value) != target_id]
