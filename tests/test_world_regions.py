@@ -78,6 +78,36 @@ class OpenWorldRegionTests(unittest.TestCase):
         self.assertGreater(rare["credits"], common["credits"])
         self.assertEqual(rare["loot_tier_label"], "Редкая")
 
+    def test_each_region_generates_distinct_local_biomes(self):
+        from world import REGIONAL_BIOMES, REGIONAL_FEATURES
+        samples = {
+            "ashen_reach": (1, 1),
+            "forgotten_mires": (-5, 1),
+            "sunfractured_frontier": (5, 1),
+            "northern_wastes": (1, -5),
+            "drowned_coast": (1, 5),
+        }
+        for region_id, coordinates in samples.items():
+            tile = generate_tile(*coordinates)
+            self.assertEqual(tile["region"]["id"], region_id)
+            self.assertIn(tile["name"], [biome[1] for biome in REGIONAL_BIOMES[region_id]])
+            self.assertTrue(any(feature in tile["description"] for feature in REGIONAL_FEATURES[region_id]))
+
+    def test_each_outer_region_has_a_roaming_enemy_and_boss(self):
+        from world import REGIONAL_BOSS_ENCOUNTERS, REGIONAL_ROAMING_ENCOUNTERS, REGIONAL_ROAMING_EVENT_IDS, regional_event_candidates
+        expected = {
+            "forgotten_mires": (13, "Корневой падальщик", 9, "Болотный пожиратель"),
+            "sunfractured_frontier": (14, "Пепельный легионер", 10, "Солнечный автоматон"),
+            "northern_wastes": (15, "Инеевый волк", 11, "Рыцарь инея"),
+            "drowned_coast": (16, "Утопленник-гарпунщик", 12, "Капитан утонувших"),
+        }
+        for region_id, (roaming_id, roaming_name, boss_id, boss_name) in expected.items():
+            candidates = regional_event_candidates(region_id, hazardous=True)
+            self.assertIn(roaming_id, candidates)
+            self.assertEqual(REGIONAL_ROAMING_ENCOUNTERS[roaming_id]["name"], roaming_name)
+            self.assertEqual(REGIONAL_BOSS_ENCOUNTERS[boss_id]["name"], boss_name)
+            self.assertEqual(REGIONAL_ROAMING_ENCOUNTERS[roaming_id]["region_id"], region_id)
+
     def test_existing_landmarks_keep_their_coordinates_and_names(self):
         self.assertEqual(generate_tile(0, 0)["name"], "Пепельная деревня")
         self.assertEqual(generate_tile(2, 0)["name"], "Старая обсерватория")

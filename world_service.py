@@ -17,6 +17,7 @@ from world import (
     COORDINATE_EVENT_PENALTIES,
     COORDINATE_EVENT_PENALTY_TEXT,
     REGIONAL_BOSS_ENCOUNTERS,
+    REGIONAL_COMBAT_ENCOUNTERS,
     regional_event_candidates,
     regional_loot_tier,
 )
@@ -136,10 +137,10 @@ async def perform_world_action(user_id, action, choice=None):
             choice_id, choice_label, reward_xp, reward_credits = selected
             reward_flag = f"world_event_seen_{key}_{serial}"
             if (event_index == 7 and choice_id == "fight") or (
-                event_index in REGIONAL_BOSS_ENCOUNTERS and choice_id == "fight"
+                event_index in REGIONAL_COMBAT_ENCOUNTERS and choice_id == "fight"
             ):
                 from combat_service import start_world_encounter
-                enemy_config = REGIONAL_BOSS_ENCOUNTERS.get(event_index)
+                enemy_config = REGIONAL_COMBAT_ENCOUNTERS.get(event_index)
                 if enemy_config:
                     reward_xp = enemy_config["xp"]
                     reward_credits = enemy_config["credits"]
