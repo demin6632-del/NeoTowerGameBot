@@ -57,6 +57,9 @@ def remove_expedition_participant(db, guild_id, user_id):
         votes = state.get(vote_key, {})
         if isinstance(votes, dict):
             state[vote_key] = {key: value for key, value in votes.items() if key in remaining}
+    state["tactic_votes"] = {}
+    state["round_tactic"] = ""
+    state["boss_acted"] = [value for value in state.get("boss_acted", []) if str(int(value)) in remaining]
     if participants:
         if removed_index < turn:
             turn -= 1
@@ -145,6 +148,16 @@ def expedition_overview(user_id):
                 "last_boss_damage": int(state.get("last_boss_damage", 0)),
                 "last_boss_target_name": names.get(int(state.get("last_boss_target", 0)), ""),
                 "downed": [int(value) for value in state.get("downed", [])],
+                "is_downed": int(user_id) in {int(value) for value in state.get("downed", [])},
+                "round_tactic": state.get("round_tactic", ""),
+                "tactic_votes": ({
+                    "assault": sum(1 for value in state.get("tactic_votes", {}).values() if value == "assault"),
+                    "guard": sum(1 for value in state.get("tactic_votes", {}).values() if value == "guard"),
+                    "cast": len(state.get("tactic_votes", {})),
+                    "required": sum(1 for uid in ids if uid not in {int(value) for value in state.get("downed", [])}),
+                    "my_vote": state.get("tactic_votes", {}).get(str(int(user_id))),
+                    "locked": bool(state.get("round_tactic")),
+                } if stage == 3 and row["status"] == "active" else None),
             },
         }
     finally:
@@ -152,11 +165,13 @@ def expedition_overview(user_id):
 
 
 def expedition_action(user_id, action, choice=None):
-    if action not in {"start", "join", "depart", "route", "hazard", "attack", "retreat"}:
+    if action not in {"start", "join", "depart", "route", "hazard", "tactic", "attack", "retreat"}:
         return {"ok": False, "error": "invalid_expedition_action"}
     if action == "route" and choice not in {"safe", "dangerous"}:
         return {"ok": False, "error": "invalid_expedition_choice"}
     if action == "hazard" and choice not in {"disarm", "rush"}:
+        return {"ok": False, "error": "invalid_expedition_choice"}
+    if action == "tactic" and choice not in {"assault", "guard"}:
         return {"ok": False, "error": "invalid_expedition_choice"}
 
     db = connect()
@@ -228,7 +243,8 @@ def expedition_action(user_id, action, choice=None):
                 db.rollback()
                 return {"ok": False, "error": "expedition_needs_two"}
             state = {"turn": 0, "reward_bonus_pct": 0, "boss_phase": 1,
-                      "boss_round": 0, "downed": [], "enemy_name": "", "final_boss_hp": 0}
+                      "boss_round": 0, "downed": [], "enemy_name": "", "final_boss_hp": 0,
+                      "tactic_votes": {}, "round_tactic": "", "boss_acted": []}
             db.execute(
                 "UPDATE guild_expeditions SET status='active',stage=0,state=?,updated_at=? WHERE expedition_id=?",
                 (json.dumps(state, separators=(",", ":")), now, row["expedition_id"]),
@@ -310,6 +326,32 @@ def expedition_action(user_id, action, choice=None):
                 "UPDATE guild_expeditions SET stage=2,enemy_hp=?,max_hp=?,state=?,updated_at=? WHERE expedition_id=?",
                 (guardian_hp, guardian_hp, json.dumps(state, separators=(",", ":")), now, row["expedition_id"]),
             )
+        elif action == "tactic":
+            if int(row["stage"]) != 3:
+                db.rollback()
+                return {"ok": False, "error": "expedition_wrong_stage"}
+            downed = {int(value) for value in state.get("downed", [])}
+            if int(user_id) in downed:
+                db.rollback()
+                return {"ok": False, "error": "expedition_player_down"}
+            if state.get("round_tactic"):
+                db.rollback()
+                return {"ok": False, "error": "expedition_tactic_locked"}
+            votes = state.setdefault("tactic_votes", {})
+            votes[str(int(user_id))] = choice
+            active_ids = {int(value) for value in participants if int(value) not in downed}
+            if active_ids.issubset({int(value) for value in votes}):
+                assault = sum(1 for value in votes.values() if value == "assault")
+                guard = sum(1 for value in votes.values() if value == "guard")
+                state["round_tactic"] = "assault" if assault > guard else "guard"
+                outcome = "vote_resolved"
+            else:
+                outcome = "vote_pending"
+            db.execute("UPDATE guild_expeditions SET state=?,updated_at=? WHERE expedition_id=?",
+                       (json.dumps(state, separators=(",", ":")), now, row["expedition_id"]))
+            db.commit()
+            return {"ok": True, "outcome": outcome, "votes_cast": len(votes),
+                    "votes_required": len(active_ids), "round_tactic": state.get("round_tactic", "")}
         elif action == "retreat":
             db.execute(
                 "UPDATE guild_expeditions SET status='retreated',updated_at=? WHERE expedition_id=? AND status='active'",
@@ -324,6 +366,9 @@ def expedition_action(user_id, action, choice=None):
             if int(user_id) in downed:
                 db.rollback()
                 return {"ok": False, "error": "expedition_player_down"}
+            if int(row["stage"]) == 3 and not state.get("round_tactic"):
+                db.rollback()
+                return {"ok": False, "error": "expedition_tactic_vote_required"}
             if participants[turn] != int(user_id):
                 db.rollback()
                 return {"ok": False, "error": "not_your_expedition_turn"}
@@ -340,6 +385,8 @@ def expedition_action(user_id, action, choice=None):
                 "SELECT level FROM guild_upgrades WHERE guild_id=? AND upgrade_id='arsenal'", (guild_id,)
             ).fetchone()
             damage = damage * (100 + 5 * min(3, int(arsenal["level"]) if arsenal else 0)) // 100
+            if int(row["stage"]) == 3 and state.get("round_tactic") == "assault":
+                damage = damage * 120 // 100
             enemy_hp = max(0, int(row["enemy_hp"]) - damage)
             state["boss_phase"] = (
                 2 if int(row["stage"]) == 3 and enemy_hp <= int(row["max_hp"]) // 2
@@ -427,8 +474,11 @@ def expedition_action(user_id, action, choice=None):
                 else:
                     round_finished = next_turn is not None and next_turn <= turn
                 if round_finished:
+                    round_tactic = state.get("round_tactic", "guard") if int(row["stage"]) == 3 else ""
                     if int(row["stage"]) == 3:
                         state["boss_acted"] = []
+                        state["tactic_votes"] = {}
+                        state["round_tactic"] = ""
                     # Rotate the guardian's target so damage is shared across the party.
                     target_index = _next_active_index(
                         participants, downed,
@@ -448,6 +498,8 @@ def expedition_action(user_id, action, choice=None):
                             state["boss_attack"] = "Импульс расколотого ядра" if phase >= 2 else "Пульс разлома"
                             boss_damage = max(4, 8 + int(target["level"]) * 2 + (6 if phase >= 2 else 0)
                                               - int(target["armor"]) // 3)
+                            if round_tactic == "guard":
+                                boss_damage = max(1, boss_damage * 65 // 100)
                         current_hp = max(0, min(int(target["current_hp"]), int(target["hp"])))
                         new_hp = max(0, current_hp - boss_damage)
                         db.execute("UPDATE players SET current_hp=? WHERE id=?", (new_hp, target_id))
