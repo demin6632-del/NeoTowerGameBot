@@ -4,6 +4,7 @@ import time
 import uuid
 
 from database import connect
+from inventory import ITEMS
 
 DIFFICULTIES = {
     "normal": {"label": "Обычная", "hp": 1.0, "damage": 1.0, "credits": 180, "xp": 180},
@@ -243,7 +244,8 @@ def party_expedition_action(user_id, action, choice=None, difficulty="normal", r
                 db.rollback()
                 return {"ok": False, "error": "not_your_expedition_turn"}
             player = db.execute("SELECT damage,equipment,hero FROM players WHERE id=?" + _lock_clause(), (user_id,)).fetchone()
-            damage = max(1, int(player["damage"]))
+            damage_bonus = sum(ITEMS.get(item, {}).get("damage", 0) for item in (player["equipment"] or "").split(","))
+            damage = max(1, int(player["damage"]) + damage_bonus)
             if player["hero"] == "ninja":
                 damage = damage * 115 // 100
             if state.get("route") == "dangerous":
