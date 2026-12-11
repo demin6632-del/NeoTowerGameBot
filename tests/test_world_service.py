@@ -294,5 +294,69 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result["error"], f"{npc}_not_here")
 
 
+    async def test_npc_offer_does_not_start_quest_until_accepted(self):
+        with patch("world_service.get_story_progress", return_value=PLAYER_PROGRESS), patch(
+            "world_service.set_story_progress"
+        ) as save:
+            offer = await perform_world_action(42, "marta", choice="offer")
+        self.assertEqual(offer["status"], "quest_offer")
+        self.assertEqual([item["id"] for item in offer["choices"]], ["accept", "decline"])
+        save.assert_not_called()
+
+    async def test_player_can_decline_then_accept_later_without_losing_world_discoveries(self):
+        discovered = {**PLAYER_PROGRESS, "flags": ["world_looted_sunken_archive"]}
+        with patch("world_service.get_story_progress", return_value=discovered), patch(
+            "world_service.set_story_progress"
+        ) as save:
+            declined = await perform_world_action(42, "marta", choice="decline")
+        self.assertEqual(declined["status"], "quest_declined")
+        declined_flags = save.call_args.args[2]
+        self.assertIn("world_looted_sunken_archive", declined_flags)
+        self.assertIn("quest_archive_started_declined", declined_flags)
+        self.assertNotIn("quest_archive_started", declined_flags)
+
+        declined_progress = {**discovered, "flags": declined_flags}
+        with patch("world_service.get_story_progress", return_value=declined_progress), patch(
+            "world_service.set_story_progress"
+        ) as save:
+            accepted = await perform_world_action(42, "marta", choice="accept")
+        self.assertEqual(accepted["status"], "quest_started")
+        accepted_flags = save.call_args.args[2]
+        self.assertIn("quest_archive_started", accepted_flags)
+        self.assertNotIn("quest_archive_started_declined", accepted_flags)
+        self.assertIn("world_looted_sunken_archive", accepted_flags)
+
+    async def test_active_quest_can_be_cancelled_and_reaccepted_without_erasing_findings(self):
+        active = {**PLAYER_PROGRESS, "flags": [
+            "quest_archive_started", "world_looted_sunken_archive", "world_found_0_1"
+        ]}
+        with patch("world_service.get_story_progress", return_value=active), patch(
+            "world_service.set_story_progress"
+        ) as save:
+            cancelled = await perform_world_action(42, "marta", choice="decline")
+        self.assertEqual(cancelled["status"], "quest_declined")
+        cancelled_flags = save.call_args.args[2]
+        self.assertNotIn("quest_archive_started", cancelled_flags)
+        self.assertIn("world_found_0_1", cancelled_flags)
+        self.assertIn("world_looted_sunken_archive", cancelled_flags)
+
+        cancelled_progress = {**active, "flags": cancelled_flags}
+        with patch("world_service.get_story_progress", return_value=cancelled_progress), patch(
+            "world_service.set_story_progress"
+        ) as save:
+            accepted = await perform_world_action(42, "marta", choice="accept")
+        self.assertEqual(accepted["status"], "quest_started")
+        self.assertIn("world_found_0_1", save.call_args.args[2])
+
+    async def test_unknown_quest_decision_is_rejected(self):
+        with patch("world_service.get_story_progress", return_value=PLAYER_PROGRESS), patch(
+            "world_service.set_story_progress"
+        ) as save:
+            result = await perform_world_action(42, "marta", choice="delete")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "invalid_quest_choice")
+        save.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
