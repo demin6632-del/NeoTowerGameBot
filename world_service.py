@@ -126,6 +126,14 @@ async def perform_world_action(user_id, action, choice=None):
                 return {"ok": False, "error": "invalid_event_choice"}
             choice_id, choice_label, reward_xp, reward_credits = selected
             reward_flag = f"world_event_seen_{key}_{serial}"
+            if event_index == 7 and choice_id == "fight":
+                from combat_service import start_world_encounter
+                started = await start_world_encounter(user_id, pending, reward_flag, reward_xp, reward_credits)
+                if not started["ok"]:
+                    return started
+                return {"ok": True, "status": "world_battle",
+                    "message": "Ты решил дать отпор. Засада превращается в настоящее сражение.",
+                    "battle_state": started["state"]}
             penalty = COORDINATE_EVENT_PENALTIES.get((event_index, choice_id), 0)
             hp_damage = {(7, "break"): 18, (8, "snatch"): 12}.get((event_index, choice_id), 0)
             if penalty or hp_damage:
