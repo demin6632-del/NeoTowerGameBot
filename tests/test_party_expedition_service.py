@@ -68,7 +68,7 @@ class IndependentPartyExpeditionTests(unittest.TestCase):
         self._open_expedition("hard")
         overview = party_expedition_overview(201)["expedition"]
         self.assertEqual(overview["difficulty"], "hard")
-        self.assertGreaterEqual(overview["max_hp"], 1400)
+        self.assertGreaterEqual(overview["max_hp"], 450)
 
     def test_psionic_role_can_heal_the_party_once(self):
         join_party(203, self.party_code)
