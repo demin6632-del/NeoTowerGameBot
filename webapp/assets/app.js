@@ -620,6 +620,14 @@
     card.append(element("div", "battle-meta", battle.mode === "world"
       ? "Случайная засада · Открытый мир · Без продвижения по Башне"
       : "Противник · " + (battle.battle.boss ? "Босс" : "Обычный враг")));
+    if (battle.battle.enemy.boss) {
+      card.append(element("div", "battle-meta", battle.battle.enemy.phase_two
+        ? "🔥 ФАЗА II · " + (battle.battle.enemy.phase_label || "Ярость босса")
+        : "◆ ФАЗА I · Босс готовит особую атаку"));
+      if (battle.battle.enemy.special) {
+        card.append(element("div", "battle-meta", "Особая атака: " + battle.battle.enemy.special));
+      }
+    }
     card.append(addDetailGrid([
       ["ЗДОРОВЬЕ ГЕРОЯ", battle.battle.player_hp + " HP"],
       ["ЗДОРОВЬЕ ВРАГА", battle.battle.enemy.hp + " / " + battle.battle.enemy.max_hp],

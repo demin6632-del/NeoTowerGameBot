@@ -65,6 +65,20 @@ class WorldEncounterCombatTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["state"]["world_encounter"]["loot_tier"], "rare")
         self.assertEqual(database.get_player(987654)["floor"], 1)
 
+    async def test_regional_boss_metadata_is_persisted_for_battle_phases(self):
+        from world import REGIONAL_BOSS_ENCOUNTERS
+        boss = REGIONAL_BOSS_ENCOUNTERS[11]
+        result = await start_world_encounter(
+            987654, "world_pending_2_3_11_0", "world_event_seen_2_3_11",
+            boss["xp"], boss["credits"], enemy_config=boss,
+        )
+        self.assertTrue(result["ok"])
+        enemy = result["state"]["enemy"]
+        self.assertTrue(enemy["boss"])
+        self.assertEqual(enemy["special"], "Казнь ледяного ордена")
+        self.assertEqual(enemy["phase_effect"], "frenzy")
+        self.assertEqual(enemy["phase_label"], "Ледяное безумие")
+
     async def test_victory_rewards_once_and_does_not_advance_tower(self):
         await start_world_encounter(987654, "world_pending_2_3_7_0", "world_event_seen_2_3_0")
         def lethal_turn(player, state, action):
