@@ -54,8 +54,16 @@ async def start_world_encounter(user_id, pending_flag, reward_flag, xp_reward=26
             "world_encounter": {"pending_flag": pending_flag, "reward_flag": reward_flag,
                 "xp_reward": int(xp_reward), "credit_reward": int(credit_reward),
                 "loot_tier": enemy_config.get("loot_tier", "common")},
-            "enemy": {"name": enemy_name, "hp": enemy_hp,
-                "damage": enemy_damage, "enemy_armor": int(enemy_config.get("armor", 2)), "reward": 0},
+            "enemy": {
+                "name": enemy_name, "hp": enemy_hp, "damage": enemy_damage,
+                "enemy_armor": int(enemy_config.get("armor", 2)), "reward": 0,
+                **{key: enemy_config[key] for key in (
+                    "boss", "special", "special_multiplier", "trait", "phase_threshold",
+                    "phase_damage_bonus", "phase_armor_bonus", "phase_label", "phase_effect",
+                    "phase_drain_ratio", "phase_burn_damage", "phase_frenzy_every",
+                    "phase_frenzy_bonus", "phase_armor_pierce"
+                ) if key in enemy_config},
+            },
             "player_hp": current_hp, "enemy_hp": enemy_hp,
             "log": [f"⚔️ {enemy_name} преграждает путь. Начинается региональное сражение."],
             "skill_cooldown": 0, "enemy_turns": 0, "enemy_phase_two": False,

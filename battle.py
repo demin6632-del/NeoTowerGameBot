@@ -137,15 +137,20 @@ def battle_turn(player, state, action):
             if state["enemy_hp"] <= int(enemy["hp"] * threshold):
                 state["enemy_phase_two"] = True
                 enemy["damage"] += int(enemy.get("phase_damage_bonus", 0))
-                log.append(f"🔥 {enemy['name']} переходит во вторую фазу: {enemy.get('trait_label', 'ярость')}!")
+                enemy["enemy_armor"] = int(enemy.get("enemy_armor", 0)) + int(enemy.get("phase_armor_bonus", 0))
+                phase_label = enemy.get("phase_label", enemy.get("trait_label", "ярость"))
+                log.append(f"🔥 {enemy['name']} переходит во вторую фазу: {phase_label}!")
 
         is_boss_special = bool(enemy.get("boss")) and state["enemy_turns"] % 3 == 0
+        armor_pierce = int(enemy.get("phase_armor_pierce", 0)) if state.get("enemy_phase_two") else 0
+        armor_to_apply = max(0, effective_armor - armor_pierce)
         if is_boss_special:
-            raw_damage = int(enemy["damage"] * float(enemy.get("special_multiplier", 1.5)))
-            damage = max(raw_damage - effective_armor, 1)
+            phase_multiplier = float(enemy.get("phase_special_multiplier", 1.0)) if state.get("enemy_phase_two") else 1.0
+            raw_damage = int(enemy["damage"] * float(enemy.get("special_multiplier", 1.5)) * phase_multiplier)
+            damage = max(raw_damage - armor_to_apply, 1)
             log.append(f"💥 БОСС: {enemy.get('special', 'Особая атака')}!")
         else:
-            damage = enemy_attack(enemy["damage"], effective_armor)
+            damage = enemy_attack(enemy["damage"], armor_to_apply)
 
         if enemy.get("trait") == "frenzy":
             every = max(1, int(enemy.get("frenzy_every", 3)))
@@ -167,6 +172,25 @@ def battle_turn(player, state, action):
             restored = state["enemy_hp"] - old_enemy_hp
             if restored:
                 log.append(f"👻 {enemy.get('trait_label', 'Враг')} восстанавливает {restored} HP.")
+
+        phase_effect = enemy.get("phase_effect") if state.get("enemy_phase_two") else None
+        if phase_effect == "drain" and damage > 0:
+            drained = max(1, int(damage * float(enemy.get("phase_drain_ratio", 0.15))))
+            old_enemy_hp = state["enemy_hp"]
+            state["enemy_hp"] = min(int(enemy["hp"]), state["enemy_hp"] + drained)
+            restored = state["enemy_hp"] - old_enemy_hp
+            if restored:
+                log.append(f"🌿 Корни босса вытягивают жизненную силу: восстановлено {restored} HP.")
+        elif phase_effect == "burn" and state["player_hp"] > 0:
+            burn = max(0, int(enemy.get("phase_burn_damage", 0)))
+            if burn:
+                state["player_hp"] = max(0, state["player_hp"] - burn)
+                log.append(f"☀️ Перегретое ядро обжигает ещё на {burn} урона.")
+        elif phase_effect == "frenzy" and state["enemy_turns"] % max(1, int(enemy.get("phase_frenzy_every", 2))) == 0:
+            extra = max(0, int(enemy.get("phase_frenzy_bonus", 0)))
+            if extra:
+                state["player_hp"] = max(0, state["player_hp"] - extra)
+                log.append(f"❄️ Ледяная ярость наносит ещё {extra} урона.")
 
         if enemy.get("trait") == "burn" and state["player_hp"] > 0:
             burn = int(enemy.get("burn_damage", 0))

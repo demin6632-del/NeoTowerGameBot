@@ -163,6 +163,55 @@ class BattleTurnTests(unittest.TestCase):
         self.assertEqual(state["enemy"]["damage"], 40)
         self.assertTrue(any("вторую фазу" in line for line in state["log"]))
 
+    def test_regional_boss_enters_phase_two_and_gains_armor(self):
+        player = player_record(hp=200)
+        state = start_battle(player, 7)
+        state["enemy"] = {"name": "Болотный пожиратель", "hp": 300, "damage": 20,
+            "enemy_armor": 2, "boss": True, "trait": "phase", "phase_threshold": 0.5,
+            "phase_damage_bonus": 4, "phase_armor_bonus": 2, "phase_label": "Корневая ярость",
+            "phase_effect": "drain", "phase_drain_ratio": 0.18}
+        state["enemy_hp"] = 140
+        with patch("battle.player_attack", return_value=1), patch("battle.enemy_attack", return_value=5):
+            battle_turn(player, state, "attack")
+        self.assertTrue(state["enemy_phase_two"])
+        self.assertEqual(state["enemy"]["damage"], 24)
+        self.assertEqual(state["enemy"]["enemy_armor"], 4)
+        self.assertTrue(any("Корневая ярость" in line for line in state["log"]))
+
+    def test_regional_boss_phase_burns_after_retaliation(self):
+        player = player_record(hp=100)
+        state = start_battle(player, 7)
+        state["enemy"] = {"name": "Солнечный автоматон", "hp": 300, "damage": 20,
+            "enemy_armor": 5, "boss": True, "trait": "phase", "phase_threshold": 0.5,
+            "phase_damage_bonus": 6, "phase_armor_bonus": 1, "phase_label": "Перегрузка ядра",
+            "phase_effect": "burn", "phase_burn_damage": 4}
+        state["enemy_hp"] = 140
+        with patch("battle.player_attack", return_value=1), patch("battle.enemy_attack", return_value=5):
+            battle_turn(player, state, "attack")
+        self.assertTrue(state["enemy_phase_two"])
+        self.assertTrue(any("обжигает ещё на 4" in line for line in state["log"]))
+        self.assertEqual(state["player_hp"], 70)
+
+    def test_regional_boss_phase_uses_frenzy(self):
+        player = player_record(hp=200)
+        state = start_battle(player, 7)
+        state["enemy"] = {"name": "Рыцарь инея", "hp": 300, "damage": 20,
+            "enemy_armor": 6, "boss": True, "trait": "phase", "phase_threshold": 0.5,
+            "phase_damage_bonus": 5, "phase_armor_bonus": 2, "phase_label": "Ледяное безумие",
+            "phase_effect": "frenzy", "phase_frenzy_every": 2, "phase_frenzy_bonus": 8}
+        state["enemy_hp"] = 140
+        state["enemy_turns"] = 1
+        with patch("battle.player_attack", return_value=1), patch("battle.enemy_attack", return_value=5):
+            battle_turn(player, state, "attack")
+        self.assertTrue(any("Ледяная ярость" in line for line in state["log"]))
+
+    def test_regional_boss_configuration_has_unique_phase_mechanics(self):
+        from world import REGIONAL_BOSS_ENCOUNTERS
+        self.assertEqual({entry["phase_effect"] for entry in REGIONAL_BOSS_ENCOUNTERS.values()},
+                         {"drain", "burn", "frenzy", "pierce"})
+        self.assertTrue(all(entry["boss"] and entry["trait"] == "phase"
+                            for entry in REGIONAL_BOSS_ENCOUNTERS.values()))
+
     def test_soul_guard_restores_part_of_damage_dealt(self):
         player = player_record()
         state = start_battle(player, 8)

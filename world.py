@@ -450,10 +450,10 @@ REGIONAL_EVENT_IDS = {
 }
 
 REGIONAL_BOSS_ENCOUNTERS = {
-    9: {"region_id": "forgotten_mires", "name": "Болотный пожиратель", "hp_multiplier": 1.08, "damage_multiplier": 0.58, "armor": 2, "xp": 38, "credits": 28, "loot_tier": "uncommon"},
-    10: {"region_id": "sunfractured_frontier", "name": "Солнечный автоматон", "hp_multiplier": 1.28, "damage_multiplier": 0.72, "armor": 5, "xp": 55, "credits": 45, "loot_tier": "rare"},
-    11: {"region_id": "northern_wastes", "name": "Рыцарь инея", "hp_multiplier": 1.42, "damage_multiplier": 0.82, "armor": 6, "xp": 70, "credits": 55, "loot_tier": "rare"},
-    12: {"region_id": "drowned_coast", "name": "Капитан утонувших", "hp_multiplier": 1.20, "damage_multiplier": 0.68, "armor": 4, "xp": 50, "credits": 50, "loot_tier": "uncommon"},
+    9: {"region_id": "forgotten_mires", "name": "Болотный пожиратель", "hp_multiplier": 1.08, "damage_multiplier": 0.58, "armor": 2, "xp": 38, "credits": 28, "loot_tier": "uncommon", "boss": True, "special": "Удушающие корни", "special_multiplier": 1.65, "trait": "phase", "phase_threshold": 0.5, "phase_damage_bonus": 4, "phase_armor_bonus": 2, "phase_label": "Корневая ярость", "phase_effect": "drain", "phase_drain_ratio": 0.18},
+    10: {"region_id": "sunfractured_frontier", "name": "Солнечный автоматон", "hp_multiplier": 1.28, "damage_multiplier": 0.72, "armor": 5, "xp": 55, "credits": 45, "loot_tier": "rare", "boss": True, "special": "Импульс расколотого ядра", "special_multiplier": 1.8, "trait": "phase", "phase_threshold": 0.5, "phase_damage_bonus": 6, "phase_armor_bonus": 1, "phase_label": "Перегрузка ядра", "phase_effect": "burn", "phase_burn_damage": 4},
+    11: {"region_id": "northern_wastes", "name": "Рыцарь инея", "hp_multiplier": 1.42, "damage_multiplier": 0.82, "armor": 6, "xp": 70, "credits": 55, "loot_tier": "rare", "boss": True, "special": "Казнь ледяного ордена", "special_multiplier": 1.7, "trait": "phase", "phase_threshold": 0.5, "phase_damage_bonus": 5, "phase_armor_bonus": 2, "phase_label": "Ледяное безумие", "phase_effect": "frenzy", "phase_frenzy_every": 2, "phase_frenzy_bonus": 8},
+    12: {"region_id": "drowned_coast", "name": "Капитан утонувших", "hp_multiplier": 1.20, "damage_multiplier": 0.68, "armor": 4, "xp": 50, "credits": 50, "loot_tier": "uncommon", "boss": True, "special": "Гарпун морской бездны", "special_multiplier": 1.8, "trait": "phase", "phase_threshold": 0.5, "phase_damage_bonus": 4, "phase_armor_bonus": 1, "phase_label": "Проклятие глубин", "phase_effect": "pierce", "phase_armor_pierce": 5},
 }
 
 REGIONAL_ROAMING_EVENT_IDS = {
