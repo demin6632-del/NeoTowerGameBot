@@ -1199,6 +1199,7 @@
         escaped: "Ты покинул сражение."
       };
       state.battleNotice = messages[result.outcome] || "";
+      if (result.world_encounter) state.tab = "world";
       await load();
     } catch (error) {
       const messages = {
@@ -1306,7 +1307,7 @@
       }
       state.worldNotice = result.message + (result.xp ? " Получено: " + result.xp + " XP и " + result.credits + " кредитов." : "");
       await load();
-      renderTab("world");
+      renderTab(state.tab);
     } catch (error) {
       const messages = {
         event_unavailable: "Это событие уже завершено или недоступно.",
