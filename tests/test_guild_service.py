@@ -353,11 +353,22 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertEqual(expedition_overview(102)["expedition"]["stage"], 2)
         battle = expedition_overview(101)["expedition"]
         self.assertEqual(battle["reward_bonus_pct"], 35)
-        self.assertTrue(expedition_action(101, "attack")["ok"])
+        # The intermediate guardian scales with party strength; clear it before the final boss.
+        for _ in range(20):
+            current = expedition_overview(101)["expedition"]
+            if current["stage"] == 3:
+                break
+            actor = 101 if current["is_my_turn"] else 102
+            self.assertTrue(expedition_action(actor, "attack")["ok"])
         self.assertEqual(expedition_overview(101)["expedition"]["stage"], 3)
         self.assertEqual(expedition_overview(101)["expedition"]["enemy_name"], "Страж разлома")
         # Turn order is shared and persisted across requests.
-        self.assertTrue(expedition_action(102, "attack")["ok"])
+        current = expedition_overview(101)["expedition"]
+        actor = 101 if current["is_my_turn"] else 102
+        self.assertTrue(expedition_action(actor, "attack")["ok"])
+        current = expedition_overview(101)["expedition"]
+        actor = 101 if current["is_my_turn"] else 102
+        self.assertTrue(expedition_action(actor, "attack")["ok"])
         for _ in range(40):
             current = expedition_overview(101)["expedition"]
             if current["status"] == "completed":
@@ -442,9 +453,14 @@ class GuildAndTradeTests(unittest.TestCase):
             self.assertTrue(expedition_action(actor, "attack")["ok"])
         self.assertEqual(expedition_overview(101)["expedition"]["stage"], 3)
         before = get_player(101)["current_hp"]
-        self.assertTrue(expedition_action(101, "attack")["ok"])
-        self.assertEqual(get_player(101)["current_hp"], before)
-        second = expedition_action(102, "attack")
+        current = expedition_overview(101)["expedition"]
+        actor = 101 if current["is_my_turn"] else 102
+        first = expedition_action(actor, "attack")
+        self.assertTrue(first["ok"])
+        self.assertEqual(expedition_overview(101)["expedition"]["boss_round"], 0)
+        current = expedition_overview(101)["expedition"]
+        actor = 101 if current["is_my_turn"] else 102
+        second = expedition_action(actor, "attack")
         self.assertTrue(second["ok"])
         self.assertLess(get_player(101)["current_hp"], before)
         overview = expedition_overview(101)["expedition"]
