@@ -131,7 +131,7 @@ def format_daily_reward(xp, credits):
 
 def format_world_event(event_text):
     """Frame an exploration encounter as a scene with a clear decision prompt."""
-    return "\\n".join([
+    return "\n".join([
         "🧭 СОБЫТИЕ В ПУТИ",
         DIVIDER,
         str(event_text).strip(),
@@ -158,12 +158,12 @@ def format_world_discovery(reward):
     if material:
         lines.append(f"🧱 Материал: {MATERIAL_NAMES.get(material, material)}")
     lines.extend([DIVIDER, "Исследование этой местности завершено."])
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def format_world_event_result(choice_label, xp, credits):
     """Present the consequence of a world-event choice as a reward summary."""
-    return "\\n".join([
+    return "\n".join([
         "✦ РЕШЕНИЕ ПРИНЯТО",
         DIVIDER,
         f"Твой выбор: {str(choice_label).strip()}",
