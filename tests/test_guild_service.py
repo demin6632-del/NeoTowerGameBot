@@ -100,6 +100,12 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertEqual(first["spent"], 500)
         self.assertEqual(guild_overview(101)["guild"]["treasury"], 0)
         self.assertEqual(guild_overview(101)["guild"]["upgrades"][0]["level"], 1)
+        db = database.connect()
+        try:
+            db.execute("UPDATE guilds SET level=4 WHERE guild_id=?", (created["guild_id"],))
+            db.commit()
+        finally:
+            db.close()
         self.assertEqual(upgrade_guild(101, "arsenal")["error"], "guild_treasury_insufficient")
 
     def test_guild_treasury_upgrade_level_gate_and_max_rank(self):
@@ -143,7 +149,7 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(join_coop_battle(102)["ok"])
         result = attack_coop_battle(101)
         self.assertTrue(result["ok"])
-        self.assertEqual(result["damage"], 105)
+        self.assertEqual(result["damage"], 115)  # 100 base + 10 equipped gear, then +5% arsenal
 
     def test_guild_upgrades_are_removed_when_last_member_deletes_guild(self):
         from guild_service import upgrade_guild
