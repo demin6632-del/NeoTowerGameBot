@@ -510,6 +510,44 @@ def heal_player(user_id, amount):
         db.close()
 
 
+def rest_player(user_id, cost=20, healing=40):
+    """Treat wounds at the safe village, charging only for health actually restored."""
+    if (isinstance(cost, bool) or not isinstance(cost, int) or cost < 0
+            or isinstance(healing, bool) or not isinstance(healing, int) or healing <= 0):
+        return {"ok": False, "error": "invalid_rest"}
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        player = db.execute(
+            "SELECT hp, current_hp, credits FROM players WHERE id=?",
+            (user_id,),
+        ).fetchone()
+        if not player:
+            db.rollback()
+            return {"ok": False, "error": "player_not_found"}
+        maximum = max(1, int(player["hp"] or 1))
+        current = max(0, min(int(player["current_hp"] or 0), maximum))
+        restored = min(healing, maximum - current)
+        if restored <= 0:
+            db.rollback()
+            return {"ok": False, "error": "hp_full"}
+        if int(player["credits"] or 0) < cost:
+            db.rollback()
+            return {"ok": False, "error": "not_enough_credits"}
+        db.execute(
+            "UPDATE players SET current_hp=?, credits=credits-? WHERE id=?",
+            (current + restored, cost, user_id),
+        )
+        db.commit()
+        return {"ok": True, "healed": restored, "current_hp": current + restored,
+                "max_hp": maximum, "credits_spent": cost}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
 def get_inventory(user_id):
     player = get_player(user_id)
     if not player or not player["inventory"]:
