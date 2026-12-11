@@ -1637,3 +1637,85 @@ footer { color: #7d8797; }
     transform: translateY(-1px);
   }
 }
+
+
+/* === ABYSS REWARD AND COMBAT FEEDBACK === */
+.battle-notice {
+  position: relative;
+  overflow: hidden;
+  margin: 13px 0;
+  padding: 13px 14px 13px 17px;
+  border-color: rgba(224,190,130,.32);
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(196,161,106,.13), transparent 58%),
+    linear-gradient(110deg, rgba(53,43,31,.72), rgba(16,21,30,.96));
+  box-shadow: inset 0 1px rgba(255,255,255,.035), 0 8px 18px rgba(0,0,0,.14);
+  animation: abyss-notice-in .28s ease-out both;
+}
+.battle-notice::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: linear-gradient(180deg, #f0d39a, #8b663c);
+}
+@keyframes abyss-notice-in {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.rarity-row {
+  position: relative;
+  isolation: isolate;
+  border-left-width: 3px;
+}
+.rarity-row.rarity-common { border-left-color: rgba(174,181,191,.52); }
+.rarity-row.rarity-uncommon { border-left-color: #79b88a; }
+.rarity-row.rarity-rare { border-left-color: #78a9e8; }
+.rarity-row.rarity-epic {
+  border-left-color: #bd8be8;
+  box-shadow: 0 8px 20px rgba(0,0,0,.18), inset 0 0 22px rgba(161,112,205,.055);
+}
+.rarity-label {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin-top: 5px;
+  padding: 4px 7px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: rgba(3,7,13,.28);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .12em;
+  line-height: 1.2;
+}
+.rarity-label-common { color: #b7c0cc; border-color: rgba(174,181,191,.24); }
+.rarity-label-uncommon { color: #9bd2a5; border-color: rgba(121,184,138,.3); }
+.rarity-label-rare { color: #a4c8f5; border-color: rgba(120,169,232,.32); }
+.rarity-label-epic { color: #d0a8f3; border-color: rgba(189,139,232,.34); }
+.rarity-row.rarity-epic .item-icon {
+  border-color: rgba(189,139,232,.42);
+  color: #d7b4f5;
+  background: radial-gradient(circle at 35% 25%, rgba(189,139,232,.22), rgba(70,43,92,.18));
+  box-shadow: 0 0 18px rgba(161,112,205,.12), inset 0 1px rgba(255,255,255,.06);
+}
+.story-complete {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(142,178,139,.34);
+  background: linear-gradient(105deg, rgba(47,69,49,.24), rgba(13,20,22,.86));
+  box-shadow: inset 3px 0 rgba(142,178,139,.55);
+  letter-spacing: .08em;
+}
+.skill-node.learned .skill-status {
+  color: #c3d9b8;
+  box-shadow: inset 0 1px rgba(255,255,255,.035);
+}
+@media (max-width: 420px) {
+  .battle-notice { padding: 11px 12px 11px 15px; font-size: 11px; }
+  .rarity-label { font-size: 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .battle-notice { animation: none; }
+}
