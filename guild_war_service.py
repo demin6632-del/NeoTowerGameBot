@@ -55,6 +55,15 @@ def _settle_completed_seasons(db, now):
         ).fetchone()
         if already:
             continue
+        # Reserve the season settlement before paying rewards. The unique
+        # season key makes this a cross-worker idempotency gate on PostgreSQL.
+        claim = db.execute(
+            "INSERT INTO guild_season_settlements(season_key,settled_at,participant_count) "
+            "VALUES(?,?,0) ON CONFLICT(season_key) DO NOTHING",
+            (season, now),
+        )
+        if claim.rowcount != 1:
+            continue
         standings = db.execute(
             "SELECT guild_id FROM guild_season_scores WHERE season_key=? "
             "ORDER BY points DESC,updated_at ASC,guild_id ASC LIMIT 3", (season,)
@@ -73,8 +82,8 @@ def _settle_completed_seasons(db, now):
                 (treasury, guild_xp, row["guild_id"], season, row["guild_id"]),
             )
         db.execute(
-            "INSERT INTO guild_season_settlements(season_key,settled_at,participant_count) VALUES(?,?,?)",
-            (season, now, len(standings)),
+            "UPDATE guild_season_settlements SET participant_count=? WHERE season_key=?",
+            (len(standings), season),
         )
 
 
