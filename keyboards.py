@@ -4,33 +4,33 @@ from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMar
 def main_keyboard():
     return ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text="🧭 МИР"), KeyboardButton(text="📖 СЮЖЕТ")],
-            [KeyboardButton(text="⚔️ БОЙ"), KeyboardButton(text="🎒 ИНВЕНТАРЬ")],
-            [KeyboardButton(text="🧙 ПЕРСОНАЖ"), KeyboardButton(text="🛒 ТОРГОВЛЯ")],
-            [KeyboardButton(text="📜 ЗАДАНИЯ"), KeyboardButton(text="🏰 БАШНЯ")],
+            [KeyboardButton(text="🧭 Мир"), KeyboardButton(text="📖 Сюжет")],
+            [KeyboardButton(text="⚔️ Бой"), KeyboardButton(text="🎒 Рюкзак")],
+            [KeyboardButton(text="🧙 Герой"), KeyboardButton(text="🛒 Лавка")],
+            [KeyboardButton(text="📜 Задания"), KeyboardButton(text="🏰 Башня")],
         ],
         resize_keyboard=True,
-        input_field_placeholder="Выбери путь в Бездне..."
+        input_field_placeholder="Куда приведёт тебя Бездна?"
     )
 
 
 def heroes_keyboard():
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🛡️ РЫЦАРЬ", callback_data="hero_cyborg")],
-        [InlineKeyboardButton(text="🗡️ АССАСИН", callback_data="hero_ninja")],
-        [InlineKeyboardButton(text="🔮 МАГ", callback_data="hero_psionic")]
+        [InlineKeyboardButton(text="🛡️ Рыцарь", callback_data="hero_cyborg")],
+        [InlineKeyboardButton(text="🗡️ Ассасин", callback_data="hero_ninja")],
+        [InlineKeyboardButton(text="🔮 Маг", callback_data="hero_psionic")]
     ])
 
 
 def battle_keyboard():
     return ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text="⚔️ АТАКА"), KeyboardButton(text="✨ НАВЫК")],
-            [KeyboardButton(text="🛡 ЗАЩИТА"), KeyboardButton(text="💊 ЗЕЛЬЕ")],
-            [KeyboardButton(text="🏃 ПОБЕГ")]
+            [KeyboardButton(text="⚔️ Атаковать"), KeyboardButton(text="✨ Навык")],
+            [KeyboardButton(text="🛡 Защита"), KeyboardButton(text="💊 Зелье")],
+            [KeyboardButton(text="🏃 Отступить")]
         ],
         resize_keyboard=True,
-        input_field_placeholder="Выбери действие в бою..."
+        input_field_placeholder="Твой ход — выбери тактику..."
     )
 
 
