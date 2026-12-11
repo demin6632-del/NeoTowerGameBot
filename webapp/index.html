@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#11100f">
   <title>NEXUS: TOWER OF ABYSS</title>
   <link rel="icon" type="image/webp" href="/app/assets/founder-avatar.webp">
-  <link rel="stylesheet" href="/app/assets/app.css?v=founder-profile-1">
+  <link rel="stylesheet" href="/app/assets/app.css?v=founder-profile-top-2">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script defer src="/app/assets/app.js?v=single-avatar-1"></script>
   <script defer src="/app/assets/help.js?v=guide-modal-force-2"></script>
@@ -96,25 +96,6 @@
       <div id="game" class="hidden">
         <section class="hero-panel">
           <img class="hero-art" src="/app/assets/nexus-game-cover%20(1).webp" alt="" aria-hidden="true">
-          <div class="hero-info">
-            <div class="hero-identity">
-              <button class="player-avatar" id="player-avatar" type="button" aria-label="Открыть управление аватарками" aria-haspopup="dialog" aria-controls="avatar-modal">
-                <span class="player-avatar-fallback" aria-hidden="true">✦</span>
-              </button>
-              <div class="hero-identity-copy">
-                <div class="eyebrow">ПУТНИК БЕЗДНЫ</div>
-                <h2 id="player-name">—</h2>
-              </div>
-            </div>
-            <div class="hero-class" id="player-hero">—</div>
-            <div class="level-line">
-              <span id="player-level">УРОВЕНЬ 1</span>
-              <span id="player-xp">0 XP</span>
-            </div>
-            <div class="xp-track"><span id="xp-fill"></span></div>
-          </div>
-        </section>
-
         <section class="founder-showcase" aria-label="Публичный профиль создателя игры">
           <div class="founder-showcase-glow" aria-hidden="true"></div>
           <div class="founder-showcase-top">
@@ -136,9 +117,30 @@
           </div>
           <div class="founder-showcase-footer">
             <span>МИР СОЗДАЁТСЯ ИСТОРИЯМИ</span>
-            <span class="founder-footer-rune">NEXUS <b>✧</b></span>
+            <span class="founder-footer-tools">
+              <span class="founder-footer-rune">NEXUS <b>✧</b></span>
+              <button class="player-avatar founder-avatar-manage" id="player-avatar" type="button" aria-label="Открыть управление аватаром персонажа" aria-haspopup="dialog" aria-controls="avatar-modal" title="Управление аватаром"></button>
+            </span>
           </div>
         </section>
+          <div class="hero-info">
+            <div class="hero-identity">
+
+              <div class="hero-identity-copy">
+                <div class="eyebrow">ПУТНИК БЕЗДНЫ</div>
+                <h2 id="player-name">—</h2>
+              </div>
+            </div>
+            <div class="hero-class" id="player-hero">—</div>
+            <div class="level-line">
+              <span id="player-level">УРОВЕНЬ 1</span>
+              <span id="player-xp">0 XP</span>
+            </div>
+            <div class="xp-track"><span id="xp-fill"></span></div>
+          </div>
+        </section>
+
+
 
         <section class="resource-grid">
           <article class="resource-card hp-card">
