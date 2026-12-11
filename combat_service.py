@@ -11,6 +11,7 @@ from database import (
     get_player,
     remove_item,
     save_battle_session,
+    update_current_hp,
 )
 from tower import MAX_FLOOR
 
@@ -70,8 +71,9 @@ async def execute_battle_action(user_id, action):
                 return {"ok": False, "error": "no_potions"}
 
         if action == "escape":
+            await asyncio.to_thread(update_current_hp, user_id, state["player_hp"])
             await asyncio.to_thread(delete_battle_session, user_id)
-            return {"ok": True, "outcome": "escaped", "state": None}
+            return {"ok": True, "outcome": "escaped", "state": None, "current_hp": state["player_hp"]}
 
         state = battle_turn(player, state, action)
         if state["enemy_hp"] <= 0:
@@ -83,6 +85,7 @@ async def execute_battle_action(user_id, action):
                 user_id, state["battle_id"], defeated_floor,
                 MAX_FLOOR, xp_reward, reward,
                 battle_material_drop(defeated_floor),
+                state["player_hp"],
             )
             return {
                 "ok": True, "outcome": "victory", "state": state,
@@ -92,8 +95,11 @@ async def execute_battle_action(user_id, action):
             }
 
         if state["player_hp"] <= 0:
+            respawn_hp = max(1, int(player["hp"] * 0.25))
+            await asyncio.to_thread(update_current_hp, user_id, respawn_hp)
             await asyncio.to_thread(delete_battle_session, user_id)
-            return {"ok": True, "outcome": "defeat", "state": state}
+            return {"ok": True, "outcome": "defeat", "state": state, "respawn_hp": respawn_hp}
 
+        await asyncio.to_thread(update_current_hp, user_id, state["player_hp"])
         await asyncio.to_thread(save_battle_session, user_id, state)
         return {"ok": True, "outcome": "active", "state": state}
