@@ -37,6 +37,7 @@ from guild_service import (guild_overview, create_guild, join_guild, leave_guild
                            coop_overview, start_coop_battle, join_coop_battle, attack_coop_battle,
                            upgrade_guild, manage_guild_member)
 from guild_expedition_service import expedition_overview, expedition_action
+from guild_war_service import war_overview, war_action
 from pvp_service import create_duel_challenge, duel_action, duel_overview
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
@@ -1083,7 +1084,7 @@ def _social_data(user_id):
         offer["can_accept"] = int(offer["seller_id"]) != int(user_id)
     return {"guild": guild, "directory": list_guilds(), "offers": offers, "tradeable_items": tradeable,
             "coop": coop_overview(user_id), "expedition": expedition_overview(user_id),
-            "duels": duel_overview(user_id)}
+            "duels": duel_overview(user_id), "wars": war_overview(user_id)}
 
 
 async def social_handler(request):
@@ -1218,6 +1219,37 @@ async def expedition_action_handler(request):
         }
         return _json_error(result["error"], statuses.get(result["error"], 400))
     return _json_ok({"result": result, "social": await asyncio.to_thread(_social_data, telegram_user["id"])})
+
+
+async def guild_war_action_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or not isinstance(payload.get("action"), str):
+        return _json_error("invalid_war_action", 400)
+    action=payload["action"]
+    allowed={"declare":{"action","target_guild_id","territory_id"},
+             "accept":{"action","war_id"},"decline":{"action","war_id"},"attack":{"action","war_id"}}
+    if action not in allowed or set(payload)!=allowed[action]:
+        return _json_error("invalid_war_action",400)
+    uid=authenticated[0]["id"]
+    args={key:payload[key] for key in payload if key!="action"}
+    result=await asyncio.to_thread(war_action,uid,action,**args)
+    if not result["ok"]:
+        statuses={"not_in_guild":409,"war_leader_only":403,"invalid_war_target":400,
+                  "territory_not_available":409,"territory_under_siege":409,"war_not_found":404,
+                  "not_war_participant":403,"war_response_unavailable":409,"war_not_active":409,
+                  "war_expired":409,"war_action_used":409,"player_not_found":404}
+        return _json_error(result["error"],statuses.get(result["error"],400))
+    return _json_ok({"result":result,"social":await asyncio.to_thread(_social_data,uid)})
 
 
 async def pvp_action_handler(request):
@@ -1461,6 +1493,7 @@ def register_miniapp_routes(app, bot_token):
     app.router.add_post("/api/v1/coop/action", coop_action_handler)
     app.router.add_post("/api/v1/expedition/action", expedition_action_handler)
     app.router.add_post("/api/v1/pvp/action", pvp_action_handler)
+    app.router.add_post("/api/v1/guild-war/action", guild_war_action_handler)
     app.router.add_get("/api/v1/crafting", crafting_handler)
     app.router.add_post("/api/v1/crafting/craft", craft_action_handler)
     app.router.add_post("/api/v1/crafting/upgrade", upgrade_equipment_handler)

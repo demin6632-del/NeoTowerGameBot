@@ -341,6 +341,41 @@ def init_db():
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_pvp_duels_challenger ON pvp_duels(challenger_id,status)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_pvp_duels_opponent ON pvp_duels(opponent_id,status)")
 
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS guild_territories(
+        territory_id TEXT PRIMARY KEY,
+        owner_guild_id TEXT,
+        updated_at INTEGER NOT NULL DEFAULT 0
+    )
+    """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS guild_wars(
+        war_id TEXT PRIMARY KEY,
+        territory_id TEXT NOT NULL,
+        attacker_guild_id TEXT NOT NULL,
+        defender_guild_id TEXT NOT NULL,
+        status TEXT NOT NULL,
+        attacker_score INTEGER NOT NULL DEFAULT 0,
+        defender_score INTEGER NOT NULL DEFAULT 0,
+        winner_guild_id TEXT,
+        created_at INTEGER NOT NULL,
+        ends_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+    )
+    """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS guild_war_actions(
+        war_id TEXT NOT NULL,
+        user_id INTEGER NOT NULL,
+        guild_id TEXT NOT NULL,
+        score INTEGER NOT NULL,
+        acted_at INTEGER NOT NULL,
+        PRIMARY KEY(war_id,user_id)
+    )
+    """)
+    for territory_id in ("ashlands","sunken","solar","frost","rift"):
+        cursor.execute("INSERT INTO guild_territories(territory_id,owner_guild_id,updated_at) VALUES(?,NULL,0) ON CONFLICT(territory_id) DO NOTHING",(territory_id,))
+
     # Additive storage for persistent multi-stage guild expeditions.
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS guild_expeditions(
