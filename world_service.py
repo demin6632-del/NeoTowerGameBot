@@ -71,7 +71,7 @@ async def perform_world_action(user_id, action, choice=None):
             extra_flags = ["world_looted_sunken_archive"] if (x, y) == (0, 1) else []
             granted = await asyncio.to_thread(
                 grant_reward_once, user_id, reward_flag, reward["xp"],
-                reward["credits"], extra_flags=extra_flags
+                reward["credits"], item=reward["material"], extra_flags=extra_flags
             )
             if not granted:
                 return {"ok": True, "status": "already_searched",
@@ -80,7 +80,8 @@ async def perform_world_action(user_id, action, choice=None):
                     "message": "Ты обнаружил тайник. Качество находок: " + reward["loot_tier_label"].lower() + ".",
                     "xp": reward["xp"], "credits": reward["credits"],
                     "loot_tier": reward["loot_tier"],
-                    "loot_tier_label": reward["loot_tier_label"]}
+                    "loot_tier_label": reward["loot_tier_label"],
+                    "material": reward["material"]}
 
         if action in {"event", "resolve_event"}:
             pending_prefix = f"world_pending_{key}_"

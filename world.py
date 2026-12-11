@@ -1,4 +1,5 @@
 """Free-roam world, one-time encounters, travel and an optional side quest."""
+import hashlib
 import random
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
@@ -489,13 +490,20 @@ def regional_loot_tier(x, y):
     return dict(LOOT_TIERS[threat])
 
 
+def material_for_loot_tier(loot_tier):
+    """Map a grounded loot tier to a crafting material."""
+    return {"common": "scrap_metal", "uncommon": "beast_hide",
+            "rare": "abyss_crystal"}.get(loot_tier, "scrap_metal")
+
+
 def coordinate_search_reward(x, y):
     digest = hashlib.sha256(f"loot:{int(x)}:{int(y)}".encode("utf-8")).digest()
     tier = regional_loot_tier(x, y)
     threat = region_for_coordinates(x, y)["threat"]
     return {"xp": 12 + digest[0] % 19 + (threat - 1) * 8,
             "credits": 8 + digest[1] % 28 + (threat - 1) * 10,
-            "loot_tier": tier["id"], "loot_tier_label": tier["label"]}
+            "loot_tier": tier["id"], "loot_tier_label": tier["label"],
+            "material": material_for_loot_tier(tier["id"])}
 
 COORDINATE_EVENTS = [
     ("🧳 На обочине лежит дорожный мешок. Внутри слышится слабый стук.", "Осторожно открыть", 18, 12),

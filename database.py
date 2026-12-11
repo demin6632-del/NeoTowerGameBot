@@ -637,7 +637,9 @@ def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
 
         inventory = [value for value in (player["inventory"] or "").split(",") if value]
         if item:
-            if item in inventory and item != "health_potion":
+            # Equipment remains unique; crafting materials are stackable resources.
+            if (item in inventory and item != "health_potion"
+                    and ITEMS[item].get("type") != "material"):
                 db.rollback()
                 return False
             inventory.append(item)
