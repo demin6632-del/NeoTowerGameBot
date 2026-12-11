@@ -203,7 +203,7 @@ def party_expedition_action(user_id, action, choice=None, difficulty="normal", r
                 selected = "rush" if sum(v == "rush" for v in votes.values()) > sum(v == "disarm" for v in votes.values()) else "disarm"
                 state["hazard"] = selected
                 state["hazard_votes"] = {}
-                max_hp = int(row["max_hp"]) * (110 // 100 if selected == "rush" else 1)
+                max_hp = int(row["max_hp"]) * (110 * 110 // 100 if selected == "rush" else 1)
                 db.execute("UPDATE party_expeditions SET stage=2,enemy_hp=?,max_hp=?,state=?,updated_at=? WHERE expedition_id=?",
                            (max_hp, max_hp, json.dumps(state), now, row["expedition_id"]))
                 result = "boss_unlocked"
