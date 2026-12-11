@@ -309,8 +309,11 @@ def expedition_action(user_id, action, choice=None):
                 state["boss_attack"] = ""
                 state["last_boss_damage"] = 0
                 state["last_boss_target"] = 0
-                next_standing = _next_active_index(participants, downed, turn)
-                state["turn"] = next_standing if next_standing is not None else 0
+                # The final guardian starts a fresh round, independent of who landed
+                # the intermediate guardian's killing blow.
+                state["boss_acted"] = []
+                first_standing = _next_active_index(participants, downed, len(participants) - 1)
+                state["turn"] = first_standing if first_standing is not None else 0
                 db.execute(
                     "UPDATE guild_expeditions SET stage=3,enemy_hp=?,max_hp=?,state=?,updated_at=? WHERE expedition_id=? AND status='active'",
                     (final_hp, final_hp, json.dumps(state, separators=(",", ":")), now, row["expedition_id"]),
@@ -370,8 +373,17 @@ def expedition_action(user_id, action, choice=None):
             else:
                 # The guardian retaliates once after every complete round of standing heroes.
                 next_turn = _next_active_index(participants, downed, turn)
-                round_finished = next_turn is not None and next_turn <= turn
+                if int(row["stage"]) == 3:
+                    acted = {int(value) for value in state.get("boss_acted", [])}
+                    acted.add(int(user_id))
+                    active_ids = {int(value) for value in participants if int(value) not in downed}
+                    round_finished = bool(active_ids) and active_ids.issubset(acted)
+                    state["boss_acted"] = sorted(acted)
+                else:
+                    round_finished = next_turn is not None and next_turn <= turn
                 if round_finished:
+                    if int(row["stage"]) == 3:
+                        state["boss_acted"] = []
                     # Rotate the guardian's target so damage is shared across the party.
                     target_index = _next_active_index(
                         participants, downed,
