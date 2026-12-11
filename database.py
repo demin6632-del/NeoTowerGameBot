@@ -1630,9 +1630,14 @@ def list_player_avatars(user_id):
     """Return only metadata; image bytes are served by an authenticated endpoint."""
     db = connect()
     try:
+        # Purge legacy gallery entries: retain only the active avatar and pending replacement.
+        db.execute(
+            "DELETE FROM player_avatars WHERE user_id=? AND status='approved' AND is_active=0",
+            (int(user_id),),
+        )
         rows = db.execute(
             """SELECT id,status,rejection_reason,is_active,created_at
-               FROM player_avatars WHERE user_id=? AND status IN ('pending','approved','rejected')
+               FROM player_avatars WHERE user_id=? AND status IN ('pending','approved')
                ORDER BY created_at DESC,id DESC""",
             (int(user_id),),
         ).fetchall()
