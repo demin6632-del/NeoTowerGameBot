@@ -76,7 +76,7 @@ def party_expedition_overview(user_id):
             "is_leader": int(db.execute("SELECT leader_id FROM player_parties WHERE party_id=?", (party_id,)).fetchone()["leader_id"]) == int(user_id),
             "is_participant": int(user_id) in participants,
             "is_my_turn": bool(participants and participants[turn] == int(user_id)),
-            "turn_name": (players.get(participants[turn], {}).get("name") or "Путник") if participants else "—",
+            "turn_name": ((players[participants[turn]]["name"] or "Путник") if participants[turn] in players else "Путник") if participants else "—",
             "enemy_hp": int(row["enemy_hp"]), "max_hp": int(row["max_hp"]),
             "enemy_name": state.get("enemy_name", "Страж Бездны"),
             "difficulty": row["difficulty"], "difficulty_label": DIFFICULTIES[row["difficulty"]]["label"],
