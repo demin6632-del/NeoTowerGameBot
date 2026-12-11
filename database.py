@@ -497,8 +497,7 @@ def init_db():
         cursor.execute("INSERT INTO guild_territories(territory_id,owner_guild_id,updated_at) VALUES(?,NULL,0) ON CONFLICT(territory_id) DO NOTHING",(territory_id,))
 
     # Additive storage for the cross-guild weekly world boss.
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS world_boss_events(
+    cursor.execute("""    CREATE TABLE IF NOT EXISTS world_boss_events(
         event_id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
         max_hp INTEGER NOT NULL,
@@ -620,6 +619,22 @@ def init_db():
         cursor.execute("UPDATE players SET current_hp=hp WHERE hp>0")
     if DATABASE_URL:
         _migrate_sqlite_progress(db)
+
+    # Automatically remove legacy avatar history for every player on startup.
+    # Keep the newest currently active approved avatar and any pending replacement.
+    cursor.execute("""
+        DELETE FROM player_avatars
+        WHERE status = 'rejected'
+           OR (
+               status = 'approved'
+               AND id NOT IN (
+                   SELECT MAX(id)
+                   FROM player_avatars
+                   WHERE status = 'approved' AND is_active = 1
+                   GROUP BY user_id
+               )
+           )
+    """)
     db.commit()
     db.close()
 
@@ -997,8 +1012,7 @@ def resolve_world_event_once(user_id, reward_flag, credits_loss=0, remove_flags=
             "SELECT flags FROM story_progress WHERE user_id=?" + lock_clause, (user_id,)
         ).fetchone()
         player = db.execute(
-            "SELECT credits, hp, current_hp FROM players WHERE id=?" + lock_clause, (user_id,)
-        ).fetchone()
+            "SELECT credits, hp, current_hp FROM players WHERE id=?" + lock_clause, (user_id,)        ).fetchone()
         if not progress or not player:
             db.rollback()
             return None
@@ -1497,8 +1511,7 @@ def move_world_position(user_id, expected_x, expected_y, direction):
         lock_clause = " FOR UPDATE" if DATABASE_URL else ""
         row = db.execute(
             "SELECT flags FROM story_progress WHERE user_id=?" + lock_clause,
-            (user_id,),
-        ).fetchone()
+            (user_id,),        ).fetchone()
         if not row:
             db.rollback()
             return None
