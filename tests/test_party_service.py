@@ -77,6 +77,32 @@ class IndependentPartyTests(unittest.TestCase):
         self.assertTrue(party_expedition_action(101, "depart")["ok"])
         self.assertEqual(join_party(104, created["invite_code"])["error"], "party_expedition_active")
 
+    def test_player_row_is_locked_for_party_mutations_on_postgres(self):
+        import sqlite3
+        from party_service import create_party, join_party
+
+        statements = []
+        class TrackingConnection:
+            def __init__(self):
+                self.inner = sqlite3.connect(database.DATABASE)
+                self.inner.row_factory = sqlite3.Row
+            def execute(self, query, params=()):
+                if "FOR UPDATE" in query:
+                    statements.append(query)
+                    query = query.replace(" FOR UPDATE", "")
+                return self.inner.execute(query, params)
+            def commit(self): return self.inner.commit()
+            def rollback(self): return self.inner.rollback()
+            def close(self): return self.inner.close()
+
+        with patch.object(database, "DATABASE_URL", "postgres://test"):
+            with patch("party_service.connect", side_effect=TrackingConnection):
+                created = create_party(101)
+                self.assertTrue(created["ok"])
+                joined = join_party(102, created["invite_code"])
+                self.assertTrue(joined["ok"])
+        self.assertGreaterEqual(sum("FROM players WHERE id=?" in q for q in statements), 2)
+
     def test_invalid_invitation_codes_are_rejected(self):
         self.assertEqual(join_party(101, "bad!")["error"], "invalid_party_code")
         self.assertEqual(join_party(101, "ABCDEF")["error"], "party_not_found")
