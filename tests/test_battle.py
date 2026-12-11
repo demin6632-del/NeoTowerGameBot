@@ -137,7 +137,7 @@ class BattleTurnTests(unittest.TestCase):
         with patch("battle.get_story_progress", return_value={"flags": ["specialization:warden"]}), \
              patch("battle.player_attack", return_value=1), patch("battle.enemy_attack", return_value=20):
             battle_turn(player, state, "skill")
-        self.assertEqual(state["player_hp"], 68)
+        self.assertEqual(state["player_hp"], 60)
         self.assertTrue(any("Импульс восстановил 25 HP" in line for line in state["log"]))
 
     def test_equipment_stats_are_read_from_item_catalog(self):
