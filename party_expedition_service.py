@@ -18,6 +18,13 @@ REGIONS = {
     "frost": "Мёрзлая граница",
     "rift": "Разлом Бездны",
 }
+DUNGEON_BOSSES = {
+    "ashlands": ["Страж Бездны", "Пепельный палач", "Сердце Разлома"],
+    "sunken": ["Утопленный надзиратель", "Хозяин глубин", "Левиафан руин"],
+    "solar": ["Солнечный жрец", "Погребальный голем", "Затмённый фараон"],
+    "frost": ["Ледяной дозорный", "Морозный палач", "Сердце вечной стужи"],
+    "rift": ["Разломанный страж", "Пожиратель эха", "Аватар Бездны"],
+}
 
 
 def _lock_clause():
@@ -64,14 +71,14 @@ def party_expedition_overview(user_id):
             ).fetchall()}
         state = _state(row)
         turn = int(state.get("turn", 0)) % len(participants) if participants else 0
-        stages = ["Маршрут", "Древняя ловушка", "Страж Бездны"]
+        stages = ["Маршрут", "Древняя ловушка", "Страж Бездны", "Пепельный палач", "Сердце Разлома"]
         return {"available": True, "expedition": {
             "id": row["expedition_id"], "status": row["status"], "stage": int(row["stage"]),
             "stage_name": ("Сбор отряда" if row["status"] == "recruiting" else
                            "Завершена" if row["status"] == "completed" else
                            "Отряд отступил" if row["status"] == "retreated" else
                            "Отряд пал" if row["status"] == "defeated" else
-                           "Сбор отменён" if row["status"] == "cancelled" else stages[min(2, int(row["stage"]))]),
+                           "Сбор отменён" if row["status"] == "cancelled" else (state.get("enemy_name") or stages[min(4, int(row["stage"]))])),
             "participants": [{"id": uid, "name": (players[uid]["name"] or "Путник") if uid in players else "Путник",
                               "hero": (players[uid]["hero"] or "cyborg") if uid in players else "cyborg",
                               "role": {"cyborg": "Страж", "ninja": "Штурмовик", "psionic": "Хранитель"} .get(players[uid]["hero"] if uid in players else "cyborg", "Страж"),
@@ -83,6 +90,8 @@ def party_expedition_overview(user_id):
             "turn_name": ((players[participants[turn]]["name"] or "Путник") if participants[turn] in players else "Путник") if participants else "—",
             "enemy_hp": int(row["enemy_hp"]), "max_hp": int(row["max_hp"]),
             "enemy_name": state.get("enemy_name", "Страж Бездны"),
+            "boss_number": max(0, int(row["stage"]) - 1), "boss_total": 3,
+            "boss_phase": state.get("boss_phase", "Первая фаза"),
             "difficulty": row["difficulty"], "difficulty_label": DIFFICULTIES[row["difficulty"]]["label"],
             "region": row["region"], "region_name": REGIONS[row["region"]],
             "team_hp": int(state.get("team_hp", 0)), "team_max_hp": int(state.get("team_max_hp", 0)),
@@ -96,7 +105,7 @@ def party_expedition_overview(user_id):
             "reward_credits": int(state.get("reward_credits", 0)),
             "reward_xp": int(state.get("reward_xp", 0)),
             "support_used": [int(value) for value in state.get("support_used", [])],
-            "can_support": bool(row["status"] == "active" and int(row["stage"]) == 2 and int(user_id) in participants and int(user_id) not in {int(value) for value in state.get("support_used", [])} and any(int(p["id"]) == int(user_id) and p["hero"] == "psionic" for p in players.values())),
+            "can_support": bool(row["status"] == "active" and int(row["stage"]) >= 2 and int(user_id) in participants and int(user_id) not in {int(value) for value in state.get("support_used", [])} and any(int(p["id"]) == int(user_id) and p["hero"] == "psionic" for p in players.values())),
         }}
     finally:
         db.close()
@@ -189,7 +198,7 @@ def party_expedition_action(user_id, action, choice=None, difficulty="normal", r
             max_hp = max(1, int(base_hp * scale["hp"]))
             team_max = sum(max(1, int(p["hp"])) for p in members)
             state = {"turn": 0, "round": 0, "team_hp": team_max, "team_max_hp": team_max,
-                     "enemy_name": "Страж Бездны", "route_votes": {}, "hazard_votes": {},
+                     "enemy_name": "Страж Бездны", "boss_phase": "Первая фаза", "boss_chain": DUNGEON_BOSSES[row["region"]], "dungeon_boss_base_hp": max(1, max_hp // 3), "route_votes": {}, "hazard_votes": {},
                      "reward_credits": 0, "reward_xp": 0, "support_used": []}
             db.execute("UPDATE party_expeditions SET status='active',stage=0,enemy_hp=0,max_hp=?,state=?,updated_at=? WHERE expedition_id=?",
                        (max_hp, json.dumps(state), now, row["expedition_id"]))
@@ -220,14 +229,17 @@ def party_expedition_action(user_id, action, choice=None, difficulty="normal", r
                 selected = "rush" if sum(v == "rush" for v in votes.values()) > sum(v == "disarm" for v in votes.values()) else "disarm"
                 state["hazard"] = selected
                 state["hazard_votes"] = {}
-                max_hp = int(row["max_hp"]) * 110 // 100 if selected == "rush" else int(row["max_hp"])
+                base_boss_hp = max(1, int(state.get("dungeon_boss_base_hp", row["max_hp"] // 3)))
+                max_hp = base_boss_hp * 110 // 100 if selected == "rush" else base_boss_hp
+                state["enemy_name"] = state.get("boss_chain", DUNGEON_BOSSES[row["region"]])[0]
+                state["boss_phase"] = "Первая фаза"
                 db.execute("UPDATE party_expeditions SET stage=2,enemy_hp=?,max_hp=?,state=?,updated_at=? WHERE expedition_id=?",
                            (max_hp, max_hp, json.dumps(state), now, row["expedition_id"]))
                 result = "boss_unlocked"
             db.commit()
             return {"ok": True, "outcome": result}
         elif action == "support":
-            if int(row["stage"]) != 2 or row["status"] != "active":
+            if int(row["stage"]) < 2 or row["status"] != "active":
                 db.rollback()
                 return {"ok": False, "error": "expedition_wrong_stage"}
             if int(user_id) in {int(value) for value in state.get("support_used", [])}:
@@ -249,7 +261,7 @@ def party_expedition_action(user_id, action, choice=None, difficulty="normal", r
             db.execute("UPDATE party_expeditions SET status='retreated',updated_at=?,completed_at=? WHERE expedition_id=? AND status='active'",
                        (now, now, row["expedition_id"]))
         elif action == "attack":
-            if int(row["stage"]) != 2:
+            if int(row["stage"]) < 2 or int(row["stage"]) > 4:
                 db.rollback()
                 return {"ok": False, "error": "expedition_wrong_stage"}
             if participants[int(state.get("turn", 0)) % len(participants)] != int(user_id):
@@ -264,12 +276,26 @@ def party_expedition_action(user_id, action, choice=None, difficulty="normal", r
                 damage = damage * 110 // 100
             enemy_hp = max(0, int(row["enemy_hp"]) - damage)
             state["turn"] = (int(state.get("turn", 0)) + 1) % len(participants)
-            if enemy_hp <= 0:
+            if enemy_hp <= 0 and int(row["stage"]) < 4:
+                next_stage = int(row["stage"]) + 1
+                boss_names = {3: state.get("boss_chain", DUNGEON_BOSSES[row["region"]])[1], 4: state.get("boss_chain", DUNGEON_BOSSES[row["region"]])[2]}
+                boss_scale = {3: 1.25, 4: 1.55}[next_stage]
+                base_boss_hp = max(1, int(state.get("dungeon_boss_base_hp", row["max_hp"])))
+                next_max_hp = max(1, int(base_boss_hp * boss_scale))
+                state["enemy_name"] = boss_names[next_stage]
+                state["boss_phase"] = "Первая фаза"
+                state["bosses_defeated"] = int(state.get("bosses_defeated", 0)) + 1
+                state["turn"] = int(state.get("turn", 0)) % len(participants)
+                db.execute("UPDATE party_expeditions SET stage=?,enemy_hp=?,max_hp=?,state=?,updated_at=? WHERE expedition_id=? AND status='active'",
+                           (next_stage, next_max_hp, next_max_hp, json.dumps(state), now, row["expedition_id"]))
+                outcome = "boss_defeated_next"
+            elif enemy_hp <= 0:
                 scale = DIFFICULTIES[row["difficulty"]]
                 credits = int(scale["credits"] * (1.15 if state.get("route") == "dangerous" else 1.0))
                 xp = int(scale["xp"] * (1.15 if row["difficulty"] == "nightmare" else 1.0))
-                loot = "beast_hide" if state.get("route") == "dangerous" else "scrap_metal"
+                loot = "abyss_crystal" if row["difficulty"] == "nightmare" else ("beast_hide" if state.get("route") == "dangerous" else "scrap_metal")
                 state["reward_credits"], state["reward_xp"] = credits, xp
+                state["bosses_defeated"] = 3
                 for uid in participants:
                     inserted = db.execute(
                         "INSERT INTO party_expedition_rewards(expedition_id,user_id,credits,xp,created_at) VALUES(?,?,?,?,?) "
@@ -293,7 +319,12 @@ def party_expedition_action(user_id, action, choice=None, difficulty="normal", r
                 # The boss retaliates after the last member's turn in each round.
                 if int(state["turn"]) == 0:
                     scale = DIFFICULTIES[row["difficulty"]]
-                    boss_damage = max(1, int(12 * scale["damage"]))
+                    stage = int(row["stage"])
+                    base_damage = {2: 12, 3: 16, 4: 22}[stage]
+                    boss_damage = max(1, int(base_damage * scale["damage"]))
+                    if enemy_hp <= int(row["max_hp"]) // 2:
+                        state["boss_phase"] = "Ярость · усиленные атаки"
+                        boss_damage = max(1, boss_damage * 3 // 2)
                     if any(db.execute("SELECT hero FROM players WHERE id=?", (uid,)).fetchone()["hero"] == "cyborg" for uid in participants):
                         boss_damage = max(1, boss_damage * 80 // 100)
                     state["team_hp"] = max(0, int(state["team_hp"]) - boss_damage)

@@ -68,7 +68,7 @@ class IndependentPartyExpeditionTests(unittest.TestCase):
         self._open_expedition("hard")
         overview = party_expedition_overview(201)["expedition"]
         self.assertEqual(overview["difficulty"], "hard")
-        self.assertGreaterEqual(overview["max_hp"], 1400)
+        self.assertGreaterEqual(overview["max_hp"], 450)
 
     def test_psionic_role_can_heal_the_party_once(self):
         join_party(203, self.party_code)
@@ -91,6 +91,47 @@ class IndependentPartyExpeditionTests(unittest.TestCase):
         self.assertTrue(healed["ok"])
         self.assertGreater(healed["healed"], 0)
         self.assertEqual(party_expedition_action(203, "support")["error"], "expedition_support_used")
+
+    def test_dungeon_requires_three_bosses_before_rewards(self):
+        self._open_expedition()
+        first = party_expedition_overview(201)["expedition"]
+        self.assertEqual(first["boss_number"], 1)
+        self.assertEqual(first["boss_total"], 3)
+        outcome = None
+        for _ in range(80):
+            overview = party_expedition_overview(201)["expedition"]
+            actor = 201 if _ % 2 == 0 else 202
+            outcome = party_expedition_action(actor, "attack")["outcome"]
+            current = party_expedition_overview(201)["expedition"]
+            if current["stage"] == 3:
+                self.assertEqual(current["boss_number"], 2)
+                self.assertEqual(current["status"], "active")
+                self.assertEqual(current["enemy_name"], "Пепельный палач")
+                break
+        else:
+            self.fail("first boss did not advance to the second")
+        db = connect()
+        try:
+            self.assertEqual(db.execute("SELECT COUNT(*) AS count FROM party_expedition_rewards").fetchone()["count"], 0)
+        finally:
+            db.close()
+        for index in range(120):
+            current = party_expedition_overview(201)["expedition"]
+            actor = 201 if current["is_my_turn"] else 202
+            result = party_expedition_action(actor, "attack")
+            self.assertTrue(result["ok"], result)
+            if result["outcome"] == "victory":
+                break
+        else:
+            self.fail("final boss was not defeated")
+        finished = party_expedition_overview(201)["expedition"]
+        self.assertEqual(finished["status"], "completed")
+        self.assertEqual(finished["boss_number"], 3)
+        db = connect()
+        try:
+            self.assertEqual(db.execute("SELECT COUNT(*) AS count FROM party_expedition_rewards").fetchone()["count"], 2)
+        finally:
+            db.close()
 
     def test_victory_rewards_are_paid_once_to_each_participant(self):
         self._open_expedition()
