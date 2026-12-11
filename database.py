@@ -326,6 +326,23 @@ def init_db():
         updated_at INTEGER NOT NULL
     )
     """)
+
+    # Additive storage for persistent multi-stage guild expeditions.
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS guild_expeditions(
+        expedition_id TEXT PRIMARY KEY,
+        guild_id TEXT NOT NULL,
+        status TEXT NOT NULL,
+        stage INTEGER NOT NULL DEFAULT 0,
+        participants TEXT NOT NULL,
+        state TEXT NOT NULL DEFAULT '{}',
+        enemy_hp INTEGER NOT NULL DEFAULT 0,
+        max_hp INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL,
+        completed_at INTEGER
+    )
+    """)
+
     # Additive guild progression migration; existing guilds start at level 1.
     if DATABASE_URL:
         guild_columns = {

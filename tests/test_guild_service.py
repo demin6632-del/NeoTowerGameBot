@@ -335,6 +335,58 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(contract_after["completed"])
         self.assertEqual(guild_overview(101)["guild"]["treasury"], 1300)
 
+    def test_guild_expedition_persists_three_stages_and_rewards_every_participant_once(self):
+        from guild_expedition_service import expedition_action, expedition_overview
+        from database import update_stats, get_player
+        created = create_guild(101, "Экспедиционный корпус")
+        self.assertTrue(created["ok"])
+        self.assertTrue(join_guild(102, created["guild_id"])["ok"])
+        update_stats(101, damage=500)
+        update_stats(102, damage=500)
+        self.assertTrue(expedition_action(101, "start")["ok"])
+        self.assertTrue(expedition_action(102, "join")["ok"])
+        self.assertTrue(expedition_action(101, "depart")["ok"])
+        self.assertEqual(expedition_overview(102)["expedition"]["status"], "active")
+        self.assertTrue(expedition_action(102, "route", "dangerous")["ok"])
+        self.assertEqual(expedition_overview(101)["expedition"]["stage"], 1)
+        self.assertTrue(expedition_action(101, "hazard", "disarm")["ok"])
+        self.assertEqual(expedition_overview(102)["expedition"]["stage"], 2)
+        battle = expedition_overview(101)["expedition"]
+        self.assertEqual(battle["reward_bonus_pct"], 35)
+        self.assertTrue(expedition_action(101, "attack")["ok"])
+        # Turn order is shared and persisted across requests.
+        self.assertTrue(expedition_action(102, "attack")["ok"])
+        for _ in range(10):
+            current = expedition_overview(101)["expedition"]
+            if current["status"] == "completed":
+                break
+            actor = 101 if current["is_my_turn"] else 102
+            self.assertTrue(expedition_action(actor, "attack")["ok"])
+        completed = expedition_overview(101)["expedition"]
+        self.assertEqual(completed["status"], "completed")
+        self.assertGreater(completed["reward_credits"], 0)
+        self.assertGreater(get_player(101)["credits"], 0)
+        self.assertGreater(get_player(102)["credits"], 0)
+        self.assertEqual(expedition_action(101, "attack")["error"], "expedition_not_active")
+        db = database.connect()
+        try:
+            guild = db.execute("SELECT treasury,guild_xp FROM guilds WHERE guild_id=?", (created["guild_id"],)).fetchone()
+            self.assertEqual(guild["treasury"], 500)
+            self.assertEqual(guild["guild_xp"], 400)
+        finally:
+            db.close()
+
+    def test_expedition_requires_two_guild_members_and_supports_retreat(self):
+        from guild_expedition_service import expedition_action, expedition_overview
+        created = create_guild(101, "Отступающий дозор")
+        self.assertTrue(expedition_action(101, "start")["ok"])
+        self.assertEqual(expedition_action(101, "depart")["error"], "expedition_needs_two")
+        self.assertTrue(join_guild(102, created["guild_id"])["ok"])
+        self.assertTrue(expedition_action(102, "join")["ok"])
+        self.assertTrue(expedition_action(101, "depart")["ok"])
+        self.assertTrue(expedition_action(102, "retreat")["ok"])
+        self.assertEqual(expedition_overview(101)["expedition"]["status"], "retreated")
+
     def test_weekly_guardian_contract_completes_on_coop_boss_victory(self):
         from guild_service import start_coop_battle, join_coop_battle, attack_coop_battle
         created = create_guild(101, "Охотники на стражей")

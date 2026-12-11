@@ -1,0 +1,288 @@
+"""Persistent cooperative guild expeditions with shared stages and rewards."""
+import json
+import time
+import uuid
+
+from database import connect
+from inventory import ITEMS
+
+
+def _lock_clause():
+    return " FOR UPDATE" if __import__("database").DATABASE_URL else ""
+
+
+def _load_state(row):
+    try:
+        value = json.loads(row["state"] or "{}")
+        return value if isinstance(value, dict) else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def _expedition_row(db, guild_id, lock=False):
+    suffix = _lock_clause() if lock else ""
+    return db.execute(
+        "SELECT * FROM guild_expeditions WHERE guild_id=? "
+        "AND status IN ('recruiting','active') ORDER BY updated_at DESC LIMIT 1" + suffix,
+        (guild_id,),
+    ).fetchone()
+
+
+def expedition_overview(user_id):
+    db = connect()
+    try:
+        member = db.execute("SELECT guild_id FROM guild_members WHERE user_id=?", (user_id,)).fetchone()
+        if not member:
+            return {"available": False, "expedition": None}
+        row = _expedition_row(db, member["guild_id"])
+        if not row:
+            row = db.execute(
+                "SELECT * FROM guild_expeditions WHERE guild_id=? "
+                "ORDER BY updated_at DESC LIMIT 1", (member["guild_id"],)
+            ).fetchone()
+        if not row:
+            return {"available": True, "expedition": None}
+        participants = json.loads(row["participants"] or "[]")
+        ids = [int(value) for value in participants]
+        names = {}
+        if ids:
+            placeholders = ",".join("?" for _ in ids)
+            names = {int(p["id"]): p["name"] for p in db.execute(
+                f"SELECT id,name FROM players WHERE id IN ({placeholders})", tuple(ids)
+            ).fetchall()}
+        state = _load_state(row)
+        turn = int(state.get("turn", 0)) % len(ids) if ids else 0
+        stages = [
+            {"id": "route", "name": "Путь к руинам", "description": "Выберите маршрут экспедиции."},
+            {"id": "hazard", "name": "Забытый проход", "description": "Преодолейте древнюю защиту."},
+            {"id": "boss", "name": "Страж разлома", "description": "Победите хранителя руин."},
+        ]
+        stage = int(row["stage"])
+        return {
+            "available": True,
+            "expedition": {
+                "id": row["expedition_id"], "status": row["status"], "stage": stage,
+                "stage_name": "Сбор отряда" if row["status"] == "recruiting" else (
+                    "Экспедиция завершена" if row["status"] == "completed" else
+                    "Экспедиция прервана" if row["status"] == "retreated" else stages[min(stage, 2)]["name"]
+                ),
+                "stage_description": stages[min(stage, 2)]["description"],
+                "stages": stages,
+                "participants": [{"id": uid, "name": names.get(uid, "Путник")} for uid in ids],
+                "is_participant": int(user_id) in ids,
+                "is_my_turn": bool(ids and ids[turn] == int(user_id)),
+                "turn_name": names.get(ids[turn], "—") if ids else "—",
+                "enemy_hp": int(row["enemy_hp"]), "max_hp": int(row["max_hp"]),
+                "route": state.get("route"), "tactic": state.get("tactic"),
+                "reward_bonus_pct": int(state.get("reward_bonus_pct", 0)),
+                "reward_credits": int(state.get("reward_credits", 0)),
+                "reward_xp": int(state.get("reward_xp", 0)),
+            },
+        }
+    finally:
+        db.close()
+
+
+def expedition_action(user_id, action, choice=None):
+    if action not in {"start", "join", "depart", "route", "hazard", "attack", "retreat"}:
+        return {"ok": False, "error": "invalid_expedition_action"}
+    if action == "route" and choice not in {"safe", "dangerous"}:
+        return {"ok": False, "error": "invalid_expedition_choice"}
+    if action == "hazard" and choice not in {"disarm", "rush"}:
+        return {"ok": False, "error": "invalid_expedition_choice"}
+
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        member = db.execute(
+            "SELECT guild_id FROM guild_members WHERE user_id=?" + _lock_clause(), (user_id,)
+        ).fetchone()
+        if not member:
+            db.rollback()
+            return {"ok": False, "error": "not_in_guild"}
+        guild_id = member["guild_id"]
+        row = _expedition_row(db, guild_id, lock=True)
+
+        if action == "start":
+            if row:
+                db.rollback()
+                return {"ok": False, "error": "expedition_exists"}
+            player = db.execute("SELECT id FROM players WHERE id=?", (user_id,)).fetchone()
+            if not player:
+                db.rollback()
+                return {"ok": False, "error": "player_not_found"}
+            expedition_id = uuid.uuid4().hex
+            now = int(time.time())
+            db.execute(
+                "INSERT INTO guild_expeditions(expedition_id,guild_id,status,stage,participants,state,"
+                "enemy_hp,max_hp,updated_at,completed_at) VALUES(?,?,'recruiting',0,?,'{}',0,0,?,NULL)",
+                (expedition_id, guild_id, json.dumps([int(user_id)]), now),
+            )
+            db.commit()
+            return {"ok": True, "status": "recruiting", "expedition_id": expedition_id}
+
+        if not row:
+            db.rollback()
+            return {"ok": False, "error": "expedition_not_found"}
+        participants = [int(value) for value in json.loads(row["participants"] or "[]")]
+        if action == "join":
+            if row["status"] != "recruiting":
+                db.rollback()
+                return {"ok": False, "error": "expedition_not_recruiting"}
+            if int(user_id) in participants:
+                db.rollback()
+                return {"ok": False, "error": "already_in_expedition"}
+            if len(participants) >= 4:
+                db.rollback()
+                return {"ok": False, "error": "expedition_party_full"}
+            participants.append(int(user_id))
+            db.execute(
+                "UPDATE guild_expeditions SET participants=?,updated_at=? WHERE expedition_id=?",
+                (json.dumps(participants), int(time.time()), row["expedition_id"]),
+            )
+            db.commit()
+            return {"ok": True, "participants": len(participants)}
+
+        if int(user_id) not in participants:
+            db.rollback()
+            return {"ok": False, "error": "not_expedition_member"}
+        if row["status"] != "active" and action != "depart":
+            db.rollback()
+            return {"ok": False, "error": "expedition_not_active"}
+        state = _load_state(row)
+        now = int(time.time())
+
+        if action == "depart":
+            if row["status"] != "recruiting":
+                db.rollback()
+                return {"ok": False, "error": "expedition_not_recruiting"}
+            if len(participants) < 2:
+                db.rollback()
+                return {"ok": False, "error": "expedition_needs_two"}
+            state = {"turn": 0, "reward_bonus_pct": 0}
+            db.execute(
+                "UPDATE guild_expeditions SET status='active',stage=0,state=?,updated_at=? WHERE expedition_id=?",
+                (json.dumps(state, separators=(",", ":")), now, row["expedition_id"]),
+            )
+        elif action == "route":
+            if int(row["stage"]) != 0:
+                db.rollback()
+                return {"ok": False, "error": "expedition_wrong_stage"}
+            state["route"] = choice
+            state["reward_bonus_pct"] = 25 if choice == "dangerous" else 0
+            db.execute(
+                "UPDATE guild_expeditions SET stage=1,state=?,updated_at=? WHERE expedition_id=?",
+                (json.dumps(state, separators=(",", ":")), now, row["expedition_id"]),
+            )
+        elif action == "hazard":
+            if int(row["stage"]) != 1:
+                db.rollback()
+                return {"ok": False, "error": "expedition_wrong_stage"}
+            state["tactic"] = choice
+            state["reward_bonus_pct"] = int(state.get("reward_bonus_pct", 0)) + (10 if choice == "disarm" else 15)
+            boss = db.execute(
+                "SELECT p.id,p.level,p.damage FROM players p WHERE p.id IN (" +
+                ",".join("?" for _ in participants) + ")", tuple(participants)
+            ).fetchall()
+            base_hp = max(900, sum(max(1, int(p["damage"])) * 5 + int(p["level"]) * 20 for p in boss))
+            if choice == "rush":
+                base_hp = base_hp * 120 // 100
+            if state.get("route") == "dangerous":
+                base_hp = base_hp * 125 // 100
+            state["turn"] = 0
+            db.execute(
+                "UPDATE guild_expeditions SET stage=2,enemy_hp=?,max_hp=?,state=?,updated_at=? WHERE expedition_id=?",
+                (base_hp, base_hp, json.dumps(state, separators=(",", ":")), now, row["expedition_id"]),
+            )
+        elif action == "retreat":
+            db.execute(
+                "UPDATE guild_expeditions SET status='retreated',updated_at=? WHERE expedition_id=? AND status='active'",
+                (now, row["expedition_id"]),
+            )
+        elif action == "attack":
+            if int(row["stage"]) != 2:
+                db.rollback()
+                return {"ok": False, "error": "expedition_wrong_stage"}
+            turn = int(state.get("turn", 0)) % len(participants)
+            if participants[turn] != int(user_id):
+                db.rollback()
+                return {"ok": False, "error": "not_your_expedition_turn"}
+            player = db.execute(
+                "SELECT damage,equipment FROM players WHERE id=?" + _lock_clause(), (user_id,)
+            ).fetchone()
+            if not player:
+                db.rollback()
+                return {"ok": False, "error": "player_not_found"}
+            bonus = sum(ITEMS.get(item, {}).get("damage", 0)
+                        for item in (player["equipment"] or "").split(","))
+            damage = max(1, int(player["damage"]) + bonus)
+            arsenal = db.execute(
+                "SELECT level FROM guild_upgrades WHERE guild_id=? AND upgrade_id='arsenal'", (guild_id,)
+            ).fetchone()
+            damage = damage * (100 + 5 * min(3, int(arsenal["level"]) if arsenal else 0)) // 100
+            enemy_hp = max(0, int(row["enemy_hp"]) - damage)
+            state["turn"] = (turn + 1) % len(participants)
+            if enemy_hp <= 0:
+                from tower import TOWER
+                guild = db.execute(
+                    "SELECT level,guild_xp,treasury FROM guilds WHERE guild_id=?" + _lock_clause(), (guild_id,)
+                ).fetchone()
+                reward_rows = db.execute(
+                    "SELECT upgrade_id,level FROM guild_upgrades WHERE guild_id=?", (guild_id,)
+                ).fetchall()
+                ranks = {item["upgrade_id"]: min(3, int(item["level"])) for item in reward_rows}
+                base_credits = 200 + int(row["max_hp"]) // 20
+                base_xp = 250 + int(row["max_hp"]) // 30
+                pct = 100 + int(state.get("reward_bonus_pct", 0))
+                credits = base_credits * pct // 100
+                xp = base_xp * pct // 100
+                credits = credits * (100 + 5 * ranks.get("bounty", 0)) // 100
+                xp = xp * (100 + 5 * ranks.get("lore", 0)) // 100
+                for participant_id in participants:
+                    p = db.execute(
+                        "SELECT xp,level FROM players WHERE id=?" + _lock_clause(), (participant_id,)
+                    ).fetchone()
+                    if not p:
+                        continue
+                    new_xp = int(p["xp"]) + xp
+                    new_level = max(1, 1 + new_xp // 500)
+                    levels = max(0, new_level - int(p["level"]))
+                    db.execute(
+                        "UPDATE players SET xp=?,level=?,credits=credits+?,hp=hp+?,damage=damage+?,armor=armor+? WHERE id=?",
+                        (new_xp, new_level, credits, 20 * levels, 5 * levels, 3 * levels, participant_id),
+                    )
+                guild_level = int(guild["level"])
+                guild_xp = int(guild["guild_xp"]) + 400
+                treasury = int(guild["treasury"]) + 500
+                while guild_level < 10 and guild_xp >= guild_level * 500:
+                    guild_xp -= guild_level * 500
+                    guild_level += 1
+                db.execute(
+                    "UPDATE guilds SET level=?,guild_xp=?,treasury=? WHERE guild_id=?",
+                    (guild_level, guild_xp, treasury, guild_id),
+                )
+                state["reward_credits"] = credits
+                state["reward_xp"] = xp
+                db.execute(
+                    "UPDATE guild_expeditions SET status='completed',enemy_hp=0,state=?,updated_at=?,completed_at=? WHERE expedition_id=? AND status='active'",
+                    (json.dumps(state, separators=(",", ":")), now, now, row["expedition_id"]),
+                )
+                outcome = "victory"
+            else:
+                db.execute(
+                    "UPDATE guild_expeditions SET enemy_hp=?,state=?,updated_at=? WHERE expedition_id=? AND status='active'",
+                    (enemy_hp, json.dumps(state, separators=(",", ":")), now, row["expedition_id"]),
+                )
+                outcome = "active"
+            db.commit()
+            return {"ok": True, "outcome": outcome, "damage": damage, "enemy_hp": enemy_hp,
+                    "max_hp": int(row["max_hp"]), "reward_credits": state.get("reward_credits", 0),
+                    "reward_xp": state.get("reward_xp", 0)}
+
+        db.commit()
+        return {"ok": True, "status": "updated"}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()

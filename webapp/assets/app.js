@@ -1022,6 +1022,94 @@
     }
     container.append(coopPanel);
 
+    const expeditionPanel = element("div", "social-panel");
+    expeditionPanel.append(element("div", "eyebrow", "ГИЛЬДЕЙСКИЙ ПОХОД"));
+    expeditionPanel.append(element("h3", "", "Экспедиция в руины Бездны"));
+    expeditionPanel.append(element("p", "battle-meta", "Совместный поход из трёх этапов: выбор маршрута, преодоление древней ловушки и бой со Стражем разлома. Отряд — от двух до четырёх участников."));
+    const expeditionData = social.expedition || { available: false, expedition: null };
+    if (!expeditionData.available) {
+      expeditionPanel.append(element("p", "battle-meta", "Для экспедиции необходимо состоять в гильдии."));
+    } else if (!expeditionData.expedition || ["completed", "retreated"].includes(expeditionData.expedition.status)) {
+      if (expeditionData.expedition) {
+        const previous = expeditionData.expedition;
+        expeditionPanel.append(element("p", "skill-status", previous.status === "completed" ? "ПОСЛЕДНИЙ ПОХОД УСПЕШЕН" : "ПОСЛЕДНИЙ ПОХОД ПРЕРВАН"));
+        if (previous.status === "completed") expeditionPanel.append(element("p", "battle-meta", "Каждый участник получил " + previous.reward_credits + " кредитов и " + previous.reward_xp + " XP. Гильдия получила 500 кредитов в казну и 400 опыта."));
+      }
+      const startExpedition = element("button", "primary-button", "СОЗВАТЬ ЭКСПЕДИЦИЮ");
+      startExpedition.type = "button";
+      startExpedition.addEventListener("click", () => expeditionAction({ action: "start" }, startExpedition));
+      expeditionPanel.append(startExpedition);
+    } else {
+      const expedition = expeditionData.expedition;
+      expeditionPanel.append(element("p", "battle-meta", expedition.stage_name + " · Отряд: " + expedition.participants.map((p) => p.name).join(", ")));
+      const roster = element("div", "social-offers");
+      expedition.stages.forEach((stage, index) => {
+        const item = element("div", "skill-node " + (index < expedition.stage ? "available" : index === expedition.stage ? "available" : "locked"));
+        item.append(element("strong", "", (index + 1) + ". " + stage.name));
+        if (index === expedition.stage) item.append(element("small", "battle-meta", stage.description));
+        if (index < expedition.stage) item.append(element("span", "skill-status", "ПРОЙДЕНО"));
+        roster.append(item);
+      });
+      expeditionPanel.append(roster);
+      if (expedition.status === "recruiting") {
+        expeditionPanel.append(element("p", "battle-meta", "Набор отряда открыт. Для выхода в поход нужно минимум два участника."));
+        if (!expedition.is_participant) {
+          const joinExpedition = element("button", "primary-button", "ПРИСОЕДИНИТЬСЯ");
+          joinExpedition.type = "button";
+          joinExpedition.addEventListener("click", () => expeditionAction({ action: "join" }, joinExpedition));
+          expeditionPanel.append(joinExpedition);
+        } else {
+          const depart = element("button", "primary-button", "ОТПРАВИТЬСЯ В ПОХОД");
+          depart.type = "button";
+          depart.disabled = expedition.participants.length < 2;
+          depart.addEventListener("click", () => expeditionAction({ action: "depart" }, depart));
+          expeditionPanel.append(depart);
+        }
+      } else if (expedition.stage === 0) {
+        expeditionPanel.append(element("p", "battle-meta", "Безопасный путь сохраняет силы. Опасный маршрут увеличит здоровье босса, но повысит награду."));
+        [["safe","БЕЗОПАСНЫЙ МАРШРУТ"],["dangerous","ОПАСНЫЙ МАРШРУТ · БОЛЬШАЯ НАГРАДА"]].forEach(([choice,label]) => {
+          const button = element("button", "item-action-button", label);
+          button.type = "button";
+          button.addEventListener("click", () => expeditionAction({ action: "route", choice }, button));
+          expeditionPanel.append(button);
+        });
+      } else if (expedition.stage === 1) {
+        expeditionPanel.append(element("p", "battle-meta", "Перед отрядом древняя ловушка. Обезвредить её безопаснее, но быстрый проход даёт дополнительную награду и усиливает Стража."));
+        [["disarm","ОБЕЗВРЕДИТЬ ЛОВУШКУ"],["rush","ПРОРВАТЬСЯ СКВОЗЬ ПРОХОД"]].forEach(([choice,label]) => {
+          const button = element("button", "item-action-button", label);
+          button.type = "button";
+          button.addEventListener("click", () => expeditionAction({ action: "hazard", choice }, button));
+          expeditionPanel.append(button);
+        });
+      } else {
+        const hpLabel = element("div", "skill-node-top");
+        hpLabel.append(element("span", "", "СТРАЖ РАЗЛОМА"));
+        hpLabel.append(element("span", "", expedition.enemy_hp + " / " + expedition.max_hp));
+        expeditionPanel.append(hpLabel);
+        const hpTrack = element("div", "xp-track");
+        const hpFill = element("span");
+        hpFill.style.width = Math.max(0, Math.min(100, expedition.enemy_hp / expedition.max_hp * 100)) + "%";
+        hpTrack.append(hpFill);
+        expeditionPanel.append(hpTrack);
+        expeditionPanel.append(element("p", "battle-meta", "Бонус к награде за решения отряда: +" + expedition.reward_bonus_pct + "%. Очерёдность хода: " + expedition.turn_name + "."));
+        if (expedition.is_my_turn) {
+          const attack = element("button", "primary-button", "АТАКОВАТЬ СТРАЖА");
+          attack.type = "button";
+          attack.addEventListener("click", () => expeditionAction({ action: "attack" }, attack));
+          expeditionPanel.append(attack);
+        } else {
+          expeditionPanel.append(element("p", "battle-meta", "Ожидаем ход участника: " + expedition.turn_name));
+        }
+        const retreat = element("button", "item-action-button secondary", "ОТСТУПИТЬ И ПРЕРВАТЬ ПОХОД");
+        retreat.type = "button";
+        retreat.addEventListener("click", () => {
+          if (window.confirm("Прервать экспедицию? Награды за незавершённый поход не выдаются.")) expeditionAction({ action: "retreat" }, retreat);
+        });
+        expeditionPanel.append(retreat);
+      }
+    }
+    container.append(expeditionPanel);
+
     const tradePanel = element("div", "social-panel");
     tradePanel.append(element("div", "eyebrow", "РЫНОК ИГРОКОВ"));
     tradePanel.append(element("h3", "", "Обмен предметами"));
@@ -1128,6 +1216,35 @@
       };
       $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось выполнить действие совместного боя."));
       button.disabled = false;
+    }
+  }
+
+  async function expeditionAction(payload, button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const result = await api("/api/v1/expedition/action", { method: "POST", body: payload });
+      state.social = result.social;
+      await load();
+      renderTab("social");
+      if (result.result.outcome === "victory") {
+        $("section-content").prepend(element("p", "battle-notice", "Экспедиция завершена! Общие награды начислены участникам и гильдии."));
+      }
+    } catch (error) {
+      const messages = {
+        expedition_exists: "У гильдии уже есть незавершённая экспедиция.",
+        expedition_not_found: "Экспедиция больше недоступна.",
+        expedition_needs_two: "Для похода нужны минимум два участника.",
+        expedition_party_full: "В отряде уже четыре участника.",
+        already_in_expedition: "Ты уже состоишь в этом отряде.",
+        not_your_expedition_turn: "Сейчас ход другого участника.",
+        expedition_wrong_stage: "Сначала завершите предыдущий этап.",
+        expedition_not_active: "Экспедиция сейчас не активна."
+      };
+      $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось выполнить действие экспедиции."));
+      button.disabled = false;
+      await load();
+      renderTab("social");
     }
   }
 
