@@ -34,8 +34,12 @@ class WorldBossTests(unittest.TestCase):
         second = world_boss_attack(102)
         solo = world_boss_attack(201)
         self.assertTrue(first["ok"] and second["ok"] and solo["ok"])
-        self.assertEqual(world_boss_overview(201)["participants"], 3)
-        self.assertEqual(world_boss_overview(101)["guild_ranking"][0]["name"], "Пепельные клинки")
+        overview = world_boss_overview(201)
+        self.assertEqual(overview["participants"], 3)
+        self.assertEqual(overview["guild_ranking"][0]["name"], "Пепельные клинки")
+        self.assertEqual(overview["player_ranking"][0]["name"], "GuildOne")
+        self.assertIsNone(overview["my_rank"])
+        self.assertEqual(world_boss_overview(101)["my_rank"], 1)
 
     def test_each_player_can_attack_only_once_per_week(self):
         self.assertTrue(world_boss_attack(101)["ok"])

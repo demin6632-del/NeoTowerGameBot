@@ -99,6 +99,19 @@ def world_boss_overview(user_id):
             "SELECT COALESCE(SUM(damage),0) AS damage,COUNT(*) AS participants FROM world_boss_actions WHERE event_id=?",
             (event["event_id"],),
         ).fetchone()
+        player_rows = db.execute(
+            """SELECT a.user_id,COALESCE(p.name,'Безымянный') AS player_name,a.damage
+               FROM world_boss_actions a LEFT JOIN players p ON p.id=a.user_id
+               WHERE a.event_id=? ORDER BY a.damage DESC,a.user_id LIMIT 10""",
+            (event["event_id"],),
+        ).fetchall()
+        my_rank = None
+        if mine:
+            my_rank = int(db.execute(
+                """SELECT COUNT(*)+1 AS rank FROM world_boss_actions
+                   WHERE event_id=? AND (damage>? OR (damage=? AND user_id<?))""",
+                (event["event_id"], int(mine["damage"]), int(mine["damage"]), int(user_id)),
+            ).fetchone()["rank"])
         db.commit()
         return {
             "id": event["event_id"], "name": event["name"], "status": event["status"],
@@ -108,6 +121,10 @@ def world_boss_overview(user_id):
             "total_damage": int(total["damage"]), "participants": int(total["participants"]),
             "guild_ranking": [{"name": row["guild_name"], "damage": int(row["damage"]),
                                "participants": int(row["participants"])} for row in rows],
+            "player_ranking": [{"name": row["player_name"], "damage": int(row["damage"]),
+                                "is_me": int(row["user_id"]) == int(user_id)}
+                               for row in player_rows],
+            "my_rank": my_rank,
             "reward": "250+ кредитов и 180+ XP за победу; 80+ кредитов и 60+ XP при завершении недели. Лучшая гильдия получает 500 в казну и 300 опыта гильдии."
         }
     finally:
