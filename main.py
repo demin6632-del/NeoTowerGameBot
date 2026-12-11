@@ -11,6 +11,7 @@ from miniapp import register_miniapp_routes, configure_telegram_menu_button
 from combat_service import battle_locks, execute_battle_action, battle_material_drop
 from story_service import choose_story
 from quest_service import build_quest_log
+from telegram_visuals import format_battle_status, format_battle_victory, format_battle_defeat, format_quest_log, format_daily_reward
 from skill_service import build_skill_tree, learn_skill
 from dialogue_service import choose_dialogue
 from crafting_service import build_upgrade_catalog, upgrade_equipment
@@ -916,17 +917,7 @@ async def quests_command(message: Message):
     daily_claim = get_daily_claim(uid)
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     quest_log = build_quest_log(player, progress, daily_claim, today)
-    lines = [f"📜 ЖУРНАЛ ЗАДАНИЙ — {quest_log['completed_count']}/{quest_log['total_count']}"]
-    if quest_log["active_count"]:
-        lines.append(f"⚔️ Активных поручений: {quest_log['active_count']}")
-    lines.append("")
-    for quest in quest_log["quests"]:
-        marker = "✅" if quest["status"] == "completed" else ("🟡" if quest["status"] == "active" else "▫️")
-        lines.append(f"{marker} {quest['title']} · {quest['category']}")
-        if quest["status"] == "active":
-            lines.append(f"   Сейчас: {quest['objective']}")
-    lines.append("\nСюжет необязателен. Свободное исследование доступно отдельно через /explore.")
-    await visual_answer(message, "\n".join(lines), main_keyboard())
+    await visual_answer(message, format_quest_log(quest_log), main_keyboard())
 
 
 
@@ -1385,7 +1376,7 @@ async def daily_command(message: Message):
     if not claim_daily_reward(message.from_user.id, day, 50, 250):
         await message.answer("🎁 Ежедневная награда уже получена сегодня.")
         return
-    await message.answer("🎁 Ежедневная награда: +50 XP и +250 кредитов!")
+    await visual_answer(message, format_daily_reward(50, 250), main_keyboard())
 
 
 @dp.message(Command("bonus"))
@@ -1568,12 +1559,7 @@ async def _run_fight_unlocked(uid, message):
 
     await visual_answer(
         message,
-        f"⚔️ БОЙ — этаж {p['floor']}\n\n"
-        f"👤 {p['name']}\n"
-        f"❤️ Герой: {state['player_hp']} HP\n"
-        f"🤖 {state['enemy']['name']}: {state['enemy_hp']} HP\n"
-        + (f"✨ Навык: перезарядка {state.get('skill_cooldown', 0)} ход.\n\n" if state.get("skill_cooldown", 0) else "✨ Навык готов!\n\n")
-        + "Выбери действие внизу:",
+        format_battle_status(p, state, p["floor"], continuation=False),
         battle_keyboard()
     )
 
@@ -1606,37 +1592,18 @@ async def _process_battle_action_unlocked(uid, message, action):
         return
 
     if outcome == "victory":
-        if result["awarded"] and result["floor"] >= MAX_FLOOR:
-            text = (
-                f"👑 ВЕРШИНА ПОКОРЕНА!\n\n👹 Побеждён враг: {result['enemy_name']}\n"
-                f"🏰 Этаж: {result['floor']}\n💰 Награда: +{result['reward']} кредитов\n"
-                f"⭐ XP: +{result['xp_reward']}\n🏰 Ты прошёл все 10 этажей Хроники Бездны!"
-            )
-        elif result["awarded"]:
-            text = (
-                f"🏆 ПОБЕДА!\n\n👹 Побеждён враг: {result['enemy_name']}\n"
-                f"🏰 Этаж: {result['floor']}\n💰 Награда: +{result['reward']} кредитов\n"
-                f"⭐ XP: +{result['xp_reward']}\n⬆️ Следующий этаж открыт."
-            )
-        else:
-            text = "ℹ️ Эта победа уже была засчитана. Награды повторно не начислены."
-        await visual_answer(message, text, main_keyboard())
+        await visual_answer(message, format_battle_victory(result, MAX_FLOOR), main_keyboard())
         return
 
     if outcome == "defeat":
-        await visual_answer(message, "💀 ПОРАЖЕНИЕ\n\nГерой восстановится перед следующим боем.", main_keyboard())
+        await visual_answer(message, format_battle_defeat(result), main_keyboard())
         return
 
     active_battles[uid] = state
     player = await asyncio.to_thread(get_player, uid)
     await visual_answer(
         message,
-        f"⚔️ БОЙ ПРОДОЛЖАЕТСЯ — этаж {player['floor']}\n\n"
-        f"❤️ Герой: {state['player_hp']} HP\n"
-        f"🤖 {state['enemy']['name']}: {state['enemy_hp']} HP\n"
-        + (f"💀 БОСС: {state['enemy'].get('special', 'Особая атака')} — усиленный удар каждые 3 хода.\n" if state['enemy'].get("boss") else "")
-        + (f"✨ Навык: перезарядка {state.get('skill_cooldown', 0)} ход.\n\n" if state.get("skill_cooldown", 0) else "✨ Навык готов!\n\n")
-        + "Выбери действие внизу:",
+        format_battle_status(player, state, player["floor"], continuation=True),
         battle_keyboard()
     )
 
