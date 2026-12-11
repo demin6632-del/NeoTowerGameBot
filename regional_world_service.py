@@ -128,21 +128,29 @@ def get_territory_control_effect(user_id, region_id):
         return {"controlled": False, "hazard_delta": 0, "loot_bonus_percent": 0}
     db = connect()
     try:
-        membership = db.execute(
-            "SELECT guild_id FROM guild_members WHERE user_id=?", (int(user_id),)
-        ).fetchone()
-        if not membership:
-            return {"controlled": False, "hazard_delta": 0, "loot_bonus_percent": 0}
-        territory_ids = [territory_id for territory_id, mapped_region in TERRITORY_REGION_MAP.items()
-                         if mapped_region == region_id]
-        if not territory_ids:
-            return {"controlled": False, "hazard_delta": 0, "loot_bonus_percent": 0}
-        placeholders = ",".join("?" for _ in territory_ids)
-        owned = db.execute(
-            f"SELECT COUNT(*) AS n FROM guild_territories WHERE owner_guild_id=? "
-            f"AND territory_id IN ({placeholders})",
-            (membership["guild_id"], *territory_ids),
-        ).fetchone()["n"]
+        try:
+            membership = db.execute(
+                "SELECT guild_id FROM guild_members WHERE user_id=?", (int(user_id),)
+            ).fetchone()
+            if not membership:
+                return {"controlled": False, "hazard_delta": 0, "loot_bonus_percent": 0}
+            territory_ids = [territory_id for territory_id, mapped_region in TERRITORY_REGION_MAP.items()
+                             if mapped_region == region_id]
+            if not territory_ids:
+                return {"controlled": False, "hazard_delta": 0, "loot_bonus_percent": 0}
+            placeholders = ",".join("?" for _ in territory_ids)
+            owned = db.execute(
+                f"SELECT COUNT(*) AS n FROM guild_territories WHERE owner_guild_id=? "
+                f"AND territory_id IN ({placeholders})",
+                (membership["guild_id"], *territory_ids),
+            ).fetchone()["n"]
+        except Exception as exc:
+            message = str(exc).lower()
+            if ("guild_members" in message or "guild_territories" in message) and (
+                "no such table" in message or "does not exist" in message
+            ):
+                return {"controlled": False, "hazard_delta": 0, "loot_bonus_percent": 0}
+            raise
         controlled = int(owned) > 0
         return {
             "controlled": controlled,
