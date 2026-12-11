@@ -15,6 +15,10 @@ EVENT_TARGET = 30000
 EVENT_DURATION = 7 * 24 * 60 * 60
 
 
+def _lock_clause():
+    return " FOR UPDATE" if __import__("database").DATABASE_URL else ""
+
+
 def _period(now):
     current = datetime.fromtimestamp(int(now), timezone.utc)
     start = (current - timedelta(days=current.weekday())).replace(
@@ -68,7 +72,7 @@ def _settle(db, event, now):
 
 def _ensure_event(db, now):
     for expired in db.execute(
-        "SELECT * FROM world_events WHERE status='active' AND ends_at<=? ORDER BY starts_at",
+        "SELECT * FROM world_events WHERE status='active' AND ends_at<=? ORDER BY starts_at" + _lock_clause(),
         (now,),
     ).fetchall():
         _settle(db, expired, now)
@@ -79,7 +83,7 @@ def _ensure_event(db, now):
            VALUES(?,?,?,?,0,'active',?,?,NULL)""",
         (event_id, region_id, event_name, EVENT_TARGET, starts_at, ends_at),
     )
-    return db.execute("SELECT * FROM world_events WHERE event_id=?", (event_id,)).fetchone()
+    return db.execute("SELECT * FROM world_events WHERE event_id=?" + _lock_clause(), (event_id,)).fetchone()
 
 
 def world_event_overview(user_id):

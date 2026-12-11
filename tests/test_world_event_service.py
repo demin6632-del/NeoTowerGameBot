@@ -77,6 +77,35 @@ class WorldEventTests(unittest.TestCase):
         self.assertEqual(db.execute("SELECT COUNT(*) AS n FROM world_event_rewards").fetchone()["n"], 1)
         db.close()
 
+    def test_contribution_locks_shared_event_rows_on_postgres(self):
+        import sqlite3
+        from world_event_service import world_event_contribute
+
+        statements = []
+
+        class TrackingConnection:
+            def __init__(self):
+                self.inner = sqlite3.connect(database.DATABASE)
+                self.inner.row_factory = sqlite3.Row
+            def execute(self, query, params=()):
+                if "FOR UPDATE" in query:
+                    statements.append(query)
+                    query = query.replace(" FOR UPDATE", "")
+                return self.inner.execute(query, params)
+            def commit(self):
+                return self.inner.commit()
+            def rollback(self):
+                return self.inner.rollback()
+            def close(self):
+                return self.inner.close()
+
+        with patch.object(database, "DATABASE_URL", "postgres://test"):
+            with patch("world_event_service.connect", side_effect=TrackingConnection):
+                result = world_event_contribute(201)
+        self.assertTrue(result["ok"], result)
+        self.assertTrue(any("ends_at<=?" in q and "world_events" in q for q in statements))
+        self.assertTrue(any("WHERE event_id=?" in q and "world_events" in q for q in statements))
+
     def test_missing_player_is_rejected(self):
         self.assertEqual(world_event_contribute(999)["error"], "player_not_found")
 
