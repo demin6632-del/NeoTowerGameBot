@@ -126,7 +126,7 @@ async def perform_world_action(user_id, action, choice=None):
                     "Опасное решение обошлось тебе дорого.",
                 )
                 return {"ok": True, "status": "event_resolved",
-                        "message": f"Твой выбор: {choice_label}. {consequence} Потеряно {actual_loss} кредитов. Событие завершено.",
+                        "message": f"Твой выбор: {choice_label}. {consequence} потеряно {actual_loss} кредитов. Событие завершено.",
                         "xp": 0, "credits": -actual_loss}
             granted = await asyncio.to_thread(
                 grant_reward_once, user_id, reward_flag, reward_xp, reward_credits,
