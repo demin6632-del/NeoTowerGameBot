@@ -62,6 +62,8 @@ class GuildWarTests(unittest.TestCase):
         db=database.connect()
         guild=db.execute("SELECT treasury,guild_xp FROM guilds WHERE guild_id=?",(self.a,)).fetchone()
         self.assertEqual((guild["treasury"],guild["guild_xp"]),(300,250))
+        season = db.execute("SELECT points,territory_wins FROM guild_season_scores WHERE guild_id=?",(self.a,)).fetchone()
+        self.assertEqual((season["points"],season["territory_wins"]),(100,1))
         db.close()
         war_overview(101)
         db=database.connect()
@@ -76,6 +78,17 @@ class GuildWarTests(unittest.TestCase):
         db.execute("UPDATE guild_wars SET ends_at=? WHERE war_id=?",(int(time.time())-1,war))
         db.commit();db.close()
         self.assertEqual(war_overview(101)["territories"][4]["owner_guild_id"],self.b)
+
+    def test_contributions_add_season_points_and_ranking(self):
+        war=war_action(101,"declare",target_guild_id=self.b,territory_id="ashlands")["war_id"]
+        war_action(201,"accept",war_id=war)
+        contribution=war_action(101,"attack",war_id=war)
+        overview=war_overview(101)
+        self.assertEqual(overview["season"]["key"],time.strftime("%Y-S",time.gmtime()) + str((time.gmtime().tm_mon-1)//3+1))
+        self.assertEqual(overview["season"]["ranking"][0]["guild_id"],self.a)
+        self.assertGreaterEqual(overview["season"]["ranking"][0]["points"],max(1,contribution["score_added"]//10))
+        self.assertEqual(overview["regional_control"]["owned_territories"],0)
+
 
 
 if __name__=="__main__":
