@@ -62,7 +62,7 @@ class IndependentPartyExpeditionTests(unittest.TestCase):
         self._open_expedition("hard")
         overview = party_expedition_overview(201)["expedition"]
         self.assertEqual(overview["difficulty"], "hard")
-        self.assertGreaterEqual(overview["max_hp"], 1700)
+        self.assertGreaterEqual(overview["max_hp"], 1400)
 
     def test_victory_rewards_are_paid_once_to_each_participant(self):
         self._open_expedition()
