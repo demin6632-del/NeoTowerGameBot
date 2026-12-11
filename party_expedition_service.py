@@ -72,6 +72,8 @@ def party_expedition_overview(user_id):
                            "Отряд пал" if row["status"] == "defeated" else stages[min(2, int(row["stage"]))]),
             "participants": [{"id": uid, "name": (players[uid]["name"] or "Путник") if uid in players else "Путник",
                               "hero": (players[uid]["hero"] or "cyborg") if uid in players else "cyborg",
+                              "role": {"cyborg": "Страж", "ninja": "Штурмовик", "psionic": "Хранитель"} .get(players[uid]["hero"] if uid in players else "cyborg", "Страж"),
+                              "role_bonus": {"cyborg": "−20% урона от босса отряду", "ninja": "+15% урона", "psionic": "Командное лечение один раз"} .get(players[uid]["hero"] if uid in players else "cyborg", "−20% урона от босса отряду"),
                               "level": int(players[uid]["level"] or 1) if uid in players else 1} for uid in participants],
             "is_leader": int(db.execute("SELECT leader_id FROM player_parties WHERE party_id=?", (party_id,)).fetchone()["leader_id"]) == int(user_id),
             "is_participant": int(user_id) in participants,
@@ -91,13 +93,15 @@ def party_expedition_overview(user_id):
                       "required": len(participants)},
             "reward_credits": int(state.get("reward_credits", 0)),
             "reward_xp": int(state.get("reward_xp", 0)),
+            "support_used": [int(value) for value in state.get("support_used", [])],
+            "can_support": bool(row["status"] == "active" and int(row["stage"]) == 2 and int(user_id) in participants and int(user_id) not in {int(value) for value in state.get("support_used", [])} and any(int(p["id"]) == int(user_id) and p["hero"] == "psionic" for p in players.values())),
         }}
     finally:
         db.close()
 
 
 def party_expedition_action(user_id, action, choice=None, difficulty="normal", region="ashlands"):
-    allowed = {"start", "join", "depart", "route", "hazard", "attack", "retreat"}
+    allowed = {"start", "join", "depart", "route", "hazard", "attack", "support", "retreat"}
     if action not in allowed:
         return {"ok": False, "error": "invalid_expedition_action"}
     if action == "route" and choice not in {"safe", "dangerous"}:
@@ -173,7 +177,7 @@ def party_expedition_action(user_id, action, choice=None, difficulty="normal", r
             team_max = sum(max(1, int(p["hp"])) for p in members)
             state = {"turn": 0, "round": 0, "team_hp": team_max, "team_max_hp": team_max,
                      "enemy_name": "Страж Бездны", "route_votes": {}, "hazard_votes": {},
-                     "reward_credits": 0, "reward_xp": 0}
+                     "reward_credits": 0, "reward_xp": 0, "support_used": []}
             db.execute("UPDATE party_expeditions SET status='active',stage=0,enemy_hp=0,max_hp=?,state=?,updated_at=? WHERE expedition_id=?",
                        (max_hp, json.dumps(state), now, row["expedition_id"]))
         elif row["status"] != "active":
@@ -209,6 +213,25 @@ def party_expedition_action(user_id, action, choice=None, difficulty="normal", r
                 result = "boss_unlocked"
             db.commit()
             return {"ok": True, "outcome": result}
+        elif action == "support":
+            if int(row["stage"]) != 2 or row["status"] != "active":
+                db.rollback()
+                return {"ok": False, "error": "expedition_wrong_stage"}
+            if int(user_id) in {int(value) for value in state.get("support_used", [])}:
+                db.rollback()
+                return {"ok": False, "error": "expedition_support_used"}
+            healer = db.execute("SELECT hero FROM players WHERE id=?" + _lock_clause(), (user_id,)).fetchone()
+            if not healer or healer["hero"] != "psionic":
+                db.rollback()
+                return {"ok": False, "error": "class_skill_mismatch"}
+            restored = max(1, int(state["team_max_hp"]) * 20 // 100)
+            state["team_hp"] = min(int(state["team_max_hp"]), int(state["team_hp"]) + restored)
+            state.setdefault("support_used", []).append(int(user_id))
+            db.execute("UPDATE party_expeditions SET state=?,updated_at=? WHERE expedition_id=?",
+                       (json.dumps(state), now, row["expedition_id"]))
+            db.commit()
+            return {"ok": True, "outcome": "support_used", "healed": restored,
+                    "team_hp": int(state["team_hp"]), "team_max_hp": int(state["team_max_hp"])}
         elif action == "retreat":
             db.execute("UPDATE party_expeditions SET status='retreated',updated_at=?,completed_at=? WHERE expedition_id=? AND status='active'",
                        (now, now, row["expedition_id"]))
@@ -257,6 +280,8 @@ def party_expedition_action(user_id, action, choice=None, difficulty="normal", r
                 if int(state["turn"]) == 0:
                     scale = DIFFICULTIES[row["difficulty"]]
                     boss_damage = max(1, int(12 * scale["damage"]))
+                    if any(db.execute("SELECT hero FROM players WHERE id=?", (uid,)).fetchone()["hero"] == "cyborg" for uid in participants):
+                        boss_damage = max(1, boss_damage * 80 // 100)
                     state["team_hp"] = max(0, int(state["team_hp"]) - boss_damage)
                     state["round"] = int(state.get("round", 0)) + 1
                     if state["team_hp"] <= 0:
