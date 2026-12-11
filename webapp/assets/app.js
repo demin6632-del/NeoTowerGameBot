@@ -1096,8 +1096,23 @@
         hpFill.style.width = Math.max(0, Math.min(100, expedition.enemy_hp / expedition.max_hp * 100)) + "%";
         hpTrack.append(hpFill);
         expeditionPanel.append(hpTrack);
-        if (expedition.stage === 3) expeditionPanel.append(element("p", "battle-meta", "ФАЗА " + (expedition.boss_phase || 1) + " · " + ((expedition.boss_phase || 1) >= 2 ? "ЯРОСТЬ РАЗЛОМА" : "СТРАЖ ПРОБУЖДАЕТСЯ")));
-        else expeditionPanel.append(element("p", "battle-meta", "Промежуточный хранитель преграждает путь к сердцу разлома."));
+        if (expedition.stage === 3) {
+          expeditionPanel.append(element("p", "battle-meta", "ФАЗА " + (expedition.boss_phase || 1) + " · " + ((expedition.boss_phase || 1) >= 2 ? "ЯРОСТЬ РАЗЛОМА" : "СТРАЖ ПРОБУЖДАЕТСЯ")));
+          const votes = expedition.tactic_votes || { assault: 0, guard: 0, cast: 0, required: expedition.participants.length };
+          if (expedition.round_tactic) {
+            expeditionPanel.append(element("p", "skill-status", "ТАКТИКА РАУНДА · " + (expedition.round_tactic === "assault" ? "ШТУРМ (+20% урона)" : "ОБОРОНА (−35% урона от босса)")));
+          } else if (expedition.is_participant && !expedition.is_downed) {
+            expeditionPanel.append(element("p", "battle-meta", "Перед каждым раундом отряд выбирает общую тактику. Штурм усиливает удары, оборона снижает следующую контратаку Стража. При равенстве голосов выбирается оборона."));
+            expeditionPanel.append(element("p", "skill-status", "ГОЛОСА · штурм " + votes.assault + " / оборона " + votes.guard + " · подано " + votes.cast + " из " + votes.required));
+            [["assault","ВЫБРАТЬ ШТУРМ"],["guard","ВЫБРАТЬ ОБОРОНУ"]].forEach(([choice,label]) => {
+              const button = element("button", "item-action-button", (votes.my_vote === choice ? "✓ " : "") + label);
+              button.type = "button";
+              button.disabled = Boolean(votes.locked) || expedition.is_downed;
+              button.addEventListener("click", () => expeditionAction({ action: "tactic", choice }, button));
+              expeditionPanel.append(button);
+            });
+          }
+        } else expeditionPanel.append(element("p", "battle-meta", "Промежуточный хранитель преграждает путь к сердцу разлома."));
         if (expedition.boss_attack) expeditionPanel.append(element("p", "battle-notice", expedition.boss_attack + (expedition.last_boss_target_name ? " · цель: " + expedition.last_boss_target_name : "") + " · урон: " + expedition.last_boss_damage));
         expeditionPanel.append(element("p", "battle-meta", "Бонус к награде за решения отряда: +" + expedition.reward_bonus_pct + "%. Очерёдность хода: " + expedition.turn_name + "."));
         if (expedition.is_my_turn) {
@@ -1252,7 +1267,9 @@
         not_your_expedition_turn: "Сейчас ход другого участника.",
         expedition_wrong_stage: "Сначала завершите предыдущий этап.",
         expedition_not_active: "Экспедиция сейчас не активна.",
-        expedition_player_down: "Герой выбыл из боя. Дождись исхода экспедиции."
+        expedition_player_down: "Герой выбыл из боя. Дождись исхода экспедиции.",
+        expedition_tactic_vote_required: "Сначала каждый участник отряда должен выбрать тактику раунда.",
+        expedition_tactic_locked: "Тактика этого раунда уже утверждена отрядом."
       };
       $("section-content").prepend(element("p", "battle-meta battle-notice", messages[error.message] || "Не удалось выполнить действие экспедиции."));
       button.disabled = false;

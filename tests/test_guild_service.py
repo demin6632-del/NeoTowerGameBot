@@ -29,6 +29,14 @@ class GuildAndTradeTests(unittest.TestCase):
             item.stop()
         self.temp.cleanup()
 
+    def expedition_attack(self, actor, expedition_action, expedition_overview, tactic="guard"):
+        current = expedition_overview(actor)["expedition"]
+        if current and current["stage"] == 3 and not current["round_tactic"]:
+            for participant in current["participants"]:
+                if participant["id"] not in current["downed"]:
+                    self.assertTrue(expedition_action(participant["id"], "tactic", tactic)["ok"])
+        return expedition_action(actor, "attack")
+
     def test_create_join_board_and_leave_guild(self):
         created = create_guild(101, "Пепельный дозор")
         self.assertTrue(created["ok"])
@@ -361,22 +369,22 @@ class GuildAndTradeTests(unittest.TestCase):
             if current["stage"] == 3:
                 break
             actor = 101 if current["is_my_turn"] else 102
-            self.assertTrue(expedition_action(actor, "attack")["ok"])
+            self.assertTrue(self.expedition_attack(actor, expedition_action, expedition_overview)["ok"])
         self.assertEqual(expedition_overview(101)["expedition"]["stage"], 3)
         self.assertEqual(expedition_overview(101)["expedition"]["enemy_name"], "Страж разлома")
         # Turn order is shared and persisted across requests.
         current = expedition_overview(101)["expedition"]
         actor = 101 if current["is_my_turn"] else 102
-        self.assertTrue(expedition_action(actor, "attack")["ok"])
+        self.assertTrue(self.expedition_attack(actor, expedition_action, expedition_overview)["ok"])
         current = expedition_overview(101)["expedition"]
         actor = 101 if current["is_my_turn"] else 102
-        self.assertTrue(expedition_action(actor, "attack")["ok"])
+        self.assertTrue(self.expedition_attack(actor, expedition_action, expedition_overview)["ok"])
         for _ in range(40):
             current = expedition_overview(101)["expedition"]
             if current["status"] == "completed":
                 break
             actor = 101 if current["is_my_turn"] else 102
-            self.assertTrue(expedition_action(actor, "attack")["ok"])
+            self.assertTrue(self.expedition_attack(actor, expedition_action, expedition_overview)["ok"])
         completed = expedition_overview(101)["expedition"]
         self.assertEqual(completed["status"], "completed")
         self.assertGreater(completed["reward_credits"], 0)
@@ -417,6 +425,36 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertEqual(overview["stage"], 2)
         self.assertEqual(overview["tactic"], "disarm")
         self.assertEqual(overview["reward_bonus_pct"], 10)
+
+    def test_final_guardian_requires_party_tactic_vote_and_assault_boosts_damage(self):
+        from guild_expedition_service import expedition_action, expedition_overview
+        from database import update_stats
+        created = create_guild(101, "Тактический авангард")
+        self.assertTrue(join_guild(102, created["guild_id"])["ok"])
+        update_stats(101, damage=100)
+        update_stats(102, damage=100)
+        self.assertTrue(expedition_action(101, "start")["ok"])
+        self.assertTrue(expedition_action(102, "join")["ok"])
+        self.assertTrue(expedition_action(101, "depart")["ok"])
+        self.assertEqual(expedition_action(101, "route", "safe")["outcome"], "vote_pending")
+        self.assertTrue(expedition_action(102, "route", "safe")["ok"])
+        self.assertEqual(expedition_action(101, "hazard", "disarm")["outcome"], "vote_pending")
+        self.assertTrue(expedition_action(102, "hazard", "disarm")["ok"])
+        for _ in range(20):
+            current = expedition_overview(101)["expedition"]
+            if current["stage"] == 3:
+                break
+            actor = 101 if current["is_my_turn"] else 102
+            self.assertTrue(expedition_action(actor, "attack")["ok"])
+        self.assertEqual(expedition_action(101, "attack")["error"], "expedition_tactic_vote_required")
+        self.assertEqual(expedition_action(101, "tactic", "assault")["outcome"], "vote_pending")
+        self.assertEqual(expedition_overview(102)["expedition"]["tactic_votes"]["cast"], 1)
+        self.assertEqual(expedition_action(102, "tactic", "assault")["outcome"], "vote_resolved")
+        self.assertEqual(expedition_overview(101)["expedition"]["round_tactic"], "assault")
+        actor = 101 if expedition_overview(101)["expedition"]["is_my_turn"] else 102
+        attack = expedition_action(actor, "attack")
+        self.assertTrue(attack["ok"])
+        self.assertEqual(attack["damage"], 120)
 
     def test_expedition_requires_two_guild_members_and_supports_retreat(self):
         from guild_expedition_service import expedition_action, expedition_overview
@@ -481,17 +519,17 @@ class GuildAndTradeTests(unittest.TestCase):
             if current["stage"] == 3:
                 break
             actor = 101 if current["is_my_turn"] else 102
-            self.assertTrue(expedition_action(actor, "attack")["ok"])
+            self.assertTrue(self.expedition_attack(actor, expedition_action, expedition_overview)["ok"])
         self.assertEqual(expedition_overview(101)["expedition"]["stage"], 3)
         before = get_player(101)["current_hp"]
         current = expedition_overview(101)["expedition"]
         actor = 101 if current["is_my_turn"] else 102
-        first = expedition_action(actor, "attack")
+        first = self.expedition_attack(actor, expedition_action, expedition_overview)
         self.assertTrue(first["ok"])
         self.assertEqual(expedition_overview(101)["expedition"]["boss_round"], 0)
         current = expedition_overview(101)["expedition"]
         actor = 101 if current["is_my_turn"] else 102
-        second = expedition_action(actor, "attack")
+        second = self.expedition_attack(actor, expedition_action, expedition_overview)
         self.assertTrue(second["ok"])
         self.assertLess(get_player(101)["current_hp"], before)
         overview = expedition_overview(101)["expedition"]
@@ -502,14 +540,14 @@ class GuildAndTradeTests(unittest.TestCase):
         for _ in range(2):
             current = expedition_overview(101)["expedition"]
             actor = 101 if current["is_my_turn"] else 102
-            self.assertTrue(expedition_action(actor, "attack")["ok"])
+            self.assertTrue(self.expedition_attack(actor, expedition_action, expedition_overview)["ok"])
         self.assertEqual(expedition_overview(101)["expedition"]["last_boss_target_name"], "Member")
         for _ in range(20):
             current = expedition_overview(101)["expedition"]
             if current["boss_phase"] == 2 or current["status"] != "active":
                 break
             actor = 101 if current["is_my_turn"] else 102
-            self.assertTrue(expedition_action(actor, "attack")["ok"])
+            self.assertTrue(self.expedition_attack(actor, expedition_action, expedition_overview)["ok"])
         self.assertEqual(expedition_overview(101)["expedition"]["boss_phase"], 2)
 
     def test_expedition_party_defeat_recovers_players_without_rewards(self):
@@ -530,12 +568,12 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(expedition_action(102, "route", "safe")["ok"])
         self.assertEqual(expedition_action(102, "hazard", "disarm")["outcome"], "vote_pending")
         self.assertEqual(expedition_action(101, "hazard", "disarm")["outcome"], "vote_resolved")
-        self.assertTrue(expedition_action(101, "attack")["ok"])
-        first_boss_round = expedition_action(102, "attack")
+        self.assertTrue(self.expedition_attack(101, expedition_action, expedition_overview)["ok"])
+        first_boss_round = self.expedition_attack(102, expedition_action, expedition_overview)
         self.assertTrue(first_boss_round["ok"])
         self.assertEqual(first_boss_round["outcome"], "active")
         # The surviving member continues alone and faces the guardian's next strike.
-        result = expedition_action(102, "attack")
+        result = self.expedition_attack(102, expedition_action, expedition_overview)
         self.assertTrue(result["ok"])
         self.assertEqual(result["outcome"], "defeat")
         expedition = expedition_overview(101)["expedition"]
@@ -568,7 +606,7 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertEqual(expedition_action(102, "route", "safe")["outcome"], "vote_resolved")
         self.assertEqual(expedition_action(102, "hazard", "disarm")["outcome"], "vote_pending")
         self.assertEqual(expedition_action(101, "hazard", "disarm")["outcome"], "vote_resolved")
-        self.assertTrue(expedition_action(101, "attack")["ok"])
+        self.assertTrue(self.expedition_attack(101, expedition_action, expedition_overview)["ok"])
         self.assertTrue(expedition_action(102, "attack")["ok"])
         self.assertEqual(expedition_action(101, "attack")["error"], "expedition_player_down")
 
