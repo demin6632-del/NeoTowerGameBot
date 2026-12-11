@@ -16,6 +16,7 @@ from database import (
     resolve_world_event_once,
 )
 from tower import MAX_FLOOR
+from world import material_for_loot_tier
 
 battle_locks = {}
 
@@ -127,9 +128,10 @@ async def execute_battle_action(user_id, action):
             if state.get("mode") == "world":
                 encounter = state.get("world_encounter", {})
                 await asyncio.to_thread(update_current_hp, user_id, state["player_hp"])
+                material_drop = material_for_loot_tier(encounter.get("loot_tier", "common"))
                 awarded = await asyncio.to_thread(grant_reward_once, user_id,
                     encounter.get("reward_flag", ""), int(encounter.get("xp_reward", 0)),
-                    int(encounter.get("credit_reward", 0)),
+                    int(encounter.get("credit_reward", 0)), item=material_drop,
                     remove_flags=[encounter.get("pending_flag", "")])
                 await asyncio.to_thread(delete_battle_session, user_id)
                 return {"ok": True, "outcome": "victory", "state": state,
@@ -137,7 +139,8 @@ async def execute_battle_action(user_id, action):
                     "reward": int(encounter.get("credit_reward", 0)) if awarded else 0,
                     "xp_reward": int(encounter.get("xp_reward", 0)) if awarded else 0,
                     "enemy_name": state["enemy"]["name"], "world_encounter": True,
-                    "loot_tier": encounter.get("loot_tier", "common")}
+                    "loot_tier": encounter.get("loot_tier", "common"),
+                    "material": material_drop if awarded else None}
             defeated_floor = int(player["floor"])
             reward = int(state["enemy"].get("reward", 100))
             xp_reward = 100 + defeated_floor * 25

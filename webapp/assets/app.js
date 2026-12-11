@@ -1227,7 +1227,8 @@
         active: "Ход выполнен. Состояние боя сохранено.",
         victory: result.awarded
           ? "Победа! Получено " + result.credits + " кредитов и " + result.xp + " XP." +
-            (result.loot_tier ? " Класс добычи: " + ({ common: "обычный", uncommon: "улучшенный", rare: "редкий" }[result.loot_tier] || result.loot_tier) + "." : "")
+            (result.loot_tier ? " Класс добычи: " + ({ common: "обычный", uncommon: "улучшенный", rare: "редкий" }[result.loot_tier] || result.loot_tier) + "." : "") +
+            (result.material ? " Материал: " + ({ scrap_metal: "металлолом", beast_hide: "шкура чудовища", abyss_crystal: "кристалл Бездны" }[result.material] || result.material) + "." : "")
           : "Победа уже была засчитана ранее.",
         defeat: "Поражение. Бой завершён.",
         escaped: "Ты покинул сражение."
@@ -1340,7 +1341,9 @@
         state.questOffer = null;
       }
       const lootNotice = result.loot_tier_label ? " · Класс добычи: " + result.loot_tier_label.toLowerCase() : "";
-      state.worldNotice = result.message + (result.xp ? " Получено: " + result.xp + " XP и " + result.credits + " кредитов." : "") + lootNotice;
+      const materialNames = { scrap_metal: "металлолом", beast_hide: "шкура чудовища", abyss_crystal: "кристалл Бездны" };
+      const materialNotice = result.material ? " Получен материал: " + (materialNames[result.material] || result.material) + "." : "";
+      state.worldNotice = result.message + (result.xp ? " Получено: " + result.xp + " XP и " + result.credits + " кредитов." : "") + lootNotice + materialNotice;
       await load();
       renderTab(state.tab);
     } catch (error) {
