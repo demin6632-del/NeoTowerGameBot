@@ -196,7 +196,7 @@ async def perform_world_action(user_id, action, choice=None):
                 )
                 message = (
                     f"Текущее поручение: {missing_stage}. После выполнения вернись ко мне."
-                    if missing_stage else quest["waiting"]
+                    if missing_stage else "Все этапы исследования завершены. Вернись ко мне и передай отчёт."
                 )
                 choices = [
                     {"id": "continue", "label": "ПРОДОЛЖИТЬ ЗАДАНИЕ"},
@@ -225,8 +225,16 @@ async def perform_world_action(user_id, action, choice=None):
             return {"ok": True, "status": "quest_declined", "message": message}
         if choice == "accept":
             if quest["started"] in flags:
+                missing_stage = next(
+                    (label for marker, label in quest["requirements"] if marker not in flags),
+                    None,
+                )
+                next_step = (
+                    f"Следующий этап: {missing_stage}."
+                    if missing_stage else "Все находки собраны — возвращайся для доклада."
+                )
                 return {"ok": True, "status": "quest_active",
-                        "message": "Это поручение уже принято. " + quest["waiting"]}
+                        "message": "Это поручение уже принято. " + next_step}
             flags = [flag for flag in flags if flag != f"{quest['started']}_declined"]
             flags.append(quest["started"])
             await asyncio.to_thread(
