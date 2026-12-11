@@ -39,6 +39,62 @@
   `;
   document.head.appendChild(layoutFix);
 
+  // The guide is a true modal: it must sit above the fixed game navigation.
+  // Keep the panel inside the phone viewport and make its own content scrollable.
+  const guideModalFix = document.createElement("style");
+  guideModalFix.textContent = `
+    #optional-help.optional-help-backdrop {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 10000 !important;
+      display: grid;
+      place-items: center;
+      box-sizing: border-box;
+      padding: max(10px, env(safe-area-inset-top, 0px))
+        10px
+        max(10px, env(safe-area-inset-bottom, 0px));
+      overflow: hidden;
+    }
+    #optional-help.optional-help-backdrop.hidden { display: none !important; }
+    #optional-help .optional-help-panel {
+      position: relative;
+      z-index: 10001;
+      box-sizing: border-box !important;
+      width: min(100%, 560px) !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+      max-height: calc(100dvh - max(20px, env(safe-area-inset-top, 0px)) - max(20px, env(safe-area-inset-bottom, 0px))) !important;
+      margin: 0 auto;
+      padding: 18px 16px max(28px, env(safe-area-inset-bottom, 0px)) !important;
+      overflow-x: hidden !important;
+      overflow-y: auto !important;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      overflow-wrap: anywhere;
+    }
+    #optional-help .optional-help-panel *,
+    #optional-help .optional-help-panel *::before,
+    #optional-help .optional-help-panel *::after {
+      box-sizing: border-box;
+      max-width: 100%;
+    }
+    #optional-help .optional-help-panel p,
+    #optional-help .optional-help-panel li {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      word-break: normal;
+    }
+    #optional-help .optional-help-head {
+      position: sticky;
+      top: -18px;
+      z-index: 2;
+      flex: 0 0 auto;
+    }
+    #navigation.bottom-nav { z-index: 100 !important; }
+  `;
+  document.head.appendChild(guideModalFix);
+
+
   const openButton = document.getElementById("optional-help-open");
   const modal = document.getElementById("optional-help");
   const closeButton = document.getElementById("optional-help-close");
