@@ -272,6 +272,62 @@ BIOMES = [
     ("❄️", "Холодные рубежи", "Земля покрыта инеем, а воздух звенит от далёкого невидимого колокола."),
 ]
 
+REGIONAL_BIOMES = {
+    "ashen_reach": [
+        ("🌫", "Пепельная равнина", "Под ногами хрустит серый пепел. Из земли выступают обугленные балки старых домов."),
+        ("🌲", "Шёпотная чаща", "Тонкие ветви переплетаются над тропой, а туман повторяет последние слова путников."),
+        ("🕯", "Поля забытых святынь", "Обвалившиеся алтари отмечают места, где когда-то просили защиты у безымянных богов."),
+    ],
+    "forgotten_mires": [
+        ("🌿", "Корневые топи", "Чёрные корни поднимаются из вязкой воды и медленно смыкаются за спиной."),
+        ("🫧", "Кипящие трясины", "На поверхности болот лопаются мутные пузыри, выпуская запах старых погребений."),
+        ("🪷", "Острова мёртвого лотоса", "Бледные цветы растут на островках костей; их лепестки светятся в сумерках."),
+    ],
+    "sunfractured_frontier": [
+        ("☀️", "Выжженные плато", "Солнце отражается от стекловидной корки земли, оставшейся после древнего огня."),
+        ("⚙️", "Поля сломанных машин", "Среди ржавых шагающих корпусов до сих пор вспыхивают незнакомые сигналы."),
+        ("🏜️", "Пески расколотого света", "Ветер переносит золотистую пыль, скрывая траншеи павшей солнечной армии."),
+    ],
+    "northern_wastes": [
+        ("❄️", "Инейные пустоши", "Снег укрывает следы, но не заглушает далёкий звон дозорных колоколов."),
+        ("🏔️", "Ледяные карнизы", "Узкие тропы проходят над бездонными разломами, где мерцает синее сияние."),
+        ("🌌", "Ночи синего пламени", "На снегу вспыхивают холодные огни, складываясь в силуэты давно погибших стражей."),
+    ],
+    "drowned_coast": [
+        ("🌊", "Приливные руины", "Вода то открывает, то скрывает каменные улицы затонувшего города."),
+        ("⚓", "Кладбище кораблей", "Обломки судов торчат из ила, а цепи под водой натянуты, словно кто-то тянет их снизу."),
+        ("🐚", "Берег чёрных раковин", "На влажном песке остаются раковины с голосами утонувших моряков."),
+    ],
+}
+
+REGIONAL_FEATURES = {
+    "ashen_reach": [
+        "На обугленной двери виден свежий след ладони.",
+        "Из колодца доносится металлический стук.",
+        "На пепле проступает карта, ведущая к старому дозору.",
+    ],
+    "forgotten_mires": [
+        "Из воды торчит королевская печать, покрытая живыми корнями.",
+        "На илистом берегу видны следы, уходящие под воду.",
+        "Над трясиной кружат светляки, складываясь в предупреждающий знак.",
+    ],
+    "sunfractured_frontier": [
+        "В разбитом шлеме мерцает незатухшее солнечное ядро.",
+        "По камням пробегает импульс древней боевой сети.",
+        "Вдалеке слышен скрежет тяжёлых механизмов.",
+    ],
+    "northern_wastes": [
+        "На снегу тянется цепочка следов, которые внезапно обрываются.",
+        "Из-под льда доносится размеренный стук дозорного колокола.",
+        "На скале вырезан знак ледяного ордена.",
+    ],
+    "drowned_coast": [
+        "Волна выносит на берег обломок корабельного журнала.",
+        "Под водой вспыхивает фонарь, хотя гавань давно пуста.",
+        "На мокром песке видны свежие следы босых ног.",
+    ],
+}
+
 def coordinate_key(x, y):
     return f"{int(x)}_{int(y)}"
 
@@ -303,15 +359,13 @@ def generate_tile(x, y):
                 "name": name, "description": description, "landmark": True}
     else:
         digest = hashlib.sha256(f"chronicles-of-the-abyss:{x}:{y}".encode("utf-8")).digest()
-        biome = BIOMES[int.from_bytes(digest[:2], "big") % len(BIOMES)]
-        features = [
+        regional_biomes = REGIONAL_BIOMES.get(region["id"], BIOMES)
+        biome = regional_biomes[int.from_bytes(digest[:2], "big") % len(regional_biomes)]
+        features = REGIONAL_FEATURES.get(region["id"], [
             "Вдали виднеется силуэт заброшенной башни.",
             "На земле лежат следы недавнего лагеря.",
             "Из-под камней доносится тихий металлический звон.",
-            "Среди развалин виден вход, которого нет ни на одной карте.",
-            "На дереве висит выцветшая лента с незнакомым знаком.",
-            "Ветер приносит запах дыма, хотя вокруг никого не видно.",
-        ]
+        ])
         feature = features[digest[2] % len(features)]
         tile = {"x": x, "y": y, "key": f"wild_{x}_{y}", "icon": biome[0],
                 "name": biome[1], "description": f"{biome[2]} {feature}",
@@ -402,12 +456,31 @@ REGIONAL_BOSS_ENCOUNTERS = {
     12: {"region_id": "drowned_coast", "name": "Капитан утонувших", "hp_multiplier": 1.20, "damage_multiplier": 0.68, "armor": 4, "xp": 50, "credits": 50, "loot_tier": "uncommon"},
 }
 
+REGIONAL_ROAMING_EVENT_IDS = {
+    "forgotten_mires": 13,
+    "sunfractured_frontier": 14,
+    "northern_wastes": 15,
+    "drowned_coast": 16,
+}
+
+REGIONAL_ROAMING_ENCOUNTERS = {
+    13: {"region_id": "forgotten_mires", "name": "Корневой падальщик", "hp_multiplier": 0.92, "damage_multiplier": 0.46, "armor": 1, "xp": 22, "credits": 16, "loot_tier": "uncommon"},
+    14: {"region_id": "sunfractured_frontier", "name": "Пепельный легионер", "hp_multiplier": 1.02, "damage_multiplier": 0.52, "armor": 3, "xp": 28, "credits": 20, "loot_tier": "rare"},
+    15: {"region_id": "northern_wastes", "name": "Инеевый волк", "hp_multiplier": 0.96, "damage_multiplier": 0.56, "armor": 2, "xp": 26, "credits": 18, "loot_tier": "rare"},
+    16: {"region_id": "drowned_coast", "name": "Утопленник-гарпунщик", "hp_multiplier": 0.98, "damage_multiplier": 0.50, "armor": 2, "xp": 24, "credits": 22, "loot_tier": "uncommon"},
+}
+
+REGIONAL_COMBAT_ENCOUNTERS = {**REGIONAL_BOSS_ENCOUNTERS, **REGIONAL_ROAMING_ENCOUNTERS}
+
 
 def regional_event_candidates(region_id, hazardous=False):
     """Return region-aware event indices while retaining common world events."""
     region_event = REGIONAL_EVENT_IDS.get(region_id)
+    roaming_event = REGIONAL_ROAMING_EVENT_IDS.get(region_id)
     if hazardous:
-        return [5, 6, 7, 8] + ([region_event] if region_event is not None else [])
+        return ([5, 6, 7, 8]
+                + ([region_event] if region_event is not None else [])
+                + ([roaming_event] if roaming_event is not None else []))
     return [0, 1, 2, 3, 4] + ([region_event] if region_event is not None else [])
 
 
