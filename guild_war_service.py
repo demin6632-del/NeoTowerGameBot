@@ -41,6 +41,43 @@ def _add_season_score(db, guild_id, points, now, field=None):
         )
 
 
+def _settle_completed_seasons(db, now):
+    current = _season_key(now)
+    seasons = db.execute(
+        "SELECT DISTINCT season_key FROM guild_season_scores WHERE season_key<? ORDER BY season_key",
+        (current,),
+    ).fetchall()
+    rewards = ((1, 1500, 750), (2, 900, 450), (3, 500, 250))
+    for season_row in seasons:
+        season = season_row["season_key"]
+        already = db.execute(
+            "SELECT 1 FROM guild_season_settlements WHERE season_key=?", (season,)
+        ).fetchone()
+        if already:
+            continue
+        standings = db.execute(
+            "SELECT guild_id FROM guild_season_scores WHERE season_key=? "
+            "ORDER BY points DESC,updated_at ASC,guild_id ASC LIMIT 3", (season,)
+        ).fetchall()
+        for index, row in enumerate(standings):
+            rank = index + 1
+            _, treasury, guild_xp = rewards[index]
+            db.execute(
+                "INSERT INTO guild_season_rewards(season_key,guild_id,rank,treasury_reward,xp_reward,settled_at) "
+                "VALUES(?,?,?,?,?,?) ON CONFLICT(season_key,guild_id) DO NOTHING",
+                (season, row["guild_id"], rank, treasury, guild_xp, now),
+            )
+            db.execute(
+                "UPDATE guilds SET treasury=treasury+?,guild_xp=guild_xp+? WHERE guild_id=? "
+                "AND EXISTS(SELECT 1 FROM guild_season_rewards WHERE season_key=? AND guild_id=?)",
+                (treasury, guild_xp, row["guild_id"], season, row["guild_id"]),
+            )
+        db.execute(
+            "INSERT INTO guild_season_settlements(season_key,settled_at,participant_count) VALUES(?,?,?)",
+            (season, now, len(standings)),
+        )
+
+
 def _finish_expired(db, war, now):
     if war["status"] != "active" or int(war["ends_at"]) > now:
         return
@@ -81,6 +118,7 @@ def war_overview(user_id):
         db.execute("BEGIN IMMEDIATE")
         for war in db.execute("SELECT * FROM guild_wars WHERE status='active' AND ends_at<=?", (now,)).fetchall():
             _finish_expired(db, war, now)
+        _settle_completed_seasons(db, now)
         member = db.execute("SELECT guild_id FROM guild_members WHERE user_id=?", (int(user_id),)).fetchone()
         if not member:
             season = _season_key(now)
@@ -126,9 +164,17 @@ def war_overview(user_id):
         ).fetchone()["rank"] if db.execute("SELECT 1 FROM guild_season_scores WHERE season_key=? AND guild_id=?", (season,gid)).fetchone() else None
         owned_count = db.execute("SELECT COUNT(*) AS n FROM guild_territories WHERE owner_guild_id=?", (gid,)).fetchone()["n"]
         db.commit()
+        latest_reward = db.execute(
+            "SELECT season_key,rank,treasury_reward,xp_reward FROM guild_season_rewards "
+            "WHERE guild_id=? ORDER BY season_key DESC LIMIT 1", (gid,)
+        ).fetchone()
+        bonus_percent = min(10, int(owned_count) * 2)
+        db.commit()
         return {"territories":_territory_rows(db),"wars":result,"guild_id":gid,
                 "season":{"key":season,"ranking":[dict(row) for row in ranking],"my_rank":my_rank},
-                "regional_control":{"owned_territories":int(owned_count)}}
+                "season_reward":dict(latest_reward) if latest_reward else None,
+                "regional_control":{"owned_territories":int(owned_count),
+                                    "credits_percent":bonus_percent,"xp_percent":bonus_percent}}
     finally:
         db.close()
 

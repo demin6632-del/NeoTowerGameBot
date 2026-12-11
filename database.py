@@ -475,6 +475,24 @@ def init_db():
     )
     """)
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_guild_season_scores_rank ON guild_season_scores(season_key,points DESC)")
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS guild_season_settlements(
+        season_key TEXT PRIMARY KEY,
+        settled_at INTEGER NOT NULL,
+        participant_count INTEGER NOT NULL DEFAULT 0
+    )
+    """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS guild_season_rewards(
+        season_key TEXT NOT NULL,
+        guild_id TEXT NOT NULL,
+        rank INTEGER NOT NULL,
+        treasury_reward INTEGER NOT NULL,
+        xp_reward INTEGER NOT NULL,
+        settled_at INTEGER NOT NULL,
+        PRIMARY KEY(season_key,guild_id)
+    )
+    """)
     for territory_id in ("ashlands","sunken","solar","frost","rift"):
         cursor.execute("INSERT INTO guild_territories(territory_id,owner_guild_id,updated_at) VALUES(?,NULL,0) ON CONFLICT(territory_id) DO NOTHING",(territory_id,))
 
@@ -847,6 +865,19 @@ def add_reward(user_id, xp, credits, item=None):
                 if item not in items or item == "health_potion":
                     items.append(item)
                     inventory = ",".join(items)
+
+            guild = db.execute(
+                "SELECT guild_id FROM guild_members WHERE user_id=?", (user_id,)
+            ).fetchone()
+            territory_count = 0
+            if guild:
+                territory_count = int(db.execute(
+                    "SELECT COUNT(*) AS n FROM guild_territories WHERE owner_guild_id=?",
+                    (guild["guild_id"],),
+                ).fetchone()["n"])
+            territory_bonus_percent = min(10, territory_count * 2)
+            xp = int(xp) + (int(xp) * territory_bonus_percent // 100)
+            credits = int(credits) + (int(credits) * territory_bonus_percent // 100)
 
             new_xp = player["xp"] + xp
             new_level = max(1, 1 + new_xp // 500)

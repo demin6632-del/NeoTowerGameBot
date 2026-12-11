@@ -958,7 +958,11 @@
       const seasonPanel = element("article", "skill-node available");
       seasonPanel.append(element("div", "eyebrow", "СЕЗОННОЕ ВЛИЯНИЕ · " + season.key));
       seasonPanel.append(element("strong", "", "Рейтинг гильдий")); 
-      if (warData.regional_control) seasonPanel.append(element("p", "battle-meta", "Под контролем вашей гильдии территорий: " + warData.regional_control.owned_territories));
+      if (warData.regional_control) {
+        seasonPanel.append(element("p", "battle-meta", "Под контролем вашей гильдии территорий: " + warData.regional_control.owned_territories));
+        if (warData.regional_control.credits_percent > 0) seasonPanel.append(element("p", "battle-meta", "Бонус к наградам за контроль: +" + warData.regional_control.credits_percent + "% кредитов и опыта в PvE."));
+      }
+      if (warData.season_reward) seasonPanel.append(element("p", "battle-meta", "Последняя сезонная награда: #" + warData.season_reward.rank + " место · +" + warData.season_reward.treasury_reward + " в казну · +" + warData.season_reward.xp_reward + " опыта гильдии."));
       if (season.my_rank) seasonPanel.append(element("p", "battle-meta", "Ваше место в сезоне: #" + season.my_rank));
       if (!(season.ranking || []).length) seasonPanel.append(element("p", "battle-meta", "Сезон только начинается. Внеси вклад в территориальные войны, чтобы заработать очки влияния."));
       (season.ranking || []).forEach((entry, index) => {
