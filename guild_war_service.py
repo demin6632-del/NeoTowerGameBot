@@ -196,6 +196,7 @@ def war_action(user_id, action, **kwargs):
     try:
         db.execute("BEGIN IMMEDIATE")
         now=int(time.time())
+        _expire_pending(db, now)
         member=db.execute("SELECT guild_id,role FROM guild_members WHERE user_id=?"+(" FOR UPDATE" if __import__("database").DATABASE_URL else ""),(user_id,)).fetchone()
         if not member:
             db.rollback()
@@ -238,7 +239,11 @@ def war_action(user_id, action, **kwargs):
             return {"ok":False,"error":"not_war_participant"}
         if action in ("accept","decline"):
             if gid!=war["defender_guild_id"] or war["status"]!="pending" or member["role"] not in ("leader","officer"):
-                db.rollback()
+                # Keep the expiry transition committed when the response arrives too late.
+                if war["status"]=="expired":
+                    db.commit()
+                else:
+                    db.rollback()
                 return {"ok":False,"error":"war_response_unavailable"}
             if action=="decline":
                 db.execute("UPDATE guild_wars SET status='declined',updated_at=? WHERE war_id=?",(now,war_id))
