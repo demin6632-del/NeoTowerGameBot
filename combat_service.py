@@ -51,7 +51,7 @@ async def start_world_encounter(user_id, pending_flag, reward_flag, xp_reward=26
             "world_encounter": {"pending_flag": pending_flag, "reward_flag": reward_flag,
                 "xp_reward": int(xp_reward), "credit_reward": int(credit_reward)},
             "enemy": {"name": "Командир теневой засады", "hp": enemy_hp,
-                "damage": enemy_damage, "armor": 2, "reward": 0},
+                "damage": enemy_damage, "enemy_armor": 2, "reward": 0},
             "player_hp": current_hp, "enemy_hp": enemy_hp,
             "log": ["⚔️ Тени перекрывают дорогу. Начинается бой за право пройти дальше."],
             "skill_cooldown": 0, "enemy_turns": 0, "enemy_phase_two": False,
@@ -108,7 +108,7 @@ async def execute_battle_action(user_id, action):
                     encounter.get("reward_flag", ""), 0,
                     remove_flags=[encounter.get("pending_flag", "")])
             await asyncio.to_thread(delete_battle_session, user_id)
-            return {"ok": True, "outcome": "escaped", "state": None, "current_hp": state["player_hp"]}
+            return {"ok": True, "outcome": "escaped", "state": None, "current_hp": state["player_hp"], "world_encounter": state.get("mode") == "world"}
 
         state = battle_turn(player, state, action)
         if state["enemy_hp"] <= 0:
@@ -151,7 +151,7 @@ async def execute_battle_action(user_id, action):
                     remove_flags=[encounter.get("pending_flag", "")])
             await asyncio.to_thread(update_current_hp, user_id, respawn_hp)
             await asyncio.to_thread(delete_battle_session, user_id)
-            return {"ok": True, "outcome": "defeat", "state": state, "respawn_hp": respawn_hp}
+            return {"ok": True, "outcome": "defeat", "state": state, "respawn_hp": respawn_hp, "world_encounter": state.get("mode") == "world"}
 
         await asyncio.to_thread(update_current_hp, user_id, state["player_hp"])
         await asyncio.to_thread(save_battle_session, user_id, state)
