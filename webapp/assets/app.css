@@ -1855,3 +1855,21 @@ footer { color: #7d8797; }
 @media (prefers-reduced-motion:reduce) {
   .founder-showcase,.founder-showcase::before,.founder-live-mark i,.founder-sigil,.founder-orbit-one,.founder-orbit-two,.founder-portrait { animation:none !important; }
 }
+
+
+/* The public creator card replaces the old standalone avatar row at the top of the hero panel. */
+.hero-panel > .founder-showcase { margin: 0 0 15px; }
+.founder-footer-tools { display:inline-flex; align-items:center; gap:9px; }
+.founder-avatar-manage {
+  display:grid; place-items:center; flex:0 0 30px; width:30px; height:30px; padding:0;
+  overflow:hidden; border:1px solid rgba(240,211,154,.55); border-radius:50%;
+  color:#f0d39a; background:rgba(196,161,106,.12); cursor:pointer;
+  box-shadow:0 0 0 3px rgba(240,211,154,.06);
+}
+.founder-avatar-manage .player-avatar-fallback { font-size:16px; }
+.founder-avatar-manage .player-avatar-image { width:100%; height:100%; object-fit:cover; }
+.founder-avatar-manage:focus-visible { outline:2px solid #f0d39a; outline-offset:3px; }
+@media (max-width:390px) {
+  .hero-panel > .founder-showcase { margin-bottom:13px; }
+  .founder-avatar-manage { flex-basis:28px; width:28px; height:28px; }
+}
