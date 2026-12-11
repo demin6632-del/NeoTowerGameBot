@@ -127,10 +127,8 @@ def learn_skill(user_id, skill_id):
         if not player:
             db.rollback()
             return {"ok": False, "error": "player_not_found"}
-        tree = SKILL_TREES.get(player["hero"])
-        if not tree:
-            db.rollback()
-            return {"ok": False, "error": "unknown_class"}
+        # Keep legacy/unknown hero records usable with the established default tree.
+        tree = SKILL_TREES.get(player["hero"], SKILL_TREES["cyborg"])
         all_skills = list(tree["skills"])
         spec_by_skill = {}
         for spec in tree["specializations"]:
@@ -193,9 +191,16 @@ def learn_skill(user_id, skill_id):
             return {"ok": False, "error": "unknown_skill"}
 
         flags.append(marker)
+        # Match level-up behavior: a permanent max-HP increase also raises
+        # current HP by the same amount, without exceeding the new maximum.
+        new_max_hp = int(player["hp"]) + int(skill["hp"])
+        new_current_hp = min(
+            new_max_hp,
+            max(0, int(player["current_hp"] or 0)) + int(skill["hp"]),
+        )
         db.execute(
-            "UPDATE players SET hp=hp+?, damage=damage+?, armor=armor+? WHERE id=?",
-            (skill["hp"], skill["damage"], skill["armor"], user_id),
+            "UPDATE players SET hp=?, current_hp=?, damage=damage+?, armor=armor+? WHERE id=?",
+            (new_max_hp, new_current_hp, skill["damage"], skill["armor"], user_id),
         )
         db.execute("UPDATE story_progress SET flags=? WHERE user_id=?",
                    (json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":")), user_id))
