@@ -3,7 +3,7 @@
 
 QUEST_METADATA = {
     # id: (difficulty, label, type, type label)
-    "archive_help": ("normal", "Обычная", "side", "Поручение"),
+    "archive_help": ("hard", "Сложная", "side", "Поручение"),
     "scout_traces": ("hard", "Сложная", "side", "Поручение"),
     "keeper_seal": ("hard", "Сложная", "side", "Поручение"),
     "mire_signal": ("hard", "Сложная", "side", "Поручение"),
@@ -20,6 +20,47 @@ QUEST_METADATA = {
 }
 
 
+# Ordered exploration requirements; completion still uses the existing one-time reward flags.
+QUEST_STAGE_REQUIREMENTS = {
+    "marta": [
+        ("world_looted_sunken_archive", "найди страницу в Затонувшем архиве"),
+        ("world_found_1_0", "разыщи второе свидетельство в Шепчущем лесу"),
+    ],
+    "scout": [
+        ("world_found_1_0", "изучи метки в Шепчущем лесу"),
+        ("world_found_0_-1", "проверь старый дозорный пост на Кладбище безымянных"),
+    ],
+    "keeper": [
+        ("world_found_0_-1", "исследуй старую могилу на Кладбище безымянных"),
+        ("world_found_-1_0", "найди погребальный знак в Чёрном болоте"),
+    ],
+    "mire": [
+        ("world_found_-1_0", "найди след сигнального огня в Чёрном болоте"),
+        ("world_looted_sunken_archive", "сверь знак с записями в Затонувшем архиве"),
+    ],
+    "cartographer": [
+        ("world_found_2_0", "найди звёздную пластину в Старой обсерватории"),
+        ("world_found_1_0", "сверь созвездие с метками в Шепчущем лесу"),
+    ],
+}
+
+
+def _quest_stage_state(flags, action, started, done, available_text, return_text):
+    requirements = QUEST_STAGE_REQUIREMENTS[action]
+    total = len(requirements) + 1
+    if done:
+        return total, total, "Поручение выполнено"
+    if not started:
+        return 0, total, available_text
+    next_stage = next(
+        (index for index, (marker, _description) in enumerate(requirements) if marker not in flags),
+        len(requirements),
+    )
+    if next_stage == len(requirements):
+        return next_stage, total, return_text
+    return next_stage, total, f"Этап {next_stage + 1}: {requirements[next_stage][1]}"
+
+
 def build_quest_log(player, progress, daily_claim=None, today=None):
     # sqlite3.Row supports keyed access but not dict.get(); normalize once.
     player = dict(player)
@@ -30,52 +71,50 @@ def build_quest_log(player, progress, daily_claim=None, today=None):
     tower_cleared = bool(player.get("tower_cleared"))
     archive_started = "quest_archive_started" in flags
     archive_done = "quest_archive_done" in flags
-    archive_found = "world_looted_sunken_archive" in flags
-    if archive_done:
-        archive_status, archive_progress, archive_step = "completed", 2, "Страница возвращена Марте"
-    elif archive_started:
-        archive_status, archive_progress = "active", (1 if archive_found else 0)
-        archive_step = "Вернись к Марте в Пепельную деревню" if archive_found else "Найди страницу в Затонувшем архиве"
-    else:
-        archive_status, archive_progress, archive_step = "available", 0, "Поговори с Мартой в Пепельной деревне"
+    archive_progress, archive_total, archive_step = _quest_stage_state(
+        flags, "marta", archive_started, archive_done,
+        "Поговори с Мартой в Пепельной деревне",
+        "Вернись к Марте в Пепельную деревню и передай оба свидетельства",
+    )
+    archive_status = "completed" if archive_done else ("active" if archive_started else "available")
 
     floor = int(player.get("floor", 1))
     credits = int(player.get("credits", 0))
     scout_started = "quest_scout_started" in flags
     scout_done = "quest_scout_done" in flags
-    scout_found = "world_found_1_0" in flags
+    scout_progress, scout_total, scout_objective = _quest_stage_state(
+        flags, "scout", scout_started, scout_done,
+        "Поговори со следопытом Реном в Шепчущем лесу",
+        "Вернись к Рену в Шепчущий лес с двумя отметками",
+    )
     scout_status = "completed" if scout_done else ("active" if scout_started else "available")
-    scout_objective = ("Поручение выполнено" if scout_done else
-                       "Вернись к Рену в Шепчущий лес" if scout_started and scout_found else
-                       "Найди метки старого дозора в Шепчущем лесу" if scout_started else
-                       "Поговори со следопытом Реном в Шепчущем лесу")
 
     keeper_started = "quest_keeper_started" in flags
     keeper_done = "quest_keeper_done" in flags
-    keeper_found = "world_found_0_-1" in flags
+    keeper_progress, keeper_total, keeper_objective = _quest_stage_state(
+        flags, "keeper", keeper_started, keeper_done,
+        "Поговори со смотрителем Эдриком на Кладбище безымянных",
+        "Вернись к Эдрику и передай оба погребальных свидетельства",
+    )
     keeper_status = "completed" if keeper_done else ("active" if keeper_started else "available")
-    keeper_objective = ("Поручение выполнено" if keeper_done else
-                        "Вернись к Эдрику на Кладбище безымянных" if keeper_started and keeper_found else
-                        "Исследуй старую могилу на Кладбище безымянных" if keeper_started else
-                        "Поговори со смотрителем Эдриком на Кладбище безымянных")
 
     mire_started = "quest_mire_started" in flags
     mire_done = "quest_mire_done" in flags
-    mire_found = "world_found_-1_0" in flags
+    mire_progress, mire_total, mire_objective = _quest_stage_state(
+        flags, "mire", mire_started, mire_done,
+        "Поговори с искательницей Иарой у Чёрного болота",
+        "Вернись к Иаре и объясни, что связывает болото с архивом",
+    )
     mire_status = "completed" if mire_done else ("active" if mire_started else "available")
-    mire_objective = ("Поручение выполнено" if mire_done else
-                      "Вернись к Иаре у Чёрного болота" if mire_started and mire_found else
-                      "Найди знак сигнального поста в Чёрном болоте" if mire_started else
-                      "Поговори с искательницей Иарой у Чёрного болота")
 
     observatory_started = "quest_observatory_started" in flags
     observatory_done = "quest_observatory_done" in flags
-    observatory_found = "world_found_2_0" in flags
+    observatory_progress, observatory_total, observatory_objective = _quest_stage_state(
+        flags, "cartographer", observatory_started, observatory_done,
+        "Поговори с картографом Севиром у Старой обсерватории",
+        "Вернись к Севиру с пластиной и сравнительной отметкой",
+    )
     observatory_status = "completed" if observatory_done else ("active" if observatory_started else "available")
-    observatory_objective = ("Поручение выполнено" if observatory_done else
-                             "Вернись к Севиру у Старой обсерватории" if observatory_started and observatory_found else
-                             "Найди звёздную пластину в Старой обсерватории" if observatory_started else
-                             "Поговори с картографом Севиром у Старой обсерватории")
 
     watchfire_done = "quest_watchfire_chain_done" in flags
     watchfire_prerequisites = [
@@ -93,19 +132,19 @@ def build_quest_log(player, progress, daily_claim=None, today=None):
     quests = [
         {"id":"archive_help","title":"Страница, пережившая пепел","category":"Поручение NPC","icon":"🧓",
          "status":archive_status,"description":"Марта просит вернуть страницу с печатью Эйдраса из затонувшего архива.",
-         "objective":archive_step,"progress":{"current":archive_progress,"total":2},"reward":"70 XP · 60 кредитов"},
+         "objective":archive_step,"progress":{"current":archive_progress,"total":archive_total},"reward":"70 XP · 60 кредитов"},
         {"id":"scout_traces","title":"Следы пропавшего дозора","category":"Поручение NPC","icon":"🧭",
          "status":scout_status,"description":"Помоги следопыту Рену восстановить безопасную тропу через Шепчущий лес.",
-         "objective":scout_objective,"progress":{"current":2 if scout_done else (1 if scout_started and scout_found else 0),"total":2},"reward":"55 XP · 45 кредитов"},
+         "objective":scout_objective,"progress":{"current":scout_progress,"total":scout_total},"reward":"55 XP · 45 кредитов"},
         {"id":"keeper_seal","title":"Печать последнего имени","category":"Поручение NPC","icon":"🪦",
          "status":keeper_status,"description":"Помоги смотрителю Эдрику вернуть покой безымянной могиле.",
-         "objective":keeper_objective,"progress":{"current":2 if keeper_done else (1 if keeper_started and keeper_found else 0),"total":2},"reward":"65 XP · 50 кредитов"},
+         "objective":keeper_objective,"progress":{"current":keeper_progress,"total":keeper_total},"reward":"65 XP · 50 кредитов"},
         {"id":"mire_signal","title":"Фонарь под трясиной","category":"Поручение NPC","icon":"🕯",
          "status":mire_status,"description":"Помоги искательнице Иаре выяснить, почему погас сигнальный огонь в Чёрном болоте.",
-         "objective":mire_objective,"progress":{"current":2 if mire_done else (1 if mire_started and mire_found else 0),"total":2},"reward":"75 XP · 55 кредитов"},
+         "objective":mire_objective,"progress":{"current":mire_progress,"total":mire_total},"reward":"75 XP · 55 кредитов"},
         {"id":"observatory_map","title":"Карта звёзд без неба","category":"Поручение NPC","icon":"🔭",
          "status":observatory_status,"description":"Помоги картографу Севиру восстановить созвездие, исчезнувшее с небосвода.",
-         "objective":observatory_objective,"progress":{"current":2 if observatory_done else (1 if observatory_started and observatory_found else 0),"total":2},"reward":"85 XP · 65 кредитов"},
+         "objective":observatory_objective,"progress":{"current":observatory_progress,"total":observatory_total},"reward":"85 XP · 65 кредитов"},
         {"id":"watchfire_chain","title":"Три огня дозора","category":"Цепочка поручений","icon":"🔥",
          "status":watchfire_status,"description":"Соедини страницу Эйдраса, карту следопыта Рена и знак Иары, чтобы раскрыть судьбу старого дозора.",
          "objective":watchfire_objective,"progress":{"current":4 if watchfire_done else watchfire_progress,"total":4},"reward":"90 XP · 80 кредитов"},
