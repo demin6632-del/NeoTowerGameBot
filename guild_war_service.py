@@ -61,7 +61,7 @@ def _settle_completed_seasons(db, now):
         ).fetchall()
         for index, row in enumerate(standings):
             rank = index + 1
-            treasury, guild_xp = rewards[index]
+            _, treasury, guild_xp = rewards[index]
             db.execute(
                 "INSERT INTO guild_season_rewards(season_key,guild_id,rank,treasury_reward,xp_reward,settled_at) "
                 "VALUES(?,?,?,?,?,?) ON CONFLICT(season_key,guild_id) DO NOTHING",
