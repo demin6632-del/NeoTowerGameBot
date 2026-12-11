@@ -24,7 +24,7 @@ from feedback_moderation import inspect_feedback_text
 from combat_service import execute_battle_action
 from inventory import ITEMS
 from shop_catalog import SHOP_PRICES, serialize_shop_catalog
-from world import generate_tile, position_from_flags, coordinate_event, coordinate_event_was_seen, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES
+from world import generate_tile, position_from_flags, coordinate_event, coordinate_event_was_seen, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, region_catalog, region_for_coordinates, region_is_unlocked
 from story import story_keyboard, story_text, story_image_url
 from story_service import choose_story
 from world_service import perform_world_action
@@ -290,6 +290,8 @@ async def world_handler(request):
                      "kind": "dialogue", "choices": dialogue["choices"]})
     return _json_ok({
         "position": {"x": x, "y": y},
+        "region": tile["region"],
+        "regions": region_catalog(flags, x, y),
         "location": {
             "name": tile["name"],
             "icon": tile["icon"],
@@ -327,6 +329,14 @@ async def move_handler(request):
         return _json_error("invalid_coordinates", 400)
 
     telegram_user, _player = authenticated
+    progress = await asyncio.to_thread(get_story_progress, telegram_user["id"])
+    flags = [flag for flag in progress["flags"] if isinstance(flag, str)]
+    delta = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}[direction]
+    target_x, target_y = x + delta[0], y + delta[1]
+    current_region = region_for_coordinates(x, y)["id"]
+    target_region = region_for_coordinates(target_x, target_y)["id"]
+    if not region_is_unlocked(target_region, flags, current_region=current_region):
+        return _json_error("region_locked", 409)
     position = await asyncio.to_thread(
         move_world_position, telegram_user["id"], x, y, direction
     )
@@ -334,8 +344,12 @@ async def move_handler(request):
         return _json_error("stale_position_or_move_rejected", 409)
 
     tile = generate_tile(position["x"], position["y"])
+    progress = await asyncio.to_thread(get_story_progress, telegram_user["id"])
+    flags = [flag for flag in progress["flags"] if isinstance(flag, str)]
     return _json_ok({
         "position": position,
+        "region": tile["region"],
+        "regions": region_catalog(flags, position["x"], position["y"]),
         "location": {
             "name": tile["name"],
             "icon": tile["icon"],

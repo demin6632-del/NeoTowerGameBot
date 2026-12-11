@@ -415,6 +415,25 @@
     card.append(element("h3", "", world.location.name));
     card.append(element("p", "", world.location.description));
     card.append(element("div", "coordinates", "КООРДИНАТЫ  " + world.position.x + " : " + world.position.y));
+    if (world.region) {
+      card.append(element("div", "coordinates", "РЕГИОН · " + world.region.name.toUpperCase() +
+        " · УГРОЗА: " + world.region.threat_label.toUpperCase()));
+    }
+    const regionPanel = element("div", "region-list");
+    regionPanel.append(element("div", "quick-actions-heading", "ОБЛАСТИ ЭЙДРАСА"));
+    (world.regions || []).forEach((region) => {
+      const row = element("article", "quest-row region-row" +
+        (region.current ? " region-current" : "") + (!region.unlocked ? " region-locked" : ""));
+      row.append(element("div", "item-icon", region.current ? "📍" : (region.unlocked ? "🧭" : "🔒")));
+      const copy = element("div", "quest-copy");
+      copy.append(element("strong", "", region.name));
+      copy.append(element("small", "", "Угроза: " + region.threat_label +
+        " · Рекомендуемый уровень: " + region.recommended_level));
+      copy.append(element("small", "", region.current ? "Ты находишься здесь." :
+        (region.unlocked ? (region.discovered ? "Область открыта и уже посещена." : "Область открыта для путешествия.") : region.unlock_hint)));
+      row.append(copy);
+      regionPanel.append(row);
+    });
     const controls = element("div", "world-controls");
     const directions = [
       ["north", "↑", "Север"],
@@ -428,7 +447,7 @@
       button.addEventListener("click", () => moveWorld(direction, button));
       controls.append(button);
     });
-    container.append(card, controls);
+    container.append(card, regionPanel, controls);
     const player = state.me && state.me.player;
     const health = player
       ? element("div", "battle-meta", "ЗДОРОВЬЕ  " + (player.current_hp ?? player.hp) + " / " + player.hp + " HP")
@@ -1341,7 +1360,10 @@
         await load();
         return;
       }
-      const notice = element("p", "battle-meta", "Не удалось переместиться. Обнови данные и попробуй снова.");
+      const message = error.message === "region_locked"
+        ? "🔒 Путь закрыт. Выполни указанное поручение, чтобы открыть эту область."
+        : "Не удалось переместиться. Обнови данные и попробуй снова.";
+      const notice = element("p", "battle-meta", message);
       $("section-content").append(notice);
       document.querySelectorAll(".world-move-button").forEach((item) => { item.disabled = false; });
     }
