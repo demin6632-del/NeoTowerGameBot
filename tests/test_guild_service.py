@@ -765,5 +765,36 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertEqual(guild_overview(101)["guild"]["guild_xp"], 300)
 
 
+    def test_guild_expedition_start_locks_parent_guild_row_on_postgres(self):
+        import sqlite3
+        from guild_expedition_service import expedition_action
+
+        created = create_guild(101, "Сериализация экспедиций")
+        self.assertTrue(created["ok"])
+        statements = []
+
+        class TrackingConnection:
+            def __init__(self):
+                self.inner = sqlite3.connect(database.DATABASE)
+                self.inner.row_factory = sqlite3.Row
+            def execute(self, query, params=()):
+                if "FOR UPDATE" in query:
+                    statements.append(query)
+                    query = query.replace(" FOR UPDATE", "")
+                return self.inner.execute(query, params)
+            def commit(self):
+                return self.inner.commit()
+            def rollback(self):
+                return self.inner.rollback()
+            def close(self):
+                return self.inner.close()
+
+        with patch.object(database, "DATABASE_URL", "postgres://test"):
+            with patch("guild_expedition_service.connect", side_effect=TrackingConnection):
+                result = expedition_action(101, "start")
+        self.assertTrue(result["ok"], result)
+        self.assertTrue(any("FROM guilds WHERE guild_id=?" in q for q in statements))
+
+
 if __name__ == "__main__":
     unittest.main()
