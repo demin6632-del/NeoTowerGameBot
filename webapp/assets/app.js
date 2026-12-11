@@ -506,7 +506,8 @@
         row.append(element("div", "item-icon", quest.icon || "▤"));
         const copy = element("div", "quest-copy");
         copy.append(element("strong", "", quest.title));
-        copy.append(element("small", "", quest.category + " · " + quest.description));
+        copy.append(element("small", "", quest.category + " · " + (quest.difficulty_label || "Обычная") + " · " + quest.description));
+        if (quest.stage_label) copy.append(element("small", "quest-stage", quest.stage_label));
         if (quest.objective) copy.append(element("small", "quest-objective", "Цель: " + quest.objective));
         if (quest.progress && quest.progress.total > 1) {
           const progress = element("div", "quest-progress");
