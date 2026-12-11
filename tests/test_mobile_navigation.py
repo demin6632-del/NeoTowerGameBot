@@ -26,6 +26,20 @@ class MobileNavigationSourceTests(unittest.TestCase):
         self.assertIn('button.setAttribute("aria-current", "page")', js)
         self.assertIn('button.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" })', js)
 
+    def test_world_movement_refreshes_only_world_instead_of_all_game_sections(self):
+        js = (ROOT / "webapp" / "assets" / "app.js").read_text(encoding="utf-8")
+        move = js.split("async function moveWorld", 1)[1].split("async function load()", 1)[0]
+        self.assertIn('state.world = await api("/api/v1/world")', move)
+        self.assertNotIn("await load()", move)
+
+    def test_social_actions_use_targeted_refresh_instead_of_full_game_reload(self):
+        js = (ROOT / "webapp" / "assets" / "app.js").read_text(encoding="utf-8")
+        refresh = js.split("async function refreshSocial()", 1)[1].split("async function refreshWorldAction()", 1)[0]
+        self.assertIn('api("/api/v1/me")', refresh)
+        self.assertIn('api("/api/v1/social")', refresh)
+        self.assertNotIn("api(\"/api/v1/inventory\")", refresh)
+        self.assertIn("await refreshSocial();", js)
+
     def test_mobile_navigation_hint_is_outside_the_clipping_scroll_container(self):
         html = (ROOT / "webapp" / "index.html").read_text(encoding="utf-8")
         js = (ROOT / "webapp" / "assets" / "app.js").read_text(encoding="utf-8")
