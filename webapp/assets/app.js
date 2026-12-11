@@ -906,8 +906,33 @@
           emblem.decoding = "async";
           row.append(emblem);
         }
-        row.append(element("span", "", (member.role === "leader" ? "♛ " : "♙ ") + member.name +
-          (member.is_founder ? " · FOUNDER" : "") + " · ур. " + member.level + " · этаж " + member.floor));
+        const roleLabel = member.role === "leader" ? "ГЛАВА" : member.role === "officer" ? "ОФИЦЕР" : "УЧАСТНИК";
+        row.append(element("span", "", (member.role === "leader" ? "♛ " : member.role === "officer" ? "⚔ " : "♙ ") + member.name +
+          (member.is_founder ? " · FOUNDER" : "") + " · " + roleLabel + " · ур. " + member.level + " · этаж " + member.floor));
+        const myRole = guild.guild.role;
+        if (member.role !== "leader" && Number(member.user_id) !== Number(state.me.player.id)) {
+          if (myRole === "leader" && member.role === "member") {
+            const promote = element("button", "item-action-button", "НАЗНАЧИТЬ ОФИЦЕРОМ");
+            promote.type = "button";
+            promote.addEventListener("click", () => socialAction({ action: "promote", target_id: Number(member.user_id) }, promote));
+            row.append(promote);
+          } else if (myRole === "leader" && member.role === "officer") {
+            const demote = element("button", "item-action-button secondary", "СНЯТЬ РАНГ");
+            demote.type = "button";
+            demote.addEventListener("click", () => socialAction({ action: "demote", target_id: Number(member.user_id) }, demote));
+            row.append(demote);
+          }
+          if (myRole === "leader" || (myRole === "officer" && member.role === "member")) {
+            const remove = element("button", "item-action-button secondary", "ИСКЛЮЧИТЬ");
+            remove.type = "button";
+            remove.addEventListener("click", () => {
+              if (window.confirm("Исключить участника " + member.name + " из гильдии?")) {
+                socialAction({ action: "remove_member", target_id: Number(member.user_id) }, remove);
+              }
+            });
+            row.append(remove);
+          }
+        }
         members.append(row);
       });
       guildPanel.append(members);
@@ -1038,6 +1063,13 @@
         guild_upgrade_level_required: "Сначала повысь уровень гильдии.",
         guild_upgrade_maxed: "Это улучшение уже достигло максимального ранга.",
         invalid_guild_upgrade: "Неизвестное улучшение гильдии.",
+        cannot_manage_self: "Нельзя менять собственную должность этим действием.",
+        cannot_manage_leader: "Главу гильдии нельзя понизить или исключить.",
+        leader_only: "Назначать и снимать офицеров может только глава.",
+        already_officer: "Этот участник уже офицер.",
+        not_officer: "У участника нет должности офицера.",
+        insufficient_guild_permissions: "Недостаточно полномочий для этого действия.",
+        guild_member_not_found: "Участник больше не состоит в этой гильдии.",
         item_not_owned: "Этого предмета больше нет в сумке.",
         item_equipped: "Сними предмет перед выставлением на обмен.",
         trade_offer_exists: "Этот предмет уже выставлен. Сначала сними текущее предложение.",

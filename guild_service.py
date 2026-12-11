@@ -689,3 +689,95 @@ def attack_coop_battle(user_id):
         raise
     finally:
         db.close()
+
+
+def manage_guild_member(actor_id, target_id, action):
+    """Apply guild role changes or remove a member with strict role hierarchy."""
+    if type(target_id) is not int or target_id <= 0 or action not in ("promote", "demote", "remove"):
+        return {"ok": False, "error": "invalid_guild_member_action"}
+    if int(actor_id) == target_id:
+        return {"ok": False, "error": "cannot_manage_self"}
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        actor = db.execute(
+            "SELECT guild_id,role FROM guild_members WHERE user_id=?" + _lock_clause(),
+            (actor_id,),
+        ).fetchone()
+        target = db.execute(
+            "SELECT guild_id,role FROM guild_members WHERE user_id=?" + _lock_clause(),
+            (target_id,),
+        ).fetchone()
+        if not actor:
+            db.rollback()
+            return {"ok": False, "error": "not_in_guild"}
+        if not target or target["guild_id"] != actor["guild_id"]:
+            db.rollback()
+            return {"ok": False, "error": "guild_member_not_found"}
+        actor_role = actor["role"]
+        target_role = target["role"]
+        if target_role == "leader":
+            db.rollback()
+            return {"ok": False, "error": "cannot_manage_leader"}
+        if action in ("promote", "demote"):
+            if actor_role != "leader":
+                db.rollback()
+                return {"ok": False, "error": "leader_only"}
+            if action == "promote":
+                if target_role == "officer":
+                    db.rollback()
+                    return {"ok": False, "error": "already_officer"}
+                db.execute(
+                    "UPDATE guild_members SET role='officer' WHERE user_id=? AND guild_id=?",
+                    (target_id, actor["guild_id"]),
+                )
+            else:
+                if target_role != "officer":
+                    db.rollback()
+                    return {"ok": False, "error": "not_officer"}
+                db.execute(
+                    "UPDATE guild_members SET role='member' WHERE user_id=? AND guild_id=?",
+                    (target_id, actor["guild_id"]),
+                )
+        elif action == "remove":
+            if actor_role not in ("leader", "officer"):
+                db.rollback()
+                return {"ok": False, "error": "insufficient_guild_permissions"}
+            if actor_role == "officer" and target_role != "member":
+                db.rollback()
+                return {"ok": False, "error": "insufficient_guild_permissions"}
+            # Keep an unfinished cooperative battle's turn order consistent.
+            coop = db.execute(
+                "SELECT battle_id,participants,status FROM coop_battles "
+                "WHERE guild_id=? AND status IN ('recruiting','active') ORDER BY updated_at DESC LIMIT 1" + _lock_clause(),
+                (actor["guild_id"],),
+            ).fetchone()
+            if coop:
+                import json
+                state = json.loads(coop["participants"] or "{}")
+                ids = [int(value) for value in state.get("ids", [])]
+                if target_id in ids:
+                    removed_index = ids.index(target_id)
+                    old_turn = int(state.get("turn", 0)) % len(ids) if ids else 0
+                    ids.pop(removed_index)
+                    if ids:
+                        if removed_index < old_turn:
+                            old_turn -= 1
+                        state["turn"] = old_turn % len(ids)
+                        status = coop["status"]
+                    else:
+                        state["turn"] = 0
+                        status = "abandoned"
+                    state["ids"] = ids
+                    db.execute(
+                        "UPDATE coop_battles SET participants=?,status=?,updated_at=? WHERE battle_id=?",
+                        (json.dumps(state, separators=(",", ":")), status, int(time.time()), coop["battle_id"]),
+                    )
+            db.execute("DELETE FROM guild_members WHERE user_id=? AND guild_id=?", (target_id, actor["guild_id"]))
+        db.commit()
+        return {"ok": True, "action": action, "target_id": target_id}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()

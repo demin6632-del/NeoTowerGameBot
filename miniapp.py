@@ -35,7 +35,7 @@ from dialogue_service import dialogue_for_location, choose_dialogue
 from guild_service import (guild_overview, create_guild, join_guild, leave_guild,
                            post_guild_message, contribute_to_guild, list_guilds, trade_offers, create_trade_offer, accept_trade,
                            coop_overview, start_coop_battle, join_coop_battle, attack_coop_battle,
-                           upgrade_guild)
+                           upgrade_guild, manage_guild_member)
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
 logger = logging.getLogger("neotower.feedback")
@@ -1124,6 +1124,8 @@ async def guild_action_handler(request):
         result = await asyncio.to_thread(contribute_to_guild, uid, payload["amount"])
     elif action == "upgrade" and set(payload) == {"action", "upgrade_id"} and isinstance(payload["upgrade_id"], str):
         result = await asyncio.to_thread(upgrade_guild, uid, payload["upgrade_id"])
+    elif action in ("promote", "demote", "remove_member") and set(payload) == {"action", "target_id"} and type(payload["target_id"]) is int:
+        result = await asyncio.to_thread(manage_guild_member, uid, payload["target_id"], "remove" if action == "remove_member" else action)
     else:
         return _json_error("invalid_guild_action", 400)
     if not result["ok"]:
@@ -1131,7 +1133,11 @@ async def guild_action_handler(request):
                     "guild_full": 409, "not_in_guild": 409, "leader_must_transfer": 409,
                     "insufficient_credits": 409, "invalid_contribution": 400,
                     "guild_treasury_insufficient": 409, "guild_upgrade_level_required": 409,
-                    "guild_upgrade_maxed": 409, "invalid_guild_upgrade": 400}
+                    "guild_upgrade_maxed": 409, "invalid_guild_upgrade": 400,
+                    "invalid_guild_member_action": 400, "cannot_manage_self": 403,
+                    "guild_member_not_found": 404, "cannot_manage_leader": 403,
+                    "leader_only": 403, "already_officer": 409, "not_officer": 409,
+                    "insufficient_guild_permissions": 403}
         return _json_error(result["error"], statuses.get(result["error"], 400))
     return _json_ok(await asyncio.to_thread(guild_overview, uid))
 
