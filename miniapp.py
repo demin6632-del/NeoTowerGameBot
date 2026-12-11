@@ -272,6 +272,10 @@ async def world_handler(request):
     tile = generate_tile(x, y)
     region_data = dict(tile["region"])
     region_data["world_state"] = await asyncio.to_thread(get_regional_world_state, region_data["id"])
+    region_data["territory_control"] = await asyncio.to_thread(
+        __import__("regional_world_service").get_territory_control_effect,
+        telegram_user["id"], region_data["id"]
+    )
     pending_prefix = f"world_pending_{x}_{y}_"
     pending_flag = next((flag for flag in flags if flag.startswith(pending_prefix)), None)
     pending_event = None
@@ -366,6 +370,10 @@ async def move_handler(request):
     tile = generate_tile(position["x"], position["y"])
     region_data = dict(tile["region"])
     region_data["world_state"] = get_regional_world_state(region_data["id"])
+    region_data["territory_control"] = await asyncio.to_thread(
+        __import__("regional_world_service").get_territory_control_effect,
+        telegram_user["id"], region_data["id"]
+    )
     progress = await asyncio.to_thread(get_story_progress, telegram_user["id"])
     flags = [flag for flag in progress["flags"] if isinstance(flag, str)]
     return _json_ok({
