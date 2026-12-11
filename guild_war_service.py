@@ -15,6 +15,32 @@ TERRITORIES = [
 WAR_DURATION = 86400
 
 
+def _season_key(now):
+    year = time.gmtime(now).tm_year
+    month = time.gmtime(now).tm_mon
+    return f"{year}-S{(month - 1) // 3 + 1}"
+
+
+def _add_season_score(db, guild_id, points, now, field=None):
+    season = _season_key(now)
+    db.execute(
+        "INSERT INTO guild_season_scores(season_key,guild_id,points,territory_wins,territory_defenses,contributions,updated_at) "
+        "VALUES(?,?,0,0,0,0,?) ON CONFLICT(season_key,guild_id) DO NOTHING",
+        (season, guild_id, now),
+    )
+    column = field if field in ("territory_wins", "territory_defenses", "contributions") else None
+    if column:
+        db.execute(
+            f"UPDATE guild_season_scores SET points=points+?,{column}={column}+1,updated_at=? "
+            "WHERE season_key=? AND guild_id=?", (int(points), now, season, guild_id)
+        )
+    else:
+        db.execute(
+            "UPDATE guild_season_scores SET points=points+?,updated_at=? WHERE season_key=? AND guild_id=?",
+            (int(points), now, season, guild_id)
+        )
+
+
 def _finish_expired(db, war, now):
     if war["status"] != "active" or int(war["ends_at"]) > now:
         return
@@ -28,6 +54,8 @@ def _finish_expired(db, war, now):
                    (winner_id, now, war["territory_id"]))
     db.execute("UPDATE guilds SET treasury=treasury+300,guild_xp=guild_xp+250 WHERE guild_id=?",
                (winner_id,))
+    winning_field = "territory_wins" if winner_id == war["attacker_guild_id"] else "territory_defenses"
+    _add_season_score(db, winner_id, 100 if winning_field == "territory_wins" else 75, now, winning_field)
     db.execute("UPDATE guild_wars SET status='completed',winner_guild_id=?,updated_at=? WHERE war_id=? AND status='active'",
                (winner_id, now, war["war_id"]))
 
@@ -79,8 +107,22 @@ def war_overview(user_id):
                 "attacker_score":int(war["attacker_score"]),"defender_score":int(war["defender_score"]),
                 "ends_at":int(war["ends_at"]),"own_side":own_side,"has_acted":bool(acted),
             })
+        season = _season_key(now)
+        ranking = db.execute(
+            "SELECT s.guild_id,g.name,s.points,s.territory_wins,s.territory_defenses,s.contributions "
+            "FROM guild_season_scores s JOIN guilds g ON g.guild_id=s.guild_id "
+            "WHERE s.season_key=? ORDER BY s.points DESC,s.updated_at ASC LIMIT 10", (season,)
+        ).fetchall()
+        my_rank = db.execute(
+            "SELECT COUNT(*)+1 AS rank FROM guild_season_scores WHERE season_key=? AND points>(SELECT points FROM guild_season_scores WHERE season_key=? AND guild_id=?)",
+            (season,season,gid)
+        ).fetchone()["rank"] if db.execute("SELECT 1 FROM guild_season_scores WHERE season_key=? AND guild_id=?", (season,gid)).fetchone() else None
+        owned_count = db.execute("SELECT COUNT(*) AS n FROM guild_territories WHERE owner_guild_id=?", (gid,)).fetchone()["n"]
         db.commit()
-        return {"territories":_territory_rows(db),"wars":result,"guild_id":gid}
+        return {"territories":_territory_rows(db),"wars":result,"guild_id":gid,
+                "season":{"key":season,"ranking":[dict(row) for row in ranking],"my_rank":my_rank},
+                "regional_bonus":{"owned_territories":int(owned_count),"credits_percent":min(10,int(owned_count)*2),
+                                  "xp_percent":min(10,int(owned_count)*2)}}
     finally:
         db.close()
 
@@ -163,6 +205,7 @@ def war_action(user_id, action, **kwargs):
             db.execute(f"UPDATE guild_wars SET {side}_score={side}_score+?,updated_at=? WHERE war_id=?",(score,now,war_id))
             db.execute("INSERT INTO guild_war_actions(war_id,user_id,guild_id,score,acted_at) VALUES(?,?,?,?,?)",
                        (war_id,user_id,gid,score,now))
+            _add_season_score(db, gid, max(1, score // 10), now, "contributions")
             db.commit()
             return {"ok":True,"score_added":score,"side":side}
         db.rollback()
