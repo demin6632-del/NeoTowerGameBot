@@ -143,6 +143,7 @@ async def _authenticated_player(request):
 
 def serialize_player(player):
     return {
+        "id": int(player["id"]),
         "name": player["name"] or "Безымянный",
         "hero": player["hero"] or "unknown",
         "hp": int(player["hp"] or 0),
