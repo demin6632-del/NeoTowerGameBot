@@ -16,6 +16,9 @@ from world import (
     region_for_coordinates,
     COORDINATE_EVENT_PENALTIES,
     COORDINATE_EVENT_PENALTY_TEXT,
+    REGIONAL_BOSS_ENCOUNTERS,
+    regional_event_candidates,
+    regional_loot_tier,
 )
 
 world_action_locks = {}
@@ -72,8 +75,11 @@ async def perform_world_action(user_id, action, choice=None):
             if not granted:
                 return {"ok": True, "status": "already_searched",
                         "message": "Эта находка уже была получена."}
-            return {"ok": True, "status": "searched", "message": "Ты обнаружил тайник.",
-                    "xp": reward["xp"], "credits": reward["credits"]}
+            return {"ok": True, "status": "searched",
+                    "message": "Ты обнаружил тайник. Качество находок: " + reward["loot_tier_label"].lower() + ".",
+                    "xp": reward["xp"], "credits": reward["credits"],
+                    "loot_tier": reward["loot_tier"],
+                    "loot_tier_label": reward["loot_tier_label"]}
 
         if action in {"event", "resolve_event"}:
             pending_prefix = f"world_pending_{key}_"
@@ -89,13 +95,12 @@ async def perform_world_action(user_id, action, choice=None):
                         return {"ok": True, "status": "event",
                                 "message": event[0], "choice_label": event[1],
                                 "choices": [{"id": item[0], "label": item[1]} for item in COORDINATE_EVENT_CHOICES.get(event_index, [])]}
-                threat = region_for_coordinates(x, y)["threat"]
+                region = region_for_coordinates(x, y)
+                threat = region["threat"]
                 hazard_chance = {1: 15, 2: 25, 3: 35}.get(threat, 15)
                 roll = random.randrange(100)
-                if roll < hazard_chance:
-                    event_index = random.randrange(5, len(COORDINATE_EVENTS))
-                else:
-                    event_index = random.randrange(0, 5)
+                candidates = regional_event_candidates(region["id"], hazardous=roll < hazard_chance)
+                event_index = random.choice(candidates)
                 event = COORDINATE_EVENTS[event_index]
                 serial = _next_event_serial(flags, key)
                 pending_flag = f"{pending_prefix}{event_index}_{serial}"
@@ -126,13 +131,24 @@ async def perform_world_action(user_id, action, choice=None):
                 return {"ok": False, "error": "invalid_event_choice"}
             choice_id, choice_label, reward_xp, reward_credits = selected
             reward_flag = f"world_event_seen_{key}_{serial}"
-            if event_index == 7 and choice_id == "fight":
+            if (event_index == 7 and choice_id == "fight") or (
+                event_index in REGIONAL_BOSS_ENCOUNTERS and choice_id == "fight"
+            ):
                 from combat_service import start_world_encounter
-                started = await start_world_encounter(user_id, pending, reward_flag, reward_xp, reward_credits)
+                enemy_config = REGIONAL_BOSS_ENCOUNTERS.get(event_index)
+                if enemy_config:
+                    reward_xp = enemy_config["xp"]
+                    reward_credits = enemy_config["credits"]
+                started = await start_world_encounter(
+                    user_id, pending, reward_flag, reward_xp, reward_credits,
+                    enemy_config=enemy_config,
+                )
                 if not started["ok"]:
                     return started
+                enemy_name = started["state"]["enemy"]["name"]
                 return {"ok": True, "status": "world_battle",
-                    "message": "Ты решил дать отпор. Засада превращается в настоящее сражение.",
+                    "message": f"Ты решил вступить в бой. Противник: {enemy_name}.",
+                    "loot_tier": enemy_config.get("loot_tier") if enemy_config else regional_loot_tier(x, y)["id"],
                     "battle_state": started["state"]}
             penalty = COORDINATE_EVENT_PENALTIES.get((event_index, choice_id), 0)
             hp_damage = {(7, "break"): 18, (8, "snatch"): 12}.get((event_index, choice_id), 0)

@@ -35,6 +35,23 @@ class WorldEncounterCombatTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(database.get_player(987654)["floor"], 1)
         self.assertEqual(database.get_battle_session(987654)["enemy"]["name"], "Командир теневой засады")
 
+    async def test_regional_enemy_uses_its_own_archetype_and_tier(self):
+        enemy = {
+            "name": "Рыцарь инея", "hp_multiplier": 1.42,
+            "damage_multiplier": 0.82, "armor": 6, "loot_tier": "rare",
+        }
+        result = await start_world_encounter(
+            987654, "world_pending_2_3_7_0", "world_event_seen_2_3_1",
+            70, 55, enemy_config=enemy,
+        )
+        self.assertTrue(result["ok"])
+        state = result["state"]
+        self.assertEqual(state["enemy"]["name"], "Рыцарь инея")
+        self.assertEqual(state["enemy"]["enemy_armor"], 6)
+        self.assertEqual(state["world_encounter"]["loot_tier"], "rare")
+        self.assertGreaterEqual(state["enemy"]["hp"], 1)
+        self.assertEqual(database.get_player(987654)["floor"], 1)
+
     async def test_victory_rewards_once_and_does_not_advance_tower(self):
         await start_world_encounter(987654, "world_pending_2_3_7_0", "world_event_seen_2_3_0")
         def lethal_turn(player, state, action):

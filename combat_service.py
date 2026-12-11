@@ -32,8 +32,10 @@ def _battle_id(state):
     return state
 
 
-async def start_world_encounter(user_id, pending_flag, reward_flag, xp_reward=26, credit_reward=18):
+async def start_world_encounter(user_id, pending_flag, reward_flag, xp_reward=26, credit_reward=18,
+                               enemy_config=None):
     """Start a persistent open-world encounter without touching tower progression."""
+    enemy_config = dict(enemy_config or {})
     lock = battle_locks.setdefault(user_id, asyncio.Lock())
     async with lock:
         player = await asyncio.to_thread(get_player, user_id)
@@ -44,16 +46,18 @@ async def start_world_encounter(user_id, pending_flag, reward_flag, xp_reward=26
             return {"ok": False, "error": "battle_already_active"}
         maximum_hp = max(1, int(player["hp"]))
         current_hp = max(1, min(int(player["current_hp"] if "current_hp" in player.keys() else maximum_hp), maximum_hp))
-        enemy_hp = max(90, int(maximum_hp * 1.15))
-        enemy_damage = max(8, int(player["damage"] * 0.55))
+        enemy_hp = max(90, int(maximum_hp * float(enemy_config.get("hp_multiplier", 1.15))))
+        enemy_damage = max(8, int(player["damage"] * float(enemy_config.get("damage_multiplier", 0.55))))
+        enemy_name = enemy_config.get("name", "Командир теневой засады")
         state = {
             "battle_id": uuid.uuid4().hex, "mode": "world",
             "world_encounter": {"pending_flag": pending_flag, "reward_flag": reward_flag,
-                "xp_reward": int(xp_reward), "credit_reward": int(credit_reward)},
-            "enemy": {"name": "Командир теневой засады", "hp": enemy_hp,
-                "damage": enemy_damage, "enemy_armor": 2, "reward": 0},
+                "xp_reward": int(xp_reward), "credit_reward": int(credit_reward),
+                "loot_tier": enemy_config.get("loot_tier", "common")},
+            "enemy": {"name": enemy_name, "hp": enemy_hp,
+                "damage": enemy_damage, "enemy_armor": int(enemy_config.get("armor", 2)), "reward": 0},
             "player_hp": current_hp, "enemy_hp": enemy_hp,
-            "log": ["⚔️ Тени перекрывают дорогу. Начинается бой за право пройти дальше."],
+            "log": [f"⚔️ {enemy_name} преграждает путь. Начинается региональное сражение."],
             "skill_cooldown": 0, "enemy_turns": 0, "enemy_phase_two": False,
         }
         await asyncio.to_thread(save_battle_session, user_id, state)
@@ -124,7 +128,8 @@ async def execute_battle_action(user_id, action):
                     "awarded": bool(awarded),
                     "reward": int(encounter.get("credit_reward", 0)) if awarded else 0,
                     "xp_reward": int(encounter.get("xp_reward", 0)) if awarded else 0,
-                    "enemy_name": state["enemy"]["name"], "world_encounter": True}
+                    "enemy_name": state["enemy"]["name"], "world_encounter": True,
+                    "loot_tier": encounter.get("loot_tier", "common")}
             defeated_floor = int(player["floor"])
             reward = int(state["enemy"].get("reward", 100))
             xp_reward = 100 + defeated_floor * 25
