@@ -315,7 +315,8 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(join_guild(102, created["guild_id"])["ok"])
         db = database.connect()
         try:
-            db.execute("UPDATE players SET credits=500 WHERE id IN (101,102)")
+            db.execute("UPDATE players SET credits=550 WHERE id=101")
+            db.execute("UPDATE players SET credits=500 WHERE id=102")
             db.commit()
         finally:
             db.close()
@@ -332,13 +333,15 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(contribute_to_guild(101, 50)["ok"])
         contract_after = next(item for item in guild_overview(102)["guild"]["contracts"] if item["id"] == "provisions")
         self.assertTrue(contract_after["completed"])
-        self.assertEqual(guild_overview(101)["guild"]["treasury"], 1550)
+        self.assertEqual(guild_overview(101)["guild"]["treasury"], 1300)
 
     def test_weekly_guardian_contract_completes_on_coop_boss_victory(self):
-        from guild_service import start_coop_battle, attack_coop_battle
+        from guild_service import start_coop_battle, join_coop_battle, attack_coop_battle
         created = create_guild(101, "Охотники на стражей")
         self.assertTrue(created["ok"])
+        self.assertTrue(join_guild(102, created["guild_id"])["ok"])
         self.assertTrue(start_coop_battle(101)["ok"])
+        self.assertTrue(join_coop_battle(102)["ok"])
         db = database.connect()
         try:
             db.execute("UPDATE coop_battles SET enemy_hp=1 WHERE guild_id=?", (created["guild_id"],))
