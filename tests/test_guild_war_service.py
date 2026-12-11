@@ -71,6 +71,32 @@ class GuildWarTests(unittest.TestCase):
         self.assertTrue(war_action(202,"attack",war_id=war)["ok"])
         self.assertEqual(war_overview(101)["wars"][0]["attacker_score"],first["score_added"]+second["score_added"])
 
+
+    def test_declaration_locks_territory_row_on_postgres(self):
+        import sqlite3
+        from unittest.mock import patch
+        statements = []
+        class TrackingConnection:
+            def __init__(self):
+                self.inner = sqlite3.connect(database.DATABASE)
+                self.inner.row_factory = sqlite3.Row
+            def execute(self, query, params=()):
+                if "FOR UPDATE" in query:
+                    statements.append(query)
+                    query = query.replace(" FOR UPDATE", "")
+                return self.inner.execute(query, params)
+            def commit(self):
+                return self.inner.commit()
+            def rollback(self):
+                return self.inner.rollback()
+            def close(self):
+                return self.inner.close()
+        with patch.object(database, "DATABASE_URL", "postgres://test"):
+            with patch("guild_war_service.connect", side_effect=TrackingConnection):
+                result = war_action(101, "declare", target_guild_id=self.b, territory_id="rift")
+        self.assertTrue(result["ok"], result)
+        self.assertTrue(any("guild_territories" in query for query in statements))
+
     def test_territory_under_siege_cannot_be_challenged_twice(self):
         self.assertTrue(war_action(101,"declare",target_guild_id=self.b,territory_id="sunken")["ok"])
         self.assertEqual(war_action(201,"declare",target_guild_id=self.a,territory_id="sunken")["error"],"territory_under_siege")

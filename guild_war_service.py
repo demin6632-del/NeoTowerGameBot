@@ -212,7 +212,7 @@ def war_action(user_id, action, **kwargs):
                 db.rollback()
                 return {"ok":False,"error":"invalid_war_target"}
             enemy=db.execute("SELECT guild_id FROM guilds WHERE guild_id=?",(target,)).fetchone()
-            territory=db.execute("SELECT owner_guild_id FROM guild_territories WHERE territory_id=?",(territory_id,)).fetchone()
+            territory=db.execute("SELECT owner_guild_id FROM guild_territories WHERE territory_id=?"+(" FOR UPDATE" if __import__("database").DATABASE_URL else ""),(territory_id,)).fetchone()
             if not enemy or not territory or territory["owner_guild_id"] not in (None,target):
                 db.rollback()
                 return {"ok":False,"error":"territory_not_available"}
