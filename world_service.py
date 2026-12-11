@@ -3,6 +3,7 @@ import asyncio
 import random
 
 from database import get_story_progress, grant_reward_once, set_story_progress
+from quest_service import QUEST_STAGE_REQUIREMENTS
 from world import (
     COORDINATE_EVENTS,
     coordinate_event,
@@ -116,7 +117,7 @@ async def perform_world_action(user_id, action, choice=None):
         quests = {
             "marta": {
                 "position": (0, 0), "name": "Марта", "started": "quest_archive_started",
-                "done": "quest_archive_done", "required": "world_looted_sunken_archive",
+                "done": "quest_archive_done", "requirements": QUEST_STAGE_REQUIREMENTS["marta"],
                 "xp": 70, "credits": 60,
                 "start": "Марта просит найти страницу с печатью Эйдраса в Затонувшем архиве. Задание принято: «Страница, пережившая пепел».",
                 "waiting": "Марта ждёт страницу. Ищи зал под старой библиотекой, где вода хранит то, что огонь не уничтожил.",
@@ -125,7 +126,7 @@ async def perform_world_action(user_id, action, choice=None):
             },
             "scout": {
                 "position": (1, 0), "name": "следопыт Рен", "started": "quest_scout_started",
-                "done": "quest_scout_done", "required": "world_found_1_0",
+                "done": "quest_scout_done", "requirements": QUEST_STAGE_REQUIREMENTS["scout"],
                 "xp": 55, "credits": 45,
                 "start": "Рен показывает карту с вырванным краем. «Найди в чаще метки старого дозора. Без них караваны снова пойдут прямо в туман». Задание принято: «Следы пропавшего дозора».",
                 "waiting": "Рен ждёт карту дозора. Осмотри Шепчущий лес и найди тайник под корнями старого дерева.",
@@ -134,7 +135,7 @@ async def perform_world_action(user_id, action, choice=None):
             },
             "keeper": {
                 "position": (0, -1), "name": "смотритель Эдрик", "started": "quest_keeper_started",
-                "done": "quest_keeper_done", "required": "world_found_0_-1",
+                "done": "quest_keeper_done", "requirements": QUEST_STAGE_REQUIREMENTS["keeper"],
                 "xp": 65, "credits": 50,
                 "start": "Эдрик касается ладонью безымянной плиты. «Найди печать у старой могилы. Пока она скрыта, мёртвые не могут обрести покой». Задание принято: «Печать последнего имени».",
                 "waiting": "Эдрик ждёт печать. Исследуй Кладбище безымянных и осмотри старую могилу.",
@@ -143,7 +144,7 @@ async def perform_world_action(user_id, action, choice=None):
             },
             "mire": {
                 "position": (-1, 0), "name": "искательница Иара", "started": "quest_mire_started",
-                "done": "quest_mire_done", "required": "world_found_-1_0",
+                "done": "quest_mire_done", "requirements": QUEST_STAGE_REQUIREMENTS["mire"],
                 "xp": 75, "credits": 55,
                 "start": "Иара держит погасший фонарь с гербом дозора. «В трясине пропал сигнальный огонь. Найди старый пост и выясни, кто погасил его». Задание принято: «Фонарь под трясиной».",
                 "waiting": "Иара ждёт знак с поста. Осмотри Чёрное болото и проверь заброшенный лагерь у затопленной дороги.",
@@ -152,7 +153,7 @@ async def perform_world_action(user_id, action, choice=None):
             },
             "cartographer": {
                 "position": (2, 0), "name": "картограф Севир", "started": "quest_observatory_started",
-                "done": "quest_observatory_done", "required": "world_found_2_0",
+                "done": "quest_observatory_done", "requirements": QUEST_STAGE_REQUIREMENTS["cartographer"],
                 "xp": 85, "credits": 65,
                 "start": "Севир раскладывает карту, испещрённую пустыми кругами. «Найди в обсерватории пластину с последним созвездием. Без неё мы не поймём, почему звёзды исчезли». Задание принято: «Карта звёзд без неба».",
                 "waiting": "Севир ждёт звёздную пластину. Осмотри Старую обсерваторию и проверь основание главного телескопа.",
@@ -189,7 +190,14 @@ async def perform_world_action(user_id, action, choice=None):
             return {"ok": True, "status": "quest_done", "message": quest["repeat"]}
         if choice == "offer":
             if quest["started"] in flags:
-                message = quest["waiting"]
+                missing_stage = next(
+                    (label for marker, label in quest["requirements"] if marker not in flags),
+                    None,
+                )
+                message = (
+                    f"Текущее поручение: {missing_stage}. После выполнения вернись ко мне."
+                    if missing_stage else "Все этапы исследования завершены. Вернись ко мне и передай отчёт."
+                )
                 choices = [
                     {"id": "continue", "label": "ПРОДОЛЖИТЬ ЗАДАНИЕ"},
                     {"id": "decline", "label": "ОТКАЗАТЬСЯ / ОТМЕНИТЬ"},
@@ -217,8 +225,16 @@ async def perform_world_action(user_id, action, choice=None):
             return {"ok": True, "status": "quest_declined", "message": message}
         if choice == "accept":
             if quest["started"] in flags:
+                missing_stage = next(
+                    (label for marker, label in quest["requirements"] if marker not in flags),
+                    None,
+                )
+                next_step = (
+                    f"Следующий этап: {missing_stage}."
+                    if missing_stage else "Все находки собраны — возвращайся для доклада."
+                )
                 return {"ok": True, "status": "quest_active",
-                        "message": "Это поручение уже принято. " + quest["waiting"]}
+                        "message": "Это поручение уже принято. " + next_step}
             flags = [flag for flag in flags if flag != f"{quest['started']}_declined"]
             flags.append(quest["started"])
             await asyncio.to_thread(
@@ -229,7 +245,15 @@ async def perform_world_action(user_id, action, choice=None):
         if choice == "continue":
             if quest["started"] not in flags:
                 return {"ok": False, "error": "quest_not_active"}
-            return {"ok": True, "status": "quest_waiting", "message": quest["waiting"]}
+            missing_stage = next(
+                (label for marker, label in quest["requirements"] if marker not in flags),
+                None,
+            )
+            message = (
+                f"Следующий этап: {missing_stage}. После этого вернись ко мне."
+                if missing_stage else "Все находки собраны. Вернись ко мне для завершения поручения."
+            )
+            return {"ok": True, "status": "quest_waiting", "message": message}
         if choice is not None:
             return {"ok": False, "error": "invalid_quest_choice"}
         if quest["started"] not in flags:
@@ -239,8 +263,21 @@ async def perform_world_action(user_id, action, choice=None):
                 progress["completed"]
             )
             return {"ok": True, "status": "quest_started", "message": quest["start"]}
-        if quest["required"] not in flags:
-            return {"ok": True, "status": "quest_waiting", "message": quest["waiting"]}
+        requirements = quest["requirements"]
+        next_stage = next(
+            ((index, label) for index, (marker, label) in enumerate(requirements) if marker not in flags),
+            None,
+        )
+        if next_stage is not None:
+            stage_index, stage_description = next_stage
+            return {
+                "ok": True,
+                "status": "quest_waiting",
+                "message": (
+                    f"Этап {stage_index + 1} из {len(requirements) + 1}: {stage_description}. "
+                    "После этого вернись к заказчику и доложи о находках."
+                ),
+            }
         granted = await asyncio.to_thread(
             grant_reward_once, user_id, quest["done"], quest["xp"], quest["credits"]
         )

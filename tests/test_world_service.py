@@ -108,8 +108,29 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
             started = await perform_world_action(42, "marta")
         self.assertEqual(started["status"], "quest_started")
         save.assert_called_once()
-        progress = {**PLAYER_PROGRESS, "flags": ["quest_archive_started", "world_looted_sunken_archive"]}
+        progress = {**PLAYER_PROGRESS, "flags": ["quest_archive_started", "world_looted_sunken_archive", "world_found_1_0"]}
         with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.grant_reward_once", return_value=True
+        ) as reward:
+            completed = await perform_world_action(42, "marta")
+        self.assertEqual(completed["status"], "quest_completed")
+        reward.assert_called_once_with(42, "quest_archive_done", 70, 60)
+
+
+    async def test_marta_requires_archive_page_and_forest_witness_before_report(self):
+        partial = {**PLAYER_PROGRESS, "flags": [
+            "world_pos_0_0", "quest_archive_started", "world_looted_sunken_archive"
+        ]}
+        with patch("world_service.get_story_progress", return_value=partial), patch(
+            "world_service.grant_reward_once"
+        ) as reward:
+            waiting = await perform_world_action(42, "marta")
+        self.assertEqual(waiting["status"], "quest_waiting")
+        self.assertIn("Шепчущем лесу", waiting["message"])
+        reward.assert_not_called()
+
+        ready = {**PLAYER_PROGRESS, "flags": partial["flags"] + ["world_found_1_0"]}
+        with patch("world_service.get_story_progress", return_value=ready), patch(
             "world_service.grant_reward_once", return_value=True
         ) as reward:
             completed = await perform_world_action(42, "marta")
@@ -196,7 +217,7 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(waiting["status"], "quest_waiting")
         reward.assert_not_called()
 
-        found = {**PLAYER_PROGRESS, "flags": ["world_pos_1_0", "quest_scout_started", "world_found_1_0"]}
+        found = {**PLAYER_PROGRESS, "flags": ["world_pos_1_0", "quest_scout_started", "world_found_1_0", "world_found_0_-1"]}
         with patch("world_service.get_story_progress", return_value=found), patch(
             "world_service.grant_reward_once", return_value=True
         ) as reward:
@@ -213,7 +234,7 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(waiting["status"], "quest_waiting")
         reward.assert_not_called()
 
-        found = {**PLAYER_PROGRESS, "flags": ["world_pos_0_-1", "quest_keeper_started", "world_found_0_-1"]}
+        found = {**PLAYER_PROGRESS, "flags": ["world_pos_0_-1", "quest_keeper_started", "world_found_0_-1", "world_found_-1_0"]}
         with patch("world_service.get_story_progress", return_value=found), patch(
             "world_service.grant_reward_once", return_value=True
         ) as reward:
@@ -238,7 +259,7 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(waiting["status"], "quest_waiting")
         reward.assert_not_called()
 
-        found = {**PLAYER_PROGRESS, "flags": ["world_pos_-1_0", "quest_mire_started", "world_found_-1_0"]}
+        found = {**PLAYER_PROGRESS, "flags": ["world_pos_-1_0", "quest_mire_started", "world_found_-1_0", "world_looted_sunken_archive"]}
         with patch("world_service.get_story_progress", return_value=found), patch(
             "world_service.grant_reward_once", return_value=True
         ) as reward:
@@ -270,7 +291,7 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(waiting["status"], "quest_waiting")
         reward.assert_not_called()
 
-        found = {**PLAYER_PROGRESS, "flags": ["world_pos_2_0", "quest_observatory_started", "world_found_2_0"]}
+        found = {**PLAYER_PROGRESS, "flags": ["world_pos_2_0", "quest_observatory_started", "world_found_2_0", "world_found_1_0"]}
         with patch("world_service.get_story_progress", return_value=found), patch(
             "world_service.grant_reward_once", return_value=True
         ) as reward:
