@@ -2,7 +2,7 @@
   "use strict";
 
   const tg = window.Telegram && window.Telegram.WebApp;
-  const state = { me: null, avatars: [], avatarImages: {}, avatarNotice: "", inventory: [], shop: [], world: null, quests: null, skills: null, crafting: null, upgrades: [], social: null, story: null, battle: null, battleNotice: "", worldNotice: "", feedbackNotice: "", feedbackStatus: null, feedbackStatusLoading: false, tab: "character", inventoryFilter: "all" };
+  const state = { questOffer: null, me: null, avatars: [], avatarImages: {}, avatarNotice: "", inventory: [], shop: [], world: null, quests: null, skills: null, crafting: null, upgrades: [], social: null, story: null, battle: null, battleNotice: "", worldNotice: "", feedbackNotice: "", feedbackStatus: null, feedbackStatusLoading: false, tab: "character", inventoryFilter: "all" };
   const $ = (id) => document.getElementById(id);
 
   function show(id) {
@@ -464,10 +464,24 @@
       const button = element("button", "item-action-button secondary",
         npc.icon + " " + labels[npc.status] + " · " + npc.name);
       button.type = "button";
-      button.addEventListener("click", () => worldAction(npc.id, button));
+      button.addEventListener("click", () => worldAction(npc.id, button, "offer"));
       actions.append(button);
     });
     container.append(actions);
+    if (state.questOffer) {
+      const offer = element("div", "story-panel world-event-panel");
+      offer.append(element("div", "eyebrow", "РЕШЕНИЕ ПО ЗАДАНИЮ"));
+      offer.append(element("p", "story-narrative", state.questOffer.message));
+      const choices = element("div", "story-choices");
+      state.questOffer.choices.forEach((choice) => {
+        const decision = element("button", "story-choice-button", choice.label);
+        decision.type = "button";
+        decision.addEventListener("click", () => worldAction(state.questOffer.action, decision, choice.id));
+        choices.append(decision);
+      });
+      offer.append(choices);
+      container.append(offer);
+    }
     if (state.worldNotice) container.append(element("p", "battle-meta battle-notice", state.worldNotice));
     const pendingEvent = world.event_pending;
     if (pendingEvent) {
@@ -1267,6 +1281,11 @@
       const response = await api("/api/v1/world/action", { method: "POST", body });
       const result = response.result;
       state.me.player = response.player;
+      if (result.status === "quest_offer") {
+        state.questOffer = { action, message: result.message, choices: result.choices || [] };
+      } else if (["marta", "scout", "keeper", "mire", "cartographer"].includes(action)) {
+        state.questOffer = null;
+      }
       state.worldNotice = result.message + (result.xp ? " Получено: " + result.xp + " XP и " + result.credits + " кредитов." : "");
       await load();
       renderTab("world");
