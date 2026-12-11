@@ -320,6 +320,9 @@ def init_db():
         columns = {row["name"] for row in cursor.execute("PRAGMA table_info(players)").fetchall()}
     if "tower_cleared" not in columns:
         cursor.execute("ALTER TABLE players ADD COLUMN tower_cleared INTEGER NOT NULL DEFAULT 0")
+    if "current_hp" not in columns:
+        cursor.execute("ALTER TABLE players ADD COLUMN current_hp INTEGER NOT NULL DEFAULT 0")
+        cursor.execute("UPDATE players SET current_hp=hp WHERE hp>0")
     if DATABASE_URL:
         _migrate_sqlite_progress(db)
     db.commit()
@@ -457,12 +460,90 @@ def create_player(user_id, name, hero, hp, damage, armor):
         cursor = db.cursor()
         cursor.execute(
             """INSERT OR IGNORE INTO players
-            (id,name,hero,hp,damage,armor,level,xp,floor,credits,inventory,equipment)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
-            (user_id, name, hero, hp, damage, armor, 1, 0, 1, 0, "iron_sword", "iron_sword")
+            (id,name,hero,hp,current_hp,damage,armor,level,xp,floor,credits,inventory,equipment)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (user_id, name, hero, hp, hp, damage, armor, 1, 0, 1, 0, "iron_sword", "iron_sword")
         )
         db.commit()
         return cursor.rowcount == 1
+    finally:
+        db.close()
+
+
+def update_current_hp(user_id, current_hp):
+    """Persist current health without changing the character's maximum HP."""
+    db = connect()
+    try:
+        with db:
+            player = db.execute("SELECT hp FROM players WHERE id=?", (user_id,)).fetchone()
+            if not player:
+                return False
+            maximum = max(1, int(player["hp"] or 1))
+            value = max(0, min(int(current_hp), maximum))
+            db.execute("UPDATE players SET current_hp=? WHERE id=?", (value, user_id))
+            return True
+    finally:
+        db.close()
+
+
+def heal_player(user_id, amount):
+    """Restore a bounded amount of health and return the actual healing."""
+    if isinstance(amount, bool) or not isinstance(amount, int) or amount <= 0:
+        return 0
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        player = db.execute("SELECT hp, current_hp FROM players WHERE id=?", (user_id,)).fetchone()
+        if not player:
+            db.rollback()
+            return 0
+        maximum = max(1, int(player["hp"] or 1))
+        current = max(0, min(int(player["current_hp"] or 0), maximum))
+        restored = min(amount, maximum - current)
+        db.execute("UPDATE players SET current_hp=? WHERE id=?", (current + restored, user_id))
+        db.commit()
+        return restored
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+def rest_player(user_id, cost=20, healing=40):
+    """Treat wounds at the safe village, charging only for health actually restored."""
+    if (isinstance(cost, bool) or not isinstance(cost, int) or cost < 0
+            or isinstance(healing, bool) or not isinstance(healing, int) or healing <= 0):
+        return {"ok": False, "error": "invalid_rest"}
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        player = db.execute(
+            "SELECT hp, current_hp, credits FROM players WHERE id=?",
+            (user_id,),
+        ).fetchone()
+        if not player:
+            db.rollback()
+            return {"ok": False, "error": "player_not_found"}
+        maximum = max(1, int(player["hp"] or 1))
+        current = max(0, min(int(player["current_hp"] or 0), maximum))
+        restored = min(healing, maximum - current)
+        if restored <= 0:
+            db.rollback()
+            return {"ok": False, "error": "hp_full"}
+        if int(player["credits"] or 0) < cost:
+            db.rollback()
+            return {"ok": False, "error": "not_enough_credits"}
+        db.execute(
+            "UPDATE players SET current_hp=?, credits=credits-? WHERE id=?",
+            (current + restored, cost, user_id),
+        )
+        db.commit()
+        return {"ok": True, "healed": restored, "current_hp": current + restored,
+                "max_hp": maximum, "credits_spent": cost}
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()
 
@@ -496,15 +577,16 @@ def add_reward(user_id, xp, credits, item=None):
 
             # Character progression: each level increases maximum HP, damage and armor.
             new_hp = player["hp"] + 20 * levels_gained
+            new_current_hp = min(new_hp, int(player["current_hp"] or 0) + 20 * levels_gained)
             new_damage = player["damage"] + 5 * levels_gained
             new_armor = player["armor"] + 3 * levels_gained
 
             db.execute(
                 """UPDATE players
-                   SET xp=?, level=?, credits=?, inventory=?, hp=?, damage=?, armor=?
+                   SET xp=?, level=?, credits=?, inventory=?, hp=?, current_hp=?, damage=?, armor=?
                    WHERE id=?""",
                 (new_xp, new_level, player["credits"] + credits, inventory,
-                 new_hp, new_damage, new_armor, user_id)
+                 new_hp, new_current_hp, new_damage, new_armor, user_id)
             )
     finally:
         db.close()
@@ -535,7 +617,7 @@ def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
             (user_id,),
         ).fetchone()
         player = db.execute(
-            "SELECT xp, level, hp, damage, armor, credits, inventory "
+            "SELECT xp, level, hp, current_hp, damage, armor, credits, inventory "
             "FROM players WHERE id=?" + lock_clause,
             (user_id,),
         ).fetchone()
@@ -568,9 +650,9 @@ def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
         payload = json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":"))
 
         db.execute(
-            "UPDATE players SET xp=?, level=?, credits=credits+?, hp=hp+?, "
+            "UPDATE players SET xp=?, level=?, credits=credits+?, hp=hp+?, current_hp=current_hp+?, "
             "damage=damage+?, armor=armor+?, inventory=? WHERE id=?",
-            (new_xp, new_level, credits, 20 * levels_gained,
+            (new_xp, new_level, credits, 20 * levels_gained, 20 * levels_gained,
              5 * levels_gained, 3 * levels_gained, ",".join(inventory), user_id),
         )
         db.execute(
@@ -585,9 +667,11 @@ def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
     finally:
         db.close()
 
-def resolve_world_event_once(user_id, reward_flag, credits_loss=0, remove_flags=None):
+def resolve_world_event_once(user_id, reward_flag, credits_loss=0, remove_flags=None, hp_damage=0):
     """Atomically consume one pending world event and apply a capped credit loss."""
-    if not reward_flag or isinstance(credits_loss, bool) or not isinstance(credits_loss, int) or credits_loss < 0:
+    if (not reward_flag or isinstance(credits_loss, bool) or not isinstance(credits_loss, int)
+            or credits_loss < 0 or isinstance(hp_damage, bool)
+            or not isinstance(hp_damage, int) or hp_damage < 0):
         return None
     remove_flags = set(remove_flags or [])
     db = connect()
@@ -603,7 +687,7 @@ def resolve_world_event_once(user_id, reward_flag, credits_loss=0, remove_flags=
             "SELECT flags FROM story_progress WHERE user_id=?" + lock_clause, (user_id,)
         ).fetchone()
         player = db.execute(
-            "SELECT credits FROM players WHERE id=?" + lock_clause, (user_id,)
+            "SELECT credits, hp, current_hp FROM players WHERE id=?" + lock_clause, (user_id,)
         ).fetchone()
         if not progress or not player:
             db.rollback()
@@ -619,7 +703,11 @@ def resolve_world_event_once(user_id, reward_flag, credits_loss=0, remove_flags=
         flags = [value for value in flags if value not in remove_flags]
         flags.append(reward_flag)
         payload = json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":"))
-        db.execute("UPDATE players SET credits=credits-? WHERE id=?", (actual_loss, user_id))
+        maximum_hp = max(1, int(player["hp"] or 1))
+        current_hp = max(0, min(int(player["current_hp"] or 0), maximum_hp))
+        new_hp = max(1, current_hp - hp_damage)
+        db.execute("UPDATE players SET credits=credits-?, current_hp=? WHERE id=?",
+                   (actual_loss, new_hp, user_id))
         db.execute("UPDATE story_progress SET flags=? WHERE user_id=?", (payload, user_id))
         db.commit()
         return actual_loss
@@ -799,7 +887,7 @@ def claim_daily_reward(user_id, day_key, xp=50, credits=250):
     try:
         db.execute("BEGIN IMMEDIATE")
         player = db.execute(
-            "SELECT xp, level, hp, damage, armor, credits FROM players WHERE id=?",
+            "SELECT xp, level, hp, current_hp, damage, armor, credits FROM players WHERE id=?",
             (user_id,),
         ).fetchone()
         if not player:
@@ -825,8 +913,8 @@ def claim_daily_reward(user_id, day_key, xp=50, credits=250):
         levels_gained = max(0, new_level - player["level"])
         db.execute(
             """UPDATE players SET xp=?, level=?, credits=credits+?,
-               hp=hp+?, damage=damage+?, armor=armor+? WHERE id=?""",
-            (new_xp, new_level, credits, 20 * levels_gained,
+               hp=hp+?, current_hp=current_hp+?, damage=damage+?, armor=armor+? WHERE id=?""",
+            (new_xp, new_level, credits, 20 * levels_gained, 20 * levels_gained,
              5 * levels_gained, 3 * levels_gained, user_id),
         )
         db.commit()
@@ -847,7 +935,7 @@ def complete_tower(user_id):
         db.close()
 
 
-def complete_battle_victory(user_id, battle_id, defeated_floor, max_floor, xp_reward, credit_reward, item_drop=None):
+def complete_battle_victory(user_id, battle_id, defeated_floor, max_floor, xp_reward, credit_reward, item_drop=None, remaining_hp=None):
     """Atomically record a fight's reward and progression exactly once."""
     if not battle_id:
         return False
@@ -880,12 +968,14 @@ def complete_battle_victory(user_id, battle_id, defeated_floor, max_floor, xp_re
             inventory = [value for value in (player["inventory"] or "").split(",") if value]
             if item_drop in ITEMS and ITEMS[item_drop].get("type") == "material":
                 inventory.append(item_drop)
+            new_max_hp = int(player["hp"]) + 20 * levels_gained
+            saved_hp = new_max_hp if remaining_hp is None else max(1, min(new_max_hp, int(remaining_hp) + 20 * levels_gained))
             db.execute(
                 """UPDATE players
-                   SET xp=?, level=?, credits=credits+?, hp=hp+?, damage=damage+?,
+                   SET xp=?, level=?, credits=credits+?, hp=?, current_hp=?, damage=damage+?,
                        armor=armor+?, floor=?, tower_cleared=?, inventory=?
                    WHERE id=?""",
-                (new_xp, new_level, credit_reward, 20 * levels_gained,
+                (new_xp, new_level, credit_reward, new_max_hp, saved_hp,
                  5 * levels_gained, 3 * levels_gained, new_floor, tower_cleared,
                  ",".join(inventory), user_id),
             )
@@ -914,9 +1004,11 @@ def update_stats(user_id, hp=None, damage=None, armor=None):
             player = db.execute("SELECT * FROM players WHERE id=?", (user_id,)).fetchone()
             if not player:
                 return
+            new_max_hp = hp if hp is not None else player["hp"]
+            new_current_hp = min(new_max_hp, int(player["current_hp"] or 0) + max(0, new_max_hp - player["hp"]))
             db.execute(
-                "UPDATE players SET hp=?, damage=?, armor=? WHERE id=?",
-                (hp if hp is not None else player["hp"],
+                "UPDATE players SET hp=?, current_hp=?, damage=?, armor=? WHERE id=?",
+                (new_max_hp, new_current_hp,
                  damage if damage is not None else player["damage"],
                  armor if armor is not None else player["armor"], user_id)
             )

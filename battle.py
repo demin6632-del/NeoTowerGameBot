@@ -55,7 +55,7 @@ def start_battle(player, floor):
     enemy = create_enemy(floor)
     return {
         "enemy": enemy,
-        "player_hp": player["hp"],
+        "player_hp": max(1, min(int(player["current_hp"] if "current_hp" in player.keys() else player["hp"]), int(player["hp"]))),
         "enemy_hp": enemy["hp"],
         "log": [],
         "skill_cooldown": 0,

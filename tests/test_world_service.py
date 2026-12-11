@@ -106,7 +106,7 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["credits"], -9)
         self.assertIn("засаду", result["message"])
         self.assertIn("ранение", result["message"])
-        resolve.assert_called_once_with(42, "world_event_seen_0_0_4", 22, remove_flags=[pending])
+        resolve.assert_called_once_with(42, "world_event_seen_0_0_4", 22, remove_flags=[pending], hp_damage=18)
         reward.assert_not_called()
 
     async def test_carefully_disarming_rare_relic_grants_large_one_time_reward(self):
@@ -132,8 +132,28 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
             result = await perform_world_action(42, "resolve_event", choice="snatch")
         self.assertEqual(result["credits"], -4)
         self.assertIn("Защитная печать", result["message"])
-        resolve.assert_called_once_with(42, "world_event_seen_0_0_5", 16, remove_flags=[pending])
+        resolve.assert_called_once_with(42, "world_event_seen_0_0_5", 16, remove_flags=[pending], hp_damage=12)
         reward.assert_not_called()
+
+    async def test_safe_village_rest_restores_health(self):
+        with patch("world_service.get_story_progress", return_value=PLAYER_PROGRESS), patch(
+            "world_service.rest_player",
+            return_value={"ok": True, "healed": 40, "current_hp": 80, "max_hp": 120, "credits_spent": 20}
+        ) as rest:
+            result = await perform_world_action(42, "rest")
+        self.assertEqual(result["status"], "rested")
+        self.assertEqual(result["hp"], 80)
+        rest.assert_called_once_with(42, 20, 40)
+
+    async def test_safe_village_rest_is_not_available_elsewhere(self):
+        progress = {**PLAYER_PROGRESS, "flags": ["world_pos_1_0"]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.rest_player"
+        ) as rest:
+            result = await perform_world_action(42, "rest")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "rest_not_here")
+        rest.assert_not_called()
 
     async def test_declining_hazard_has_no_penalty(self):
         pending = "world_pending_0_0_5_0"

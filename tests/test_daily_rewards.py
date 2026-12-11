@@ -20,6 +20,7 @@ class DailyRewardAtomicityTests(unittest.TestCase):
                 xp INTEGER NOT NULL,
                 level INTEGER NOT NULL,
                 hp INTEGER NOT NULL,
+                current_hp INTEGER NOT NULL,
                 damage INTEGER NOT NULL,
                 armor INTEGER NOT NULL,
                 credits INTEGER NOT NULL
@@ -28,7 +29,7 @@ class DailyRewardAtomicityTests(unittest.TestCase):
                 user_id INTEGER PRIMARY KEY,
                 day_key TEXT NOT NULL
             );
-            INSERT INTO players VALUES (42, 0, 1, 100, 20, 5, 0);
+            INSERT INTO players VALUES (42, 0, 1, 100, 100, 20, 5, 0);
             """
         )
         connection.commit()

@@ -429,7 +429,17 @@
       controls.append(button);
     });
     container.append(card, controls);
+    const health = state.player
+      ? element("div", "battle-meta", "ЗДОРОВЬЕ  " + (state.player.current_hp ?? state.player.hp) + " / " + state.player.hp + " HP")
+      : null;
+    if (health) container.append(health);
     const actions = element("div", "world-actions");
+    if (world.position.x === 0 && world.position.y === 0) {
+      const rest = element("button", "item-action-button secondary", "🩹 ЛЕЧЕНИЕ · 20 КРЕДИТОВ · ДО 40 HP");
+      rest.type = "button";
+      rest.addEventListener("click", () => worldAction("rest", rest));
+      actions.append(rest);
+    }
     const eventPending = Boolean(world.event_pending);
     const explore = element("button", "world-explore-button",
       eventPending ? "⏳ СОБЫТИЕ ОЖИДАЕТ РЕШЕНИЯ" : "🧭 ИССЛЕДОВАТЬ МИР");
