@@ -1083,6 +1083,35 @@
     }
     container.append(partyPanel);
 
+    if (!partyData.party) {
+      const queue = social.matchmaking || { status: "idle" };
+      const queuePanel = element("div", "social-panel");
+      queuePanel.append(element("div", "eyebrow", "АВТОПОДБОР"));
+      queuePanel.append(element("h3", "", "Найти отряд"));
+      if (queue.status === "waiting") {
+        queuePanel.append(element("p", "battle-meta", "Ищем игроков · " + (queue.players_found || 1) + "/2 минимум. Подбор действует 15 минут."));
+        const cancelQueue = element("button", "item-action-button secondary", "ОТМЕНИТЬ ПОИСК");
+        cancelQueue.type = "button";
+        cancelQueue.addEventListener("click", () => matchmakingAction({ action: "leave" }, cancelQueue));
+        queuePanel.append(cancelQueue);
+      } else {
+        queuePanel.append(element("p", "battle-meta", "Автоматически соберём отряд до четырёх игроков с тем же регионом и сложностью."));
+        const queueDifficulty = element("select", "social-input");
+        [["normal","Обычная сложность"],["hard","Сложная сложность"],["nightmare","Кошмар"]].forEach(([value,label]) => {
+          const option = element("option", "", label); option.value = value; queueDifficulty.append(option);
+        });
+        const queueRegion = element("select", "social-input");
+        [["ashlands","Пепельные пустоши"],["sunken","Затонувший город"],["solar","Солнечный некрополь"],["frost","Мёрзлая граница"],["rift","Разлом Бездны"]].forEach(([value,label]) => {
+          const option = element("option", "", label); option.value = value; queueRegion.append(option);
+        });
+        const findParty = element("button", "primary-button", "НАЙТИ ИГРОКОВ");
+        findParty.type = "button";
+        findParty.addEventListener("click", () => matchmakingAction({ action: "join", difficulty: queueDifficulty.value, region: queueRegion.value }, findParty));
+        queuePanel.append(queueDifficulty, queueRegion, findParty);
+      }
+      container.append(queuePanel);
+    }
+
     const partyExpedition = social.party_expedition || { available: false, expedition: null };
     if (partyData.party && partyExpedition.available) {
       const expeditionPanel = element("div", "social-panel");
@@ -1662,6 +1691,26 @@
         party_expedition_active: "Нельзя покинуть отряд, пока идёт сбор или активный поход. Лидер может отменить сбор, а во время боя нужно отступить."
       };
       window.alert(messages[error.message] || "Не удалось выполнить действие с отрядом.");
+      button.disabled = false;
+    }
+  }
+
+  async function matchmakingAction(payload, button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const response = await api("/api/v1/matchmaking/action", { method: "POST", body: payload });
+      state.social = response.social;
+      await load();
+      renderTab("social");
+    } catch (error) {
+      const messages = {
+        already_in_party: "Сначала покинь текущий отряд.",
+        already_queued: "Ты уже ищешь отряд с другими параметрами.",
+        match_already_found: "Отряд уже найден. Открой раздел сообщества.",
+        player_not_found: "Персонаж не найден."
+      };
+      window.alert(messages[error.message] || "Не удалось выполнить подбор отряда.");
       button.disabled = false;
     }
   }
