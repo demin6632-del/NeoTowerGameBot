@@ -43,6 +43,7 @@ from world_boss_service import world_boss_overview, world_boss_attack
 from world_event_service import world_event_overview, world_event_contribute
 from regional_world_service import get_regional_world_state
 from party_service import party_overview, create_party, join_party, leave_party
+from party_expedition_service import party_expedition_overview, party_expedition_action
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
 logger = logging.getLogger("neotower.feedback")
@@ -1095,7 +1096,7 @@ def _social_data(user_id):
             "duels": duel_overview(user_id), "wars": war_overview(user_id),
             "world_boss": world_boss_overview(user_id),
             "world_event": world_event_overview(user_id),
-            "party": party_overview(user_id)}
+            "party": party_overview(user_id), "party_expedition": party_expedition_overview(user_id)}
 
 
 async def social_handler(request):
@@ -1188,6 +1189,45 @@ async def party_action_handler(request):
             "player_not_found": 404, "already_in_party": 409, "party_not_found": 404,
             "party_full": 409, "not_in_party": 409, "invalid_party_code": 400,
             "party_code_unavailable": 503,
+        }
+        return _json_error(result["error"], statuses.get(result["error"], 400))
+    return _json_ok({"result": result, "social": await asyncio.to_thread(_social_data, uid)})
+
+
+async def party_expedition_action_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or not isinstance(payload.get("action"), str):
+        return _json_error("invalid_expedition_action", 400)
+    action = payload["action"]
+    if action in ("route", "hazard") and set(payload) == {"action", "choice"} and isinstance(payload.get("choice"), str):
+        choice, difficulty, region = payload["choice"], "normal", "ashlands"
+    elif action == "start" and set(payload) == {"action", "difficulty", "region"} and isinstance(payload.get("difficulty"), str) and isinstance(payload.get("region"), str):
+        choice, difficulty, region = None, payload["difficulty"], payload["region"]
+    elif action in {"join", "depart", "attack", "retreat"} and set(payload) == {"action"}:
+        choice, difficulty, region = None, "normal", "ashlands"
+    else:
+        return _json_error("invalid_expedition_action", 400)
+    uid = authenticated[0]["id"]
+    result = await asyncio.to_thread(party_expedition_action, uid, action, choice, difficulty, region)
+    if not result["ok"]:
+        statuses = {
+            "not_in_party": 409, "party_leader_only": 403, "expedition_exists": 409,
+            "expedition_not_found": 404, "expedition_not_recruiting": 409,
+            "already_in_expedition": 409, "not_expedition_member": 403,
+            "expedition_party_full": 409, "expedition_not_active": 409,
+            "expedition_needs_two": 409, "expedition_wrong_stage": 409,
+            "not_your_expedition_turn": 409, "invalid_expedition_choice": 400,
+            "invalid_expedition_settings": 400,
         }
         return _json_error(result["error"], statuses.get(result["error"], 400))
     return _json_ok({"result": result, "social": await asyncio.to_thread(_social_data, uid)})
@@ -1584,6 +1624,7 @@ def register_miniapp_routes(app, bot_token):
     app.router.add_post("/api/v1/guild/action", guild_action_handler)
     app.router.add_post("/api/v1/trade/action", trade_action_handler)
     app.router.add_post("/api/v1/party/action", party_action_handler)
+    app.router.add_post("/api/v1/party-expedition/action", party_expedition_action_handler)
     app.router.add_post("/api/v1/coop/action", coop_action_handler)
     app.router.add_post("/api/v1/expedition/action", expedition_action_handler)
     app.router.add_post("/api/v1/pvp/action", pvp_action_handler)
