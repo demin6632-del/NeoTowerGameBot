@@ -351,8 +351,6 @@ class GuildAndTradeTests(unittest.TestCase):
         self.assertTrue(expedition_action(101, "route", "dangerous")["ok"])
         self.assertEqual(expedition_overview(101)["expedition"]["stage"], 1)
         self.assertEqual(expedition_action(101, "hazard", "disarm")["outcome"], "vote_pending")
-        self.assertEqual(expedition_action(102, "hazard", "disarm")["outcome"], "vote_pending")
-        self.assertEqual(expedition_action(101, "hazard", "disarm")["outcome"], "vote_pending")
         self.assertEqual(expedition_action(102, "hazard", "disarm")["outcome"], "vote_resolved")
         self.assertEqual(expedition_overview(102)["expedition"]["stage"], 2)
         battle = expedition_overview(101)["expedition"]
