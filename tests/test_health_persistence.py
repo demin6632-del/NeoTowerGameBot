@@ -29,6 +29,19 @@ class PersistentHealthTests(unittest.IsolatedAsyncioTestCase):
         player = database.get_player(7654321)
         self.assertEqual(player["current_hp"], player["hp"])
 
+    async def test_restart_migration_does_not_restore_a_legitimate_zero_hp_value(self):
+        database.update_current_hp(7654321, 0)
+        database.init_db()
+        self.assertEqual(database.get_player(7654321)["current_hp"], 0)
+
+    async def test_world_wound_cannot_reduce_health_below_one(self):
+        database.update_current_hp(7654321, 5)
+        database.set_story_progress(7654321, 0, ["pending"])
+        database.resolve_world_event_once(
+            7654321, "hazard_once", 0, remove_flags=["pending"], hp_damage=18
+        )
+        self.assertEqual(database.get_player(7654321)["current_hp"], 1)
+
     async def test_treatment_restores_health_and_charges_once_per_action(self):
         database.update_current_hp(7654321, 50)
         database.add_reward(7654321, 0, 50)
