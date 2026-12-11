@@ -848,6 +848,19 @@ def add_reward(user_id, xp, credits, item=None):
                     items.append(item)
                     inventory = ",".join(items)
 
+            guild = db.execute(
+                "SELECT guild_id FROM guild_members WHERE user_id=?", (user_id,)
+            ).fetchone()
+            territory_count = 0
+            if guild:
+                territory_count = int(db.execute(
+                    "SELECT COUNT(*) AS n FROM guild_territories WHERE owner_guild_id=?",
+                    (guild["guild_id"],),
+                ).fetchone()["n"])
+            territory_bonus_percent = min(10, territory_count * 2)
+            xp = int(xp) + (int(xp) * territory_bonus_percent // 100)
+            credits = int(credits) + (int(credits) * territory_bonus_percent // 100)
+
             new_xp = player["xp"] + xp
             new_level = max(1, 1 + new_xp // 500)
             levels_gained = max(0, new_level - player["level"])
