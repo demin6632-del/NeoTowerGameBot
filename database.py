@@ -896,7 +896,7 @@ def complete_tower(user_id):
         db.close()
 
 
-def complete_battle_victory(user_id, battle_id, defeated_floor, max_floor, xp_reward, credit_reward, item_drop=None):
+def complete_battle_victory(user_id, battle_id, defeated_floor, max_floor, xp_reward, credit_reward, item_drop=None, remaining_hp=None):
     """Atomically record a fight's reward and progression exactly once."""
     if not battle_id:
         return False
@@ -929,12 +929,14 @@ def complete_battle_victory(user_id, battle_id, defeated_floor, max_floor, xp_re
             inventory = [value for value in (player["inventory"] or "").split(",") if value]
             if item_drop in ITEMS and ITEMS[item_drop].get("type") == "material":
                 inventory.append(item_drop)
+            new_max_hp = int(player["hp"]) + 20 * levels_gained
+            saved_hp = new_max_hp if remaining_hp is None else max(1, min(new_max_hp, int(remaining_hp) + 20 * levels_gained))
             db.execute(
                 """UPDATE players
-                   SET xp=?, level=?, credits=credits+?, hp=hp+?, damage=damage+?,
+                   SET xp=?, level=?, credits=credits+?, hp=?, current_hp=?, damage=damage+?,
                        armor=armor+?, floor=?, tower_cleared=?, inventory=?
                    WHERE id=?""",
-                (new_xp, new_level, credit_reward, 20 * levels_gained,
+                (new_xp, new_level, credit_reward, new_max_hp, saved_hp,
                  5 * levels_gained, 3 * levels_gained, new_floor, tower_cleared,
                  ",".join(inventory), user_id),
             )
