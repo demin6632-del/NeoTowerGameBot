@@ -1942,6 +1942,43 @@ async def alpha_test_command(message: Message):
         )
 
 
+@dp.message(Command("alpha_test_sanctions"))
+async def alpha_test_sanctions_command(message: Message):
+    """Simulate the four moderation levels without changing counters or restricting anyone."""
+    if message.chat.type not in {"group", "supergroup"}:
+        await message.answer("Команду /alpha_test_sanctions нужно выполнить в теме 💬 Общение альфа-группы.")
+        return
+    if message.chat.id != get_alpha_group_id() or message.message_thread_id != get_alpha_topic_id():
+        await message.answer("⛔ Тест доступен только в настроенной теме 💬 Общение.")
+        return
+    if not message.from_user or message.from_user.id != get_alpha_admin_id():
+        await message.answer("⛔ Запустить проверку может только администратор, подключивший модерацию.")
+        return
+
+    sample = "Давайте обсудим политическую ситуацию"
+    reason = inspect_feedback_text(sample)
+    if not reason:
+        await message.answer(
+            "⚠️ ТЕСТ ОСТАНОВЛЕН: фильтр не распознал контрольную фразу. "
+            "Санкции не проверялись, данные не изменялись."
+        )
+        return
+
+    await message.answer(
+        "🧪 СИМУЛЯЦИЯ ЛЕСТНИЦЫ САНКЦИЙ\n\n"
+        f"Контрольная фраза распознана: {reason}\n\n"
+        "1️⃣ Первое нарушение — предупреждение.\n"
+        "2️⃣ Второе нарушение — мут на 1 час.\n"
+        "3️⃣ Третье нарушение — блокировка на 24 часа.\n"
+        "4️⃣ Четвёртое нарушение — бессрочная блокировка.\n\n"
+        "✅ Сценарий санкций описан и контрольная фраза распознана.\n"
+        "🔒 Это безопасная симуляция: сообщения не удалялись, "
+        "счётчики нарушений и база данных не изменялись, "
+        "никого не ограничивали и не блокировали.\n"
+        "⚠️ Реальное применение санкций на обычном участнике этой командой не проверяется."
+    )
+
+
 @dp.message(Command("alpha_appeal"))
 async def alpha_appeal_command(message: Message):
     if message.chat.type != "private":
