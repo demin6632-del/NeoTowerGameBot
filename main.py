@@ -45,6 +45,7 @@ from story import story_keyboard, story_text, story_image_url
 from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_search_reward, coordinate_event, coordinate_event_keyboard, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, coordinate_key, coordinate_event_was_seen)
 
 world_locks = {}
+alpha_moderation_locks = {}
 
 # Fantasy illustrations will be added as curated chapter assets. Never show unrelated sci-fi photos.
 def image_for_text(text: str) -> str | None:
@@ -2085,78 +2086,80 @@ async def alpha_group_moderation_handler(message: Message):
     if not reason:
         return
 
-    # Persistent unique key prevents Telegram webhook retries from applying the same
-    # violating message more than once, including across service restarts.
-    if not claim_alpha_message(message.chat.id, message.message_id):
-        return
-
-    state = get_alpha_member_state(message.chat.id, message.from_user.id)
-    next_strike = int(state["strikes"]) + 1
-    now = int(time.time())
-    action = "warning" if next_strike == 1 else "mute" if next_strike == 2 else "ban_24h" if next_strike == 3 else "ban_permanent"
-    muted_until = now + 3600 if action == "mute" else 0
-    banned_until = now + 86400 if action == "ban_24h" else 0
-    try:
-        # A failed delete or failed restriction/ban must not increment the strike counter.
-        await message.delete()
-        if action == "mute":
-            await bot.restrict_chat_member(
-                message.chat.id, message.from_user.id,
-                permissions=ChatPermissions(
-                    can_send_messages=False, can_send_audios=False, can_send_documents=False,
-                    can_send_photos=False, can_send_videos=False, can_send_video_notes=False,
-                    can_send_voice_notes=False, can_send_polls=False,
-                    can_send_other_messages=False, can_add_web_page_previews=False,
-                ),
-                until_date=muted_until,
-            )
-        elif action == "ban_24h":
-            await bot.ban_chat_member(message.chat.id, message.from_user.id, until_date=banned_until)
-        elif action == "ban_permanent":
-            await bot.ban_chat_member(message.chat.id, message.from_user.id)
-
-        result = record_alpha_violation(message.chat.id, message.from_user.id)
-    except Exception:
-        logger.exception("Alpha moderation action failed; strike was not recorded")
-        release_alpha_message(message.chat.id, message.message_id)
+    lock = alpha_moderation_locks.setdefault((message.chat.id, message.from_user.id), asyncio.Lock())
+    async with lock:
+        # Persistent unique key prevents Telegram webhook retries from applying the same
+        # violating message more than once, including across service restarts.
+        if not claim_alpha_message(message.chat.id, message.message_id):
+            return
+    
+        state = get_alpha_member_state(message.chat.id, message.from_user.id)
+        next_strike = int(state["strikes"]) + 1
+        now = int(time.time())
+        action = "warning" if next_strike == 1 else "mute" if next_strike == 2 else "ban_24h" if next_strike == 3 else "ban_permanent"
+        muted_until = now + 3600 if action == "mute" else 0
+        banned_until = now + 86400 if action == "ban_24h" else 0
         try:
-            await bot.send_message(
-                message.chat.id,
-                "⚠️ Не удалось полностью применить меру модерации. Нарушение не засчитано; администратор уведомлён.",
-                message_thread_id=message.message_thread_id,
-            )
+            # A failed delete or failed restriction/ban must not increment the strike counter.
+            await message.delete()
+            if action == "mute":
+                await bot.restrict_chat_member(
+                    message.chat.id, message.from_user.id,
+                    permissions=ChatPermissions(
+                        can_send_messages=False, can_send_audios=False, can_send_documents=False,
+                        can_send_photos=False, can_send_videos=False, can_send_video_notes=False,
+                        can_send_voice_notes=False, can_send_polls=False,
+                        can_send_other_messages=False, can_add_web_page_previews=False,
+                    ),
+                    until_date=muted_until,
+                )
+            elif action == "ban_24h":
+                await bot.ban_chat_member(message.chat.id, message.from_user.id, until_date=banned_until)
+            elif action == "ban_permanent":
+                await bot.ban_chat_member(message.chat.id, message.from_user.id)
+    
+            result = record_alpha_violation(message.chat.id, message.from_user.id)
         except Exception:
-            logger.exception("Could not report alpha moderation failure")
-        return
-
-    label = _alpha_user_label(message.from_user)
-    if result["action"] == "warning":
-        notice = f"⚠️ {label}, предупреждение 1/4. {reason}. Повторные нарушения приведут к ограничению доступа."
-    elif result["action"] == "mute":
-        notice = f"⛔ {label}, повторное нарушение. Доступ к сообщениям ограничен на 1 час. Причина: {reason}."
-    elif result["action"] == "ban_24h":
-        notice = f"🚫 {label} заблокирован на 24 часа после третьего нарушения. Причина: {reason}."
-    else:
-        notice = f"🚫 {label} заблокирован бессрочно после повторных нарушений. Причина: {reason}."
-
-    try:
-        await bot.send_message(message.chat.id, notice, message_thread_id=message.message_thread_id)
-    except Exception:
-        logger.exception("Could not post alpha group moderation notice")
-    if result["action"] in {"ban_24h", "ban_permanent"}:
+            logger.exception("Alpha moderation action failed; strike was not recorded")
+            release_alpha_message(message.chat.id, message.message_id)
+            try:
+                await bot.send_message(
+                    message.chat.id,
+                    "⚠️ Не удалось полностью применить меру модерации. Нарушение не засчитано; администратор уведомлён.",
+                    message_thread_id=message.message_thread_id,
+                )
+            except Exception:
+                logger.exception("Could not report alpha moderation failure")
+            return
+    
+        label = _alpha_user_label(message.from_user)
+        if result["action"] == "warning":
+            notice = f"⚠️ {label}, предупреждение 1/4. {reason}. Повторные нарушения приведут к ограничению доступа."
+        elif result["action"] == "mute":
+            notice = f"⛔ {label}, повторное нарушение. Доступ к сообщениям ограничен на 1 час. Причина: {reason}."
+        elif result["action"] == "ban_24h":
+            notice = f"🚫 {label} заблокирован на 24 часа после третьего нарушения. Причина: {reason}."
+        else:
+            notice = f"🚫 {label} заблокирован бессрочно после повторных нарушений. Причина: {reason}."
+    
         try:
-            await bot.send_message(
-                message.from_user.id,
-                "🚫 Ты заблокирован в NEXUS — ALPHA TEST.\\n"
-                f"Причина: {reason}\\n\\n"
-                "Чтобы обжаловать решение, открой @NeoTowerGameBot, нажми /start, "
-                "затем отправь /alpha_appeal и опиши ситуацию.",
-                reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
-                    InlineKeyboardButton(text="📩 Написать администратору", url="https://t.me/NeoTowerGameBot")
-                ]]),
-            )
+            await bot.send_message(message.chat.id, notice, message_thread_id=message.message_thread_id)
         except Exception:
-            logger.info("Alpha group member has not started the bot; appeal instructions were posted in group")
+            logger.exception("Could not post alpha group moderation notice")
+        if result["action"] in {"ban_24h", "ban_permanent"}:
+            try:
+                await bot.send_message(
+                    message.from_user.id,
+                    "🚫 Ты заблокирован в NEXUS — ALPHA TEST.\\n"
+                    f"Причина: {reason}\\n\\n"
+                    "Чтобы обжаловать решение, открой @NeoTowerGameBot, нажми /start, "
+                    "затем отправь /alpha_appeal и опиши ситуацию.",
+                    reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+                        InlineKeyboardButton(text="📩 Написать администратору", url="https://t.me/NeoTowerGameBot")
+                    ]]),
+                )
+            except Exception:
+                logger.info("Alpha group member has not started the bot; appeal instructions were posted in group")
 
 
 @dp.message()
