@@ -626,9 +626,17 @@
       copy.append(element("small", "", traits.join(" · ")));
       row.append(copy);
       const actions = element("div", "shop-actions");
-      const buy = element("button", "item-action-button", "КУПИТЬ · " + item.price);
+      const alreadyOwned = item.owned > 0 && item.id !== "health_potion";
+      const buy = element(
+        "button",
+        alreadyOwned ? "item-action-button secondary" : "item-action-button",
+        alreadyOwned ? "УЖЕ В РЮКЗАКЕ" : "КУПИТЬ · " + item.price
+      );
       buy.type = "button";
-      buy.addEventListener("click", () => shopAction("buy", item.id, buy));
+      buy.disabled = alreadyOwned;
+      if (!alreadyOwned) {
+        buy.addEventListener("click", () => shopAction("buy", item.id, buy));
+      }
       actions.append(buy);
       if (item.owned > 0) {
         const sell = element("button", "item-action-button secondary", "ПРОДАТЬ · " + item.sell_price);
