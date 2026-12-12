@@ -1940,6 +1940,74 @@ async def alpha_setup_command(message: Message):
     )
 
 
+@dp.message(Command("alpha_reset"))
+async def alpha_reset_command(message: Message):
+    """Allow only the configured alpha-group owner to clear any member's sanctions."""
+    if message.chat.type not in {"group", "supergroup"}:
+        await message.answer("Команду /alpha_reset нужно выполнить в группе NEXUS — ALPHA TEST.")
+        return
+    if message.chat.id != get_alpha_group_id():
+        await message.answer("⛔ Команда доступна только в группе NEXUS — ALPHA TEST.")
+        return
+    if not message.from_user or message.from_user.id != get_alpha_admin_id():
+        await message.answer("⛔ Снимать предупреждения и санкции может только создатель, подключивший модерацию.")
+        return
+
+    target_id = None
+    if message.reply_to_message and message.reply_to_message.from_user:
+        target_id = message.reply_to_message.from_user.id
+    else:
+        raw_target = (message.text or "").partition(" ")[2].strip().split()[0:1]
+        if raw_target and raw_target[0].isdigit():
+            target_id = int(raw_target[0])
+
+    if not target_id:
+        await message.answer(
+            "Укажи Telegram ID участника или ответь на его сообщение командой:\n"
+            "/alpha_reset 123456789"
+        )
+        return
+    if target_id == message.from_user.id:
+        await message.answer("Эту команду нельзя использовать для сброса собственных санкций.")
+        return
+
+    chat_id = message.chat.id
+    try:
+        member = await bot.get_chat_member(chat_id, target_id)
+        if member.status == "kicked":
+            await bot.unban_chat_member(chat_id, target_id, only_if_banned=True)
+        elif member.status == "restricted":
+            await bot.restrict_chat_member(
+                chat_id,
+                target_id,
+                permissions=ChatPermissions(
+                    can_send_messages=True,
+                    can_send_audios=True,
+                    can_send_documents=True,
+                    can_send_photos=True,
+                    can_send_videos=True,
+                    can_send_video_notes=True,
+                    can_send_voice_notes=True,
+                    can_send_polls=True,
+                    can_send_other_messages=True,
+                    can_add_web_page_previews=True,
+                ),
+            )
+    except Exception:
+        logger.exception("Could not remove alpha sanctions for user %s", target_id)
+        await message.answer(
+            "⚠️ Telegram не подтвердил снятие ограничений. История нарушений не сброшена."
+        )
+        return
+
+    previous = get_alpha_member_state(chat_id, target_id)
+    reset_alpha_member_state(chat_id, target_id)
+    await message.answer(
+        f"✅ Санкции участника с ID {target_id} сняты.\n"
+        f"Предыдущих нарушений: {previous['strikes']}. Счётчик обнулён."
+    )
+
+
 @dp.message(Command("alpha_test"))
 async def alpha_test_command(message: Message):
     """Let the configured group owner test the text filter without deleting or sanctioning anyone."""
