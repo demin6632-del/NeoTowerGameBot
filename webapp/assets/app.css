@@ -1970,3 +1970,32 @@ footer { color: #7d8797; }
   .promo-field:first-child { grid-column:auto; }
   .promo-list-head { align-items:flex-start; flex-direction:column; }
 }
+
+
+/* Shop actions: keep buy/sell controls aligned inside mobile item cards. */
+@media (max-width: 420px) {
+  .item-row .shop-actions {
+    grid-column: 2 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    min-width: 0;
+    gap: 7px;
+    justify-content: stretch;
+  }
+  .item-row .shop-actions .item-action-button {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding: 8px 5px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+    font-size: 8px;
+  }
+  .item-row .shop-actions .item-action-button:disabled {
+    opacity: .58;
+    cursor: default;
+  }
+}
