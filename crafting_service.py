@@ -131,6 +131,14 @@ def build_upgrade_catalog(items, flags):
             "next_level": next_level if next_level <= MAX_UPGRADE_LEVEL else None,
             "current_stat": item.get("damage", item.get("armor", 0)) + level * 3,
             "stat_name": "Урон и защита" if item.get("damage") and item.get("armor") else ("Урон" if item.get("damage") else "Защита"),
+            "current_stats": {
+                "damage": item.get("damage", 0) + (level * 3 if item.get("damage") else 0),
+                "armor": item.get("armor", 0) + (level * 3 if item.get("armor") else 0),
+            },
+            "next_stats": {
+                "damage": item.get("damage", 0) + (next_level * 3 if item.get("damage") else 0),
+                "armor": item.get("armor", 0) + (next_level * 3 if item.get("armor") else 0),
+            } if next_level <= MAX_UPGRADE_LEVEL else None,
             "next_stat": item.get("damage", item.get("armor", 0)) + next_level * 3
                           if next_level <= MAX_UPGRADE_LEVEL else None,
             "materials": _material_rows(materials, counts),
