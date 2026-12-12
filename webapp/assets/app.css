@@ -1936,3 +1936,37 @@ footer { color: #7d8797; }
   .promo-admin-fields input:first-child { grid-column:auto; }
   .promo-code-row { align-items:flex-start; flex-direction:column; }
 }
+
+
+/* Promo codes: clearer player flow and guided creator form. */
+.promo-intro,.promo-admin-intro { line-height:1.55; }
+.promo-steps { display:grid; gap:7px; margin:13px 0 15px; padding:12px 13px; border:1px solid rgba(196,161,106,.2); border-radius:12px; background:rgba(196,161,106,.055); }
+.promo-steps strong { margin-bottom:2px; color:var(--gold-bright); font-size:11px; letter-spacing:.06em; }
+.promo-steps span { color:var(--muted); font-size:11px; line-height:1.45; }
+.promo-field-label { display:block; margin:0 0 6px; color:var(--gold-bright); font-size:10px; font-weight:800; letter-spacing:.07em; }
+.promo-hint,.promo-field-hint { display:block; margin:7px 0 0; color:var(--muted); font-size:10px; line-height:1.5; }
+.promo-admin { display:grid; gap:10px; }
+.promo-admin-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 9px; margin-top:3px; }
+.promo-field { min-width:0; }
+.promo-field:first-child { grid-column:1 / -1; }
+.promo-field .social-input { width:100%; min-width:0; }
+.promo-field-hint { margin-top:5px; }
+.promo-example { display:grid; gap:5px; padding:11px 12px; border:1px dashed rgba(196,161,106,.28); border-radius:10px; background:rgba(0,0,0,.13); }
+.promo-example strong { color:var(--gold-bright); font-size:10px; }
+.promo-example span { color:var(--muted); font-size:10px; line-height:1.45; }
+.promo-create-button { width:100%; margin-top:0; }
+.promo-list-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; }
+.promo-list-head h3 { margin:3px 0 0; font-size:18px; }
+.promo-refresh-button { flex:0 0 auto; padding:8px 10px; border:1px solid var(--line-cool); border-radius:9px; color:var(--gold-bright); background:rgba(255,255,255,.035); font-size:10px; font-weight:750; }
+.promo-empty { margin:0; padding:12px; border:1px dashed var(--line-cool); border-radius:10px; color:var(--muted); font-size:11px; line-height:1.5; }
+.promo-code-row { align-items:flex-start; }
+.promo-reward { color:var(--gold-bright); font-size:10px; font-weight:700; }
+.promo-status { display:inline-flex; width:max-content; margin-top:2px; padding:4px 7px; border-radius:6px; font-size:9px; font-weight:800; letter-spacing:.06em; }
+.promo-status.is-active { color:#a8d7b4; background:rgba(91,168,113,.12); }
+.promo-status.is-ended { color:#aab0bb; background:rgba(150,160,175,.1); }
+.promo-disable-button { margin-top:8px; }
+@media (max-width:360px) {
+  .promo-admin-fields { grid-template-columns:1fr; }
+  .promo-field:first-child { grid-column:auto; }
+  .promo-list-head { align-items:flex-start; flex-direction:column; }
+}
