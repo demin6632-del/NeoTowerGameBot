@@ -23,7 +23,7 @@ from aiogram.filters import Command
 from aiogram.types import Message, CallbackQuery, BotCommand, Update, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo, ChatPermissions
 
 from feedback_moderation import inspect_feedback_text
-from alpha_group_moderation import (configure_alpha_group, get_alpha_group_id, get_alpha_topic_id, get_alpha_admin_id, get_alpha_member_state, record_alpha_violation, create_alpha_appeal, resolve_alpha_appeal)
+from alpha_group_moderation import (configure_alpha_group, get_alpha_group_id, get_alpha_topic_id, get_alpha_admin_id, get_alpha_member_state, record_alpha_violation, create_alpha_appeal, get_alpha_appeal, resolve_alpha_appeal, reset_alpha_member_state)
 from config import BOT_TOKEN
 from database import (
     init_db, get_player, create_player, add_reward, next_floor,
@@ -2027,15 +2027,29 @@ async def alpha_appeal_review_callback(callback: CallbackQuery):
         await callback.answer("Некорректная апелляция.", show_alert=True)
         return
     approved = parts[2] == "approve"
-    result = resolve_alpha_appeal(int(parts[3]), approved)
-    if not result:
+    appeal_id = int(parts[3])
+    appeal = get_alpha_appeal(appeal_id)
+    if not appeal or appeal["status"] != "open":
         await callback.answer("Апелляция уже рассмотрена или не найдена.", show_alert=True)
         return
     if approved:
         try:
-            await bot.unban_chat_member(result["chat_id"], result["user_id"], only_if_banned=True)
+            await bot.unban_chat_member(
+                int(appeal["chat_id"]), int(appeal["user_id"]), only_if_banned=True
+            )
         except Exception:
             logger.exception("Could not unban alpha group member after approved appeal")
+            await callback.answer(
+                "Не удалось снять блокировку. Апелляция оставлена открытой; попробуй позже.",
+                show_alert=True,
+            )
+            return
+    result = resolve_alpha_appeal(appeal_id, approved)
+    if not result:
+        await callback.answer("Не удалось сохранить решение. Апелляция осталась доступной для повторной обработки.", show_alert=True)
+        return
+    if approved:
+        reset_alpha_member_state(result["chat_id"], result["user_id"])
         notice = "✅ Твоя апелляция одобрена. Блокировка снята. Соблюдай правила сообщества."
     else:
         notice = "❌ Апелляция отклонена. Если считаешь решение ошибочным, обратись к администратору."
