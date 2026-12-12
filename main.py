@@ -20,9 +20,10 @@ from world_service import perform_world_action
 
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
-from aiogram.types import Message, CallbackQuery, BotCommand, Update, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
+from aiogram.types import Message, CallbackQuery, BotCommand, Update, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo, ChatPermissions
 
 from feedback_moderation import inspect_feedback_text
+from alpha_group_moderation import (configure_alpha_group, get_alpha_group_id, get_alpha_admin_id, get_alpha_member_state, record_alpha_violation, create_alpha_appeal, resolve_alpha_appeal)
 from config import BOT_TOKEN
 from database import (
     init_db, get_player, create_player, add_reward, next_floor,
@@ -49,17 +50,14 @@ world_locks = {}
 def image_for_text(text: str) -> str | None:
     return None
 
-
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("neotower.webhook")
 
 WEBHOOK_SECRET = hashlib.sha256(BOT_TOKEN.encode("utf-8")).hexdigest()
 WEBHOOK_PATH = "/telegram/" + WEBHOOK_SECRET[:32]
 
-
 async def health_handler(request: web.Request):
     return web.Response(text="NeoTowerGameBot is alive", content_type="text/plain")
-
 
 async def diagnostics_handler(request: web.Request):
     """Safe operational diagnostics; never expose tokens, URLs, or connection strings."""
@@ -89,7 +87,6 @@ async def diagnostics_handler(request: web.Request):
         logger.exception("Diagnostics could not query Telegram or database status")
         return web.json_response({"service": "NeoTowerGameBot", "status": "diagnostics_error"}, status=503)
 
-
 async def telegram_webhook(request: web.Request):
     if request.headers.get("X-Telegram-Bot-Api-Secret-Token") != WEBHOOK_SECRET:
         return web.Response(status=403, text="Forbidden")
@@ -101,7 +98,6 @@ async def telegram_webhook(request: web.Request):
         logger.exception("Telegram webhook update failed")
         return web.Response(status=500, text="Update processing failed")
     return web.Response(text="OK")
-
 
 async def on_startup(app: web.Application):
     init_db()
@@ -179,12 +175,10 @@ async def on_startup(app: web.Application):
         bool(info.url), info.pending_update_count, info.last_error_message, allowed_updates
     )
 
-
 async def on_cleanup(app: web.Application):
     # Do not delete the webhook here: during zero-downtime deploys an old
     # instance could otherwise remove the new instance's webhook.
     await bot.session.close()
-
 
 def create_app() -> web.Application:
     app = web.Application(client_max_size=11 * 1024 * 1024)
@@ -201,7 +195,6 @@ bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 setup_error_handler(dp)
 
-
 async def send_story_scene(message: Message, scene: int, flags: list[str]):
     text = story_text(scene, flags)
     keyboard = story_keyboard(scene)
@@ -213,7 +206,6 @@ async def send_story_scene(message: Message, scene: int, flags: list[str]):
         except Exception:
             logger.warning("Story illustration unavailable for scene %s; using text", scene)
     await message.answer(text, reply_markup=keyboard)
-
 
 async def visual_answer(message: Message, text: str, reply_markup=None):
     photo_url = image_for_text(text)
@@ -230,18 +222,15 @@ async def visual_answer(message: Message, text: str, reply_markup=None):
         logger.exception("Photo delivery failed; sending matching text without image")
         await message.answer(text, reply_markup=reply_markup)
 
-
 def ensure_battle_id(state: dict) -> dict:
     """Give each persisted fight a stable ID used to make victory rewards idempotent."""
     if not state.get("battle_id"):
         state["battle_id"] = uuid.uuid4().hex
     return state
 
-
 def command_arg(message: Message) -> str:
     parts = (message.text or "").split(maxsplit=1)
     return parts[1].strip().lower() if len(parts) > 1 else ""
-
 
 GAME_RULES_TEXT = (
     "📜 ПРАВИЛА NEXUS: TOWER OF ABYSS\n\n"
@@ -258,7 +247,6 @@ GAME_RULES_TEXT = (
     "Полезные команды: /app — Mini App, /explore — исследование, /story — сюжет, /battle — бой, /backpack — рюкзак, /equipment — экипировка."
 )
 
-
 def welcome_keyboard():
     base_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
     rows = []
@@ -271,10 +259,8 @@ def welcome_keyboard():
     rows.append([InlineKeyboardButton(text="📜 Прочитать правила", callback_data="show_rules")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
-
 def require_player(message: Message):
     return get_player(message.from_user.id)
-
 
 @dp.message(Command("help"))
 async def help_command(message: Message):
@@ -293,7 +279,6 @@ async def help_command(message: Message):
         "/guide — гайд\n/settings — настройки\n/language — язык\n/save — сохранить бой\n"
         "/about — об игре\n/support — помощь\n/feedback — отправить баг или предложение"
     )
-
 
 @dp.message(Command("feedback"))
 async def feedback_command(message: Message):
@@ -388,7 +373,6 @@ async def feedback_command(message: Message):
             logger.exception("Feedback was stored, but admin notification failed")
     await message.answer(f"✅ Сообщение №{feedback_id} сохранено. Спасибо за помощь в развитии NEXUS!")
 
-
 @dp.message(Command("feedback_violation"))
 async def feedback_violation_admin_command(message: Message):
     """Allow the configured administrator to confirm a violation found during media review."""
@@ -414,10 +398,8 @@ async def feedback_violation_admin_command(message: Message):
     except Exception:
         await message.answer("Нарушение зафиксировано, но уведомление игроку отправить не удалось.")
 
-
 def _avatar_admin_id():
     return (os.environ.get("AVATAR_ADMIN_ID") or os.environ.get("FEEDBACK_ADMIN_ID") or "").strip()
-
 
 @dp.message(Command("avatar_approve"))
 async def avatar_approve_command(message: Message):
@@ -437,7 +419,6 @@ async def avatar_approve_command(message: Message):
     except Exception:
         logger.exception("Could not notify player about approved avatar")
     await message.answer(f"✅ Аватар №{parts[1]} одобрен для игрока {result['user_id']}.")
-
 
 @dp.message(Command("avatar_reject"))
 async def avatar_reject_command(message: Message):
@@ -462,7 +443,6 @@ async def avatar_reject_command(message: Message):
         logger.exception("Could not notify player about rejected avatar")
     await message.answer(f"❌ Аватар №{parts[1]} отклонён. Игроку отправлена причина.")
 
-
 @dp.message(Command("appeal"))
 async def feedback_appeal_command(message: Message):
     appeal_text = (message.text or "").partition(" ")[2].strip()
@@ -486,7 +466,6 @@ async def feedback_appeal_command(message: Message):
         except Exception:
             logger.exception("Could not notify admin about feedback appeal")
     await message.answer("📨 Апелляция отправлена администратору. Блокировка действует только на обратную связь до рассмотрения.")
-
 
 @dp.message(lambda message: bool(message.photo or message.video))
 async def feedback_media_message(message: Message):
@@ -543,23 +522,19 @@ async def feedback_media_message(message: Message):
         logger.exception("Could not forward feedback media for manual review")
         await message.answer("Не удалось передать вложение. Попробуй позже или отправь текст через /feedback.")
 
-
 @dp.message(Command("rules"))
 async def rules_command(message: Message):
     await message.answer(GAME_RULES_TEXT)
-
 
 @dp.callback_query(lambda c: c.data == "show_guide")
 async def show_guide_callback(callback: CallbackQuery):
     await callback.answer()
     await callback.message.answer(PLAYER_GUIDE_TEXT)
 
-
 @dp.callback_query(lambda c: c.data == "show_rules")
 async def show_rules_callback(callback: CallbackQuery):
     await callback.answer()
     await callback.message.answer(GAME_RULES_TEXT)
-
 
 @dp.message(Command("app"))
 async def app_command(message: Message):
@@ -580,12 +555,9 @@ async def app_command(message: Message):
         reply_markup=keyboard,
     )
 
-
 @dp.message(Command("menu"))
 async def menu_command(message: Message):
     await visual_answer(message, "📖 Хроники Бездны", main_keyboard())
-
-
 
 @dp.message(Command("story"))
 async def story_command(message: Message):
@@ -595,9 +567,6 @@ async def story_command(message: Message):
         return
     state = get_story_progress(uid)
     await send_story_scene(message, state["scene"], state["flags"])
-
-
-
 
 @dp.message(Command("explore"))
 async def explore_command(message: Message):
@@ -612,7 +581,6 @@ async def explore_command(message: Message):
         "Основная история необязательна и никуда не исчезнет.",
         reply_markup=coordinate_map_keyboard(state["flags"]),
     )
-
 
 async def _world_choice_unlocked(callback: CallbackQuery):
     uid = callback.from_user.id
@@ -899,14 +867,12 @@ async def _world_choice_unlocked(callback: CallbackQuery):
 
     await callback.answer("Это действие больше недоступно.", show_alert=True)
 
-
 @dp.callback_query(lambda c: c.data and c.data.startswith("world:"))
 async def world_choice(callback: CallbackQuery):
     """Serialize per-player world actions to prevent duplicate reward callbacks."""
     lock = world_locks.setdefault(callback.from_user.id, asyncio.Lock())
     async with lock:
         await _world_choice_unlocked(callback)
-
 
 @dp.message(Command("quests"))
 async def quests_command(message: Message):
@@ -922,9 +888,6 @@ async def quests_command(message: Message):
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     quest_log = build_quest_log(player, progress, daily_claim, today)
     await visual_answer(message, format_quest_log(quest_log), main_keyboard())
-
-
-
 
 @dp.callback_query(lambda c: c.data and c.data.startswith("story:"))
 async def story_choice(callback: CallbackQuery):
@@ -945,7 +908,6 @@ async def story_choice(callback: CallbackQuery):
         await run_fight(uid, callback.message)
         return
     await send_story_scene(callback.message, result["scene"], result["flags"])
-
 
 @dp.message(Command("profile"))
 async def profile_command(message: Message):
@@ -970,7 +932,6 @@ async def profile_command(message: Message):
         main_keyboard()
     )
 
-
 @dp.message(Command("status"))
 async def status_command(message: Message):
     p = require_player(message)
@@ -986,7 +947,6 @@ async def status_command(message: Message):
         f"⭐ Уровень: {p['level']}\n✨ XP: {p['xp']}\n💰 Кредиты: {p['credits']}\n"
         f"🎒 Предметов: {len(items)}\n⚙️ Экипировано: {equipped or 'нет'}\n⚔️ Бой: {battle_text}", main_keyboard())
 
-
 @dp.message(Command("stats"))
 @dp.message(Command("hero"))
 async def stats_command(message: Message):
@@ -996,7 +956,6 @@ async def stats_command(message: Message):
         return
     await visual_answer(message, f"🧙 ГЕРОЙ\n\n❤️ HP: {p['hp']}\n⚔️ Урон: {p['damage']}\n"
         f"🛡 Броня: {p['armor']}\n🏰 Этаж: {p['floor']}\n⭐ Уровень: {p['level']}\n✨ XP: {p['xp']}", main_keyboard())
-
 
 @dp.message(Command("skills"))
 async def skills_command(message: Message):
@@ -1016,7 +975,6 @@ async def skills_command(message: Message):
         lines.append(f"{skill['name']} — {status}\n{skill['description']} · {' / '.join(bonuses)}")
     lines.append("\nОткрой Mini App → «Навыки», чтобы изучить доступный навык. В Telegram: /learnskill ID_НАВЫКА.")
     await visual_answer(message, "\n\n".join(lines), main_keyboard())
-
 
 @dp.message(Command("learnskill"))
 async def learn_skill_command(message: Message):
@@ -1047,7 +1005,6 @@ async def learn_skill_command(message: Message):
     if skill["armor"]: bonuses.append(f"+{skill['armor']} защиты")
     await visual_answer(message, f"✧ НАВЫК ИЗУЧЕН\n\n{skill['name']}\n{skill['description']}\nУлучшения: {' / '.join(bonuses)}", main_keyboard())
 
-
 @dp.message(Command("tower"))
 @dp.message(Command("floor"))
 async def tower_command(message: Message):
@@ -1057,7 +1014,6 @@ async def tower_command(message: Message):
         return
     await visual_answer(message, f"🏰 БАШНЯ\n\nТекущий этаж: {p['floor']}\n"
         "Победи врага, чтобы открыть следующий этаж.", main_keyboard())
-
 
 @dp.message(Command("battle"))
 @dp.message(Command("continue"))
@@ -1077,7 +1033,6 @@ async def battle_command(message: Message):
         except Exception:
             logger.exception("Could not send battle failure notice")
 
-
 @dp.message(Command("attack"))
 @dp.message(Command("skill"))
 @dp.message(Command("defend"))
@@ -1086,7 +1041,6 @@ async def battle_command(message: Message):
 async def battle_command_shortcuts(message: Message):
     cmd = (message.text or "").split()[0].lstrip("/").split("@")[0]
     await process_battle_action(message.from_user.id, message, cmd)
-
 
 async def _enemy_command_unlocked(message: Message):
     p = require_player(message)
@@ -1105,13 +1059,11 @@ async def _enemy_command_unlocked(message: Message):
     await visual_answer(message, f"👹 ПРОТИВНИК\n\n{state['enemy']['name']}\n❤️ HP: {state['enemy_hp']}\n"
         f"⚔️ Урон: {state['enemy']['damage']}\n🏰 Этаж: {p['floor']}", battle_keyboard())
 
-
 @dp.message(Command("enemy"))
 async def enemy_command(message: Message):
     lock = battle_locks.setdefault(message.from_user.id, asyncio.Lock())
     async with lock:
         await _enemy_command_unlocked(message)
-
 
 async def _auto_command_unlocked(message: Message):
     p = require_player(message)
@@ -1161,19 +1113,16 @@ async def _auto_command_unlocked(message: Message):
             save_battle_session(message.from_user.id, state)
             await visual_answer(message, f"🤖 АВТО-БОЙ — этаж {p['floor']}\n\n⏸ Бой не завершён.\n❤️ Осталось: {state['player_hp']} HP\n🤖 {state['enemy']['name']}: {state['enemy_hp']} HP", battle_keyboard())
 
-
 @dp.message(Command("auto"))
 async def auto_command(message: Message):
     lock = battle_locks.setdefault(message.from_user.id, asyncio.Lock())
     async with lock:
         await _auto_command_unlocked(message)
 
-
 @dp.message(Command("backpack"))
 @dp.message(Command("inventory"))
 async def backpack_command(message: Message):
     await visual_answer(message, inventory_text(get_inventory(message.from_user.id)), main_keyboard())
-
 
 @dp.message(Command("equipment"))
 async def equipment_command(message: Message):
@@ -1183,7 +1132,6 @@ async def equipment_command(message: Message):
         return
     items = get_inventory(message.from_user.id)
     await visual_answer(message, equipment_text(items, get_equipment(message.from_user.id)), equipment_keyboard(items))
-
 
 def _forge_view(user_id):
     items = get_inventory(user_id)
@@ -1220,7 +1168,6 @@ def _forge_view(user_id):
             lines.append("Не хватает материалов.")
     return "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
 
-
 @dp.message(Command("forge"))
 async def forge_command(message: Message):
     player = require_player(message)
@@ -1229,7 +1176,6 @@ async def forge_command(message: Message):
         return
     text, keyboard = _forge_view(message.from_user.id)
     await message.answer(text, reply_markup=keyboard)
-
 
 @dp.callback_query(lambda c: c.data and c.data.startswith("forge:upgrade:"))
 async def forge_upgrade_callback(callback: CallbackQuery):
@@ -1247,7 +1193,6 @@ async def forge_upgrade_callback(callback: CallbackQuery):
     text, keyboard = _forge_view(callback.from_user.id)
     await callback.message.answer(text, reply_markup=keyboard)
 
-
 @dp.message(Command("equip"))
 async def equip_command(message: Message):
     item = command_arg(message).replace("-", "_").replace(" ", "_")
@@ -1257,12 +1202,10 @@ async def equip_command(message: Message):
     else:
         await message.answer("❌ Предмет не найден в рюкзаке.")
 
-
 @dp.message(Command("unequip"))
 async def unequip_command(message: Message):
     unequip_item(message.from_user.id)
     await message.answer("❌ Экипировка снята.", reply_markup=equipment_keyboard(get_inventory(message.from_user.id)))
-
 
 @dp.message(Command("items"))
 async def items_command(message: Message):
@@ -1279,7 +1222,6 @@ async def items_command(message: Message):
         lines.append(f"• {item_id} — {data['name']} ({bonus})")
     await message.answer("📦 ПРЕДМЕТЫ\n\n" + "\n".join(lines))
 
-
 @dp.message(Command("shop"))
 async def shop_command(message: Message):
     lines = ["🛒 ЛАВКА БЕЗДНЫ", ""]
@@ -1287,7 +1229,6 @@ async def shop_command(message: Message):
         lines.append(f"• {ITEMS[item_id]['name']} — {price} кредитов")
     lines.append("\nПокупка: /buy название_предмета")
     await visual_answer(message, "\n".join(lines), main_keyboard())
-
 
 @dp.message(Command("buy"))
 async def buy_command(message: Message):
@@ -1311,7 +1252,6 @@ async def buy_command(message: Message):
         return
     await message.answer(f"🛒 Куплено: {ITEMS[item]['name']} за {price} кредитов.", reply_markup=main_keyboard())
 
-
 @dp.message(Command("sell"))
 async def sell_command(message: Message):
     p = require_player(message)
@@ -1331,7 +1271,6 @@ async def sell_command(message: Message):
         reply_markup=main_keyboard(),
     )
 
-
 @dp.message(Command("coins"))
 @dp.message(Command("balance"))
 async def balance_command(message: Message):
@@ -1340,7 +1279,6 @@ async def balance_command(message: Message):
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
         return
     await message.answer(f"💰 Баланс: {p['credits']} кредитов")
-
 
 @dp.message(Command("level"))
 @dp.message(Command("xp"))
@@ -1351,7 +1289,6 @@ async def level_command(message: Message):
         return
     next_xp = p["level"] * 500
     await message.answer(f"⭐ Уровень: {p['level']}\n✨ XP: {p['xp']} / {next_xp}")
-
 
 @dp.message(Command("achievements"))
 async def achievements_command(message: Message):
@@ -1367,7 +1304,6 @@ async def achievements_command(message: Message):
     ]
     await message.answer("🏆 ДОСТИЖЕНИЯ\n\n" + "\n".join(("✅ " if ok else "🔒 ") + name for name, ok in achievements))
 
-
 @dp.message(Command("rating"))
 @dp.message(Command("top"))
 async def rating_command(message: Message):
@@ -1379,7 +1315,6 @@ async def rating_command(message: Message):
         f"{i}. {row['name']} — этаж {row['floor']} • ур. {row['level']} • XP {row['xp']}"
         for i, row in enumerate(rows, 1)
     ))
-
 
 @dp.message(Command("daily"))
 async def daily_command(message: Message):
@@ -1394,14 +1329,12 @@ async def daily_command(message: Message):
         return
     await visual_answer(message, format_daily_reward(50, 250), main_keyboard())
 
-
 def is_creator(user_id: int) -> bool:
     """Only the configured creator account may manage promotional codes."""
     creator_id = os.environ.get("CREATOR_TELEGRAM_ID", "").strip()
     if not creator_id:
         creator_id = os.environ.get("FEEDBACK_ADMIN_ID", "").strip()
     return bool(creator_id) and str(user_id) == creator_id
-
 
 @dp.message(Command("promo"))
 async def promo_command(message: Message):
@@ -1443,7 +1376,6 @@ async def promo_command(message: Message):
         "Награда уже зачислена твоему герою."
     )
 
-
 @dp.message(Command("promohelp"))
 async def promo_help_command(message: Message):
     await message.answer(
@@ -1460,7 +1392,6 @@ async def promo_help_command(message: Message):
         "• Вводи код в личном чате с ботом, не в Mini App.\n\n"
         "Команда /promo без кода также покажет краткую подсказку."
     )
-
 
 @dp.message(Command("promocreate"))
 async def promo_create_command(message: Message):
@@ -1514,7 +1445,6 @@ async def promo_create_command(message: Message):
         + "\n\nПередай игрокам только сам код. Для активации они используют /promo КОД."
     )
 
-
 @dp.message(Command("promolist"))
 async def promo_list_command(message: Message):
     if not is_creator(message.from_user.id):
@@ -1540,7 +1470,6 @@ async def promo_list_command(message: Message):
         )
     await message.answer("\n".join(lines))
 
-
 @dp.message(Command("promodelete"))
 async def promo_delete_command(message: Message):
     if not is_creator(message.from_user.id):
@@ -1555,11 +1484,9 @@ async def promo_delete_command(message: Message):
     else:
         await message.answer("Промокод не найден.")
 
-
 @dp.message(Command("bonus"))
 async def bonus_command(message: Message):
     await message.answer("🎁 БОНУСЫ\n\n/daily — ежедневная награда.\n/promo КОД — активировать промокод от создателя.\n/promohelp — подробная инструкция.\nТакже получай награды за победы в Башне и события мира.")
-
 
 @dp.message(Command("next"))
 async def next_command(message: Message):
@@ -1575,7 +1502,6 @@ async def next_command(message: Message):
             await message.answer("👑 Ты прошёл все 10 испытаний первой версии мира.")
         else:
             await message.answer("🎯 Следующее действие: /battle\nНачни бой на текущем этаже.")
-
 
 PLAYER_GUIDE_TEXT = (
     "📖 ПУТЕВОДИТЕЛЬ ИГРОКА NEXUS\n"
@@ -1604,21 +1530,17 @@ PLAYER_GUIDE_TEXT = (
     "Начни с исследования мира, внимательно читай варианты событий, затем проверь рюкзак и задания. Не трать зелья без необходимости. Ты сам выбираешь, когда исследовать мир, сражаться и проходить сюжет."
 )
 
-
 @dp.message(Command("guide"))
 async def guide_command(message: Message):
     await message.answer(PLAYER_GUIDE_TEXT)
-
 
 @dp.message(Command("settings"))
 async def settings_command(message: Message):
     await message.answer("⚙️ НАСТРОЙКИ\n\nЯзык: русский\nУведомления: стандартные.")
 
-
 @dp.message(Command("language"))
 async def language_command(message: Message):
     await message.answer("🌐 Сейчас доступен русский язык.")
-
 
 @dp.message(Command("save"))
 async def save_command(message: Message):
@@ -1631,16 +1553,13 @@ async def save_command(message: Message):
     else:
         await message.answer("ℹ️ Активного боя нет. Начни через /battle.")
 
-
 @dp.message(Command("about"))
 async def about_command(message: Message):
     await message.answer("📖 ХРОНИКИ БЕЗДНЫ\nМрачная RPG с открытым исследованием мира и необязательной основной историей. Исследуй руины, ищи тайники, встречай странников, сражайся и возвращайся к сюжету тогда, когда сам захочешь.\n\n/explore — исследовать мир\n/story — продолжить основную историю.")
 
-
 @dp.message(Command("support"))
 async def support_command(message: Message):
     await message.answer("🆘 Поддержка: опиши проблему и приложи скриншот.")
-
 
 @dp.message(Command("start"))
 async def start(message: Message):
@@ -1711,7 +1630,6 @@ async def choose_hero(callback: CallbackQuery):
 
     await callback.answer()
 
-
 async def _run_fight_unlocked(uid, message):
     p = get_player(uid)
 
@@ -1741,13 +1659,11 @@ async def _run_fight_unlocked(uid, message):
         battle_keyboard()
     )
 
-
 async def run_fight(uid, message):
     """Serialize battle creation/resume with every other combat operation."""
     lock = battle_locks.setdefault(uid, asyncio.Lock())
     async with lock:
         await _run_fight_unlocked(uid, message)
-
 
 async def _process_battle_action_unlocked(uid, message, action):
     result = await execute_battle_action(uid, action)
@@ -1784,10 +1700,8 @@ async def _process_battle_action_unlocked(uid, message, action):
         battle_keyboard()
     )
 
-
 async def process_battle_action(uid, message, action):
     await _process_battle_action_unlocked(uid, message, action)
-
 
 @dp.callback_query(lambda c: c.data and c.data.startswith("battle_"))
 async def battle_action_callback(callback: CallbackQuery):
@@ -1799,14 +1713,12 @@ async def battle_action_callback(callback: CallbackQuery):
     await callback.answer()
     await process_battle_action(callback.from_user.id, callback.message, action)
 
-
 @dp.callback_query(lambda c: c.data == "equipment_menu")
 async def equipment_menu_callback(callback: CallbackQuery):
     # This callback is emitted by equipment_keyboard; without a handler the
     # "back to menu" inline button appears to do nothing.
     await callback.answer()
     await callback.message.answer("📖 Хроники Бездны", reply_markup=main_keyboard())
-
 
 async def process_equipment_action(uid, message, text):
     items = get_inventory(uid)
@@ -1843,7 +1755,6 @@ async def process_equipment_action(uid, message, text):
     if text == "🔙 В главное меню":
         await visual_answer(message, "📖 Хроники Бездны", main_keyboard())
 
-
 @dp.callback_query(lambda c: c.data and c.data.startswith("equip_"))
 async def equip_action(callback: CallbackQuery):
     uid = callback.from_user.id
@@ -1867,7 +1778,6 @@ async def equip_action(callback: CallbackQuery):
     else:
         await callback.message.answer("❌ Предмет недоступен. Проверь рюкзак через /inventory.")
 
-
 @dp.callback_query(lambda c: c.data == "unequip")
 async def unequip_action(callback: CallbackQuery):
     uid = callback.from_user.id
@@ -1880,6 +1790,180 @@ async def unequip_action(callback: CallbackQuery):
         equipment_text(items, ""),
         equipment_keyboard(items)
     )
+
+
+
+def _alpha_user_label(user):
+    if user.username:
+        return "@" + user.username
+    return user.full_name or str(user.id)
+
+
+@dp.message(Command("alpha_setup"))
+async def alpha_setup_command(message: Message):
+    """Bind this exact group after a human administrator runs the command."""
+    if message.chat.type not in {"group", "supergroup"}:
+        await message.answer("Эту команду нужно выполнить внутри группы NEXUS — ALPHA TEST.")
+        return
+    try:
+        actor = await bot.get_chat_member(message.chat.id, message.from_user.id)
+        bot_member = await bot.get_chat_member(message.chat.id, (await bot.get_me()).id)
+    except Exception:
+        logger.exception("Could not verify alpha group administrator permissions")
+        await message.answer("Не удалось проверить права. Убедись, что бот добавлен в группу администратором.")
+        return
+    if actor.status not in {"creator", "administrator"}:
+        await message.answer("⛔ Настроить альфа-модерацию может только администратор группы.")
+        return
+    if bot_member.status != "administrator" or not getattr(bot_member, "can_delete_messages", False) or not getattr(bot_member, "can_restrict_members", False):
+        await message.answer("⛔ Боту нужны права администратора: удаление сообщений и блокировка участников.")
+        return
+    configure_alpha_group(message.chat.id, message.from_user.id)
+    await message.answer(
+        "✅ Модерация NEXUS — ALPHA TEST подключена к этой группе.\n"
+        "Бот проверяет текст и подписи к медиа во всех темах. Администраторы не модерируются автоматически.\n\n"
+        "Лестница санкций: 1) предупреждение; 2) мут на 1 час; "
+        "3) блокировка на 24 часа; 4) бессрочная блокировка.\n"
+        "Апелляция: открыть личный чат с ботом, нажать /start, затем отправить /alpha_appeal и объяснить ситуацию."
+    )
+
+
+@dp.message(Command("alpha_appeal"))
+async def alpha_appeal_command(message: Message):
+    if message.chat.type != "private":
+        await message.answer("Апелляцию нужно отправить боту в личные сообщения: открой @NeoTowerGameBot и нажми /start.")
+        return
+    chat_id = get_alpha_group_id()
+    if not chat_id:
+        await message.answer("Система модерации альфа-группы ещё не настроена.")
+        return
+    state = get_alpha_member_state(chat_id, message.from_user.id)
+    if not state["is_banned"]:
+        await message.answer("Сейчас у тебя нет активной блокировки в альфа-группе.")
+        return
+    appeal_text = (message.text or "").partition(" ")[2].strip()
+    if len(appeal_text) < 5 or len(appeal_text) > 2000:
+        await message.answer("Опиши, почему блокировку нужно пересмотреть. Формат: /alpha_appeal текст (от 5 до 2000 символов).")
+        return
+    appeal_id = create_alpha_appeal(chat_id, message.from_user.id, message.from_user.username or "", appeal_text)
+    admin_id = get_alpha_admin_id()
+    if admin_id:
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="✅ Разблокировать", callback_data=f"alpha_appeal_approve_{appeal_id}"),
+            InlineKeyboardButton(text="❌ Отклонить", callback_data=f"alpha_appeal_reject_{appeal_id}"),
+        ]])
+        try:
+            await bot.send_message(
+                admin_id,
+                f"⚖️ АПЕЛЛЯЦИЯ NEXUS №{appeal_id}\n"
+                f"Участник: {_alpha_user_label(message.from_user)} · ID {message.from_user.id}\n"
+                f"Нарушений: {state['strikes']}\n\n{appeal_text}",
+                reply_markup=keyboard,
+            )
+        except Exception:
+            logger.exception("Could not notify alpha group administrator about appeal")
+    await message.answer("📨 Апелляция отправлена администратору. Решение придёт сюда в личные сообщения.")
+
+
+@dp.callback_query(lambda c: c.data and c.data.startswith("alpha_appeal_"))
+async def alpha_appeal_review_callback(callback: CallbackQuery):
+    admin_id = get_alpha_admin_id()
+    if not admin_id or callback.from_user.id != admin_id:
+        await callback.answer("Только создатель альфа-группы может рассматривать апелляции.", show_alert=True)
+        return
+    parts = (callback.data or "").split("_")
+    if len(parts) != 4 or parts[2] not in {"approve", "reject"} or not parts[3].isdigit():
+        await callback.answer("Некорректная апелляция.", show_alert=True)
+        return
+    approved = parts[2] == "approve"
+    result = resolve_alpha_appeal(int(parts[3]), approved)
+    if not result:
+        await callback.answer("Апелляция уже рассмотрена или не найдена.", show_alert=True)
+        return
+    if approved:
+        try:
+            await bot.unban_chat_member(result["chat_id"], result["user_id"], only_if_banned=True)
+        except Exception:
+            logger.exception("Could not unban alpha group member after approved appeal")
+        notice = "✅ Твоя апелляция одобрена. Блокировка снята. Соблюдай правила сообщества."
+    else:
+        notice = "❌ Апелляция отклонена. Если считаешь решение ошибочным, обратись к администратору."
+    try:
+        await bot.send_message(result["user_id"], notice)
+    except Exception:
+        logger.warning("Could not notify alpha group member about appeal decision")
+    await callback.message.edit_reply_markup(reply_markup=None)
+    await callback.answer("Решение сохранено.")
+
+
+@dp.message(lambda m: m.chat.type in {"group", "supergroup"})
+async def alpha_group_moderation_handler(message: Message):
+    """Moderate only the explicitly configured alpha group; never touch gameplay chats."""
+    configured_chat_id = get_alpha_group_id()
+    if not configured_chat_id or message.chat.id != configured_chat_id:
+        return
+    if not message.from_user or message.from_user.is_bot:
+        return
+    content = (message.text or message.caption or "").strip()
+    if not content or content.startswith("/"):
+        return
+    try:
+        member = await bot.get_chat_member(message.chat.id, message.from_user.id)
+    except Exception:
+        logger.exception("Could not verify alpha group member status; moderation skipped safely")
+        return
+    if member.status in {"creator", "administrator"}:
+        return
+    reason = inspect_feedback_text(content)
+    if not reason:
+        return
+
+    result = record_alpha_violation(message.chat.id, message.from_user.id)
+    try:
+        await message.delete()
+    except Exception:
+        logger.exception("Could not delete violating alpha group message")
+    label = _alpha_user_label(message.from_user)
+    if result["action"] == "warning":
+        notice = f"⚠️ {label}, предупреждение 1/4. {reason}. Повторные нарушения приведут к ограничению доступа."
+    elif result["action"] == "mute":
+        await bot.restrict_chat_member(
+            message.chat.id,
+            message.from_user.id,
+            permissions=ChatPermissions(
+                can_send_messages=False, can_send_audios=False, can_send_documents=False,
+                can_send_photos=False, can_send_videos=False, can_send_video_notes=False,
+                can_send_voice_notes=False, can_send_polls=False,
+                can_send_other_messages=False, can_add_web_page_previews=False,
+            ),
+            until_date=result["muted_until"],
+        )
+        notice = f"⛔ {label}, повторное нарушение. Доступ к сообщениям ограничен на 1 час. Причина: {reason}."
+    elif result["action"] == "ban_24h":
+        await bot.ban_chat_member(message.chat.id, message.from_user.id, until_date=result["banned_until"])
+        notice = f"🚫 {label} заблокирован на 24 часа после третьего нарушения. Причина: {reason}."
+    else:
+        await bot.ban_chat_member(message.chat.id, message.from_user.id)
+        notice = f"🚫 {label} заблокирован бессрочно после повторных нарушений. Причина: {reason}."
+
+    try:
+        await bot.send_message(message.chat.id, notice, message_thread_id=message.message_thread_id)
+    except Exception:
+        logger.exception("Could not post alpha group moderation notice")
+    if result["action"] in {"ban_24h", "ban_permanent"}:
+        try:
+            await bot.send_message(
+                message.from_user.id,
+                "🚫 Ты заблокирован в NEXUS — ALPHA TEST.\n"
+                f"Причина: {reason}\n\n"
+                "Чтобы обжаловать решение, открой @NeoTowerGameBot, нажми /start, "
+                "затем отправь /alpha_appeal и опиши ситуацию.",
+                reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+                    InlineKeyboardButton(text="📩 Написать администратору", url="https://t.me/NeoTowerGameBot")
+                ]]),
+            )
+        except Exception:
+            logger.info("Alpha group member has not started the bot; appeal instructions were posted in group")
 
 
 @dp.message()
@@ -2001,14 +2085,12 @@ async def menu(message: Message):
             main_keyboard()
         )
 
-
 def main():
     web.run_app(
         create_app(),
         host="0.0.0.0",
         port=int(os.environ.get("PORT", "10000")),
     )
-
 
 if __name__ == "__main__":
     main()
