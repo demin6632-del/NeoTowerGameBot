@@ -14,6 +14,7 @@ from database import (
     update_current_hp,
     grant_reward_once,
     resolve_world_event_once,
+    record_alpha_test_activity,
 )
 from tower import MAX_FLOOR
 from world import material_for_loot_tier
@@ -133,6 +134,8 @@ async def execute_battle_action(user_id, action):
                     encounter.get("reward_flag", ""), int(encounter.get("xp_reward", 0)),
                     int(encounter.get("credit_reward", 0)), item=material_drop,
                     remove_flags=[encounter.get("pending_flag", "")])
+                if awarded:
+                    await asyncio.to_thread(record_alpha_test_activity, user_id, "battle")
                 await asyncio.to_thread(delete_battle_session, user_id)
                 return {"ok": True, "outcome": "victory", "state": state,
                     "awarded": bool(awarded),
@@ -151,6 +154,8 @@ async def execute_battle_action(user_id, action):
                 battle_material_drop(defeated_floor),
                 state["player_hp"],
             )
+            if awarded:
+                await asyncio.to_thread(record_alpha_test_activity, user_id, "battle")
             return {
                 "ok": True, "outcome": "victory", "state": state,
                 "awarded": bool(awarded), "reward": reward if awarded else 0,
