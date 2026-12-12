@@ -289,6 +289,24 @@ def init_db():
     )
     """)
     cursor.execute("""
+    CREATE TABLE IF NOT EXISTS alpha_test_progress(
+        user_id BIGINT PRIMARY KEY,
+        battles INTEGER NOT NULL DEFAULT 0,
+        searches INTEGER NOT NULL DEFAULT 0,
+        feedbacks INTEGER NOT NULL DEFAULT 0,
+        active_days INTEGER NOT NULL DEFAULT 0,
+        last_active_day TEXT NOT NULL DEFAULT ''
+    )
+    """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS alpha_test_reward_claims(
+        user_id BIGINT NOT NULL,
+        reward_id TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY(user_id,reward_id)
+    )
+    """)
+    cursor.execute("""
     CREATE TABLE IF NOT EXISTS alpha_group_appeals(
         id INTEGER PRIMARY KEY,
         chat_id BIGINT NOT NULL,
@@ -1944,5 +1962,118 @@ def remove_player_avatar(user_id):
         with db:
             db.execute("DELETE FROM player_avatars WHERE user_id=?", (int(user_id),))
         return True
+    finally:
+        db.close()
+
+
+ALPHA_TEST_REWARDS = {
+    "first_steps": {
+        "label": "Первые шаги",
+        "requirements": {"battles": 3, "searches": 2, "feedbacks": 1, "active_days": 2},
+        "xp": 100, "credits": 250, "item": "health_potion",
+    },
+    "dedicated_tester": {
+        "label": "Проверенный тестировщик",
+        "requirements": {"battles": 10, "searches": 5, "feedbacks": 3, "active_days": 4},
+        "xp": 250, "credits": 600, "item": "abyss_crystal",
+    },
+}
+
+
+def record_alpha_test_activity(user_id, activity):
+    """Record a verified gameplay/test action and atomically grant newly earned rewards."""
+    columns = {"battle": "battles", "search": "searches", "feedback": "feedbacks"}
+    column = columns.get(activity)
+    if not column:
+        return {"ok": False, "error": "invalid_activity", "earned": []}
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    db = connect()
+    earned = []
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            "INSERT OR IGNORE INTO alpha_test_progress(user_id) VALUES(?)",
+            (int(user_id),),
+        )
+        lock_clause = " FOR UPDATE" if DATABASE_URL else ""
+        progress = db.execute(
+            "SELECT * FROM alpha_test_progress WHERE user_id=?" + lock_clause,
+            (int(user_id),),
+        ).fetchone()
+        active_days = int(progress["active_days"])
+        if progress["last_active_day"] != today:
+            active_days += 1
+        db.execute(
+            "UPDATE alpha_test_progress SET " + column + "=" + column +
+            "+1, active_days=?, last_active_day=? WHERE user_id=?",
+            (active_days, today, int(user_id)),
+        )
+        progress = db.execute(
+            "SELECT * FROM alpha_test_progress WHERE user_id=?",
+            (int(user_id),),
+        ).fetchone()
+        player = db.execute("SELECT * FROM players WHERE id=?", (int(user_id),)).fetchone()
+        if not player:
+            db.rollback()
+            return {"ok": False, "error": "player_not_found", "earned": []}
+
+        for reward_id, reward in ALPHA_TEST_REWARDS.items():
+            if not all(int(progress[key]) >= needed for key, needed in reward["requirements"].items()):
+                continue
+            claim = db.execute(
+                "INSERT OR IGNORE INTO alpha_test_reward_claims(user_id,reward_id,created_at) VALUES(?,?,?)",
+                (int(user_id), reward_id, int(time.time())),
+            )
+            if claim.rowcount != 1:
+                continue
+
+            new_xp_total = int(player["xp"]) + reward["xp"]
+            new_level = max(1, 1 + new_xp_total // 500)
+            levels_gained = max(0, new_level - int(player["level"]))
+            inventory = [value for value in (player["inventory"] or "").split(",") if value]
+            item = reward["item"]
+            if item == "health_potion" or item not in inventory:
+                inventory.append(item)
+            db.execute(
+                """UPDATE players SET xp=?, level=?, credits=credits+?, inventory=?,
+                   hp=hp+?, current_hp=MIN(hp+?, current_hp+?), damage=damage+?, armor=armor+?
+                   WHERE id=?""",
+                (new_xp_total, new_level, reward["credits"], ",".join(inventory),
+                 20 * levels_gained, 20 * levels_gained, 20 * levels_gained,
+                 5 * levels_gained, 3 * levels_gained, int(user_id)),
+            )
+            earned.append({
+                "id": reward_id, "label": reward["label"], "xp": reward["xp"],
+                "credits": reward["credits"], "item": item,
+            })
+            player = db.execute("SELECT * FROM players WHERE id=?", (int(user_id),)).fetchone()
+
+        db.commit()
+        return {"ok": True, "progress": dict(progress), "earned": earned}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+def get_alpha_test_progress(user_id):
+    """Return tester progress and one-time reward claims."""
+    db = connect()
+    try:
+        progress = db.execute(
+            "SELECT * FROM alpha_test_progress WHERE user_id=?",
+            (int(user_id),),
+        ).fetchone()
+        claims = db.execute(
+            "SELECT reward_id FROM alpha_test_reward_claims WHERE user_id=?",
+            (int(user_id),),
+        ).fetchall()
+        return {
+            "progress": dict(progress) if progress else {
+                "battles": 0, "searches": 0, "feedbacks": 0, "active_days": 0,
+            },
+            "claimed": {row["reward_id"] for row in claims},
+        }
     finally:
         db.close()
