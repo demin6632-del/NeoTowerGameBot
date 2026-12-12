@@ -929,7 +929,8 @@ def create_promo_code(code, credits, xp, max_uses=100, expires_at=None, created_
             or not 1 <= int(max_uses) <= 100_000):
         return False
     db = connect()
-    try:        with db:
+    try:
+        with db:
             cursor = db.execute(
                 """INSERT INTO promo_codes
                    (code,credits,xp,max_uses,uses,expires_at,created_by,created_at)
