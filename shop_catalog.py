@@ -18,6 +18,13 @@ SHOP_PRICES = {
     "storm_guard": 3200,
     "dragon_scale": 4800,
     "void_aegis": 7500,
+    "iron_helm": 450, "abyss_helm": 4200,
+    "tower_shield": 850, "guardian_shield": 3900,
+    "scout_gloves": 700, "titan_gauntlets": 3600,
+    "swift_boots": 650, "void_boots": 5200,
+    "warrior_ring": 1500, "abyss_ring": 6500,
+    "old_amulet": 1700, "heart_amulet": 4300,
+    "abyss_artifact": 8000,
 }
 
 ITEM_ALIASES = {
@@ -40,6 +47,13 @@ ITEM_ALIASES = {
     "броня_грозового_стража": "storm_guard",
     "чешуйчатый_доспех": "dragon_scale",
     "эгида_пустоты": "void_aegis",
+    "железный_шлем": "iron_helm", "шлем_бездны": "abyss_helm",
+    "башенный_щит": "tower_shield", "щит_стража": "guardian_shield",
+    "перчатки_разведчика": "scout_gloves", "рукавицы_титана": "titan_gauntlets",
+    "сапоги_странника": "swift_boots", "сапоги_пустоты": "void_boots",
+    "кольцо_бойца": "warrior_ring", "кольцо_бездны": "abyss_ring",
+    "древний_амулет": "old_amulet", "амулет_живого_сердца": "heart_amulet",
+    "артефакт_бездны": "abyss_artifact",
     "зелье": "health_potion",
     "зелье_здоровья": "health_potion",
 }
