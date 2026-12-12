@@ -46,6 +46,7 @@ from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCA
 
 world_locks = {}
 alpha_moderation_locks = {}
+alpha_group_invite_url = None
 
 # Fantasy illustrations will be added as curated chapter assets. Never show unrelated sci-fi photos.
 def image_for_text(text: str) -> str | None:
@@ -260,7 +261,27 @@ GAME_RULES_TEXT = (
 )
 
 
-def welcome_keyboard():
+async def get_alpha_group_invite_url():
+    """Create and cache a group invite link for navigation from the bot."""
+    global alpha_group_invite_url
+    if alpha_group_invite_url:
+        return alpha_group_invite_url
+    chat_id = get_alpha_group_id()
+    if not chat_id:
+        return None
+    try:
+        invite = await bot.create_chat_invite_link(
+            chat_id=int(chat_id),
+            name="NEXUS — ALPHA TEST",
+        )
+        alpha_group_invite_url = invite.invite_link
+        return alpha_group_invite_url
+    except Exception:
+        logger.exception("Could not create an invite link for the alpha group")
+        return None
+
+
+def welcome_keyboard(invite_url=None):
     base_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
     rows = []
     if base_url:
@@ -268,6 +289,8 @@ def welcome_keyboard():
             text="🎮 Открыть NEXUS",
             web_app=WebAppInfo(url=base_url + "/app"),
         )])
+    if invite_url:
+        rows.append([InlineKeyboardButton(text="💬 Перейти в ALPHA TEST", url=invite_url)])
     rows.append([InlineKeyboardButton(text="📖 Инструкция игрока", callback_data="show_guide")])
     rows.append([InlineKeyboardButton(text="📜 Прочитать правила", callback_data="show_rules")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
@@ -1638,6 +1661,7 @@ async def support_command(message: Message):
 @dp.message(Command("start"))
 async def start(message: Message):
     player = get_player(message.from_user.id)
+    invite_url = await get_alpha_group_invite_url()
     await message.answer(
         "╔══════════════════════╗\n"
         "     ⚔️ ХРОНИКИ БЕЗДНЫ ⚔️\n"
@@ -1651,7 +1675,7 @@ async def start(message: Message):
         "⚔️ Сражайся и становись сильнее\n"
         "🎒 Собирай реликвии и снаряжение\n\n"
         "Выбери путь ниже. Правила и руководство помогут освоиться в Бездне.",
-        reply_markup=welcome_keyboard(),
+        reply_markup=welcome_keyboard(invite_url),
     )
     if player:
         await message.answer(
@@ -1909,7 +1933,10 @@ async def alpha_setup_command(message: Message):
         "Бот проверяет текст и подписи к медиа только в этой теме. Остальные темы не модерируются. Администраторы не модерируются автоматически.\n\n"
         "Лестница санкций: 1) предупреждение; 2) мут на 1 час; "
         "3) блокировка на 24 часа; 4) бессрочная блокировка.\n"
-        "Апелляция: открыть личный чат с ботом, нажать /start, затем отправить /alpha_appeal и объяснить ситуацию."
+        "Апелляция: открыть личный чат с ботом, нажать /start, затем отправить /alpha_appeal и объяснить ситуацию.",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="🤖 Открыть @NeoTowerGameBot", url="https://t.me/NeoTowerGameBot")
+        ]]),
     )
 
 
