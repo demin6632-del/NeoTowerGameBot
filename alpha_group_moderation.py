@@ -25,6 +25,15 @@ def configure_alpha_group(chat_id, admin_id):
         db.close()
 
 
+def get_alpha_admin_id():
+    db = connect()
+    try:
+        row = db.execute("SELECT configured_by FROM alpha_group_config WHERE id=1").fetchone()
+        return int(row["configured_by"]) if row else None
+    finally:
+        db.close()
+
+
 def get_alpha_group_id():
     db = connect()
     try:
