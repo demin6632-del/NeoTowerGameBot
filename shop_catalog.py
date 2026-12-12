@@ -8,6 +8,16 @@ SHOP_PRICES = {
     "reinforced_armor": 1200,
     "abyss_blade": 3000,
     "guardian_armor": 3000,
+    "hunter_blade": 900,
+    "runic_saber": 1800,
+    "storm_halberd": 3200,
+    "dragon_fang": 4800,
+    "void_reaper": 7500,
+    "scout_armor": 900,
+    "rune_plate": 1800,
+    "storm_guard": 3200,
+    "dragon_scale": 4800,
+    "void_aegis": 7500,
 }
 
 ITEM_ALIASES = {
@@ -20,6 +30,16 @@ ITEM_ALIASES = {
     "стальная_броня": "steel_armor",
     "усиленная_броня": "reinforced_armor",
     "доспех_стража": "guardian_armor",
+    "клинок_охотника": "hunter_blade",
+    "руническая_сабля": "runic_saber",
+    "алебарда_бури": "storm_halberd",
+    "клык_дракона": "dragon_fang",
+    "жнец_пустоты": "void_reaper",
+    "доспех_разведчика": "scout_armor",
+    "рунический_панцирь": "rune_plate",
+    "броня_грозового_стража": "storm_guard",
+    "чешуйчатый_доспех": "dragon_scale",
+    "эгида_пустоты": "void_aegis",
     "зелье": "health_potion",
     "зелье_здоровья": "health_potion",
 }
