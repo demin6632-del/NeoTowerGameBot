@@ -32,6 +32,19 @@ RECIPES = {
     "storm_guard": {"name": "Броня грозового стража", "description": "Тяжёлая броня, закалённая энергией бури.", "materials": {"scrap_metal": 5, "beast_hide": 4, "abyss_crystal": 3}},
     "dragon_scale": {"name": "Чешуйчатый доспех", "description": "Прочный комплект из чешуи древнего дракона.", "materials": {"scrap_metal": 4, "beast_hide": 6, "abyss_crystal": 5}},
     "void_aegis": {"name": "Эгида Пустоты", "description": "Легендарный панцирь, выдерживающий удары Бездны.", "materials": {"scrap_metal": 7, "beast_hide": 7, "abyss_crystal": 9}},
+    "iron_helm": {"name": "Железный шлем", "description": "Простой шлем для защиты головы.", "materials": {"scrap_metal": 3}},
+    "abyss_helm": {"name": "Шлем Бездны", "description": "Шлем, закалённый энергией Бездны.", "materials": {"scrap_metal": 4, "abyss_crystal": 4}},
+    "tower_shield": {"name": "Башенный щит", "description": "Надёжный щит защитников башни.", "materials": {"scrap_metal": 4, "beast_hide": 2}},
+    "guardian_shield": {"name": "Щит стража", "description": "Тяжёлый щит древнего стража.", "materials": {"scrap_metal": 5, "abyss_crystal": 4}},
+    "scout_gloves": {"name": "Перчатки разведчика", "description": "Улучшают хват и точность ударов.", "materials": {"beast_hide": 3, "scrap_metal": 2}},
+    "titan_gauntlets": {"name": "Рукавицы титана", "description": "Мощные рукавицы с усиленными пластинами.", "materials": {"scrap_metal": 5, "abyss_crystal": 3}},
+    "swift_boots": {"name": "Сапоги странника", "description": "Лёгкая обувь для дальних походов.", "materials": {"beast_hide": 4}},
+    "void_boots": {"name": "Сапоги Пустоты", "description": "Обувь, наполненная энергией разлома.", "materials": {"beast_hide": 5, "abyss_crystal": 5}},
+    "warrior_ring": {"name": "Кольцо бойца", "description": "Простое кольцо, усиливающее атаки.", "materials": {"scrap_metal": 2, "abyss_crystal": 1}},
+    "abyss_ring": {"name": "Кольцо Бездны", "description": "Легендарное кольцо с двойным усилением.", "materials": {"abyss_crystal": 6, "scrap_metal": 3}},
+    "old_amulet": {"name": "Древний амулет", "description": "Амулет с защитными рунами.", "materials": {"beast_hide": 2, "abyss_crystal": 2}},
+    "heart_amulet": {"name": "Амулет живого сердца", "description": "Мощный талисман защиты.", "materials": {"beast_hide": 4, "abyss_crystal": 4}},
+    "abyss_artifact": {"name": "Артефакт Бездны", "description": "Реликвия, усиливающая и атаку, и защиту.", "materials": {"abyss_crystal": 7, "scrap_metal": 4}},
     "guardian_armor": {
         "name": "Доспех стража",
         "description": "Тяжёлая броня, скреплённая осколками Бездны.",
@@ -104,7 +117,7 @@ def build_upgrade_catalog(items, flags):
     result = []
     for item_id, quantity in counts.items():
         item = ITEMS[item_id]
-        if item.get("type") not in ("weapon", "armor"):
+        if item.get("type") not in {"weapon", "armor", "helmet", "shield", "gloves", "boots", "ring", "amulet", "artifact"}:
             continue
         level = levels.get(item_id, 0)
         next_level = level + 1
@@ -117,7 +130,7 @@ def build_upgrade_catalog(items, flags):
             "level": level,
             "next_level": next_level if next_level <= MAX_UPGRADE_LEVEL else None,
             "current_stat": item.get("damage", item.get("armor", 0)) + level * 3,
-            "stat_name": "Урон" if item["type"] == "weapon" else "Защита",
+            "stat_name": "Урон и защита" if item.get("damage") and item.get("armor") else ("Урон" if item.get("damage") else "Защита"),
             "next_stat": item.get("damage", item.get("armor", 0)) + next_level * 3
                           if next_level <= MAX_UPGRADE_LEVEL else None,
             "materials": _material_rows(materials, counts),
@@ -170,7 +183,7 @@ def craft_item(user_id, item_id):
 
 
 def upgrade_equipment(user_id, item_id):
-    if item_id not in ITEMS or ITEMS[item_id].get("type") not in ("weapon", "armor"):
+    if item_id not in ITEMS or ITEMS[item_id].get("type") not in {"weapon", "armor", "helmet", "shield", "gloves", "boots", "ring", "amulet", "artifact"}:
         return {"ok": False, "error": "unknown_equipment"}
     db = connect()
     try:
