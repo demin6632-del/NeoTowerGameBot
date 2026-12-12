@@ -1556,7 +1556,7 @@ def update_stats(user_id, hp=None, damage=None, armor=None):
 
 def equip_item(user_id, item):
     # Consumables can be carried and used, but cannot be equipped.
-    if ITEMS.get(item, {}).get("type") not in ("weapon", "armor"):
+    if ITEMS.get(item, {}).get("type") not in {"weapon", "armor", "helmet", "shield", "gloves", "boots", "ring", "amulet", "artifact"}:
         return False
     db = connect()
     try:
