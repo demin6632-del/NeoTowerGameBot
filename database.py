@@ -14,6 +14,7 @@ from inventory import ITEMS
 DATABASE_URL = os.getenv("DATABASE_URL")
 DATABASE = os.getenv("DATABASE_PATH", "neotower.db")
 
+
 def _adapt_sql(query):
     """Keep the existing database API while adapting its small SQLite SQL subset."""
     query = query.replace("?", "%s")
@@ -28,6 +29,7 @@ def _adapt_sql(query):
             flags=re.IGNORECASE,
         )
     return query
+
 
 class _PostgresCursor:
     def __init__(self, cursor):
@@ -46,6 +48,7 @@ class _PostgresCursor:
     @property
     def rowcount(self):
         return self._cursor.rowcount
+
 
 class _PostgresConnection:
     """Compatibility adapter so gameplay code can keep its current db.execute API."""
@@ -81,6 +84,7 @@ class _PostgresConnection:
         finally:
             self._transaction = None
 
+
 def connect():
     if DATABASE_URL:
         # Neon requires TLS; a supplied sslmode in DATABASE_URL is respected by libpq.
@@ -99,6 +103,8 @@ def connect():
     db.execute("PRAGMA synchronous=NORMAL")
     db.execute("PRAGMA foreign_keys=ON")
     return db
+
+
 
 def _migrate_sqlite_progress(db):
     """Copy local progress once when Neon is empty; never overwrite Neon data."""
@@ -171,8 +177,7 @@ def init_db():
     )
     """)
     cursor.execute("""
-    CREATE TABLE IF NOT EXISTS battle_sessions(
-        user_id INTEGER PRIMARY KEY,
+    CREATE TABLE IF NOT EXISTS battle_sessions(        user_id INTEGER PRIMARY KEY,
         state TEXT NOT NULL,
         updated_at INTEGER NOT NULL
     )
@@ -386,8 +391,7 @@ def init_db():
         status TEXT NOT NULL DEFAULT 'forming',
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL
-    )
-    """)
+    )    """)
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS party_members(
         party_id TEXT NOT NULL,
@@ -566,8 +570,7 @@ def init_db():
         guild_id TEXT,
         damage INTEGER NOT NULL,
         attacked_at INTEGER NOT NULL,
-        PRIMARY KEY(event_id,user_id)
-    )
+        PRIMARY KEY(event_id,user_id)    )
     """)
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS world_boss_rewards(
@@ -616,6 +619,7 @@ def init_db():
     )
     """)
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_world_event_actions_guild ON world_event_actions(event_id,guild_id)")
+
 
     # Additive storage for persistent multi-stage guild expeditions.
     cursor.execute("""
@@ -688,6 +692,8 @@ def init_db():
     db.commit()
     db.close()
 
+
+
 def database_diagnostics():
     """Return safe database health details without exposing connection settings."""
     backend = "postgresql" if DATABASE_URL else "sqlite"
@@ -733,6 +739,7 @@ def add_feedback(user_id, username, player_name, category, message):
     finally:
         db.close()
 
+
 def get_feedback_moderation(user_id):
     """Return feedback-only moderation status; never affects game access or saves."""
     db = connect()
@@ -742,14 +749,14 @@ def get_feedback_moderation(user_id):
             (int(user_id),),
         ).fetchone()
         if not row:
-            return {"violations": 0, "is_banned": False, "ban_reason": None}
-        return {
+            return {"violations": 0, "is_banned": False, "ban_reason": None}        return {
             "violations": int(row["violations"]),
             "is_banned": bool(row["is_banned"]),
             "ban_reason": row["ban_reason"],
         }
     finally:
         db.close()
+
 
 def add_feedback_violation(user_id, reason):
     """Record a confirmed violation and apply a feedback-only ban after three strikes."""
@@ -778,6 +785,7 @@ def add_feedback_violation(user_id, reason):
     finally:
         db.close()
 
+
 def add_feedback_appeal(user_id, message):
     """Store an appeal separately from feedback and gameplay progress."""
     db = connect()
@@ -800,12 +808,14 @@ def add_feedback_appeal(user_id, message):
     finally:
         db.close()
 
+
 def get_player(user_id):
     db = connect()
     try:
         return db.execute("SELECT * FROM players WHERE id=?", (user_id,)).fetchone()
     finally:
         db.close()
+
 
 def create_player(user_id, name, hero, hp, damage, armor):
     db = connect()
@@ -822,6 +832,7 @@ def create_player(user_id, name, hero, hp, damage, armor):
     finally:
         db.close()
 
+
 def update_current_hp(user_id, current_hp):
     """Persist current health without changing the character's maximum HP."""
     db = connect()
@@ -836,6 +847,7 @@ def update_current_hp(user_id, current_hp):
             return True
     finally:
         db.close()
+
 
 def heal_player(user_id, amount):
     """Restore a bounded amount of health and return the actual healing."""
@@ -859,6 +871,7 @@ def heal_player(user_id, amount):
         raise
     finally:
         db.close()
+
 
 def rest_player(user_id, cost=20, healing=40):
     """Treat wounds at the safe village, charging only for health actually restored."""
@@ -897,11 +910,13 @@ def rest_player(user_id, cost=20, healing=40):
     finally:
         db.close()
 
+
 def get_inventory(user_id):
     player = get_player(user_id)
     if not player or not player["inventory"]:
         return []
     return [item for item in player["inventory"].split(",") if item]
+
 
 def create_promo_code(code, credits, xp, max_uses=100, expires_at=None, created_by=0):
     """Create one creator-managed promo code; existing codes are never overwritten."""
@@ -913,8 +928,7 @@ def create_promo_code(code, credits, xp, max_uses=100, expires_at=None, created_
             or not 1 <= int(max_uses) <= 100_000):
         return False
     db = connect()
-    try:
-        with db:
+    try:        with db:
             cursor = db.execute(
                 """INSERT INTO promo_codes
                    (code,credits,xp,max_uses,uses,expires_at,created_by,created_at)
@@ -928,6 +942,7 @@ def create_promo_code(code, credits, xp, max_uses=100, expires_at=None, created_
     finally:
         db.close()
 
+
 def list_promo_codes(limit=30):
     db = connect()
     try:
@@ -939,6 +954,7 @@ def list_promo_codes(limit=30):
     finally:
         db.close()
 
+
 def delete_promo_code(code):
     code = str(code or "").strip().upper()
     db = connect()
@@ -948,6 +964,7 @@ def delete_promo_code(code):
             return cursor.rowcount == 1
     finally:
         db.close()
+
 
 def redeem_promo_code(user_id, code):
     """Redeem atomically: a code is limited globally and once per player."""
@@ -1019,6 +1036,7 @@ def redeem_promo_code(user_id, code):
     finally:
         db.close()
 
+
 def add_reward(user_id, xp, credits, item=None):
     """Apply rewards and permanent level-up stat growth atomically."""
     db = connect()
@@ -1068,6 +1086,8 @@ def add_reward(user_id, xp, credits, item=None):
     finally:
         db.close()
 
+
+
 def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
                       extra_flags=None, remove_flags=None):
     """Atomically grant a one-time reward and persist its story/world marker."""
@@ -1087,8 +1107,7 @@ def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
             (user_id,),
         )
         lock_clause = " FOR UPDATE" if DATABASE_URL else ""
-        progress = db.execute(
-            "SELECT flags FROM story_progress WHERE user_id=?" + lock_clause,
+        progress = db.execute(            "SELECT flags FROM story_progress WHERE user_id=?" + lock_clause,
             (user_id,),
         ).fetchone()
         player = db.execute(
@@ -1194,6 +1213,7 @@ def resolve_world_event_once(user_id, reward_flag, credits_loss=0, remove_flags=
     finally:
         db.close()
 
+
 def spend_credits(user_id, amount):
     if amount < 0:
         return False
@@ -1207,6 +1227,8 @@ def spend_credits(user_id, amount):
             return True
     finally:
         db.close()
+
+
 
 def buy_item(user_id, item, price):
     """Atomically charge credits and add one purchased item."""
@@ -1246,6 +1268,7 @@ def buy_item(user_id, item, price):
     finally:
         db.close()
 
+
 def sell_item(user_id, item, price):
     """Atomically remove one owned item and credit its sale proceeds."""
     if item not in ITEMS or price < 0:
@@ -1263,8 +1286,7 @@ def sell_item(user_id, item, price):
             db.rollback()
             return False
 
-        items = [value for value in (player["inventory"] or "").split(",") if value]
-        if item not in items:
+        items = [value for value in (player["inventory"] or "").split(",") if value]        if item not in items:
             db.rollback()
             return False
         items.remove(item)
@@ -1303,6 +1325,7 @@ def add_item(user_id, item):
     finally:
         db.close()
 
+
 def remove_item(user_id, item):
     db = connect()
     try:
@@ -1325,6 +1348,7 @@ def remove_item(user_id, item):
     finally:
         db.close()
 
+
 def get_daily_claim(user_id):
     db = connect()
     try:
@@ -1332,6 +1356,7 @@ def get_daily_claim(user_id):
         return row["day_key"] if row else None
     finally:
         db.close()
+
 
 def set_daily_claim(user_id, day_key):
     db = connect()
@@ -1344,6 +1369,7 @@ def set_daily_claim(user_id, day_key):
             )
     finally:
         db.close()
+
 
 def claim_daily_reward(user_id, day_key, xp=50, credits=250):
     """Atomically claim a daily reward; returns False if already claimed.
@@ -1394,6 +1420,7 @@ def claim_daily_reward(user_id, day_key, xp=50, credits=250):
     finally:
         db.close()
 
+
 def complete_tower(user_id):
     db = connect()
     try:
@@ -1401,6 +1428,7 @@ def complete_tower(user_id):
             db.execute("UPDATE players SET tower_cleared=1 WHERE id=?", (user_id,))
     finally:
         db.close()
+
 
 def complete_battle_victory(user_id, battle_id, defeated_floor, max_floor, xp_reward, credit_reward, item_drop=None, remaining_hp=None):
     """Atomically record a fight's reward and progression exactly once."""
@@ -1437,8 +1465,7 @@ def complete_battle_victory(user_id, battle_id, defeated_floor, max_floor, xp_re
                 inventory.append(item_drop)
             new_max_hp = int(player["hp"]) + 20 * levels_gained
             saved_hp = new_max_hp if remaining_hp is None else max(1, min(new_max_hp, int(remaining_hp) + 20 * levels_gained))
-            db.execute(
-                """UPDATE players
+            db.execute(                """UPDATE players
                    SET xp=?, level=?, credits=credits+?, hp=?, current_hp=?, damage=damage+?,
                        armor=armor+?, floor=?, tower_cleared=?, inventory=?
                    WHERE id=?""",
@@ -1451,6 +1478,7 @@ def complete_battle_victory(user_id, battle_id, defeated_floor, max_floor, xp_re
     finally:
         db.close()
 
+
 def top_players(limit=10):
     db = connect()
     try:
@@ -1461,6 +1489,7 @@ def top_players(limit=10):
         ).fetchall()
     finally:
         db.close()
+
 
 def update_stats(user_id, hp=None, damage=None, armor=None):
     db = connect()
@@ -1479,6 +1508,7 @@ def update_stats(user_id, hp=None, damage=None, armor=None):
             )
     finally:
         db.close()
+
 
 def equip_item(user_id, item):
     # Consumables can be carried and used, but cannot be equipped.
@@ -1514,6 +1544,7 @@ def equip_item(user_id, item):
     finally:
         db.close()
 
+
 def unequip_item(user_id):
     db = connect()
     try:
@@ -1522,9 +1553,11 @@ def unequip_item(user_id):
     finally:
         db.close()
 
+
 def get_equipment(user_id):
     player = get_player(user_id)
     return player["equipment"] if player else ""
+
 
 def next_floor(user_id):
     db = connect()
@@ -1535,6 +1568,8 @@ def next_floor(user_id):
                 db.execute("UPDATE players SET floor=? WHERE id=?", (player["floor"] + 1, user_id))
     finally:
         db.close()
+
+
 
 def _is_valid_battle_session(state):
     """Validate persisted combat data before gameplay code consumes it."""
@@ -1571,6 +1606,7 @@ def _is_valid_battle_session(state):
 
     return True
 
+
 def get_battle_session(user_id, cleanup_invalid=True):
     db = connect()
     try:
@@ -1590,6 +1626,7 @@ def get_battle_session(user_id, cleanup_invalid=True):
         return state
     finally:
         db.close()
+
 
 def save_battle_session(user_id, state):
     payload = json.dumps(state, ensure_ascii=False, separators=(",", ":"))
@@ -1614,6 +1651,8 @@ def delete_battle_session(user_id):
             db.execute("DELETE FROM battle_sessions WHERE user_id=?", (user_id,))
     finally:
         db.close()
+
+
 
 def move_world_position(user_id, expected_x, expected_y, direction):
     """Atomically move one tile from the expected position without touching other progress."""
@@ -1700,6 +1739,7 @@ def move_world_position(user_id, expected_x, expected_y, direction):
     finally:
         db.close()
 
+
 def get_story_progress(user_id):
     """Return a player's saved story chapter state, or a fresh first-chapter state."""
     db = connect()
@@ -1722,6 +1762,7 @@ def get_story_progress(user_id):
     finally:
         db.close()
 
+
 def set_story_progress(user_id, scene, flags, completed=False):
     """Persist story choices without resetting existing character progress."""
     payload = json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":"))
@@ -1737,6 +1778,8 @@ def set_story_progress(user_id, scene, flags, completed=False):
             )
     finally:
         db.close()
+
+
 
 def add_player_avatar(user_id, image_data, mime_type, max_slots=5):
     """Store an unapproved avatar; pending images never become visible in profiles."""
@@ -1765,6 +1808,7 @@ def add_player_avatar(user_id, image_data, mime_type, max_slots=5):
     finally:
         db.close()
 
+
 def list_player_avatars(user_id):
     """Return only metadata; image bytes are served by an authenticated endpoint."""
     db = connect()
@@ -1779,8 +1823,7 @@ def list_player_avatars(user_id):
                FROM player_avatars WHERE user_id=? AND status IN ('pending','approved')
                ORDER BY created_at DESC,id DESC""",
             (int(user_id),),
-        ).fetchall()
-        return [{
+        ).fetchall()        return [{
             "id": int(row["id"]),
             "status": row["status"],
             "rejection_reason": row["rejection_reason"],
@@ -1789,6 +1832,7 @@ def list_player_avatars(user_id):
         } for row in rows]
     finally:
         db.close()
+
 
 def get_player_avatar_image(user_id, avatar_id):
     db = connect()
@@ -1800,6 +1844,7 @@ def get_player_avatar_image(user_id, avatar_id):
         ).fetchone()
     finally:
         db.close()
+
 
 def select_player_avatar(user_id, avatar_id):
     db = connect()
@@ -1819,6 +1864,7 @@ def select_player_avatar(user_id, avatar_id):
             return True
     finally:
         db.close()
+
 
 def review_player_avatar(avatar_id, status, reason=None):
     """Approve or reject one pending avatar; return owner for notification."""
@@ -1858,6 +1904,7 @@ def review_player_avatar(avatar_id, status, reason=None):
     finally:
         db.close()
 
+
 def delete_pending_player_avatar(avatar_id, user_id):
     """Remove a pending upload if delivery to the moderation queue failed."""
     db = connect()
@@ -1869,6 +1916,7 @@ def delete_pending_player_avatar(avatar_id, user_id):
         db.commit()
     finally:
         db.close()
+
 
 def remove_player_avatar(user_id):
     """Remove the current avatar and any pending replacement upload."""
