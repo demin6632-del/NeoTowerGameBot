@@ -20,7 +20,7 @@ from world_service import perform_world_action
 
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
-from aiogram.types import Message, CallbackQuery, BotCommand, Update, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo, ChatPermissions
+from aiogram.types import Message, CallbackQuery, BotCommand, Update, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo, ChatPermissions, ChatMemberUpdated
 
 from feedback_moderation import inspect_feedback_text
 from alpha_group_moderation import (configure_alpha_group, get_alpha_group_id, get_alpha_topic_id, get_alpha_admin_id, get_alpha_member_state, record_alpha_violation, claim_alpha_message, release_alpha_message, create_alpha_appeal, get_alpha_appeal, resolve_alpha_appeal, reset_alpha_member_state)
@@ -31,7 +31,7 @@ from database import (
     get_battle_session, save_battle_session, delete_battle_session,
     add_item, remove_item, spend_credits, buy_item, sell_item, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory, grant_reward_once, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, review_player_avatar,
     create_promo_code, list_promo_codes, delete_promo_code, redeem_promo_code,
-    record_alpha_test_activity, get_alpha_test_progress, ALPHA_TEST_REWARDS
+    record_alpha_test_activity, get_alpha_test_progress, ALPHA_TEST_REWARDS, set_alpha_tester, is_alpha_tester
 )
 from keyboards import (
     heroes_keyboard, main_keyboard, battle_keyboard, equipment_keyboard
@@ -164,6 +164,7 @@ async def on_startup(app: web.Application):
         BotCommand(command="about", description="ℹ️ Об игре"),
         BotCommand(command="support", description="🆘 Помощь"),
         BotCommand(command="feedback", description="📩 Отзыв или сообщение о баге"),
+        BotCommand(command="alpha_join", description="🧪 Подтвердить участие в альфа-тесте"),
         BotCommand(command="alpha_rewards", description="🎁 Награды альфа-тестировщика"),
         BotCommand(command="appeal", description="⚖️ Апелляция по блокировке обратной связи"),
     ])
@@ -321,9 +322,48 @@ async def help_command(message: Message):
     )
 
 
+@dp.chat_member()
+async def alpha_tester_membership_updated(update: ChatMemberUpdated):
+    """Keep alpha reward eligibility synchronized with actual group membership."""
+    group_id = get_alpha_group_id()
+    if not group_id or update.chat.id != group_id:
+        return
+    member = update.new_chat_member
+    active = member.status in {"creator", "administrator", "member"} or (
+        member.status == "restricted" and bool(getattr(member, "is_member", False))
+    )
+    set_alpha_tester(update.new_chat_member.user.id, update.chat.id, active=active)
+
+
+@dp.message(Command("alpha_join"))
+async def alpha_join_command(message: Message):
+    """Register only users whose current Telegram membership is verified."""
+    group_id = get_alpha_group_id()
+    if not group_id:
+        await message.answer("⛔ Группа альфа-тестирования ещё не подключена.")
+        return
+    try:
+        member = await bot.get_chat_member(group_id, message.from_user.id)
+    except Exception:
+        logger.exception("Could not verify alpha group membership")
+        await message.answer("Не удалось проверить вступление. Убедись, что ты вступил в NEXUS — ALPHA TEST, и попробуй позже.")
+        return
+    active = member.status in {"creator", "administrator", "member"} or (
+        member.status == "restricted" and bool(getattr(member, "is_member", False))
+    )
+    if not active:
+        await message.answer("Сначала вступи в закрытую группу NEXUS — ALPHA TEST, затем повтори /alpha_join.")
+        return
+    set_alpha_tester(message.from_user.id, group_id, active=True)
+    await message.answer("✅ Участие в альфа-тестировании подтверждено! Теперь игровые действия будут учитываться для специальных наград.")
+
+
 @dp.message(Command("alpha_rewards"))
 async def alpha_rewards_command(message: Message):
     """Show automatically tracked alpha-testing progress and one-time rewards."""
+    if not is_alpha_tester(message.from_user.id):
+        await message.answer("🎁 Специальные награды доступны только подтверждённым участникам NEXUS — ALPHA TEST. Вступи в закрытую группу и отправь /alpha_join.")
+        return
     if not get_player(message.from_user.id):
         await message.answer("Сначала создай героя через /start.")
         return
