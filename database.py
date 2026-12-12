@@ -281,6 +281,14 @@ def init_db():
     )
     """)
     cursor.execute("""
+    CREATE TABLE IF NOT EXISTS alpha_group_processed_messages(
+        chat_id BIGINT NOT NULL,
+        message_id BIGINT NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY(chat_id,message_id)
+    )
+    """)
+    cursor.execute("""
     CREATE TABLE IF NOT EXISTS alpha_group_appeals(
         id INTEGER PRIMARY KEY,
         chat_id BIGINT NOT NULL,

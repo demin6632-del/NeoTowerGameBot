@@ -202,3 +202,31 @@ def reset_alpha_member_state(chat_id, user_id):
         db.commit()
     finally:
         db.close()
+
+
+def claim_alpha_message(chat_id, message_id):
+    """Atomically claim a violating Telegram message so webhook retries are ignored."""
+    db = connect()
+    try:
+        cursor = db.execute(
+            """INSERT INTO alpha_group_processed_messages(chat_id,message_id,created_at)
+               VALUES(?,?,?) ON CONFLICT(chat_id,message_id) DO NOTHING""",
+            (int(chat_id), int(message_id), int(time.time())),
+        )
+        db.commit()
+        return cursor.rowcount == 1
+    finally:
+        db.close()
+
+
+def release_alpha_message(chat_id, message_id):
+    """Release a message claim only when Telegram rejected the moderation action."""
+    db = connect()
+    try:
+        db.execute(
+            "DELETE FROM alpha_group_processed_messages WHERE chat_id=? AND message_id=?",
+            (int(chat_id), int(message_id)),
+        )
+        db.commit()
+    finally:
+        db.close()
