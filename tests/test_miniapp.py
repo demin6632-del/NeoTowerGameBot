@@ -127,8 +127,7 @@ class MiniAppRouteTests(unittest.TestCase):
         self.assertIn(("GET", "/api/v1/story"), routes)
         self.assertIn(("POST", "/api/v1/story/choice"), routes)
         self.assertIn(("POST", "/api/v1/promo/redeem"), routes)
-        self.assertIn(("GET", "/api/v1/promo/admin"), routes)
-        self.assertIn(("POST", "/api/v1/promo/admin"), routes)
+        self.assertIn(("*", "/api/v1/promo/admin"), routes)
 
 
 class GuildActionRouteTests(unittest.IsolatedAsyncioTestCase):
