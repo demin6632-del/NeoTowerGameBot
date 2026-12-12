@@ -39,7 +39,7 @@ def equipment_keyboard(items):
     rows = []
     for item in items:
         data = ITEMS.get(item)
-        if data and data.get("type") in ("weapon", "armor"):
+        if data and data.get("type") in {"weapon", "armor", "helmet", "shield", "gloves", "boots", "ring", "amulet", "artifact"}:
             rows.append([InlineKeyboardButton(text=f"⚙️ {data['name']}", callback_data=f"equip_{item}")])
     rows.append([InlineKeyboardButton(text="❌ Снять экипировку", callback_data="unequip")])
     rows.append([InlineKeyboardButton(text="🔙 В главное меню", callback_data="equipment_menu")])
