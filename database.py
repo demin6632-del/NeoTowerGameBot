@@ -198,6 +198,27 @@ def init_db():
     )
     """)
     cursor.execute("""
+    CREATE TABLE IF NOT EXISTS promo_codes(
+        code TEXT PRIMARY KEY,
+        credits INTEGER NOT NULL DEFAULT 0,
+        xp INTEGER NOT NULL DEFAULT 0,
+        max_uses INTEGER NOT NULL,
+        uses INTEGER NOT NULL DEFAULT 0,
+        expires_at INTEGER,
+        created_by INTEGER NOT NULL,
+        created_at INTEGER NOT NULL
+    )
+    """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS promo_redemptions(
+        code TEXT NOT NULL,
+        user_id INTEGER NOT NULL,
+        redeemed_at INTEGER NOT NULL,
+        PRIMARY KEY(code,user_id)
+    )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_promo_redemptions_user ON promo_redemptions(user_id)")
+    cursor.execute("""
     CREATE TABLE IF NOT EXISTS player_feedback(
         id INTEGER PRIMARY KEY,
         user_id INTEGER NOT NULL,
@@ -864,6 +885,126 @@ def get_inventory(user_id):
     if not player or not player["inventory"]:
         return []
     return [item for item in player["inventory"].split(",") if item]
+
+
+def create_promo_code(code, credits, xp, max_uses=100, expires_at=None, created_by=0):
+    """Create one creator-managed promo code; existing codes are never overwritten."""
+    code = str(code or "").strip().upper()
+    if (not code or len(code) > 32
+            or not all(ch.isalnum() or ch in "_-" for ch in code)
+            or int(credits) < 0 or int(xp) < 0
+            or int(credits) + int(xp) <= 0
+            or not 1 <= int(max_uses) <= 100_000):
+        return False
+    db = connect()
+    try:
+        with db:
+            cursor = db.execute(
+                """INSERT INTO promo_codes
+                   (code,credits,xp,max_uses,uses,expires_at,created_by,created_at)
+                   VALUES(?,?,?,?,0,?,?,?)
+                   ON CONFLICT(code) DO NOTHING""",
+                (code, int(credits), int(xp), int(max_uses),
+                 int(expires_at) if expires_at is not None else None,
+                 int(created_by), int(time.time())),
+            )
+            return cursor.rowcount == 1
+    finally:
+        db.close()
+
+
+def list_promo_codes(limit=30):
+    db = connect()
+    try:
+        return db.execute(
+            """SELECT code,credits,xp,max_uses,uses,expires_at,created_at
+               FROM promo_codes ORDER BY created_at DESC,code LIMIT ?""",
+            (max(1, min(int(limit), 100)),),
+        ).fetchall()
+    finally:
+        db.close()
+
+
+def delete_promo_code(code):
+    code = str(code or "").strip().upper()
+    db = connect()
+    try:
+        with db:
+            cursor = db.execute("DELETE FROM promo_codes WHERE code=?", (code,))
+            return cursor.rowcount == 1
+    finally:
+        db.close()
+
+
+def redeem_promo_code(user_id, code):
+    """Redeem atomically: a code is limited globally and once per player."""
+    code = str(code or "").strip().upper()
+    if not code or len(code) > 32:
+        return {"status": "invalid"}
+
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        lock_clause = " FOR UPDATE" if DATABASE_URL else ""
+        promo = db.execute(
+            "SELECT credits,xp,max_uses,uses,expires_at FROM promo_codes WHERE code=?" + lock_clause,
+            (code,),
+        ).fetchone()
+        if not promo:
+            db.rollback()
+            return {"status": "invalid"}
+
+        now = int(time.time())
+        if promo["expires_at"] is not None and int(promo["expires_at"]) <= now:
+            db.rollback()
+            return {"status": "expired"}
+        if int(promo["uses"]) >= int(promo["max_uses"]):
+            db.rollback()
+            return {"status": "exhausted"}
+
+        player = db.execute(
+            "SELECT xp,level,hp,current_hp,damage,armor,credits FROM players WHERE id=?" + lock_clause,
+            (int(user_id),),
+        ).fetchone()
+        if not player:
+            db.rollback()
+            return {"status": "no_player"}
+
+        previous = db.execute(
+            "SELECT 1 FROM promo_redemptions WHERE code=? AND user_id=?",
+            (code, int(user_id)),
+        ).fetchone()
+        if previous:
+            db.rollback()
+            return {"status": "already_used"}
+
+        credits = int(promo["credits"])
+        xp = int(promo["xp"])
+        new_xp = int(player["xp"]) + xp
+        new_level = max(1, 1 + new_xp // 500)
+        levels_gained = max(0, new_level - int(player["level"]))
+        new_hp = int(player["hp"]) + 20 * levels_gained
+        new_current_hp = min(new_hp, int(player["current_hp"] or 0) + 20 * levels_gained)
+        new_damage = int(player["damage"]) + 5 * levels_gained
+        new_armor = int(player["armor"]) + 3 * levels_gained
+
+        db.execute(
+            "INSERT INTO promo_redemptions(code,user_id,redeemed_at) VALUES(?,?,?)",
+            (code, int(user_id), now),
+        )
+        db.execute(
+            """UPDATE players SET xp=?,level=?,credits=credits+?,hp=?,current_hp=?,damage=?,armor=?
+               WHERE id=?""",
+            (new_xp, new_level, credits, new_hp, new_current_hp, new_damage, new_armor, int(user_id)),
+        )
+        db.execute("UPDATE promo_codes SET uses=uses+1 WHERE code=?", (code,))
+        db.commit()
+        return {"status": "success", "code": code, "credits": credits, "xp": xp}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
 
 
 def add_reward(user_id, xp, credits, item=None):
