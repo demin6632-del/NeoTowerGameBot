@@ -1480,7 +1480,7 @@ async def promo_create_command(message: Message):
         return
 
     raw_code = parts[1].upper()
-    if not raw_code or len(raw_code) > 32 or not all(ch.isalnum() or ch in "_-" for ch in raw_code):
+    if not raw_code or len(raw_code) > 32 or not raw_code.isascii() or not all(ch.isalnum() or ch in "_-" for ch in raw_code):
         await message.answer("❌ Код может содержать только латинские буквы, цифры, дефис и подчёркивание (до 32 символов).")
         return
     try:
