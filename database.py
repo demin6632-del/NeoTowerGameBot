@@ -1993,10 +1993,16 @@ def set_alpha_tester(user_id, chat_id, active=True):
 def is_alpha_tester(user_id):
     db = connect()
     try:
-        row = db.execute(
-            "SELECT active FROM alpha_testers WHERE user_id=?",
-            (int(user_id),),
-        ).fetchone()
+        try:
+            row = db.execute(
+                "SELECT active FROM alpha_testers WHERE user_id=?",
+                (int(user_id),),
+            ).fetchone()
+        except sqlite3.OperationalError as exc:
+            # Isolated service tests may use a minimal database without migrations.
+            if "no such table" in str(exc).lower():
+                return False
+            raise
         return bool(row and int(row["active"]) == 1)
     finally:
         db.close()
