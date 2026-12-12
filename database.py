@@ -1288,7 +1288,8 @@ def sell_item(user_id, item, price):
             db.rollback()
             return False
 
-        items = [value for value in (player["inventory"] or "").split(",") if value]        if item not in items:
+        items = [value for value in (player["inventory"] or "").split(",") if value]
+        if item not in items:
             db.rollback()
             return False
         items.remove(item)
@@ -1825,7 +1826,8 @@ def list_player_avatars(user_id):
                FROM player_avatars WHERE user_id=? AND status IN ('pending','approved')
                ORDER BY created_at DESC,id DESC""",
             (int(user_id),),
-        ).fetchall()        return [{
+        ).fetchall()
+        return [{
             "id": int(row["id"]),
             "status": row["status"],
             "rejection_reason": row["rejection_reason"],
