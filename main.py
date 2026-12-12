@@ -97,10 +97,17 @@ async def diagnostics_handler(request: web.Request):
 async def telegram_webhook(request: web.Request):
     if request.headers.get("X-Telegram-Bot-Api-Secret-Token") != WEBHOOK_SECRET:
         return web.Response(status=403, text="Forbidden")
+    if request.content_length is not None and request.content_length > 1024 * 1024:
+        return web.Response(status=413, text="Update too large")
     try:
-        payload = await request.json()
+        raw_payload = await request.read()
+        if len(raw_payload) > 1024 * 1024:
+            return web.Response(status=413, text="Update too large")
+        payload = json.loads(raw_payload)
         update = Update.model_validate(payload, context={"bot": bot})
         await dp.feed_update(bot, update)
+    except (ValueError, json.JSONDecodeError):
+        return web.Response(status=400, text="Invalid update")
     except Exception:
         logger.exception("Telegram webhook update failed")
         return web.Response(status=500, text="Update processing failed")
