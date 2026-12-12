@@ -1911,3 +1911,28 @@ footer { color: #7d8797; }
   50% { transform:translateY(0) scale(1.015) rotate(2deg); filter:brightness(1.2) saturate(1.14); }
   75% { transform:translateY(1px) scale(1.03) rotate(-.5deg); filter:brightness(1.08) saturate(1.05); }
 }
+
+/* Promo redemption is public; management details are rendered only for the authenticated creator. */
+.promo-panel { margin-top:16px; padding:16px; border:1px solid rgba(196,161,106,.28); border-radius:16px; background:linear-gradient(150deg,rgba(28,32,42,.96),rgba(13,17,25,.96)); }
+.promo-panel h3 { margin:7px 0; color:var(--gold-bright); font:500 21px Georgia,serif; }
+.promo-panel > p { line-height:1.6; }
+.promo-form-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:center; margin-top:12px; }
+.promo-form-row .primary-button { margin-top:0; min-height:44px; padding:10px 12px; }
+.promo-form-row .social-input,.promo-admin-fields .social-input { min-width:0; width:100%; }
+.promo-notice { margin:11px 0 0; padding:10px 12px; border:1px solid rgba(196,161,106,.25); border-radius:10px; color:var(--gold-bright); background:rgba(196,161,106,.07); font-size:11px; line-height:1.5; }
+.promo-admin { margin-top:18px; padding-top:16px; border-top:1px solid rgba(196,161,106,.2); }
+.promo-admin-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:12px; }
+.promo-admin-fields input:first-child { grid-column:1 / -1; }
+.promo-admin .primary-button { width:100%; margin-top:10px; }
+.promo-list-heading { margin-top:18px; }
+.promo-code-row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px; padding:11px; border:1px solid var(--line-cool); border-radius:11px; background:rgba(0,0,0,.15); }
+.promo-code-copy { display:grid; gap:4px; min-width:0; }
+.promo-code-copy strong { color:var(--gold-bright); font-size:12px; overflow-wrap:anywhere; }
+.promo-code-copy small { color:var(--muted); font-size:9px; line-height:1.4; }
+.promo-code-row .item-action-button { flex:0 0 auto; }
+@media (max-width:390px) {
+  .promo-form-row { grid-template-columns:1fr; }
+  .promo-admin-fields { grid-template-columns:1fr; }
+  .promo-admin-fields input:first-child { grid-column:auto; }
+  .promo-code-row { align-items:flex-start; flex-direction:column; }
+}
