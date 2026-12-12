@@ -184,14 +184,21 @@ def resolve_alpha_appeal(appeal_id, approved):
                WHERE id=? AND status='open'""",
             ("approved" if approved else "rejected", now, int(appeal_id)),
         )
-        if approved:
-            db.execute(
-                """DELETE FROM alpha_group_moderation
-                   WHERE chat_id=? AND user_id=?""",
-                (int(row["chat_id"]), int(row["user_id"])),
-            )
         db.commit()
         return {"chat_id": int(row["chat_id"]), "user_id": int(row["user_id"]),
                 "approved": bool(approved)}
+    finally:
+        db.close()
+
+
+def reset_alpha_member_state(chat_id, user_id):
+    """Clear a member's strike history only after Telegram confirms an appeal unban."""
+    db = connect()
+    try:
+        db.execute(
+            "DELETE FROM alpha_group_moderation WHERE chat_id=? AND user_id=?",
+            (int(chat_id), int(user_id)),
+        )
+        db.commit()
     finally:
         db.close()
