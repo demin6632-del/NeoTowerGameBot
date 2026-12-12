@@ -2045,12 +2045,16 @@ def record_alpha_test_activity(user_id, activity):
             (int(user_id),),
         ).fetchone()
         active_days = int(progress["active_days"])
-        if progress["last_active_day"] != today:
+        last_active_day = progress["last_active_day"]
+        # Feedback is useful, but it must not count as a gameplay day.
+        # Only a verified battle victory or successful world search does.
+        if activity in {"battle", "search"} and last_active_day != today:
             active_days += 1
+            last_active_day = today
         db.execute(
             "UPDATE alpha_test_progress SET " + column + "=" + column +
             "+1, active_days=?, last_active_day=? WHERE user_id=?",
-            (active_days, today, int(user_id)),
+            (active_days, last_active_day, int(user_id)),
         )
         progress = db.execute(
             "SELECT * FROM alpha_test_progress WHERE user_id=?",
