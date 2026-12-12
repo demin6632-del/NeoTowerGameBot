@@ -15,6 +15,19 @@ ITEMS = {
     "storm_guard": {"name": "⚡ Броня грозового стража", "type": "armor", "armor": 32, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ"},
     "dragon_scale": {"name": "🐉 Чешуйчатый доспех", "type": "armor", "armor": 40, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ"},
     "void_aegis": {"name": "🌌 Эгида Пустоты", "type": "armor", "armor": 50, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ"},
+    "iron_helm": {"name": "⛑️ Железный шлем", "type": "helmet", "armor": 5, "rarity": "common", "rarity_label": "ОБЫЧНЫЙ"},
+    "abyss_helm": {"name": "🌑 Шлем Бездны", "type": "helmet", "armor": 18, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ"},
+    "tower_shield": {"name": "🛡 Башенный щит", "type": "shield", "armor": 8, "rarity": "uncommon", "rarity_label": "НЕОБЫЧНЫЙ"},
+    "guardian_shield": {"name": "🛡 Щит стража", "type": "shield", "armor": 22, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ"},
+    "scout_gloves": {"name": "🧤 Перчатки разведчика", "type": "gloves", "damage": 3, "armor": 3, "rarity": "uncommon", "rarity_label": "НЕОБЫЧНЫЙ"},
+    "titan_gauntlets": {"name": "⚙️ Рукавицы титана", "type": "gloves", "damage": 8, "armor": 8, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ"},
+    "swift_boots": {"name": "🥾 Сапоги странника", "type": "boots", "armor": 4, "rarity": "uncommon", "rarity_label": "НЕОБЫЧНЫЙ"},
+    "void_boots": {"name": "🌌 Сапоги Пустоты", "type": "boots", "armor": 15, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ"},
+    "warrior_ring": {"name": "💍 Кольцо бойца", "type": "ring", "damage": 5, "rarity": "rare", "rarity_label": "РЕДКИЙ"},
+    "abyss_ring": {"name": "💍 Кольцо Бездны", "type": "ring", "damage": 12, "armor": 5, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ"},
+    "old_amulet": {"name": "📿 Древний амулет", "type": "amulet", "armor": 6, "rarity": "rare", "rarity_label": "РЕДКИЙ"},
+    "heart_amulet": {"name": "❤️ Амулет живого сердца", "type": "amulet", "armor": 12, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ"},
+    "abyss_artifact": {"name": "🔮 Артефакт Бездны", "type": "artifact", "damage": 10, "armor": 10, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ"},
     "health_potion": {"name": "💊 Зелье здоровья", "type": "consumable", "heal": 30, "rarity": "common", "rarity_label": "ОБЫЧНЫЙ"},
     "scrap_metal": {"name": "⚙️ Металлолом", "type": "material", "rarity": "common", "rarity_label": "МАТЕРИАЛ"},
     "beast_hide": {"name": "🐾 Шкура чудовища", "type": "material", "rarity": "uncommon", "rarity_label": "МАТЕРИАЛ"},
@@ -40,7 +53,7 @@ def inventory_text(items):
     return result
 def equipment_text(items, equipped=""):
     equipped_set = {x for x in (equipped or "").split(",") if x}
-    slots = {"weapon": "⚔️ Оружие", "armor": "🛡 Броня"}
+    slots = {"weapon": "⚔️ Оружие", "armor": "🛡 Броня", "helmet": "⛑️ Шлем", "shield": "🛡 Щит", "gloves": "🧤 Перчатки", "boots": "🥾 Сапоги", "ring": "💍 Кольцо", "amulet": "📿 Амулет", "artifact": "🔮 Артефакт"}
     lines = []
     for slot, title in slots.items():
         current = next((ITEMS[item]["name"] for item in equipped_set
@@ -49,8 +62,8 @@ def equipment_text(items, equipped=""):
     details = []
     for item_id in items:
         data = ITEMS.get(item_id)
-        if not data or data.get("type") not in ("weapon", "armor"):
+        if not data or data.get("type") not in slots:
             continue
-        stat = f"+{data.get('damage', 0)} урона" if data["type"] == "weapon" else f"+{data.get('armor', 0)} защиты"
+        stat = " · ".join(part for part in (f"+{data.get('damage', 0)} урона" if data.get("damage") else "", f"+{data.get('armor', 0)} защиты" if data.get("armor") else "") if part)
         details.append(f"• {data['name']} — {stat} · {data.get('rarity_label', 'ОБЫЧНЫЙ')}")
     return "🛡 СНАРЯЖЕНИЕ\n\n" + "\n".join(lines) + ("\n\n📊 ПРЕДМЕТЫ ДЛЯ СРАВНЕНИЯ\n" + "\n".join(details) if details else "") + "\n\nВыбери предмет для экипировки."
