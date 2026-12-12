@@ -1912,6 +1912,36 @@ async def alpha_setup_command(message: Message):
     )
 
 
+@dp.message(Command("alpha_test"))
+async def alpha_test_command(message: Message):
+    """Let the configured group owner test the text filter without deleting or sanctioning anyone."""
+    if message.chat.type not in {"group", "supergroup"}:
+        await message.answer("Команду /alpha_test нужно выполнить в теме 💬 Общение альфа-группы.")
+        return
+    if message.chat.id != get_alpha_group_id() or message.message_thread_id != get_alpha_topic_id():
+        await message.answer("⛔ Тест доступен только в настроенной теме 💬 Общение.")
+        return
+    if not message.from_user or message.from_user.id != get_alpha_admin_id():
+        await message.answer("⛔ Запустить проверку может только администратор, подключивший модерацию.")
+        return
+    sample = (message.text or "").partition(" ")[2].strip()
+    if not sample:
+        sample = "Давайте обсудим политическую ситуацию"
+    reason = inspect_feedback_text(sample)
+    if reason:
+        await message.answer(
+            "✅ ТЕСТ ПРОЙДЕН\n"
+            f"Фильтр распознал нарушение: {reason}.\n"
+            "Это только проверка: сообщение не удалено, предупреждение и санкции не начислены."
+        )
+    else:
+        await message.answer(
+            "⚠️ Фильтр не распознал нарушение в этом тексте.\n"
+            "Это только проверка: никаких санкций не применялось. "
+            "Можно проверить другой текст командой /alpha_test текст."
+        )
+
+
 @dp.message(Command("alpha_appeal"))
 async def alpha_appeal_command(message: Message):
     if message.chat.type != "private":
