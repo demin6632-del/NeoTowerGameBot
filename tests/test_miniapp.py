@@ -131,6 +131,54 @@ class MiniAppRouteTests(unittest.TestCase):
         self.assertIn(("POST", "/api/v1/promo/admin"), routes)
 
 
+class PromoAdminAccessRouteTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.app = web.Application()
+        register_miniapp_routes(self.app, BOT_TOKEN)
+        self.client = TestClient(TestServer(self.app))
+        await self.client.start_server()
+
+    async def asyncTearDown(self):
+        await self.client.close()
+
+    async def test_non_creator_cannot_list_promo_codes(self):
+        from unittest.mock import patch
+
+        auth = AsyncMock(return_value=(({"id": 4242}, {}), None))
+        with patch("miniapp._authenticated_player", auth), patch(
+            "miniapp._is_creator_account", return_value=False
+        ), patch("miniapp.list_promo_codes") as list_codes:
+            response = await self.client.get("/api/v1/promo/admin")
+            self.assertEqual(response.status, 403)
+            self.assertEqual((await response.json())["error"]["code"], "creator_only")
+            list_codes.assert_not_called()
+
+    async def test_non_creator_cannot_create_or_delete_promo_codes(self):
+        from unittest.mock import patch
+
+        auth = AsyncMock(return_value=(({"id": 4242}, {}), None))
+        with patch("miniapp._authenticated_player", auth), patch(
+            "miniapp._is_creator_account", return_value=False
+        ), patch("miniapp.create_promo_code") as create_code, patch(
+            "miniapp.delete_promo_code"
+        ) as delete_code:
+            create_response = await self.client.post(
+                "/api/v1/promo/admin",
+                json={"action": "create", "code": "FORBIDDEN", "credits": 100,
+                      "xp": 50, "max_uses": 10, "days": 7},
+            )
+            delete_response = await self.client.post(
+                "/api/v1/promo/admin",
+                json={"action": "delete", "code": "ABYSS100"},
+            )
+            self.assertEqual(create_response.status, 403)
+            self.assertEqual(delete_response.status, 403)
+            self.assertEqual((await create_response.json())["error"]["code"], "creator_only")
+            self.assertEqual((await delete_response.json())["error"]["code"], "creator_only")
+            create_code.assert_not_called()
+            delete_code.assert_not_called()
+
+
 class GuildActionRouteTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.app = web.Application()
