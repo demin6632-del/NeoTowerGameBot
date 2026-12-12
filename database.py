@@ -2036,10 +2036,11 @@ def record_alpha_test_activity(user_id, activity):
                 inventory.append(item)
             db.execute(
                 """UPDATE players SET xp=?, level=?, credits=credits+?, inventory=?,
-                   hp=hp+?, current_hp=MIN(hp+?, current_hp+?), damage=damage+?, armor=armor+?
+                   hp=hp+?, current_hp=CASE WHEN current_hp+? > hp+? THEN hp+? ELSE current_hp+? END, damage=damage+?, armor=armor+?
                    WHERE id=?""",
                 (new_xp_total, new_level, reward["credits"], ",".join(inventory),
                  20 * levels_gained, 20 * levels_gained, 20 * levels_gained,
+                 20 * levels_gained, 20 * levels_gained,
                  5 * levels_gained, 3 * levels_gained, int(user_id)),
             )
             earned.append({
