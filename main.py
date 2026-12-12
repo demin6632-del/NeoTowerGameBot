@@ -23,7 +23,7 @@ from aiogram.filters import Command
 from aiogram.types import Message, CallbackQuery, BotCommand, Update, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo, ChatPermissions
 
 from feedback_moderation import inspect_feedback_text
-from alpha_group_moderation import (configure_alpha_group, get_alpha_group_id, get_alpha_admin_id, get_alpha_member_state, record_alpha_violation, create_alpha_appeal, resolve_alpha_appeal)
+from alpha_group_moderation import (configure_alpha_group, get_alpha_group_id, get_alpha_topic_id, get_alpha_admin_id, get_alpha_member_state, record_alpha_violation, create_alpha_appeal, resolve_alpha_appeal)
 from config import BOT_TOKEN
 from database import (
     init_db, get_player, create_player, add_reward, next_floor,
@@ -1884,7 +1884,10 @@ def _alpha_user_label(user):
 async def alpha_setup_command(message: Message):
     """Bind this exact group after a human administrator runs the command."""
     if message.chat.type not in {"group", "supergroup"}:
-        await message.answer("Эту команду нужно выполнить внутри группы NEXUS — ALPHA TEST.")
+        await message.answer("Эту команду нужно выполнить внутри темы 💬 Общение группы NEXUS — ALPHA TEST.")
+        return
+    if not message.message_thread_id:
+        await message.answer("Открой тему 💬 Общение и выполни /alpha_setup прямо внутри неё. Модерация будет действовать только в этой теме.")
         return
     try:
         actor = await bot.get_chat_member(message.chat.id, message.from_user.id)
@@ -1899,10 +1902,10 @@ async def alpha_setup_command(message: Message):
     if bot_member.status != "administrator" or not getattr(bot_member, "can_delete_messages", False) or not getattr(bot_member, "can_restrict_members", False):
         await message.answer("⛔ Боту нужны права администратора: удаление сообщений и блокировка участников.")
         return
-    configure_alpha_group(message.chat.id, message.from_user.id)
+    configure_alpha_group(message.chat.id, message.from_user.id, message.message_thread_id)
     await message.answer(
-        "✅ Модерация NEXUS — ALPHA TEST подключена к этой группе.\n"
-        "Бот проверяет текст и подписи к медиа во всех темах. Администраторы не модерируются автоматически.\n\n"
+        "✅ Модерация NEXUS — ALPHA TEST подключена к теме 💬 Общение.\n"
+        "Бот проверяет текст и подписи к медиа только в этой теме. Остальные темы не модерируются. Администраторы не модерируются автоматически.\n\n"
         "Лестница санкций: 1) предупреждение; 2) мут на 1 час; "
         "3) блокировка на 24 часа; 4) бессрочная блокировка.\n"
         "Апелляция: открыть личный чат с ботом, нажать /start, затем отправить /alpha_appeal и объяснить ситуацию."
@@ -1981,6 +1984,9 @@ async def alpha_group_moderation_handler(message: Message):
     """Moderate only the explicitly configured alpha group; never touch gameplay chats."""
     configured_chat_id = get_alpha_group_id()
     if not configured_chat_id or message.chat.id != configured_chat_id:
+        return
+    configured_topic_id = get_alpha_topic_id()
+    if not configured_topic_id or message.message_thread_id != configured_topic_id:
         return
     if not message.from_user or message.from_user.is_bot:
         return
