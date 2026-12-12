@@ -749,7 +749,8 @@ def get_feedback_moderation(user_id):
             (int(user_id),),
         ).fetchone()
         if not row:
-            return {"violations": 0, "is_banned": False, "ban_reason": None}        return {
+            return {"violations": 0, "is_banned": False, "ban_reason": None}
+        return {
             "violations": int(row["violations"]),
             "is_banned": bool(row["is_banned"]),
             "ban_reason": row["ban_reason"],
