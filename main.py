@@ -3,6 +3,7 @@ import hashlib
 import logging
 import os
 import uuid
+import time
 from pathlib import Path
 
 from aiohttp import web
@@ -27,7 +28,8 @@ from database import (
     init_db, get_player, create_player, add_reward, next_floor,
     get_inventory, get_equipment, equip_item, unequip_item,
     get_battle_session, save_battle_session, delete_battle_session,
-    add_item, remove_item, spend_credits, buy_item, sell_item, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory, grant_reward_once, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, review_player_avatar
+    add_item, remove_item, spend_credits, buy_item, sell_item, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory, grant_reward_once, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, review_player_avatar,
+    create_promo_code, list_promo_codes, delete_promo_code, redeem_promo_code
 )
 from keyboards import (
     heroes_keyboard, main_keyboard, battle_keyboard, equipment_keyboard
@@ -147,6 +149,8 @@ async def on_startup(app: web.Application):
         BotCommand(command="rating", description="🏆 Рейтинг"),
         BotCommand(command="top", description="🏆 Топ игроков"),
         BotCommand(command="daily", description="🎁 Ежедневная награда"),
+        BotCommand(command="promo", description="🎟 Активировать промокод"),
+        BotCommand(command="promohelp", description="🎟 Инструкция по промокодам"),
         BotCommand(command="bonus", description="🎁 Бонусы"),
         BotCommand(command="next", description="🎯 Следующее действие"),
         BotCommand(command="guide", description="📖 Гайд"),
@@ -285,7 +289,7 @@ async def help_command(message: Message):
         "/shop — магазин\n/buy <item> — купить\n/sell <item> — продать\n"
         "/coins — кредиты\n/balance — баланс\n/level — уровень\n/xp — опыт\n"
         "/achievements — достижения\n/rating — рейтинг\n/top — топ игроков\n"
-        "/daily — ежедневная награда\n/bonus — бонусы\n/next — следующее действие\n"
+        "/daily — ежедневная награда\n/promo <код> — активировать промокод\n/promohelp — инструкция по промокодам\n/bonus — бонусы\n/next — следующее действие\n"
         "/guide — гайд\n/settings — настройки\n/language — язык\n/save — сохранить бой\n"
         "/about — об игре\n/support — помощь\n/feedback — отправить баг или предложение"
     )
@@ -1391,9 +1395,170 @@ async def daily_command(message: Message):
     await visual_answer(message, format_daily_reward(50, 250), main_keyboard())
 
 
+def is_creator(user_id: int) -> bool:
+    """Only the configured creator account may manage promotional codes."""
+    creator_id = os.environ.get("CREATOR_TELEGRAM_ID", "").strip()
+    if not creator_id:
+        creator_id = os.environ.get("FEEDBACK_ADMIN_ID", "").strip()
+    return bool(creator_id) and str(user_id) == creator_id
+
+
+@dp.message(Command("promo"))
+async def promo_command(message: Message):
+    code = (message.text or "").partition(" ")[2].strip()
+    if not code:
+        await message.answer(
+            "🎟 АКТИВАЦИЯ ПРОМОКОДА\n\n"
+            "Введи команду и код одним сообщением:\n"
+            "/promo NEXUS-XXXXX\n\n"
+            "Один и тот же аккаунт может активировать каждый промокод только один раз. "
+            "Проверь срок действия и лимит активаций."
+        )
+        return
+
+    player = require_player(message)
+    if not player:
+        await message.answer("Сначала создай героя через /start. После этого сможешь активировать промокод.")
+        return
+
+    result = redeem_promo_code(message.from_user.id, code)
+    status = result.get("status")
+    messages = {
+        "invalid": "❌ Такой промокод не найден. Проверь написание и попробуй ещё раз.",
+        "expired": "⌛ Срок действия этого промокода истёк.",
+        "exhausted": "🎟 Лимит активаций этого промокода уже исчерпан.",
+        "already_used": "ℹ️ Ты уже активировал этот промокод. Повторно использовать его нельзя.",
+        "no_player": "Сначала создай героя через /start.",
+    }
+    if status != "success":
+        await message.answer(messages.get(status, "Не удалось активировать промокод. Попробуй позже."))
+        return
+
+    await message.answer(
+        "🎉 ПРОМОКОД АКТИВИРОВАН!\n"
+        "━━━━━━━━━━━━━━━━━━━━\n"
+        f"🎟 Код: {result['code']}\n"
+        f"💰 Кредиты: +{result['credits']}\n"
+        f"✨ Опыт: +{result['xp']} XP\n\n"
+        "Награда уже зачислена твоему герою."
+    )
+
+
+@dp.message(Command("promohelp"))
+async def promo_help_command(message: Message):
+    await message.answer(
+        "🎟 ИНСТРУКЦИЯ ПО ПРОМОКОДАМ\n"
+        "━━━━━━━━━━━━━━━━━━━━\n"
+        "1. Получи действующий код от создателя игры или из официального объявления.\n"
+        "2. Открой чат с ботом.\n"
+        "3. Отправь: /promo ТВОЙ-КОД\n"
+        "4. Дождись сообщения об успешной активации — награда начислится автоматически.\n\n"
+        "ВАЖНО:\n"
+        "• Каждый код можно активировать один раз на аккаунт.\n"
+        "• У кода может быть общий лимит активаций и срок действия.\n"
+        "• Если код уже использован, просрочен или лимит исчерпан, повторная активация невозможна.\n"
+        "• Вводи код в личном чате с ботом, не в Mini App.\n\n"
+        "Команда /promo без кода также покажет краткую подсказку."
+    )
+
+
+@dp.message(Command("promocreate"))
+async def promo_create_command(message: Message):
+    if not is_creator(message.from_user.id):
+        await message.answer("⛔ Эта команда доступна только создателю игры.")
+        return
+
+    parts = (message.text or "").split()
+    if len(parts) < 4 or len(parts) > 6:
+        await message.answer(
+            "🛠 СОЗДАНИЕ ПРОМОКОДА\n\n"
+            "Формат:\n/promocreate КОД КРЕДИТЫ ОПЫТ [ЛИМИТ] [СРОК_ДНЕЙ]\n\n"
+            "Пример:\n/promocreate ABYSS500 500 100 50 7\n"
+            "Создаст код на 500 кредитов и 100 XP, максимум 50 активаций, срок 7 дней.\n"
+            "Если лимит не указан — 100 активаций. Если срок не указан или равен 0 — без срока."
+        )
+        return
+
+    raw_code = parts[1].upper()
+    if not raw_code or len(raw_code) > 32 or not all(ch.isalnum() or ch in "_-" for ch in raw_code):
+        await message.answer("❌ Код может содержать только латинские буквы, цифры, дефис и подчёркивание (до 32 символов).")
+        return
+    try:
+        credits = int(parts[2])
+        xp = int(parts[3])
+        max_uses = int(parts[4]) if len(parts) >= 5 else 100
+        days = int(parts[5]) if len(parts) >= 6 else 0
+    except ValueError:
+        await message.answer("❌ Кредиты, опыт, лимит и срок должны быть целыми числами.")
+        return
+    if not (0 <= credits <= 1_000_000 and 0 <= xp <= 1_000_000):
+        await message.answer("❌ Награда должна быть от 0 до 1 000 000. Укажи кредиты и/или опыт.")
+        return
+    if not (1 <= max_uses <= 100_000) or not (0 <= days <= 3650) or (credits == 0 and xp == 0):
+        await message.answer("❌ Проверь награду, лимит активаций (1–100 000) и срок (0–3650 дней).")
+        return
+
+    expires_at = int(time.time()) + days * 86400 if days else None
+    created = create_promo_code(raw_code, credits, xp, max_uses, expires_at, message.from_user.id)
+    if not created:
+        await message.answer("⚠️ Такой промокод уже существует. Выбери другое название.")
+        return
+    await message.answer(
+        "✅ ПРОМОКОД СОЗДАН\n"
+        "━━━━━━━━━━━━━━━━━━━━\n"
+        f"🎟 Код: {raw_code}\n"
+        f"💰 Кредиты: {credits}\n"
+        f"✨ Опыт: {xp} XP\n"
+        f"🔢 Лимит: {max_uses} активаций\n"
+        + (f"⌛ Действует до: {time.strftime('%d.%m.%Y %H:%M UTC', time.gmtime(expires_at))}" if expires_at else "⌛ Срок действия: без ограничения")
+        + "\n\nПередай игрокам только сам код. Для активации они используют /promo КОД."
+    )
+
+
+@dp.message(Command("promolist"))
+async def promo_list_command(message: Message):
+    if not is_creator(message.from_user.id):
+        await message.answer("⛔ Эта команда доступна только создателю игры.")
+        return
+    codes = list_promo_codes(30)
+    if not codes:
+        await message.answer("🎟 Пока нет созданных промокодов.")
+        return
+    now = int(time.time())
+    lines = ["🎟 ПРОМОКОДЫ СОЗДАТЕЛЯ", "━━━━━━━━━━━━━━━━━━━━"]
+    for row in codes:
+        state = "активен"
+        if row["expires_at"] is not None and row["expires_at"] <= now:
+            state = "истёк"
+        elif row["uses"] >= row["max_uses"]:
+            state = "лимит исчерпан"
+        expires = time.strftime("%d.%m.%Y", time.gmtime(row["expires_at"])) if row["expires_at"] else "без срока"
+        lines.append(
+            f"• {row['code']} — {state}\n"
+            f"  +{row['credits']} кредитов, +{row['xp']} XP\n"
+            f"  Использовано: {row['uses']}/{row['max_uses']} · до {expires}"
+        )
+    await message.answer("\n".join(lines))
+
+
+@dp.message(Command("promodelete"))
+async def promo_delete_command(message: Message):
+    if not is_creator(message.from_user.id):
+        await message.answer("⛔ Эта команда доступна только создателю игры.")
+        return
+    code = (message.text or "").partition(" ")[2].strip().upper()
+    if not code:
+        await message.answer("Формат: /promodelete КОД")
+        return
+    if delete_promo_code(code):
+        await message.answer(f"🗑 Промокод {code} отключён. Повторно активировать его больше нельзя.")
+    else:
+        await message.answer("Промокод не найден.")
+
+
 @dp.message(Command("bonus"))
 async def bonus_command(message: Message):
-    await message.answer("🎁 Бонусы: /daily и награды за победы в башне.")
+    await message.answer("🎁 БОНУСЫ\n\n/daily — ежедневная награда.\n/promo КОД — активировать промокод от создателя.\n/promohelp — подробная инструкция.\nТакже получай награды за победы в Башне и события мира.")
 
 
 @dp.message(Command("next"))
@@ -1429,10 +1594,12 @@ PLAYER_GUIDE_TEXT = (
     "Во вкладке «Сумка» хранятся найденные и купленные вещи. Фильтры позволяют выбрать оружие, броню или расходники. Сравни предмет с надетым и нажми кнопку экипировки. Оружие усиливает урон, броня — защиту, зелья восстанавливают здоровье. Проверяй характеристики, а не только редкость.\n\n"
     "🛒 7. ЛАВКА И НАГРАДЫ\n"
     "В «Лавке» покупай предметы за кредиты и продавай ненужные вещи. Перед покупкой проверь баланс и цену. Опыт (XP) повышает уровень. Ежедневную награду можно получить командой /daily.\n\n"
-    "✉️ 8. ОБРАТНАЯ СВЯЗЬ И БАГИ\n"
+    "🎟 8. ПРОМОКОДЫ\n"
+    "Если создатель опубликовал промокод, введи его в чате с ботом командой /promo КОД. Например: /promo ABYSS500. Награда (кредиты и/или опыт) начислится автоматически после подтверждения. Каждый промокод доступен один раз на аккаунт; у него также может быть общий лимит и срок действия. Команда /promohelp показывает полную инструкцию.\n\n"
+    "✉️ 9. ОБРАТНАЯ СВЯЗЬ И БАГИ\n"
     "В Mini App открой вкладку «Связь», выбери «Баг», «Проблема», «Предложение» или «Другое», опиши ситуацию и нажми «Отправить сообщение». Или отправь боту: /feedback баг: после победы награда не появилась. Укажи, что делал, что ожидал и что случилось; если можешь — перечисли шаги для повторения ошибки. Не отправляй пароли и коды входа. После отправки появится подтверждение сохранения сообщения.\n\n"
-    "💾 9. СОХРАНЕНИЕ И КОМАНДЫ\n"
-    "Прогресс привязан к Telegram-аккаунту — не передавай доступ к нему. Полезные команды: /start — запуск; /app — открыть игру; /guide — инструкция; /rules — правила; /explore — исследование; /story — сюжет; /quests — задания; /battle — бой; /backpack — рюкзак; /equipment — экипировка; /shop — лавка; /daily — награда; /feedback — обратная связь; /help — все команды.\n\n"
+    "💾 10. СОХРАНЕНИЕ И КОМАНДЫ\n"
+    "Прогресс привязан к Telegram-аккаунту — не передавай доступ к нему. Полезные команды: /start — запуск; /app — открыть игру; /guide — инструкция; /rules — правила; /explore — исследование; /story — сюжет; /quests — задания; /battle — бой; /backpack — рюкзак; /equipment — экипировка; /shop — лавка; /daily — награда; /promo — промокод; /promohelp — инструкция; /feedback — обратная связь; /help — все команды.\n\n"
     "💡 СОВЕТ НОВИЧКУ\n"
     "Начни с исследования мира, внимательно читай варианты событий, затем проверь рюкзак и задания. Не трать зелья без необходимости. Ты сам выбираешь, когда исследовать мир, сражаться и проходить сюжет."
 )
