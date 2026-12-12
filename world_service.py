@@ -2,7 +2,7 @@
 import asyncio
 import random
 
-from database import get_story_progress, grant_reward_once, resolve_world_event_once, set_story_progress, rest_player
+from database import get_story_progress, grant_reward_once, resolve_world_event_once, set_story_progress, rest_player, record_alpha_test_activity
 from quest_service import QUEST_STAGE_REQUIREMENTS
 from regional_world_service import get_regional_world_state, get_territory_control_effect
 from world import (
@@ -84,6 +84,7 @@ async def perform_world_action(user_id, action, choice=None):
             if not granted:
                 return {"ok": True, "status": "already_searched",
                         "message": "Эта находка уже была получена."}
+            await asyncio.to_thread(record_alpha_test_activity, user_id, "search")
             return {"ok": True, "status": "searched",
                     "message": "Ты обнаружил тайник. Качество находок: " + reward["loot_tier_label"].lower() + ".",
                     "xp": reward["xp"], "credits": reward["credits"],
