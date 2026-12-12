@@ -2329,7 +2329,8 @@
     state.upgrades.forEach((item) => {
       const card = element("article", "skill-node " + (item.can_upgrade ? "available" : "locked"));
       const top = element("div", "skill-node-top");
-      top.append(element("span", "", item.type === "weapon" ? "ОРУЖИЕ" : "БРОНЯ"));
+      const equipmentTypeLabels = { weapon: "ОРУЖИЕ", armor: "БРОНЯ", helmet: "ШЛЕМ", shield: "ЩИТ", gloves: "ПЕРЧАТКИ", boots: "САПОГИ", ring: "КОЛЬЦО", amulet: "АМУЛЕТ", artifact: "АРТЕФАКТ" };
+      top.append(element("span", "", equipmentTypeLabels[item.type] || "ЭКИПИРОВКА"));
       top.append(element("span", "", item.maxed ? "МАКСИМУМ" : "УСИЛЕНИЕ " + item.level + "/3"));
       card.append(top);
       card.append(element("h3", "", item.name));
@@ -2338,7 +2339,16 @@
         progress.append(element("span", level <= item.level ? "filled" : ""));
       }
       card.append(progress);
-      card.append(element("p", "battle-meta", item.stat_name + ": " + item.current_stat + (item.maxed ? " · максимальный уровень" : " → " + item.next_stat)));
+      const formatUpgradeStats = (stats) => {
+        if (!stats) return String(item.current_stat);
+        const parts = [];
+        if (stats.damage) parts.push("Урон " + stats.damage);
+        if (stats.armor) parts.push("Защита " + stats.armor);
+        return parts.join(" · ") || "Без изменений";
+      };
+      const currentStatsText = item.current_stats ? formatUpgradeStats(item.current_stats) : item.stat_name + ": " + item.current_stat;
+      const nextStatsText = item.next_stats ? formatUpgradeStats(item.next_stats) : String(item.next_stat);
+      card.append(element("p", "battle-meta", currentStatsText + (item.maxed ? " · максимальный уровень" : " → " + nextStatsText)));
       const materials = element("div", "craft-materials");
       item.materials.forEach((material) => {
         const enough = material.owned >= material.required;
