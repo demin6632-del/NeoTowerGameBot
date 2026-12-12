@@ -177,47 +177,33 @@ def serialize_player(player):
 def serialize_inventory(items, equipment, upgrade_levels=None):
     upgrade_levels = upgrade_levels or {}
     equipped = {item for item in (equipment or "").split(",") if item in ITEMS}
-    equipped_by_type = {
-        ITEMS[item]["type"]: ITEMS[item]
-        for item in equipped
-        if ITEMS[item]["type"] in ("weapon", "armor")
-    }
+    slot_types = {"weapon", "armor", "helmet", "shield", "gloves", "boots", "ring", "amulet", "artifact"}
+    equipped_by_type = {ITEMS[item]["type"]: ITEMS[item] for item in equipped if ITEMS[item]["type"] in slot_types}
     counts = Counter(item for item in items if item in ITEMS)
     result = []
     for item_id, quantity in counts.items():
         item = ITEMS[item_id]
+        slot_type = item.get("type")
         level = int(upgrade_levels.get(item_id, 0))
-        current = equipped_by_type.get(item["type"]) if item["type"] in ("weapon", "armor") else None
+        current = equipped_by_type.get(slot_type)
         damage = item.get("damage")
         armor = item.get("armor")
-        if damage is not None:
-            damage += level * 3
-        if armor is not None:
-            armor += level * 3
-        current_level = int(upgrade_levels.get(next(
-            (equipped_id for equipped_id in equipped
-             if ITEMS[equipped_id]["type"] == item["type"]), ""), 0))
+        if damage is not None: damage += level * 3
+        if armor is not None: armor += level * 3
+        current_id = next((value for value in equipped if ITEMS[value]["type"] == slot_type), "")
+        current_level = int(upgrade_levels.get(current_id, 0))
         current_damage = current.get("damage", 0) + current_level * 3 if current else 0
         current_armor = current.get("armor", 0) + current_level * 3 if current else 0
         result.append({
-            "id": item_id,
-            "name": item["name"],
-            "type": item["type"],
-            "quantity": quantity,
-            "equipped": item_id in equipped,
-            "damage": damage,
-            "armor": armor,
-            "heal": item.get("heal"),
-            "rarity": item.get("rarity", "common"),
-            "rarity_label": item.get("rarity_label", "ОБЫЧНЫЙ"),
-            "upgrade_level": level,
-            "upgrade_max_level": 3,
+            "id": item_id, "name": item["name"], "type": slot_type, "quantity": quantity,
+            "equipped": item_id in equipped, "damage": damage, "armor": armor, "heal": item.get("heal"),
+            "rarity": item.get("rarity", "common"), "rarity_label": item.get("rarity_label", "ОБЫЧНЫЙ"),
+            "upgrade_level": level, "upgrade_max_level": 3,
             "equipped_item_name": current["name"] if current else None,
-            "damage_diff": (damage or 0) - current_damage if current and item["type"] == "weapon" else None,
-            "armor_diff": (armor or 0) - current_armor if current and item["type"] == "armor" else None,
+            "damage_diff": (damage or 0) - current_damage if current and damage is not None else None,
+            "armor_diff": (armor or 0) - current_armor if current and armor is not None else None,
         })
     return result
-
 async def app_handler(request):
     response = web.FileResponse(WEBAPP_DIR / "index.html")
     response.headers["Content-Security-Policy"] = (
