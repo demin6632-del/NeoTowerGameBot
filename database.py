@@ -890,7 +890,7 @@ def get_inventory(user_id):
 def create_promo_code(code, credits, xp, max_uses=100, expires_at=None, created_by=0):
     """Create one creator-managed promo code; existing codes are never overwritten."""
     code = str(code or "").strip().upper()
-    if (not code or len(code) > 32
+    if (not code or len(code) > 32 or not code.isascii()
             or not all(ch.isalnum() or ch in "_-" for ch in code)
             or int(credits) < 0 or int(xp) < 0
             or int(credits) + int(xp) <= 0
