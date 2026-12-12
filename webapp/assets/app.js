@@ -2,7 +2,7 @@
   "use strict";
 
   const tg = window.Telegram && window.Telegram.WebApp;
-  const state = { questOffer: null, me: null, initialized: false, avatars: [], avatarImages: {}, avatarNotice: "", inventory: [], shop: [], world: null, quests: null, skills: null, crafting: null, upgrades: [], social: null, story: null, battle: null, battleNotice: "", worldNotice: "", feedbackNotice: "", feedbackStatus: null, feedbackStatusLoading: false, tab: "character", inventoryFilter: "all" };
+  const state = { questOffer: null, me: null, initialized: false, avatars: [], avatarImages: {}, avatarNotice: "", inventory: [], shop: [], world: null, quests: null, skills: null, crafting: null, upgrades: [], social: null, story: null, battle: null, battleNotice: "", worldNotice: "", feedbackNotice: "", feedbackStatus: null, feedbackStatusLoading: false, promoCodes: [], promoNotice: "", tab: "character", inventoryFilter: "all" };
   const $ = (id) => document.getElementById(id);
 
   function show(id) {
@@ -282,7 +282,122 @@
     });
     quick.append(grid);
     container.append(quick);
+    renderPromoPanel(container);
   }
+
+  async function refreshPromoCodes() {
+    const result = await api("/api/v1/promo/admin");
+    state.promoCodes = result.codes || [];
+  }
+
+  function renderPromoPanel(container) {
+    const panel = element("section", "promo-panel");
+    panel.append(element("div", "eyebrow", "НАГРАДЫ БЕЗДНЫ"));
+    panel.append(element("h3", "", "Промокод"));
+    panel.append(element("p", "battle-meta", "Получи код из официального объявления и активируй его здесь. Каждый код можно использовать один раз на аккаунт."));
+    const redeemRow = element("div", "promo-form-row");
+    const redeemInput = element("input", "social-input");
+    redeemInput.type = "text"; redeemInput.maxLength = 32; redeemInput.autocomplete = "off";
+    redeemInput.placeholder = "Введи промокод";
+    redeemInput.setAttribute("aria-label", "Промокод для активации");
+    const redeemButton = element("button", "primary-button", "АКТИВИРОВАТЬ");
+    redeemButton.type = "button";
+    redeemButton.addEventListener("click", async () => {
+      if (redeemButton.disabled) return;
+      const code = redeemInput.value.trim().toUpperCase();
+      if (!code) { state.promoNotice = "Сначала введи промокод."; renderTab("character"); return; }
+      redeemButton.disabled = true;
+      try {
+        const result = await api("/api/v1/promo/redeem", { method: "POST", body: { code } });
+        state.me.player = result.player;
+        state.promoNotice = "✓ Код " + result.reward.code + " активирован. Получено +" +
+          result.reward.credits + " кредитов и +" + result.reward.xp + " XP.";
+        renderHeader(); renderTab("character");
+      } catch (error) {
+        const messages = {
+          promo_invalid: "Такой промокод не найден. Проверь написание.",
+          promo_expired: "Срок действия промокода истёк.",
+          promo_exhausted: "Лимит активаций этого промокода исчерпан.",
+          promo_already_used: "Ты уже активировал этот промокод.",
+          promo_no_player: "Персонаж не найден."
+        };
+        state.promoNotice = messages[error.message] || "Не удалось активировать промокод. Попробуй позже.";
+        renderTab("character");
+      }
+    });
+    redeemRow.append(redeemInput, redeemButton); panel.append(redeemRow);
+    if (state.promoNotice) panel.append(element("p", "promo-notice", state.promoNotice));
+
+    if (state.me.promo_access && state.me.promo_access.is_creator) {
+      const admin = element("div", "promo-admin");
+      admin.append(element("div", "eyebrow", "СЛУЖЕБНО · ТОЛЬКО СОЗДАТЕЛЬ"));
+      admin.append(element("h3", "", "Управление промокодами"));
+      admin.append(element("p", "battle-meta", "Создавай коды, задавай награду, общий лимит и срок действия. Эти данные доступны только подтверждённому аккаунту создателя."));
+      const fields = element("div", "promo-admin-fields");
+      const codeInput = element("input", "social-input");
+      codeInput.type = "text"; codeInput.maxLength = 32; codeInput.placeholder = "КОД (латиница)"; codeInput.autocomplete = "off";
+      const creditsInput = element("input", "social-input");
+      creditsInput.type = "number"; creditsInput.min = "0"; creditsInput.max = "1000000"; creditsInput.value = "500";
+      const xpInput = element("input", "social-input");
+      xpInput.type = "number"; xpInput.min = "0"; xpInput.max = "1000000"; xpInput.value = "100";
+      const limitInput = element("input", "social-input");
+      limitInput.type = "number"; limitInput.min = "1"; limitInput.max = "100000"; limitInput.value = "100";
+      const daysInput = element("input", "social-input");
+      daysInput.type = "number"; daysInput.min = "0"; daysInput.max = "3650"; daysInput.value = "0";
+      creditsInput.placeholder = "Кредиты"; xpInput.placeholder = "Опыт XP";
+      limitInput.placeholder = "Лимит активаций"; daysInput.placeholder = "Срок в днях (0 — без срока)";
+      fields.append(codeInput, creditsInput, xpInput, limitInput, daysInput);
+      const createButton = element("button", "primary-button", "СОЗДАТЬ ПРОМОКОД");
+      createButton.type = "button";
+      createButton.addEventListener("click", async () => {
+        if (createButton.disabled) return;
+        const payload = { action: "create", code: codeInput.value.trim().toUpperCase(),
+          credits: Number(creditsInput.value), xp: Number(xpInput.value),
+          max_uses: Number(limitInput.value), days: Number(daysInput.value) };
+        if (!payload.code || ![payload.credits, payload.xp, payload.max_uses, payload.days].every(Number.isInteger)) {
+          state.promoNotice = "Проверь код, награду, лимит и срок."; renderTab("character"); return;
+        }
+        createButton.disabled = true;
+        try {
+          const result = await api("/api/v1/promo/admin", { method: "POST", body: payload });
+          state.promoNotice = "✓ Промокод " + result.code + " создан.";
+          await refreshPromoCodes();
+        } catch (error) {
+          state.promoNotice = error.message === "promo_code_exists" ? "Такой промокод уже существует."
+            : error.message === "creator_only" ? "Доступ создателя не подтверждён."
+            : "Не удалось создать код. Проверь параметры.";
+        }
+        renderTab("character");
+      });
+      admin.append(fields, createButton, element("div", "eyebrow promo-list-heading", "СОЗДАННЫЕ КОДЫ"));
+      if (!state.promoCodes.length) admin.append(element("p", "battle-meta", "Пока нет промокодов."));
+      state.promoCodes.forEach((promo) => {
+        const row = element("article", "promo-code-row");
+        const details = element("div", "promo-code-copy");
+        details.append(element("strong", "", promo.code));
+        const expiry = promo.expires_at ? new Date(promo.expires_at * 1000).toLocaleDateString("ru-RU") : "без срока";
+        details.append(element("small", "", "+" + promo.credits + " кредитов · +" + promo.xp + " XP"));
+        details.append(element("small", "", "Активации: " + promo.uses + "/" + promo.max_uses + " · " + expiry));
+        details.append(element("small", "", promo.status === "active" ? "АКТИВЕН" : promo.status === "expired" ? "ИСТЁК" : "ЛИМИТ ИСЧЕРПАН"));
+        const remove = element("button", "item-action-button secondary", "ОТКЛЮЧИТЬ");
+        remove.type = "button";
+        remove.addEventListener("click", async () => {
+          if (remove.disabled || !window.confirm("Отключить промокод " + promo.code + "?")) return;
+          remove.disabled = true;
+          try {
+            await api("/api/v1/promo/admin", { method: "POST", body: { action: "delete", code: promo.code } });
+            state.promoNotice = "Промокод " + promo.code + " отключён.";
+            await refreshPromoCodes();
+          } catch (_) { state.promoNotice = "Не удалось отключить промокод."; }
+          renderTab("character");
+        });
+        row.append(details, remove); admin.append(row);
+      });
+      panel.append(admin);
+    }
+    container.append(panel);
+  }
+
 
   function itemIcon(type) {
     return ({ weapon: "⚔", armor: "⛨", consumable: "✚" })[type] || "◇";
@@ -2482,6 +2597,9 @@
         api("/api/v1/battle")
       ]);
       state.me = me;
+      if (me.promo_access && me.promo_access.is_creator) {
+        try { await refreshPromoCodes(); } catch (_) { state.promoCodes = []; }
+      }
       state.inventory = inventory.items;
       state.shop = shop.catalog;
       state.world = world;
