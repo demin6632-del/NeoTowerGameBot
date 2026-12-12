@@ -438,13 +438,22 @@
         createButton.textContent = "СОЗДАЁМ…";
         try {
           const result = await api("/api/v1/promo/admin", { method: "POST", body: payload });
-          state.promoNotice = "✓ Промокод " + result.code + " создан. Его можно передать игрокам.";
-          await refreshPromoCodes();
+          // The server has confirmed creation. Never let a separate list refresh
+          // failure overwrite this successful result.
+          state.promoNotice = "✓ ПРОМОКОД СОЗДАН: " + result.code +
+            ". Награда: +" + payload.credits + " кредитов и +" + payload.xp +
+            " XP · лимит: " + payload.max_uses + " активаций.";
           codeInput.value = "";
+          try {
+            await refreshPromoCodes();
+          } catch (_) {
+            state.promoNotice += " Сам код создан, но список временно не обновился. Нажми «Обновить список».";
+          }
         } catch (error) {
           state.promoNotice = error.message === "promo_code_exists" ? "Такой код уже существует. Придумай другое название."
             : error.message === "creator_only" ? "Доступ создателя не подтверждён."
-            : "Не удалось создать код. Проверь введённые значения.";
+            : error.message === "invalid_promo_admin_request" ? "Проверь код, награду, лимит и срок действия."
+            : "Не удалось отправить запрос на создание. Код не подтверждён сервером.";
         }
         renderTab("character");
       });
