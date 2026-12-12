@@ -1997,7 +1997,6 @@ async def alpha_group_moderation_handler(message: Message):
     reason = inspect_feedback_text(content)
     if not reason:
         return
-
     result = record_alpha_violation(message.chat.id, message.from_user.id)
     try:
         await message.delete()
