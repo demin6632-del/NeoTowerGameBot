@@ -293,111 +293,222 @@
   function renderPromoPanel(container) {
     const panel = element("section", "promo-panel");
     panel.append(element("div", "eyebrow", "НАГРАДЫ БЕЗДНЫ"));
-    panel.append(element("h3", "", "Промокод"));
-    panel.append(element("p", "battle-meta", "Получи код из официального объявления и активируй его здесь. Каждый код можно использовать один раз на аккаунт."));
+    panel.append(element("h3", "", "Промокоды"));
+    const intro = element("p", "promo-intro",
+      "Здесь можно обменять специальный код на награду. Код публикуется в официальных объявлениях игры.");
+    panel.append(intro);
+
+    const playerSteps = element("div", "promo-steps");
+    playerSteps.append(element("strong", "", "Как получить награду"));
+    playerSteps.append(element("span", "", "1. Скопируй промокод из объявления."));
+    playerSteps.append(element("span", "", "2. Вставь его в поле ниже."));
+    playerSteps.append(element("span", "", "3. Нажми «Активировать» — награда сразу поступит герою."));
+    panel.append(playerSteps);
+
+    const redeemLabel = element("label", "promo-field-label", "ТВОЙ ПРОМОКОД");
     const redeemRow = element("div", "promo-form-row");
     const redeemInput = element("input", "social-input");
-    redeemInput.type = "text"; redeemInput.maxLength = 32; redeemInput.autocomplete = "off";
-    redeemInput.placeholder = "Введи промокод";
+    redeemInput.type = "text";
+    redeemInput.maxLength = 32;
+    redeemInput.autocomplete = "off";
+    redeemInput.autocapitalize = "characters";
+    redeemInput.spellcheck = false;
+    redeemInput.placeholder = "Например, ABYSS500";
     redeemInput.setAttribute("aria-label", "Промокод для активации");
+    redeemInput.addEventListener("input", () => {
+      redeemInput.value = redeemInput.value.toUpperCase().replace(/\s+/g, "");
+    });
     const redeemButton = element("button", "primary-button", "АКТИВИРОВАТЬ");
     redeemButton.type = "button";
     redeemButton.addEventListener("click", async () => {
       if (redeemButton.disabled) return;
       const code = redeemInput.value.trim().toUpperCase();
-      if (!code) { state.promoNotice = "Сначала введи промокод."; renderTab("character"); return; }
+      if (!code) {
+        state.promoNotice = "Введи код из официального объявления.";
+        renderTab("character");
+        return;
+      }
       redeemButton.disabled = true;
+      redeemButton.textContent = "ПРОВЕРЯЕМ…";
       try {
         const result = await api("/api/v1/promo/redeem", { method: "POST", body: { code } });
         state.me.player = result.player;
-        state.promoNotice = "✓ Код " + result.reward.code + " активирован. Получено +" +
+        state.promoNotice = "✓ " + result.reward.code + " активирован! Начислено: +" +
           result.reward.credits + " кредитов и +" + result.reward.xp + " XP.";
-        renderHeader(); renderTab("character");
+        renderHeader();
+        renderTab("character");
       } catch (error) {
         const messages = {
-          promo_invalid: "Такой промокод не найден. Проверь написание.",
-          promo_expired: "Срок действия промокода истёк.",
-          promo_exhausted: "Лимит активаций этого промокода исчерпан.",
-          promo_already_used: "Ты уже активировал этот промокод.",
-          promo_no_player: "Персонаж не найден."
+          promo_invalid: "Код не найден. Проверь символы и попробуй ещё раз.",
+          promo_expired: "Срок действия этого кода уже закончился.",
+          promo_exhausted: "Все активации этого кода уже использованы.",
+          promo_already_used: "Ты уже активировал этот код на своём аккаунте.",
+          promo_no_player: "Сначала создай персонажа."
         };
-        state.promoNotice = messages[error.message] || "Не удалось активировать промокод. Попробуй позже.";
+        state.promoNotice = messages[error.message] || "Не удалось проверить код. Попробуй немного позже.";
         renderTab("character");
       }
     });
-    redeemRow.append(redeemInput, redeemButton); panel.append(redeemRow);
+    redeemRow.append(redeemInput, redeemButton);
+    panel.append(redeemLabel, redeemRow);
+    panel.append(element("p", "promo-hint", "Каждый код действует один раз на аккаунт. У некоторых кодов есть общий лимит и дата окончания."));
     if (state.promoNotice) panel.append(element("p", "promo-notice", state.promoNotice));
 
     if (state.me.promo_access && state.me.promo_access.is_creator) {
       const admin = element("div", "promo-admin");
-      admin.append(element("div", "eyebrow", "СЛУЖЕБНО · ТОЛЬКО СОЗДАТЕЛЬ"));
-      admin.append(element("h3", "", "Управление промокодами"));
-      admin.append(element("p", "battle-meta", "Создавай коды, задавай награду, общий лимит и срок действия. Эти данные доступны только подтверждённому аккаунту создателя."));
+      admin.append(element("div", "eyebrow", "ПАНЕЛЬ СОЗДАТЕЛЯ"));
+      admin.append(element("h3", "", "Создать промокод"));
+      admin.append(element("p", "promo-admin-intro",
+        "Заполни форму. Игроки увидят только сам код и смогут активировать его в игре или через команду бота."));
       const fields = element("div", "promo-admin-fields");
+
+      function addPromoField(labelText, hintText, input) {
+        const wrap = element("div", "promo-field");
+        const label = element("label", "promo-field-label", labelText);
+        label.htmlFor = "promo-" + input.name;
+        input.id = label.htmlFor;
+        wrap.append(label, input);
+        if (hintText) wrap.append(element("small", "promo-field-hint", hintText));
+        fields.append(wrap);
+      }
+
       const codeInput = element("input", "social-input");
-      codeInput.type = "text"; codeInput.maxLength = 32; codeInput.placeholder = "КОД (латиница)"; codeInput.autocomplete = "off";
+      codeInput.type = "text";
+      codeInput.name = "code";
+      codeInput.maxLength = 32;
+      codeInput.placeholder = "Например, ABYSS500";
+      codeInput.autocomplete = "off";
+      codeInput.autocapitalize = "characters";
+      codeInput.spellcheck = false;
+      codeInput.addEventListener("input", () => {
+        codeInput.value = codeInput.value.toUpperCase().replace(/\s+/g, "");
+      });
+
       const creditsInput = element("input", "social-input");
-      creditsInput.type = "number"; creditsInput.min = "0"; creditsInput.max = "1000000"; creditsInput.value = "500";
+      creditsInput.type = "number"; creditsInput.name = "credits";
+      creditsInput.min = "0"; creditsInput.max = "1000000"; creditsInput.step = "1"; creditsInput.value = "500";
+
       const xpInput = element("input", "social-input");
-      xpInput.type = "number"; xpInput.min = "0"; xpInput.max = "1000000"; xpInput.value = "100";
+      xpInput.type = "number"; xpInput.name = "xp";
+      xpInput.min = "0"; xpInput.max = "1000000"; xpInput.step = "1"; xpInput.value = "100";
+
       const limitInput = element("input", "social-input");
-      limitInput.type = "number"; limitInput.min = "1"; limitInput.max = "100000"; limitInput.value = "100";
+      limitInput.type = "number"; limitInput.name = "limit";
+      limitInput.min = "1"; limitInput.max = "100000"; limitInput.step = "1"; limitInput.value = "100";
+
       const daysInput = element("input", "social-input");
-      daysInput.type = "number"; daysInput.min = "0"; daysInput.max = "3650"; daysInput.value = "0";
-      creditsInput.placeholder = "Кредиты"; xpInput.placeholder = "Опыт XP";
-      limitInput.placeholder = "Лимит активаций"; daysInput.placeholder = "Срок в днях (0 — без срока)";
-      fields.append(codeInput, creditsInput, xpInput, limitInput, daysInput);
-      const createButton = element("button", "primary-button", "СОЗДАТЬ ПРОМОКОД");
+      daysInput.type = "number"; daysInput.name = "days";
+      daysInput.min = "0"; daysInput.max = "3650"; daysInput.step = "1"; daysInput.value = "0";
+
+      addPromoField("НАЗВАНИЕ КОДА", "Латинские буквы, цифры, дефис или _. До 32 символов.", codeInput);
+      addPromoField("КРЕДИТЫ", "Сколько кредитов получит каждый игрок.", creditsInput);
+      addPromoField("ОПЫТ (XP)", "Сколько опыта получит каждый игрок.", xpInput);
+      addPromoField("ОБЩИЙ ЛИМИТ", "Сколько игроков смогут активировать код.", limitInput);
+      addPromoField("СРОК ДЕЙСТВИЯ, ДНЕЙ", "0 — без ограничения по времени.", daysInput);
+      admin.append(fields);
+
+      const example = element("div", "promo-example");
+      example.append(element("strong", "", "Пример настройки"));
+      example.append(element("span", "", "ABYSS500 · 500 кредитов · 100 XP · до 100 активаций · без срока"));
+      admin.append(example);
+
+      const createButton = element("button", "primary-button promo-create-button", "＋ СОЗДАТЬ ПРОМОКОД");
       createButton.type = "button";
       createButton.addEventListener("click", async () => {
         if (createButton.disabled) return;
-        const payload = { action: "create", code: codeInput.value.trim().toUpperCase(),
-          credits: Number(creditsInput.value), xp: Number(xpInput.value),
-          max_uses: Number(limitInput.value), days: Number(daysInput.value) };
-        if (!payload.code || ![payload.credits, payload.xp, payload.max_uses, payload.days].every(Number.isInteger)) {
-          state.promoNotice = "Проверь код, награду, лимит и срок."; renderTab("character"); return;
+        const payload = {
+          action: "create",
+          code: codeInput.value.trim().toUpperCase(),
+          credits: Number(creditsInput.value),
+          xp: Number(xpInput.value),
+          max_uses: Number(limitInput.value),
+          days: Number(daysInput.value)
+        };
+        const validCode = /^[A-Z0-9_-]{1,32}$/.test(payload.code);
+        const validNumbers = Number.isInteger(payload.credits) && payload.credits >= 0 && payload.credits <= 1000000 &&
+          Number.isInteger(payload.xp) && payload.xp >= 0 && payload.xp <= 1000000 &&
+          Number.isInteger(payload.max_uses) && payload.max_uses >= 1 && payload.max_uses <= 100000 &&
+          Number.isInteger(payload.days) && payload.days >= 0 && payload.days <= 3650;
+        if (!validCode || !validNumbers) {
+          state.promoNotice = "Проверь поля: код — латиница/цифры, лимит — от 1, остальные числа — от 0.";
+          renderTab("character");
+          return;
         }
         createButton.disabled = true;
+        createButton.textContent = "СОЗДАЁМ…";
         try {
           const result = await api("/api/v1/promo/admin", { method: "POST", body: payload });
-          state.promoNotice = "✓ Промокод " + result.code + " создан.";
+          state.promoNotice = "✓ Промокод " + result.code + " создан. Его можно передать игрокам.";
           await refreshPromoCodes();
+          codeInput.value = "";
         } catch (error) {
-          state.promoNotice = error.message === "promo_code_exists" ? "Такой промокод уже существует."
+          state.promoNotice = error.message === "promo_code_exists" ? "Такой код уже существует. Придумай другое название."
             : error.message === "creator_only" ? "Доступ создателя не подтверждён."
-            : "Не удалось создать код. Проверь параметры.";
+            : "Не удалось создать код. Проверь введённые значения.";
         }
         renderTab("character");
       });
-      admin.append(fields, createButton, element("div", "eyebrow promo-list-heading", "СОЗДАННЫЕ КОДЫ"));
-      if (!state.promoCodes.length) admin.append(element("p", "battle-meta", "Пока нет промокодов."));
+      admin.append(createButton);
+
+      const listHead = element("div", "promo-list-head");
+      listHead.append(element("div", "eyebrow", "УПРАВЛЕНИЕ"));
+      listHead.append(element("h3", "", "Созданные промокоды"));
+      const refreshButton = element("button", "promo-refresh-button", "Обновить список");
+      refreshButton.type = "button";
+      refreshButton.addEventListener("click", async () => {
+        refreshButton.disabled = true;
+        refreshButton.textContent = "ЗАГРУЗКА…";
+        try {
+          await refreshPromoCodes();
+          state.promoNotice = "Список промокодов обновлён.";
+        } catch (_) {
+          state.promoNotice = "Не удалось загрузить список. Попробуй ещё раз.";
+        }
+        renderTab("character");
+      });
+      listHead.append(refreshButton);
+      admin.append(listHead);
+
+      if (!state.promoCodes.length) {
+        admin.append(element("p", "promo-empty", "Пока нет созданных кодов. Заполни форму выше, чтобы выпустить первый."));
+      }
       state.promoCodes.forEach((promo) => {
         const row = element("article", "promo-code-row");
         const details = element("div", "promo-code-copy");
         details.append(element("strong", "", promo.code));
-        const expiry = promo.expires_at ? new Date(promo.expires_at * 1000).toLocaleDateString("ru-RU") : "без срока";
-        details.append(element("small", "", "+" + promo.credits + " кредитов · +" + promo.xp + " XP"));
-        details.append(element("small", "", "Активации: " + promo.uses + "/" + promo.max_uses + " · " + expiry));
-        details.append(element("small", "", promo.status === "active" ? "АКТИВЕН" : promo.status === "expired" ? "ИСТЁК" : "ЛИМИТ ИСЧЕРПАН"));
-        const remove = element("button", "item-action-button secondary", "ОТКЛЮЧИТЬ");
-        remove.type = "button";
-        remove.addEventListener("click", async () => {
-          if (remove.disabled || !window.confirm("Отключить промокод " + promo.code + "?")) return;
-          remove.disabled = true;
-          try {
-            await api("/api/v1/promo/admin", { method: "POST", body: { action: "delete", code: promo.code } });
-            state.promoNotice = "Промокод " + promo.code + " отключён.";
-            await refreshPromoCodes();
-          } catch (_) { state.promoNotice = "Не удалось отключить промокод."; }
-          renderTab("character");
-        });
-        row.append(details, remove); admin.append(row);
+        const expiry = promo.expires_at ? new Date(promo.expires_at * 1000).toLocaleDateString("ru-RU") : "Без срока";
+        details.append(element("span", "promo-reward", "+" + promo.credits + " кредитов  ·  +" + promo.xp + " XP"));
+        details.append(element("small", "", "Использовано: " + promo.uses + " из " + promo.max_uses));
+        details.append(element("small", "", "Действует: " + expiry));
+        const statusText = promo.status === "active" ? "ДЕЙСТВУЕТ" : promo.status === "expired" ? "СРОК ИСТЁК" : "ЛИМИТ ИСЧЕРПАН";
+        const status = element("span", "promo-status " + (promo.status === "active" ? "is-active" : "is-ended"), statusText);
+        details.append(status);
+        if (promo.status === "active") {
+          const remove = element("button", "item-action-button secondary promo-disable-button", "ОТКЛЮЧИТЬ КОД");
+          remove.type = "button";
+          remove.addEventListener("click", async () => {
+            if (remove.disabled || !window.confirm("Отключить промокод " + promo.code + "? Игроки больше не смогут его активировать.")) return;
+            remove.disabled = true;
+            remove.textContent = "ОТКЛЮЧАЕМ…";
+            try {
+              await api("/api/v1/promo/admin", { method: "POST", body: { action: "delete", code: promo.code } });
+              state.promoNotice = "Промокод " + promo.code + " отключён.";
+              await refreshPromoCodes();
+            } catch (_) {
+              state.promoNotice = "Не удалось отключить промокод. Попробуй ещё раз.";
+            }
+            renderTab("character");
+          });
+          row.append(details, remove);
+        } else {
+          row.append(details);
+        }
+        admin.append(row);
       });
       panel.append(admin);
     }
     container.append(panel);
   }
-
 
   function itemIcon(type) {
     return ({ weapon: "⚔", armor: "⛨", consumable: "✚" })[type] || "◇";
