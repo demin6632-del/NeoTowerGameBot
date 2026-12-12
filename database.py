@@ -263,6 +263,13 @@ def init_db():
     )
     """)
     cursor.execute("""
+    CREATE TABLE IF NOT EXISTS alpha_group_topic_config(
+        chat_id BIGINT PRIMARY KEY,
+        thread_id BIGINT NOT NULL,
+        updated_at INTEGER NOT NULL
+    )
+    """)
+    cursor.execute("""
     CREATE TABLE IF NOT EXISTS alpha_group_moderation(
         chat_id BIGINT NOT NULL,
         user_id BIGINT NOT NULL,
