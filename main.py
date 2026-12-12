@@ -536,7 +536,8 @@ async def feedback_media_message(message: Message):
         if message.photo:
             await bot.send_photo(int(admin_id), message.photo[-1].file_id)
         else:
-            await bot.send_video(int(admin_id), message.video.file_id)        await message.answer("🛡 Фото/видео отправлено администратору на ручную проверку. До проверки вложение не публикуется как обычное обращение.")
+            await bot.send_video(int(admin_id), message.video.file_id)
+        await message.answer("🛡 Фото/видео отправлено администратору на ручную проверку. До проверки вложение не публикуется как обычное обращение.")
     except Exception:
         logger.exception("Could not forward feedback media for manual review")
         await message.answer("Не удалось передать вложение. Попробуй позже или отправь текст через /feedback.")
@@ -1257,7 +1258,6 @@ async def unequip_command(message: Message):
     unequip_item(message.from_user.id)
     await message.answer("❌ Экипировка снята.", reply_markup=equipment_keyboard(get_inventory(message.from_user.id)))
 
-
 @dp.message(Command("items"))
 async def items_command(message: Message):
     lines = []
@@ -1798,7 +1798,6 @@ async def equipment_menu_callback(callback: CallbackQuery):
     await callback.answer()
     await callback.message.answer("📖 Хроники Бездны", reply_markup=main_keyboard())
 
-
 async def process_equipment_action(uid, message, text):
     items = get_inventory(uid)
     item_map = {
@@ -1976,7 +1975,6 @@ async def alpha_appeal_review_callback(callback: CallbackQuery):
         logger.warning("Could not notify alpha group member about appeal decision")
     await callback.message.edit_reply_markup(reply_markup=None)
     await callback.answer("Решение сохранено.")
-
 
 @dp.message(lambda m: m.chat.type in {"group", "supergroup"})
 async def alpha_group_moderation_handler(message: Message):
@@ -2157,7 +2155,6 @@ async def menu(message: Message):
             "Продать: /sell steel_armor или /sell health_potion.",
             main_keyboard()
         )
-
     elif message.text == "🏆 РЕЙТИНГ":
         await visual_answer(
             message,
