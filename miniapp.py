@@ -19,7 +19,7 @@ from aiohttp import web
 from aiogram import Bot
 from aiogram.types import BufferedInputFile
 
-from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, buy_item, sell_item, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, add_player_avatar, list_player_avatars, get_player_avatar_image, select_player_avatar, delete_pending_player_avatar, review_player_avatar, remove_player_avatar
+from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, buy_item, sell_item, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, add_player_avatar, list_player_avatars, get_player_avatar_image, select_player_avatar, delete_pending_player_avatar, review_player_avatar, remove_player_avatar, create_promo_code, list_promo_codes, delete_promo_code, redeem_promo_code
 from feedback_moderation import inspect_feedback_text
 from combat_service import execute_battle_action
 from inventory import ITEMS
@@ -149,6 +149,14 @@ async def _authenticated_player(request):
     return (telegram_user, player), None
 
 
+def _is_creator_account(user_id):
+    """Match the creator identity configured for Telegram bot management commands."""
+    creator_id = os.environ.get("CREATOR_TELEGRAM_ID", "").strip()
+    if not creator_id:
+        creator_id = os.environ.get("FEEDBACK_ADMIN_ID", "").strip()
+    return bool(creator_id) and str(user_id) == creator_id
+
+
 def serialize_player(player):
     return {
         "name": player["name"] or "Безымянный",
@@ -243,6 +251,7 @@ async def me_handler(request):
             "title": "СОЗДАТЕЛЬ NEXUS" if is_founder else None,
             "avatar_url": "/app/assets/founder-avatar.webp" if is_founder else None,
         },
+        "promo_access": {"is_creator": _is_creator_account(telegram_user["id"])},
     })
 
 
@@ -1683,6 +1692,98 @@ async def learn_skill_handler(request):
                      "learned": result["skill"]["name"]})
 
 
+async def promo_redeem_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or set(payload) != {"code"}:
+        return _json_error("invalid_promo_request", 400)
+    code = payload.get("code")
+    if not isinstance(code, str) or not code.strip() or len(code.strip()) > 32:
+        return _json_error("invalid_promo_request", 400)
+    telegram_user, _player = authenticated
+    result = await asyncio.to_thread(redeem_promo_code, telegram_user["id"], code)
+    status = result.get("status")
+    if status != "success":
+        status_codes = {"invalid": 404, "expired": 409, "exhausted": 409,
+                        "already_used": 409, "no_player": 404}
+        return _json_error("promo_" + str(status or "failed"), status_codes.get(status, 400))
+    player = await asyncio.to_thread(get_player, telegram_user["id"])
+    return _json_ok({"reward": result, "player": serialize_player(player)})
+
+
+async def promo_admin_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    telegram_user, _player = authenticated
+    if not _is_creator_account(telegram_user["id"]):
+        return _json_error("creator_only", 403)
+
+    if request.method == "GET":
+        rows = await asyncio.to_thread(list_promo_codes, 50)
+        now = int(time.time())
+        codes = [{
+            "code": row["code"], "credits": int(row["credits"]), "xp": int(row["xp"]),
+            "max_uses": int(row["max_uses"]), "uses": int(row["uses"]),
+            "expires_at": int(row["expires_at"]) if row["expires_at"] is not None else None,
+            "status": ("expired" if row["expires_at"] is not None and int(row["expires_at"]) <= now
+                       else "exhausted" if int(row["uses"]) >= int(row["max_uses"])
+                       else "active"),
+        } for row in rows]
+        return _json_ok({"codes": codes})
+
+    if request.content_length is not None and request.content_length > 2048:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or not isinstance(payload.get("action"), str):
+        return _json_error("invalid_promo_admin_request", 400)
+
+    action = payload["action"]
+    if action == "create" and set(payload).issubset({"action", "code", "credits", "xp", "max_uses", "days"}):
+        code, credits, xp = payload.get("code"), payload.get("credits"), payload.get("xp")
+        max_uses, days = payload.get("max_uses", 100), payload.get("days", 0)
+        if (not isinstance(code, str) or not code.strip() or len(code.strip()) > 32
+                or not code.strip().isascii()
+                or not all(ch.isalnum() or ch in "_-" for ch in code.strip())
+                or any(isinstance(value, bool) or not isinstance(value, int)
+                       for value in (credits, xp, max_uses, days))
+                or not 0 <= credits <= 1_000_000 or not 0 <= xp <= 1_000_000
+                or credits + xp <= 0 or not 1 <= max_uses <= 100_000
+                or not 0 <= days <= 3650):
+            return _json_error("invalid_promo_admin_request", 400)
+        expires_at = int(time.time()) + days * 86400 if days else None
+        created = await asyncio.to_thread(
+            create_promo_code, code, credits, xp, max_uses, expires_at, telegram_user["id"]
+        )
+        if not created:
+            return _json_error("promo_code_exists", 409)
+        return _json_ok({"created": True, "code": code.strip().upper()})
+
+    if action == "delete" and set(payload) == {"action", "code"}:
+        code = payload.get("code")
+        if not isinstance(code, str) or not code.strip() or len(code.strip()) > 32:
+            return _json_error("invalid_promo_admin_request", 400)
+        deleted = await asyncio.to_thread(delete_promo_code, code)
+        if not deleted:
+            return _json_error("promo_code_not_found", 404)
+        return _json_ok({"deleted": True, "code": code.strip().upper()})
+    return _json_error("invalid_promo_admin_request", 400)
+
+
 async def configure_telegram_menu_button(bot, base_url):
     """Expose the authenticated Mini App through Telegram's persistent menu."""
     from aiogram.types import MenuButtonWebApp, WebAppInfo
@@ -1706,6 +1807,8 @@ def register_miniapp_routes(app, bot_token):
         append_version=True,
     )
     app.router.add_get("/api/v1/me", me_handler)
+    app.router.add_post("/api/v1/promo/redeem", promo_redeem_handler)
+    app.router.add_route("*", "/api/v1/promo/admin", promo_admin_handler)
     app.router.add_get("/api/v1/avatars", avatars_list_handler)
     app.router.add_post("/api/v1/avatars", avatar_upload_handler)
     app.router.add_delete("/api/v1/avatars", avatar_remove_handler)
