@@ -299,6 +299,14 @@ def init_db():
     )
     """)
     cursor.execute("""
+    CREATE TABLE IF NOT EXISTS alpha_testers(
+        user_id BIGINT PRIMARY KEY,
+        chat_id BIGINT NOT NULL,
+        joined_at INTEGER NOT NULL,
+        active INTEGER NOT NULL DEFAULT 1
+    )
+    """)
+    cursor.execute("""
     CREATE TABLE IF NOT EXISTS alpha_test_reward_claims(
         user_id BIGINT NOT NULL,
         reward_id TEXT NOT NULL,
@@ -1966,6 +1974,34 @@ def remove_player_avatar(user_id):
         db.close()
 
 
+def set_alpha_tester(user_id, chat_id, active=True):
+    """Maintain the allowlist from verified Telegram membership in the alpha group."""
+    db = connect()
+    try:
+        db.execute(
+            """INSERT INTO alpha_testers(user_id,chat_id,joined_at,active)
+               VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET
+                 chat_id=excluded.chat_id, active=excluded.active""",
+            (int(user_id), int(chat_id), int(time.time()), 1 if active else 0),
+        )
+        db.commit()
+        return True
+    finally:
+        db.close()
+
+
+def is_alpha_tester(user_id):
+    db = connect()
+    try:
+        row = db.execute(
+            "SELECT active FROM alpha_testers WHERE user_id=?",
+            (int(user_id),),
+        ).fetchone()
+        return bool(row and int(row["active"]) == 1)
+    finally:
+        db.close()
+
+
 ALPHA_TEST_REWARDS = {
     "first_steps": {
         "label": "Первые шаги",
@@ -1986,6 +2022,8 @@ def record_alpha_test_activity(user_id, activity):
     column = columns.get(activity)
     if not column:
         return {"ok": False, "error": "invalid_activity", "earned": []}
+    if not is_alpha_tester(user_id):
+        return {"ok": False, "error": "not_alpha_tester", "earned": []}
     today = time.strftime("%Y-%m-%d", time.gmtime())
     db = connect()
     earned = []
