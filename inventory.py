@@ -53,4 +53,4 @@ def equipment_text(items, equipped=""):
             continue
         stat = f"+{data.get('damage', 0)} урона" if data["type"] == "weapon" else f"+{data.get('armor', 0)} защиты"
         details.append(f"• {data['name']} — {stat} · {data.get('rarity_label', 'ОБЫЧНЫЙ')}")
-    return "🛡 СНАРЯЖЕНИЕ\\n\\n" + "\\n".join(lines) + ("\\n\\n📊 ПРЕДМЕТЫ ДЛЯ СРАВНЕНИЯ\\n" + "\\n".join(details) if details else "") + "\\n\\nВыбери предмет для экипировки."
+    return "🛡 СНАРЯЖЕНИЕ\n\n" + "\n".join(lines) + ("\n\n📊 ПРЕДМЕТЫ ДЛЯ СРАВНЕНИЯ\n" + "\n".join(details) if details else "") + "\n\nВыбери предмет для экипировки."
