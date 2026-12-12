@@ -30,7 +30,8 @@ from database import (
     get_inventory, get_equipment, equip_item, unequip_item,
     get_battle_session, save_battle_session, delete_battle_session,
     add_item, remove_item, spend_credits, buy_item, sell_item, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory, grant_reward_once, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, review_player_avatar,
-    create_promo_code, list_promo_codes, delete_promo_code, redeem_promo_code
+    create_promo_code, list_promo_codes, delete_promo_code, redeem_promo_code,
+    record_alpha_test_activity, get_alpha_test_progress, ALPHA_TEST_REWARDS
 )
 from keyboards import (
     heroes_keyboard, main_keyboard, battle_keyboard, equipment_keyboard
@@ -163,6 +164,7 @@ async def on_startup(app: web.Application):
         BotCommand(command="about", description="ℹ️ Об игре"),
         BotCommand(command="support", description="🆘 Помощь"),
         BotCommand(command="feedback", description="📩 Отзыв или сообщение о баге"),
+        BotCommand(command="alpha_rewards", description="🎁 Награды альфа-тестировщика"),
         BotCommand(command="appeal", description="⚖️ Апелляция по блокировке обратной связи"),
     ])
     base_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
@@ -319,6 +321,38 @@ async def help_command(message: Message):
     )
 
 
+@dp.message(Command("alpha_rewards"))
+async def alpha_rewards_command(message: Message):
+    """Show automatically tracked alpha-testing progress and one-time rewards."""
+    if not get_player(message.from_user.id):
+        await message.answer("Сначала создай героя через /start.")
+        return
+    data = get_alpha_test_progress(message.from_user.id)
+    progress = data["progress"]
+    lines = ["🎁 ПРОГРЕСС АЛЬФА-ТЕСТИРОВЩИКА", ""]
+    labels = {"battles": "Победы в боях", "searches": "Успешные исследования",
+              "feedbacks": "Отправленные отзывы", "active_days": "Активные дни"}
+    for key, label in labels.items():
+        lines.append(f"• {label}: {int(progress.get(key, 0))}")
+    lines.append("")
+    lines.append("🏅 НАГРАДЫ")
+    for reward_id, reward in ALPHA_TEST_REWARDS.items():
+        requirements = reward["requirements"]
+        remaining = [f"{labels[key]}: {int(progress.get(key, 0))}/{needed}"
+                     for key, needed in requirements.items()
+                     if int(progress.get(key, 0)) < needed]
+        if reward_id in data["claimed"]:
+            status = "✅ Получена"
+        elif remaining:
+            status = "🔒 " + "; ".join(remaining)
+        else:
+            status = "⏳ Проверяется системой"
+        lines.append(f"\n🎁 {reward['label']} — {status}")
+        lines.append(f"Награда: +{reward['credits']} кредитов, +{reward['xp']} XP, предмет: {ITEMS[reward['item']]['name']}")
+    lines.append("\nПрогресс начисляется за реальные игровые действия и отправку обратной связи. Каждая награда выдаётся один раз.")
+    await message.answer("\n".join(lines))
+
+
 @dp.message(Command("feedback"))
 async def feedback_command(message: Message):
     """Accept feedback text; obvious policy violations escalate to a feedback-only ban."""
@@ -397,6 +431,7 @@ async def feedback_command(message: Message):
         category,
         details,
     )
+    record_alpha_test_activity(message.from_user.id, "feedback")
     admin_id = os.environ.get("FEEDBACK_ADMIN_ID", "").strip()
     if admin_id:
         try:
