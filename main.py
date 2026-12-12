@@ -780,9 +780,17 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             return
         flags.append(reward_flag)
         flags.extend(extra_flags)
+        alpha_result = record_alpha_test_activity(uid, "search")
+        discovery_text = format_world_discovery(reward)
+        if alpha_result.get("earned"):
+            for earned in alpha_result["earned"]:
+                discovery_text += (
+                    f"\n\n🎁 НАГРАДА АЛЬФА-ТЕСТИРОВЩИКА: {earned['label']}\n"
+                    f"+{earned['credits']} кредитов · +{earned['xp']} XP"
+                )
         await callback.answer("Находка записана.")
         await callback.message.answer(
-            format_world_discovery(reward),
+            discovery_text,
             reply_markup=tile_keyboard(x, y, flags),
         )
         return
@@ -1240,11 +1248,18 @@ async def _auto_command_unlocked(message: Message):
             battle_material_drop(defeated_floor)
         )
         if awarded:
+            alpha_result = record_alpha_test_activity(message.from_user.id, "battle")
             result_text = (
                 f"🤖 АВТО-БОЙ\n\n🏆 Победа!\n👹 Побеждён враг: {enemy_name}\n🏰 Этаж: {defeated_floor}\n"
                 f"💰 +{reward} кредитов\n⭐ +{xp_reward} XP\n"
                 + ("👑 Вершина башни покорена!" if defeated_floor >= MAX_FLOOR else "⬆️ Следующий этаж открыт.")
             )
+            if alpha_result.get("earned"):
+                for earned in alpha_result["earned"]:
+                    result_text += (
+                        f"\n\n🎁 НАГРАДА АЛЬФА-ТЕСТИРОВЩИКА: {earned['label']}\n"
+                        f"+{earned['credits']} кредитов · +{earned['xp']} XP"
+                    )
         else:
             result_text = "ℹ️ Эта победа уже была засчитана. Награды повторно не начислены."
         await visual_answer(message, result_text, main_keyboard())
