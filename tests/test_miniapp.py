@@ -1,4 +1,5 @@
 import hashlib
+import os
 import hmac
 import json
 import time
@@ -8,7 +9,7 @@ from urllib.parse import urlencode
 
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
-from miniapp import InitDataError, configure_telegram_menu_button, register_miniapp_routes, serialize_inventory, serialize_player, validate_init_data
+from miniapp import InitDataError, _is_creator_account, configure_telegram_menu_button, register_miniapp_routes, serialize_inventory, serialize_player, validate_init_data
 
 
 BOT_TOKEN = "123456:TEST_TOKEN_FOR_UNIT_TESTS_ONLY"
@@ -98,6 +99,18 @@ class MiniAppMenuButtonTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(menu.web_app.url, "https://example.test/app")
 
 
+class CreatorPromoAccessTests(unittest.TestCase):
+    def test_creator_identity_matches_bot_configuration(self):
+        with unittest.mock.patch.dict(os.environ, {"CREATOR_TELEGRAM_ID": "777"}, clear=True):
+            self.assertTrue(_is_creator_account(777))
+            self.assertFalse(_is_creator_account(778))
+
+    def test_feedback_admin_is_the_fallback_creator_identity(self):
+        with unittest.mock.patch.dict(os.environ, {"FEEDBACK_ADMIN_ID": "888"}, clear=True):
+            self.assertTrue(_is_creator_account(888))
+            self.assertFalse(_is_creator_account(777))
+
+
 class MiniAppRouteTests(unittest.TestCase):
     def test_world_equipment_and_battle_actions_are_registered(self):
         app = web.Application()
@@ -113,6 +126,9 @@ class MiniAppRouteTests(unittest.TestCase):
         self.assertIn(("POST", "/api/v1/shop/action"), routes)
         self.assertIn(("GET", "/api/v1/story"), routes)
         self.assertIn(("POST", "/api/v1/story/choice"), routes)
+        self.assertIn(("POST", "/api/v1/promo/redeem"), routes)
+        self.assertIn(("GET", "/api/v1/promo/admin"), routes)
+        self.assertIn(("POST", "/api/v1/promo/admin"), routes)
 
 
 class GuildActionRouteTests(unittest.IsolatedAsyncioTestCase):
