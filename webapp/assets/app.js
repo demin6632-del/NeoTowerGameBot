@@ -316,7 +316,7 @@
     redeemInput.placeholder = "Например, ABYSS500";
     redeemInput.setAttribute("aria-label", "Промокод для активации");
     redeemInput.addEventListener("input", () => {
-      redeemInput.value = redeemInput.value.toUpperCase().replace(/\\s+/g, "");
+      redeemInput.value = redeemInput.value.toUpperCase().replace(/\s+/g, "");
     });
     const redeemButton = element("button", "primary-button", "АКТИВИРОВАТЬ");
     redeemButton.type = "button";
@@ -381,7 +381,7 @@
       codeInput.autocapitalize = "characters";
       codeInput.spellcheck = false;
       codeInput.addEventListener("input", () => {
-        codeInput.value = codeInput.value.toUpperCase().replace(/\\s+/g, "");
+        codeInput.value = codeInput.value.toUpperCase().replace(/\s+/g, "");
       });
 
       const creditsInput = element("input", "social-input");
