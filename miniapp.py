@@ -10,7 +10,7 @@ import io
 import base64
 import warnings
 from datetime import datetime, timezone
-from collections import Counter
+from collections import Counter, deque
 from pathlib import Path
 from PIL import Image, ImageOps, UnidentifiedImageError
 from urllib.parse import parse_qsl
@@ -52,7 +52,69 @@ logger = logging.getLogger("neotower.feedback")
 FEEDBACK_CATEGORIES = {"bug": "Баг", "problem": "Проблема", "idea": "Предложение", "other": "Другое"}
 MAX_INIT_DATA_AGE_SECONDS = 600
 MAX_FUTURE_AUTH_SKEW_SECONDS = 60
+
 MAX_INIT_DATA_LENGTH = 8192
+
+# Per-process request throttling for authenticated Mini App traffic.
+# Mutations are limited separately from read-only requests to preserve normal gameplay.
+_RATE_LIMIT_BUCKETS = {}
+_RATE_LIMIT_WINDOW_SECONDS = 60
+
+
+def _rate_limit_identity(request):
+    authorization = request.headers.get("Authorization", "")
+    if authorization.startswith("tma "):
+        try:
+            user = validate_init_data(
+                authorization[4:], request.app["miniapp_bot_token"]
+            )
+            return "user:" + str(user["id"])
+        except InitDataError:
+            pass
+    return "ip:" + str(request.remote or "unknown")
+
+
+@web.middleware
+async def miniapp_rate_limit_middleware(request, handler):
+    if not request.path.startswith("/api/v1/"):
+        return await handler(request)
+
+    identity = _rate_limit_identity(request)
+    window = _RATE_LIMIT_WINDOW_SECONDS
+    limit = 120 if request.method in {"GET", "HEAD"} else 40
+
+    if request.path == "/api/v1/feedback" and request.method == "POST":
+        window, limit = 600, 3
+    elif request.path == "/api/v1/avatars" and request.method == "POST":
+        window, limit = 600, 5
+
+    key = (identity, window, limit)
+    now = time.monotonic()
+    bucket = _RATE_LIMIT_BUCKETS.setdefault(key, deque())
+    cutoff = now - window
+    while bucket and bucket[0] <= cutoff:
+        bucket.popleft()
+
+    if len(bucket) >= limit:
+        retry_after = max(1, int(window - (now - bucket[0])))
+        return web.json_response(
+            {"ok": False, "data": None, "error": {"code": "rate_limited"}},
+            status=429,
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    bucket.append(now)
+
+    # Bound memory use if many one-off identities hit the API.
+    if len(_RATE_LIMIT_BUCKETS) > 5000:
+        stale_before = now - 600
+        for bucket_key, entries in list(_RATE_LIMIT_BUCKETS.items()):
+            while entries and entries[0] <= stale_before:
+                entries.popleft()
+            if not entries:
+                _RATE_LIMIT_BUCKETS.pop(bucket_key, None)
+
+    return await handler(request)
 
 
 class InitDataError(ValueError):
@@ -1785,6 +1847,8 @@ async def configure_telegram_menu_button(bot, base_url):
 def register_miniapp_routes(app, bot_token):
     """Register authenticated Mini App read routes and gameplay actions."""
     app["miniapp_bot_token"] = bot_token
+    if miniapp_rate_limit_middleware not in app.middlewares:
+        app.middlewares.append(miniapp_rate_limit_middleware)
     app.router.add_get("/app", app_handler)
     app.router.add_static(
         "/app/assets/",
