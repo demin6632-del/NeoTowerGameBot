@@ -2053,7 +2053,7 @@ def record_alpha_test_activity(user_id, activity):
         return {"ok": True, "progress": dict(progress), "earned": earned}
     except Exception:
         db.rollback()
-        raise
+        return {"ok": False, "error": "database_error", "earned": []}
     finally:
         db.close()
 
