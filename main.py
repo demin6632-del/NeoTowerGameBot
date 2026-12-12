@@ -20,9 +20,10 @@ from world_service import perform_world_action
 
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
-from aiogram.types import Message, CallbackQuery, BotCommand, Update, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
+from aiogram.types import Message, CallbackQuery, BotCommand, Update, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo, ChatPermissions
 
 from feedback_moderation import inspect_feedback_text
+from alpha_group_moderation import (configure_alpha_group, get_alpha_group_id, get_alpha_admin_id, get_alpha_member_state, record_alpha_violation, create_alpha_appeal, resolve_alpha_appeal)
 from config import BOT_TOKEN
 from database import (
     init_db, get_player, create_player, add_reward, next_floor,
@@ -178,7 +179,6 @@ async def on_startup(app: web.Application):
         "Webhook initialized: configured=%s pending=%s last_error=%s allowed_updates=%s",
         bool(info.url), info.pending_update_count, info.last_error_message, allowed_updates
     )
-
 
 async def on_cleanup(app: web.Application):
     # Do not delete the webhook here: during zero-downtime deploys an old
@@ -357,8 +357,7 @@ async def feedback_command(message: Message):
                 logger.exception("Could not notify admin about feedback violation")
         if result["is_banned"]:
             await message.answer(
-                "⛔ ДОСТУП К ОБРАТНОЙ СВЯЗИ ЗАБЛОКИРОВАН.\n"
-                "После трёх нарушений отправка обращений отключена. Игра, персонаж и сохранение не затронуты.\n"
+                "⛔ ДОСТУП К ОБРАТНОЙ СВЯЗИ ЗАБЛОКИРОВАН.\n"                "После трёх нарушений отправка обращений отключена. Игра, персонаж и сохранение не затронуты.\n"
                 "Если блокировка ошибочна, отправь апелляцию командой /appeal."
             )
         elif strikes == 1:
@@ -537,8 +536,7 @@ async def feedback_media_message(message: Message):
         if message.photo:
             await bot.send_photo(int(admin_id), message.photo[-1].file_id)
         else:
-            await bot.send_video(int(admin_id), message.video.file_id)
-        await message.answer("🛡 Фото/видео отправлено администратору на ручную проверку. До проверки вложение не публикуется как обычное обращение.")
+            await bot.send_video(int(admin_id), message.video.file_id)        await message.answer("🛡 Фото/видео отправлено администратору на ручную проверку. До проверки вложение не публикуется как обычное обращение.")
     except Exception:
         logger.exception("Could not forward feedback media for manual review")
         await message.answer("Не удалось передать вложение. Попробуй позже или отправь текст через /feedback.")
@@ -718,7 +716,6 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             reply_markup=coordinate_event_keyboard(x, y, event_index, event[1]),
         )
         return
-
     if len(action) in {5, 6} and action[1] == "resolve_at":
         try:
             x, y, event_index = int(action[2]), int(action[3]), int(action[4])
@@ -899,7 +896,6 @@ async def _world_choice_unlocked(callback: CallbackQuery):
 
     await callback.answer("Это действие больше недоступно.", show_alert=True)
 
-
 @dp.callback_query(lambda c: c.data and c.data.startswith("world:"))
 async def world_choice(callback: CallbackQuery):
     """Serialize per-player world actions to prevent duplicate reward callbacks."""
@@ -1076,7 +1072,6 @@ async def battle_command(message: Message):
             )
         except Exception:
             logger.exception("Could not send battle failure notice")
-
 
 @dp.message(Command("attack"))
 @dp.message(Command("skill"))
@@ -1257,7 +1252,6 @@ async def equip_command(message: Message):
     else:
         await message.answer("❌ Предмет не найден в рюкзаке.")
 
-
 @dp.message(Command("unequip"))
 async def unequip_command(message: Message):
     unequip_item(message.from_user.id)
@@ -1437,8 +1431,7 @@ async def promo_command(message: Message):
     await message.answer(
         "🎉 ПРОМОКОД АКТИВИРОВАН!\n"
         "━━━━━━━━━━━━━━━━━━━━\n"
-        f"🎟 Код: {result['code']}\n"
-        f"💰 Кредиты: +{result['credits']}\n"
+        f"🎟 Код: {result['code']}\n"        f"💰 Кредиты: +{result['credits']}\n"
         f"✨ Опыт: +{result['xp']} XP\n\n"
         "Награда уже зачислена твоему герою."
     )
@@ -1619,7 +1612,6 @@ async def settings_command(message: Message):
 async def language_command(message: Message):
     await message.answer("🌐 Сейчас доступен русский язык.")
 
-
 @dp.message(Command("save"))
 async def save_command(message: Message):
     uid = message.from_user.id
@@ -1799,7 +1791,6 @@ async def battle_action_callback(callback: CallbackQuery):
     await callback.answer()
     await process_battle_action(callback.from_user.id, callback.message, action)
 
-
 @dp.callback_query(lambda c: c.data == "equipment_menu")
 async def equipment_menu_callback(callback: CallbackQuery):
     # This callback is emitted by equipment_keyboard; without a handler the
@@ -1880,6 +1871,181 @@ async def unequip_action(callback: CallbackQuery):
         equipment_text(items, ""),
         equipment_keyboard(items)
     )
+
+
+
+
+def _alpha_user_label(user):
+    if user.username:
+        return "@" + user.username
+    return user.full_name or str(user.id)
+
+
+@dp.message(Command("alpha_setup"))
+async def alpha_setup_command(message: Message):
+    """Bind this exact group after a human administrator runs the command."""
+    if message.chat.type not in {"group", "supergroup"}:
+        await message.answer("Эту команду нужно выполнить внутри группы NEXUS — ALPHA TEST.")
+        return
+    try:
+        actor = await bot.get_chat_member(message.chat.id, message.from_user.id)
+        bot_member = await bot.get_chat_member(message.chat.id, (await bot.get_me()).id)
+    except Exception:
+        logger.exception("Could not verify alpha group administrator permissions")
+        await message.answer("Не удалось проверить права. Убедись, что бот добавлен в группу администратором.")
+        return
+    if actor.status not in {"creator", "administrator"}:
+        await message.answer("⛔ Настроить альфа-модерацию может только администратор группы.")
+        return
+    if bot_member.status != "administrator" or not getattr(bot_member, "can_delete_messages", False) or not getattr(bot_member, "can_restrict_members", False):
+        await message.answer("⛔ Боту нужны права администратора: удаление сообщений и блокировка участников.")
+        return
+    configure_alpha_group(message.chat.id, message.from_user.id)
+    await message.answer(
+        "✅ Модерация NEXUS — ALPHA TEST подключена к этой группе.\n"
+        "Бот проверяет текст и подписи к медиа во всех темах. Администраторы не модерируются автоматически.\n\n"
+        "Лестница санкций: 1) предупреждение; 2) мут на 1 час; "
+        "3) блокировка на 24 часа; 4) бессрочная блокировка.\n"
+        "Апелляция: открыть личный чат с ботом, нажать /start, затем отправить /alpha_appeal и объяснить ситуацию."
+    )
+
+
+@dp.message(Command("alpha_appeal"))
+async def alpha_appeal_command(message: Message):
+    if message.chat.type != "private":
+        await message.answer("Апелляцию нужно отправить боту в личные сообщения: открой @NeoTowerGameBot и нажми /start.")
+        return
+    chat_id = get_alpha_group_id()
+    if not chat_id:
+        await message.answer("Система модерации альфа-группы ещё не настроена.")
+        return
+    state = get_alpha_member_state(chat_id, message.from_user.id)
+    if not state["is_banned"]:
+        await message.answer("Сейчас у тебя нет активной блокировки в альфа-группе.")
+        return
+    appeal_text = (message.text or "").partition(" ")[2].strip()
+    if len(appeal_text) < 5 or len(appeal_text) > 2000:
+        await message.answer("Опиши, почему блокировку нужно пересмотреть. Формат: /alpha_appeal текст (от 5 до 2000 символов).")
+        return
+    appeal_id = create_alpha_appeal(chat_id, message.from_user.id, message.from_user.username or "", appeal_text)
+    admin_id = get_alpha_admin_id()
+    if admin_id:
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="✅ Разблокировать", callback_data=f"alpha_appeal_approve_{appeal_id}"),
+            InlineKeyboardButton(text="❌ Отклонить", callback_data=f"alpha_appeal_reject_{appeal_id}"),
+        ]])
+        try:
+            await bot.send_message(
+                admin_id,
+                f"⚖️ АПЕЛЛЯЦИЯ NEXUS №{appeal_id}\n"
+                f"Участник: {_alpha_user_label(message.from_user)} · ID {message.from_user.id}\n"
+                f"Нарушений: {state['strikes']}\n\n{appeal_text}",
+                reply_markup=keyboard,
+            )
+        except Exception:
+            logger.exception("Could not notify alpha group administrator about appeal")
+    await message.answer("📨 Апелляция отправлена администратору. Решение придёт сюда в личные сообщения.")
+
+
+@dp.callback_query(lambda c: c.data and c.data.startswith("alpha_appeal_"))
+async def alpha_appeal_review_callback(callback: CallbackQuery):
+    admin_id = get_alpha_admin_id()
+    if not admin_id or callback.from_user.id != admin_id:
+        await callback.answer("Только создатель альфа-группы может рассматривать апелляции.", show_alert=True)
+        return
+    parts = (callback.data or "").split("_")
+    if len(parts) != 4 or parts[2] not in {"approve", "reject"} or not parts[3].isdigit():
+        await callback.answer("Некорректная апелляция.", show_alert=True)
+        return
+    approved = parts[2] == "approve"
+    result = resolve_alpha_appeal(int(parts[3]), approved)
+    if not result:
+        await callback.answer("Апелляция уже рассмотрена или не найдена.", show_alert=True)
+        return
+    if approved:
+        try:
+            await bot.unban_chat_member(result["chat_id"], result["user_id"], only_if_banned=True)
+        except Exception:
+            logger.exception("Could not unban alpha group member after approved appeal")
+        notice = "✅ Твоя апелляция одобрена. Блокировка снята. Соблюдай правила сообщества."
+    else:
+        notice = "❌ Апелляция отклонена. Если считаешь решение ошибочным, обратись к администратору."
+    try:
+        await bot.send_message(result["user_id"], notice)
+    except Exception:
+        logger.warning("Could not notify alpha group member about appeal decision")
+    await callback.message.edit_reply_markup(reply_markup=None)
+    await callback.answer("Решение сохранено.")
+
+
+@dp.message(lambda m: m.chat.type in {"group", "supergroup"})
+async def alpha_group_moderation_handler(message: Message):
+    """Moderate only the explicitly configured alpha group; never touch gameplay chats."""
+    configured_chat_id = get_alpha_group_id()
+    if not configured_chat_id or message.chat.id != configured_chat_id:
+        return
+    if not message.from_user or message.from_user.is_bot:
+        return
+    content = (message.text or message.caption or "").strip()
+    if not content or content.startswith("/"):
+        return
+    try:
+        member = await bot.get_chat_member(message.chat.id, message.from_user.id)
+    except Exception:
+        logger.exception("Could not verify alpha group member status; moderation skipped safely")
+        return
+    if member.status in {"creator", "administrator"}:
+        return
+    reason = inspect_feedback_text(content)
+    if not reason:
+        return
+
+    result = record_alpha_violation(message.chat.id, message.from_user.id)
+    try:
+        await message.delete()
+    except Exception:
+        logger.exception("Could not delete violating alpha group message")
+    label = _alpha_user_label(message.from_user)
+    if result["action"] == "warning":
+        notice = f"⚠️ {label}, предупреждение 1/4. {reason}. Повторные нарушения приведут к ограничению доступа."
+    elif result["action"] == "mute":
+        await bot.restrict_chat_member(
+            message.chat.id,
+            message.from_user.id,
+            permissions=ChatPermissions(
+                can_send_messages=False, can_send_audios=False, can_send_documents=False,
+                can_send_photos=False, can_send_videos=False, can_send_video_notes=False,
+                can_send_voice_notes=False, can_send_polls=False,
+                can_send_other_messages=False, can_add_web_page_previews=False,
+            ),
+            until_date=result["muted_until"],
+        )
+        notice = f"⛔ {label}, повторное нарушение. Доступ к сообщениям ограничен на 1 час. Причина: {reason}."
+    elif result["action"] == "ban_24h":
+        await bot.ban_chat_member(message.chat.id, message.from_user.id, until_date=result["banned_until"])
+        notice = f"🚫 {label} заблокирован на 24 часа после третьего нарушения. Причина: {reason}."
+    else:
+        await bot.ban_chat_member(message.chat.id, message.from_user.id)
+        notice = f"🚫 {label} заблокирован бессрочно после повторных нарушений. Причина: {reason}."
+
+    try:
+        await bot.send_message(message.chat.id, notice, message_thread_id=message.message_thread_id)
+    except Exception:
+        logger.exception("Could not post alpha group moderation notice")
+    if result["action"] in {"ban_24h", "ban_permanent"}:
+        try:
+            await bot.send_message(
+                message.from_user.id,
+                "🚫 Ты заблокирован в NEXUS — ALPHA TEST.\n"
+                f"Причина: {reason}\n\n"
+                "Чтобы обжаловать решение, открой @NeoTowerGameBot, нажми /start, "
+                "затем отправь /alpha_appeal и опиши ситуацию.",
+                reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+                    InlineKeyboardButton(text="📩 Написать администратору", url="https://t.me/NeoTowerGameBot")
+                ]]),
+            )
+        except Exception:
+            logger.info("Alpha group member has not started the bot; appeal instructions were posted in group")
 
 
 @dp.message()
@@ -1977,8 +2143,7 @@ async def menu(message: Message):
         await visual_answer(
             message,
             f"🏰 БАШНЯ\n\n"
-            f"Текущий этаж: {p['floor'] if p else 1}\n"
-            "Победи врага, чтобы подняться выше.",
+            f"Текущий этаж: {p['floor'] if p else 1}\n"            "Победи врага, чтобы подняться выше.",
             main_keyboard()
         )
 

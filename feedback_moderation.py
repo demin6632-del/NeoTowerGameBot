@@ -1,16 +1,19 @@
-"""Conservative text screening for player feedback.
+"""Conservative text screening for player feedback and the NEXUS alpha group.
 
-Media is never auto-approved by this module: image/video attachments must be
-reviewed by the administrator before being treated as ordinary feedback.
+Ambiguous cases are intentionally not punished automatically.
 """
 import re
 import unicodedata
 
 _RULES = (
-    ("Политические обсуждения в обратной связи запрещены", re.compile(
+    ("Политические обсуждения в сообществе запрещены", re.compile(
         r"(?<!\w)(?:политик\w*|выборы|выборах|избирательн\w*|президент\w*|депутат\w*|парти\w*|"
         r"правительств\w*|государственн\w* дум\w*|кандидат\w*|"
         r"путин\w*|трамп\w*|байден\w*|макрон\w*|зеленск\w*)(?!\w)", re.I)),
+    ("Религиозные споры в сообществе запрещены", re.compile(
+        r"(?<!\w)(?:религи\w*|религ\w*|церкв\w*|ислам\w*|мусульман\w*|"
+        r"христиан\w*|православ\w*|католик\w*|атеист\w*|буддизм\w*|"
+        r"иудаизм\w*|синагог\w*|мечет\w*)(?!\w)", re.I)),
     ("Угрозы и призывы к насилию запрещены", re.compile(
         r"(?:убью|убить|убей|пристрелю|взорву|сожгу|найду и расправ|"
         r"угрожаю|угроза расправ|желаю смерти|смерть всем)", re.I)),
@@ -24,10 +27,7 @@ _RULES = (
 
 
 def inspect_feedback_text(value):
-    """Return a clear reason for obvious rule violations, otherwise None.
-
-    Ambiguous cases are intentionally not punished automatically.
-    """
+    """Return a clear reason for obvious rule violations, otherwise None."""
     text = unicodedata.normalize("NFKC", str(value or "")).replace("\u200b", "").strip()
     if not text:
         return None

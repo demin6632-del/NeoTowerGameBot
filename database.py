@@ -177,8 +177,7 @@ def init_db():
     )
     """)
     cursor.execute("""
-    CREATE TABLE IF NOT EXISTS battle_sessions(
-        user_id INTEGER PRIMARY KEY,
+    CREATE TABLE IF NOT EXISTS battle_sessions(        user_id INTEGER PRIMARY KEY,
         state TEXT NOT NULL,
         updated_at INTEGER NOT NULL
     )
@@ -255,6 +254,41 @@ def init_db():
         cursor.execute("CREATE SEQUENCE IF NOT EXISTS feedback_appeals_id_seq")
         cursor.execute("ALTER TABLE feedback_appeals ALTER COLUMN id SET DEFAULT nextval('feedback_appeals_id_seq')")
         cursor.execute("SELECT setval('feedback_appeals_id_seq', COALESCE((SELECT MAX(id) FROM feedback_appeals), 0) + 1, false)")
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS alpha_group_config(
+        id INTEGER PRIMARY KEY,
+        chat_id BIGINT NOT NULL,
+        configured_by BIGINT NOT NULL,
+        created_at INTEGER NOT NULL
+    )
+    """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS alpha_group_moderation(
+        chat_id BIGINT NOT NULL,
+        user_id BIGINT NOT NULL,
+        strikes INTEGER NOT NULL DEFAULT 0,
+        muted_until INTEGER NOT NULL DEFAULT 0,
+        banned_until INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY(chat_id,user_id)
+    )
+    """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS alpha_group_appeals(
+        id INTEGER PRIMARY KEY,
+        chat_id BIGINT NOT NULL,
+        user_id BIGINT NOT NULL,
+        username TEXT,
+        message TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'open',
+        created_at INTEGER NOT NULL,
+        reviewed_at INTEGER
+    )
+    """)
+    if DATABASE_URL:
+        cursor.execute("CREATE SEQUENCE IF NOT EXISTS alpha_group_appeals_id_seq")
+        cursor.execute("ALTER TABLE alpha_group_appeals ALTER COLUMN id SET DEFAULT nextval('alpha_group_appeals_id_seq')")
+        cursor.execute("SELECT setval('alpha_group_appeals_id_seq', COALESCE((SELECT MAX(id) FROM alpha_group_appeals), 0) + 1, false)")
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS player_avatars(
         id INTEGER PRIMARY KEY,
@@ -357,8 +391,7 @@ def init_db():
         status TEXT NOT NULL DEFAULT 'forming',
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL
-    )
-    """)
+    )    """)
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS party_members(
         party_id TEXT NOT NULL,
@@ -537,8 +570,7 @@ def init_db():
         guild_id TEXT,
         damage INTEGER NOT NULL,
         attacked_at INTEGER NOT NULL,
-        PRIMARY KEY(event_id,user_id)
-    )
+        PRIMARY KEY(event_id,user_id)    )
     """)
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS world_boss_rewards(
@@ -717,8 +749,7 @@ def get_feedback_moderation(user_id):
             (int(user_id),),
         ).fetchone()
         if not row:
-            return {"violations": 0, "is_banned": False, "ban_reason": None}
-        return {
+            return {"violations": 0, "is_banned": False, "ban_reason": None}        return {
             "violations": int(row["violations"]),
             "is_banned": bool(row["is_banned"]),
             "ban_reason": row["ban_reason"],
@@ -897,8 +928,7 @@ def create_promo_code(code, credits, xp, max_uses=100, expires_at=None, created_
             or not 1 <= int(max_uses) <= 100_000):
         return False
     db = connect()
-    try:
-        with db:
+    try:        with db:
             cursor = db.execute(
                 """INSERT INTO promo_codes
                    (code,credits,xp,max_uses,uses,expires_at,created_by,created_at)
@@ -1077,8 +1107,7 @@ def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
             (user_id,),
         )
         lock_clause = " FOR UPDATE" if DATABASE_URL else ""
-        progress = db.execute(
-            "SELECT flags FROM story_progress WHERE user_id=?" + lock_clause,
+        progress = db.execute(            "SELECT flags FROM story_progress WHERE user_id=?" + lock_clause,
             (user_id,),
         ).fetchone()
         player = db.execute(
@@ -1257,8 +1286,7 @@ def sell_item(user_id, item, price):
             db.rollback()
             return False
 
-        items = [value for value in (player["inventory"] or "").split(",") if value]
-        if item not in items:
+        items = [value for value in (player["inventory"] or "").split(",") if value]        if item not in items:
             db.rollback()
             return False
         items.remove(item)
@@ -1437,8 +1465,7 @@ def complete_battle_victory(user_id, battle_id, defeated_floor, max_floor, xp_re
                 inventory.append(item_drop)
             new_max_hp = int(player["hp"]) + 20 * levels_gained
             saved_hp = new_max_hp if remaining_hp is None else max(1, min(new_max_hp, int(remaining_hp) + 20 * levels_gained))
-            db.execute(
-                """UPDATE players
+            db.execute(                """UPDATE players
                    SET xp=?, level=?, credits=credits+?, hp=?, current_hp=?, damage=damage+?,
                        armor=armor+?, floor=?, tower_cleared=?, inventory=?
                    WHERE id=?""",
@@ -1616,7 +1643,6 @@ def save_battle_session(user_id, state):
             )
     finally:
         db.close()
-
 
 def delete_battle_session(user_id):
     db = connect()
@@ -1797,8 +1823,7 @@ def list_player_avatars(user_id):
                FROM player_avatars WHERE user_id=? AND status IN ('pending','approved')
                ORDER BY created_at DESC,id DESC""",
             (int(user_id),),
-        ).fetchall()
-        return [{
+        ).fetchall()        return [{
             "id": int(row["id"]),
             "status": row["status"],
             "rejection_reason": row["rejection_reason"],
