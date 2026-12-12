@@ -7,7 +7,7 @@ import time
 from database import connect, DATABASE_URL
 
 
-def configure_alpha_group(chat_id, admin_id):
+def configure_alpha_group(chat_id, admin_id, thread_id):
     db = connect()
     try:
         db.execute(
@@ -19,8 +19,26 @@ def configure_alpha_group(chat_id, admin_id):
                  created_at=excluded.created_at""",
             (int(chat_id), int(admin_id), int(time.time())),
         )
+        db.execute(
+            """INSERT INTO alpha_group_topic_config(chat_id,thread_id,updated_at)
+               VALUES(?,?,?) ON CONFLICT(chat_id) DO UPDATE SET
+                 thread_id=excluded.thread_id, updated_at=excluded.updated_at""",
+            (int(chat_id), int(thread_id), int(time.time())),
+        )
         db.commit()
         return True
+    finally:
+        db.close()
+
+
+def get_alpha_topic_id():
+    db = connect()
+    try:
+        row = db.execute(
+            "SELECT thread_id FROM alpha_group_topic_config WHERE chat_id=?",
+            (int(get_alpha_group_id()),),
+        ).fetchone()
+        return int(row["thread_id"]) if row else None
     finally:
         db.close()
 
