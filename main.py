@@ -290,7 +290,7 @@ def welcome_keyboard(invite_url=None):
     if base_url:
         rows.append([InlineKeyboardButton(
             text="🎮 Открыть NEXUS",
-            web_app=WebAppInfo(url=base_url + "/app"),
+            url=base_url + "/app",
         )])
     if invite_url:
         rows.append([InlineKeyboardButton(text="💬 Перейти в ALPHA TEST", url=invite_url)])
