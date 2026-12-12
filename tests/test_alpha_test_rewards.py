@@ -16,6 +16,7 @@ class AlphaTesterRewardTests(unittest.TestCase):
         self.path_patch.start()
         database.init_db()
         database.create_player(7001, "Tester", "Воин", 100, 10, 5)
+        database.set_alpha_tester(7001, -100123, active=True)
 
     def tearDown(self):
         self.path_patch.stop()
@@ -56,6 +57,21 @@ class AlphaTesterRewardTests(unittest.TestCase):
         result = database.record_alpha_test_activity(7001, "start")
         self.assertFalse(result["ok"])
         self.assertEqual(result["earned"], [])
+
+    def test_ordinary_player_cannot_progress_or_receive_alpha_rewards(self):
+        database.set_alpha_tester(7001, -100123, active=False)
+        result = database.record_alpha_test_activity(7001, "battle")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "not_alpha_tester")
+        self.assertEqual(result["earned"], [])
+        self.assertEqual(database.get_player(7001)["credits"], 0)
+
+    def test_only_registered_alpha_tester_can_progress(self):
+        database.set_alpha_tester(7002, -100123, active=True)
+        database.create_player(7002, "Alpha", "Воин", 100, 10, 5)
+        result = database.record_alpha_test_activity(7002, "battle")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["progress"]["battles"], 1)
 
 
 if __name__ == "__main__":
