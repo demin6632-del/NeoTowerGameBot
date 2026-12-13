@@ -25,7 +25,6 @@ JOB_LABELS = {
     "patrol": "Патруль маршрута",
     "escort": "Сопровождение",
 }
-MATERIALS = [item for item, data in ITEMS.items() if data.get("type") == "material"]
 
 
 def _active_flag(flags, npc_id):
