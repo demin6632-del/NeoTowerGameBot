@@ -105,9 +105,8 @@ class CraftingTransactionTests(unittest.TestCase):
         self.temp_dir.cleanup()
 
     def test_crafting_consumes_materials_and_grants_unique_equipment(self):
-        for item in ("iron_ore", "scrap_metal", "beast_hide"):
+        for item in ("scrap_metal", "scrap_metal", "scrap_metal", "beast_hide"):
             database.add_item(882211, item)
-        database.add_item(882211, "iron_ore")
         result = craft_item(882211, "steel_sword")
         self.assertTrue(result["ok"])
         inventory = database.get_inventory(882211)
@@ -125,7 +124,7 @@ class CraftingTransactionTests(unittest.TestCase):
         self.assertEqual(database.get_inventory(882211), before)
 
     def test_equipment_cannot_be_crafted_twice(self):
-        for item, amount in (("iron_ore", 2), ("scrap_metal", 1), ("beast_hide", 1)):
+        for item, amount in (("scrap_metal", 3), ("beast_hide", 1)):
             for _ in range(amount):
                 database.add_item(882211, item)
         first = craft_item(882211, "steel_sword")
