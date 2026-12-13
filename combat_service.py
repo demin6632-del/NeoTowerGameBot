@@ -94,7 +94,9 @@ async def _execute_battle_action_once(user_id, action):
             if state is None:
                 tower_run = await asyncio.to_thread(get_tower_run, user_id)
                 tower_room = current_tower_room(tower_run)
-                if tower_room and tower_room.get("type") in {"battle", "elite", "boss"}:
+                if tower_run and tower_run.get("status") == "active":
+                    if not tower_room or tower_room.get("type") not in {"battle", "elite", "boss"}:
+                        return {"ok": False, "error": "tower_room_not_combat"}
                     started = await asyncio.to_thread(start_tower_room_battle, user_id)
                     if not started.get("ok"):
                         return started
@@ -110,7 +112,9 @@ async def _execute_battle_action_once(user_id, action):
         if state is None:
             tower_run = await asyncio.to_thread(get_tower_run, user_id)
             tower_room = current_tower_room(tower_run)
-            if tower_room and tower_room.get("type") in {"battle", "elite", "boss"}:
+            if tower_run and tower_run.get("status") == "active":
+                if not tower_room or tower_room.get("type") not in {"battle", "elite", "boss"}:
+                    return {"ok": False, "error": "tower_room_not_combat"}
                 started = await asyncio.to_thread(start_tower_room_battle, user_id)
                 if not started.get("ok"):
                     return started
