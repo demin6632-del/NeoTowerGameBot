@@ -1,0 +1,79 @@
+import unittest
+from unittest.mock import patch
+
+from endless_quest_service import handle_endless_job, parse_active_job
+
+
+class EndlessQuestServiceTests(unittest.TestCase):
+    def setUp(self):
+        self.progress = {
+            "scene": 0,
+            "completed": False,
+            "flags": ["quest_archive_done"],
+        }
+
+    def test_offer_is_repeatable_and_does_not_persist_before_acceptance(self):
+        with patch("endless_quest_service.get_player", return_value={"level": 1}), patch(
+            "endless_quest_service.set_story_progress"
+        ) as save:
+            offer = handle_endless_job(42, "marta", self.progress, "offer")
+        self.assertEqual(offer["status"], "quest_offer")
+        self.assertEqual({choice["id"] for choice in offer["choices"]}, {"accept", "decline"})
+        save.assert_not_called()
+
+    def test_accept_persists_unique_job_instance(self):
+        with patch("endless_quest_service.get_player", return_value={"level": 1}), patch(
+            "endless_quest_service.set_story_progress"
+        ) as save:
+            accepted = handle_endless_job(42, "marta", self.progress, "accept")
+        self.assertEqual(accepted["status"], "quest_started")
+        flags = save.call_args.args[2]
+        active = next(flag for flag in flags if flag.startswith("endless_job_active:marta:"))
+        parsed = parse_active_job(active)
+        self.assertEqual(parsed["serial"], 1)
+        self.assertNotEqual((parsed["x"], parsed["y"]), (0, 0))
+
+    def test_searching_target_and_returning_claims_reward_once(self):
+        active_flag = "endless_job_active:marta:3:4:-2"
+        progress = {
+            **self.progress,
+            "flags": self.progress["flags"] + [active_flag, "world_found_4_-2"],
+        }
+        with patch("endless_quest_service.get_player", return_value={"level": 11}), patch(
+            "endless_quest_service.grant_reward_once", return_value=True
+        ) as reward:
+            result = handle_endless_job(42, "marta", progress, "offer")
+        self.assertEqual(result["status"], "quest_completed")
+        reward.assert_called_once_with(
+            42, "endless_job_done:marta:3", 65, 50,
+            remove_flags=[active_flag],
+        )
+
+    def test_completed_instance_advances_to_a_new_serial(self):
+        flags = self.progress["flags"] + ["endless_job_done:marta:1"]
+        progress = {**self.progress, "flags": flags}
+        with patch("endless_quest_service.get_player", return_value={"level": 1}), patch(
+            "endless_quest_service.set_story_progress"
+        ) as save:
+            result = handle_endless_job(42, "marta", progress, "accept")
+        self.assertEqual(result["status"], "quest_started")
+        active = next(flag for flag in save.call_args.args[2]
+                      if flag.startswith("endless_job_active:marta:"))
+        self.assertEqual(parse_active_job(active)["serial"], 2)
+
+    def test_replayed_reward_marker_never_grants_a_second_reward(self):
+        active_flag = "endless_job_active:marta:2:3:3"
+        progress = {
+            **self.progress,
+            "flags": self.progress["flags"] + [active_flag, "world_found_3_3"],
+        }
+        with patch("endless_quest_service.get_player", return_value={"level": 1}), patch(
+            "endless_quest_service.grant_reward_once", return_value=False
+        ) as reward:
+            result = handle_endless_job(42, "marta", progress)
+        self.assertEqual(result["status"], "quest_done")
+        reward.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()
