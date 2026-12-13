@@ -176,5 +176,22 @@ class TowerRunServiceTests(unittest.TestCase):
         self.assertEqual(get_tower_run(991122), before)
 
 
+
+    def test_secret_room_loot_can_reveal_rare_forge_blueprints(self):
+        run = start_tower_run(991122, 1)["run"]
+        room = dict(run["rooms"][0], type="secret")
+        found = set()
+        for index in range(80):
+            candidate = dict(room, room_id=f"secret-blueprint-{index}")
+            item = tower_room_loot(run, candidate, "search")
+            if item.startswith("blueprint_"):
+                found.add(item)
+        self.assertTrue({
+            "blueprint_dragon_fang",
+            "blueprint_void_reaper",
+            "blueprint_void_aegis",
+            "blueprint_abyss_artifact",
+        }.issubset(found))
+
 if __name__ == "__main__":
     unittest.main()
