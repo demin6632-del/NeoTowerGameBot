@@ -11,6 +11,7 @@ from database import (
     get_player,
     remove_item,
     save_battle_session,
+    save_battle_progress,
     update_current_hp,
     grant_reward_once,
     resolve_world_event_once,
@@ -176,8 +177,7 @@ async def _execute_battle_action_once(user_id, action):
             await asyncio.to_thread(delete_battle_session, user_id)
             return {"ok": True, "outcome": "defeat", "state": state, "respawn_hp": respawn_hp, "world_encounter": state.get("mode") == "world"}
 
-        await asyncio.to_thread(update_current_hp, user_id, state["player_hp"])
-        await asyncio.to_thread(save_battle_session, user_id, state)
+        await asyncio.to_thread(save_battle_progress, user_id, state)
         return {"ok": True, "outcome": "active", "state": state}
 
 
