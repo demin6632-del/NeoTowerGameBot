@@ -3,6 +3,7 @@
 import random
 
 from database import get_player, grant_reward_once, set_story_progress
+from world import REGION_RECOMMENDED_LEVELS, region_for_coordinates, region_is_unlocked
 
 
 NPC_JOBS = {
@@ -55,19 +56,24 @@ def _next_serial(flags, npc_id):
 def _make_job(user_id, npc_id, serial, flags, level):
     origin_x, origin_y = NPC_JOBS[npc_id]["position"]
     rng = random.Random(f"{int(user_id)}:{npc_id}:{serial}")
-    # Select a fresh, searchable coordinate. The expanding radius keeps contracts
-    # available indefinitely without requiring a new database table or save format.
-    for attempt in range(500):
-        radius = 2 + min(8, (serial - 1) // 3) + attempt // 100
-        dx = rng.randint(-radius, radius)
-        dy = rng.randint(-radius, radius)
-        if dx == 0 and dy == 0:
-            continue
-        x, y = origin_x + dx, origin_y + dy
-        if f"world_found_{x}_{y}" not in flags:
-            break
-    else:
-        x, y = origin_x + serial + 1, origin_y + 1
+    # Pick only a fresh tile in a region already unlocked for this player.
+    # The search radius expands with completed contracts and character level.
+    radius = min(60, 3 + serial // 2 + max(0, int(level) // 5))
+    candidates = []
+    for x in range(origin_x - radius, origin_x + radius + 1):
+        for y in range(origin_y - radius, origin_y + radius + 1):
+            if (x, y) == (origin_x, origin_y):
+                continue
+            region_id = region_for_coordinates(x, y)["id"]
+            if not region_is_unlocked(region_id, flags, current_region="ashen_reach"):
+                continue
+            if REGION_RECOMMENDED_LEVELS.get(region_id, 1) > int(level) + 2:
+                continue
+            if f"world_found_{x}_{y}" not in flags:
+                candidates.append((x, y))
+    if not candidates:
+        return None
+    x, y = rng.choice(candidates)
     tier = max(1, min(5, 1 + max(0, int(level) - 1) // 10))
     xp = 25 + tier * 8
     credits = 15 + tier * 7
@@ -127,6 +133,8 @@ def handle_endless_job(user_id, npc_id, progress, choice=None):
     serial = _next_serial(flags, npc_id)
     level = int((get_player(user_id) or {}).get("level", 1))
     job = _make_job(user_id, npc_id, serial, flags, level)
+    if job is None:
+        return {"ok": False, "error": "no_unsearched_world_tiles"}
     message = (f"{NPC_JOBS[npc_id]['name'].capitalize()} предлагает бесконечное поручение: "
                f"{NPC_JOBS[npc_id]['verb']}. Найди и обыщи местность по координатам "
                f"{job['x']} : {job['y']}. Награда: {job['xp']} XP и {job['credits']} кредитов. "
@@ -153,6 +161,8 @@ def accept_endless_job(user_id, npc_id, progress):
     serial = _next_serial(flags, npc_id)
     level = int((get_player(user_id) or {}).get("level", 1))
     job = _make_job(user_id, npc_id, serial, flags, level)
+    if job is None:
+        return {"ok": False, "error": "no_unsearched_world_tiles"}
     flags.append(job["active_flag"])
     set_story_progress(user_id, progress["scene"], flags, progress["completed"])
     return {"ok": True, "status": "quest_started",
