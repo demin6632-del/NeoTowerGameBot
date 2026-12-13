@@ -61,6 +61,39 @@ class EndlessQuestServiceTests(unittest.TestCase):
                       if flag.startswith("endless_job_active:marta:"))
         self.assertEqual(parse_active_job(active)["serial"], 2)
 
+    def test_job_rotation_includes_hunting_gathering_and_escort(self):
+        from endless_quest_service import _make_job
+        with patch("endless_quest_service.get_inventory", return_value=[]):
+            jobs = [
+                _make_job(42, "marta", serial, self.progress["flags"], 1)
+                for serial in range(1, 5)
+            ]
+        self.assertEqual([job["kind"] for job in jobs], [
+            "explore", "hunt", "gather", "escort"
+        ])
+        self.assertEqual(len(jobs[3]["targets"]), 2)
+        self.assertIsNotNone(jobs[2]["item"])
+
+    def test_hunt_progress_counts_distinct_world_battle_markers(self):
+        from endless_quest_service import _job_progress
+        job = {"npc_id": "marta", "serial": 2, "kind": "hunt"}
+        flags = [
+            "endless_hunt_progress:marta:2:world_event_seen_1_2_0",
+            "endless_hunt_progress:marta:2:world_event_seen_2_3_0",
+        ]
+        self.assertEqual(_job_progress(None, job, flags), (2, 2))
+
+    def test_gather_and_escort_progress_follow_searched_route_tiles(self):
+        from endless_quest_service import _job_progress
+        gather = {"kind": "gather", "x": 2, "y": -1, "item": "scrap_metal"}
+        self.assertEqual(_job_progress(None, gather, []), (0, 1))
+        self.assertEqual(_job_progress(None, gather, ["world_found_2_-1"]), (1, 1))
+        escort = {"kind": "escort", "targets": [(1, 1), (2, 2)]}
+        self.assertEqual(_job_progress(None, escort, ["world_found_1_1"]), (1, 2))
+        self.assertEqual(_job_progress(None, escort, [
+            "world_found_1_1", "world_found_2_2"
+        ]), (2, 2))
+
     def test_replayed_reward_marker_never_grants_a_second_reward(self):
         active_flag = "endless_job_active:marta:2:3:3"
         progress = {
