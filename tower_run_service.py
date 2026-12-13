@@ -349,9 +349,10 @@ def start_tower_room_battle(user_id):
     pending_attack = next((effect for effect in run.get("effects", []) if effect.get("kind") == "attack_bonus"), None)
     if pending_attack:
         state["tower_attack_bonus"] = max(0, int(pending_attack.get("amount", 0)))
-        state["log"].append(f"❖ Эхо Бездны усиливает атаку на {state['tower_attack_bonus']}.")
     state["battle_id"] = uuid.uuid4().hex
     state["log"] = [f"🏰 {room['title']}: {enemy['name']} вступает в бой."]
+    if pending_attack:
+        state["log"].append(f"❖ Эхо Бездны усиливает атаку на {state['tower_attack_bonus']}.")
     save_battle_session(user_id, state)
     return {"ok": True, "resumed": False, "state": state, "room": room}
 
