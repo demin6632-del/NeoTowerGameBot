@@ -28,10 +28,23 @@ ITEMS = {
     "old_amulet": {"name": "📿 Древний амулет", "type": "amulet", "armor": 6, "rarity": "rare", "rarity_label": "РЕДКИЙ"},
     "heart_amulet": {"name": "❤️ Амулет живого сердца", "type": "amulet", "armor": 12, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ"},
     "abyss_artifact": {"name": "🔮 Артефакт Бездны", "type": "artifact", "damage": 10, "armor": 10, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ"},
-    "health_potion": {"name": "💊 Зелье здоровья", "type": "consumable", "heal": 30, "rarity": "common", "rarity_label": "ОБЫЧНЫЙ"},
-    "scrap_metal": {"name": "⚙️ Металлолом", "type": "material", "rarity": "common", "rarity_label": "МАТЕРИАЛ"},
-    "beast_hide": {"name": "🐾 Шкура чудовища", "type": "material", "rarity": "uncommon", "rarity_label": "МАТЕРИАЛ"},
-    "abyss_crystal": {"name": "💎 Кристалл Бездны", "type": "material", "rarity": "rare", "rarity_label": "РЕДКИЙ МАТЕРИАЛ"},
+    "health_potion": {"name": "💊 Зелье здоровья", "type": "consumable", "heal": 30, "stackable": True, "rarity": "common", "rarity_label": "ОБЫЧНЫЙ"},
+    "scrap_metal": {"name": "⚙️ Металлолом", "type": "material", "stackable": True, "rarity": "common", "rarity_label": "МАТЕРИАЛ"},
+    "beast_hide": {"name": "🐾 Шкура чудовища", "type": "material", "stackable": True, "rarity": "uncommon", "rarity_label": "МАТЕРИАЛ"},
+    "abyss_crystal": {"name": "💎 Кристалл Бездны", "type": "material", "stackable": True, "rarity": "rare", "rarity_label": "РЕДКИЙ МАТЕРИАЛ"},
+
+    "greater_health_potion": {"name": "🧪 Большое зелье здоровья", "type": "consumable", "heal": 75, "stackable": True, "rarity": "uncommon", "rarity_label": "НЕОБЫЧНЫЙ", "description": "Восстанавливает 75 HP."},
+    "supreme_health_potion": {"name": "❤️ Эликсир жизненной силы", "type": "consumable", "heal": 150, "stackable": True, "rarity": "rare", "rarity_label": "РЕДКИЙ", "description": "Восстанавливает 150 HP."},
+    "minor_healing_draught": {"name": "🌿 Малый лечебный отвар", "type": "consumable", "heal": 15, "stackable": True, "rarity": "common", "rarity_label": "ОБЫЧНЫЙ", "description": "Восстанавливает 15 HP."},
+    "iron_ore": {"name": "⛏️ Железная руда", "type": "material", "stackable": True, "rarity": "common", "rarity_label": "МАТЕРИАЛ", "description": "Основа для создания оружия и брони."},
+    "dark_wood": {"name": "🪵 Чёрное дерево", "type": "material", "stackable": True, "rarity": "common", "rarity_label": "МАТЕРИАЛ", "description": "Прочный материал для рукоятей и деталей."},
+    "arcane_dust": {"name": "✨ Магическая пыль", "type": "material", "stackable": True, "rarity": "uncommon", "rarity_label": "НЕОБЫЧНЫЙ МАТЕРИАЛ", "description": "Используется в зачаровании."},
+    "monster_fang": {"name": "🦷 Клык чудовища", "type": "material", "stackable": True, "rarity": "uncommon", "rarity_label": "НЕОБЫЧНЫЙ МАТЕРИАЛ", "description": "Трофей для создания оружия."},
+    "soul_shard": {"name": "🔹 Осколок души", "type": "material", "stackable": True, "rarity": "rare", "rarity_label": "РЕДКИЙ МАТЕРИАЛ", "description": "Редкий компонент реликвий."},
+    "guardian_core": {"name": "🧿 Ядро стража", "type": "material", "stackable": True, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ МАТЕРИАЛ", "description": "Трофей сильного хранителя Башни."},
+    "ancient_key": {"name": "🗝️ Древний ключ", "type": "quest", "stackable": True, "rarity": "rare", "rarity_label": "РЕДКИЙ", "description": "Может открыть особые тайники."},
+    "sealed_treasure_map": {"name": "🗺️ Запечатанная карта", "type": "quest", "stackable": True, "rarity": "rare", "rarity_label": "РЕДКИЙ", "description": "Указывает на место скрытого сокровища."},
+    "guardian_trophy": {"name": "🏆 Трофей стража", "type": "quest", "stackable": True, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ", "description": "Доказательство победы над хранителем."},
 }
 def starter_inventory():
     return ["iron_sword"]

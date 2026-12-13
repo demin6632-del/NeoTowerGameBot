@@ -31,7 +31,7 @@ from database import (
     init_db, get_player, create_player, add_reward, next_floor,
     get_inventory, get_equipment, equip_item, unequip_item,
     get_battle_session, save_battle_session, delete_battle_session,
-    add_item, remove_item, spend_credits, buy_item, sell_item, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory, grant_reward_once, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, review_player_avatar,
+    add_item, remove_item, spend_credits, buy_item, sell_item, use_consumable, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory, grant_reward_once, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, review_player_avatar,
     create_promo_code, list_promo_codes, delete_promo_code, redeem_promo_code,
     record_alpha_test_activity, get_alpha_test_progress, ALPHA_TEST_REWARDS, set_alpha_tester, is_alpha_tester
 )
@@ -1415,6 +1415,31 @@ async def equip_command(message: Message):
 async def unequip_command(message: Message):
     unequip_item(message.from_user.id)
     await message.answer("❌ Экипировка снята.", reply_markup=equipment_keyboard(get_inventory(message.from_user.id)))
+
+
+@dp.message(Command("use"))
+async def use_item_command(message: Message):
+    player = require_player(message)
+    if not player:
+        await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
+        return
+    item = resolve_item_id(command_arg(message))
+    result = use_consumable(message.from_user.id, item)
+    if result.get("ok"):
+        await message.answer(
+            f"🧪 Использовано: {ITEMS[item]['name']}\n"
+            f"❤️ Восстановлено HP: +{result['healed']}\n"
+            f"Здоровье: {result['current_hp']}/{result['max_hp']}",
+            reply_markup=main_keyboard(),
+        )
+        return
+    messages = {
+        "not_consumable": "Этот предмет нельзя использовать напрямую.",
+        "item_not_owned": "Такого предмета нет в рюкзаке.",
+        "hp_full": "Здоровье уже полностью восстановлено.",
+    }
+    await message.answer(messages.get(result.get("error"), "Не удалось использовать предмет."))
+
 
 @dp.message(Command("items"))
 async def items_command(message: Message):
