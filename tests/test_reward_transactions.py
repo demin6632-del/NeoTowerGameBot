@@ -82,6 +82,33 @@ class OneTimeRewardTransactionTests(unittest.TestCase):
         self.assertNotIn("world_pending_1_2", flags)
         self.assertEqual(progress[0], 2)
 
+    def test_daily_contract_progress_and_bonus_are_atomic_with_action_rewards(self):
+        contract = {
+            "day_key": "2026-12-13", "kind": "gather", "action_id": "tile_a",
+            "goal": 2, "xp": 30, "credits": 40,
+        }
+        self.assertTrue(database.grant_reward_once(
+            42, "world_found_1_1", 10, 5, daily_contract=contract
+        ))
+        first_player, first_progress = self.read_state()
+        self.assertEqual(first_player[0], 500)
+        self.assertNotIn("daily_world_done:2026-12-13", json.loads(first_progress[1]))
+
+        second_contract = dict(contract, action_id="tile_b")
+        self.assertTrue(database.grant_reward_once(
+            42, "world_found_2_2", 10, 5, daily_contract=second_contract
+        ))
+        self.assertFalse(database.grant_reward_once(
+            42, "world_found_2_2", 10, 5, daily_contract=second_contract
+        ))
+        player, progress = self.read_state()
+        flags = json.loads(progress[1])
+        self.assertEqual(player[0], 540)
+        self.assertEqual(player[5], 150)
+        self.assertIn("daily_world_done:2026-12-13", flags)
+        self.assertIn("daily_world_progress:2026-12-13:gather:tile_a", flags)
+        self.assertIn("daily_world_progress:2026-12-13:gather:tile_b", flags)
+
     def test_invalid_reward_arguments_are_rejected_without_changes(self):
         self.assertFalse(database.grant_reward_once(42, "bad_reward", -1, 0))
         self.assertFalse(database.grant_reward_once(42, "bad_item", 0, 0, item="not_an_item"))
