@@ -18,7 +18,7 @@ from skill_service import build_skill_tree, learn_skill
 from dialogue_service import choose_dialogue
 from crafting_service import build_upgrade_catalog, upgrade_equipment
 from world_service import perform_world_action
-from tower_run_service import start_tower_run, get_tower_run, current_tower_room, format_tower_run, start_tower_room_battle, choose_tower_route, resolve_tower_room
+from tower_run_service import start_tower_run, get_tower_run, current_tower_room, format_tower_run, start_tower_room_battle, choose_tower_route, resolve_tower_room, tower_room_loot
 
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
@@ -1168,23 +1168,34 @@ async def tower_room_command(message: Message):
     if action not in action_aliases:
         await message.answer("Действия: /room investigate, /room open, /room pray или /room disarm.")
         return
-    result = resolve_tower_room(message.from_user.id, action_aliases[action])
-    if not result.get("ok"):
+    user_id = message.from_user.id
+    run_before = get_tower_run(user_id)
+    room_before = current_tower_room(run_before)
+    expected_type = {"investigate": "event", "open": "cache", "pray": "shrine", "disarm": "trap"}[action]
+    if not room_before or room_before.get("type") != expected_type or room_before.get("status") != "pending":
         await visual_answer(message, "⚠️ Это действие не подходит для текущей комнаты или забег не активен.", main_keyboard())
         return
-    room = result["room"]
-    rewards = {
+    floor = int(run_before["floor"])
+    xp_reward, credit_reward = {
         "event": (25, 40), "cache": (35, 65), "shrine": (30, 35), "trap": (40, 45),
-    }
-    xp_reward, credit_reward = rewards.get(room.get("type"), (20, 25))
+    }[expected_type]
+    xp_reward += max(0, floor - 1) * 3
+    credit_reward += max(0, floor - 1) * 5
+    loot_item = tower_room_loot(run_before, room_before, action)
+    reward_key = f"tower-room:{run_before['run_id']}:{room_before['room_id']}"
     awarded = grant_reward_once(
-        message.from_user.id, room.get("reward_key", ""),
-        xp_reward, credit_reward,
-        item="scrap_metal" if room.get("type") == "cache" else None,
+        user_id, reward_key, xp_reward, credit_reward, item=loot_item,
     )
+    result = resolve_tower_room(user_id, action)
+    if not result.get("ok"):
+        await visual_answer(message, "⚠️ Комната уже изменилась. Проверь текущее состояние через /tower.", main_keyboard())
+        return
     run = result["run"]
-    next_room = current_tower_room(run)
-    notice = f"\n\nНаграда: +{xp_reward if awarded else 0} XP · +{credit_reward if awarded else 0} кредитов."
+    loot_name = ITEMS.get(loot_item, {}).get("name", loot_item)
+    if awarded:
+        notice = f"\n\nНаграда: +{xp_reward} XP · +{credit_reward} кредитов.\nДобыча: {loot_name}"
+    else:
+        notice = "\n\nЭта комната уже была отмечена как награждённая; повторная добыча не выдана."
     await visual_answer(message, format_tower_run(run) + notice, main_keyboard())
 
 
