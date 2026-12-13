@@ -18,7 +18,7 @@ from skill_service import build_skill_tree, learn_skill
 from dialogue_service import choose_dialogue
 from crafting_service import build_upgrade_catalog, upgrade_equipment
 from world_service import perform_world_action
-from tower_run_service import start_tower_run, get_tower_run, current_tower_room, format_tower_run, start_tower_room_battle
+from tower_run_service import start_tower_run, get_tower_run, current_tower_room, format_tower_run, start_tower_room_battle, choose_tower_route, resolve_tower_room
 
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
@@ -112,7 +112,8 @@ async def on_startup(app: web.Application):
         BotCommand(command="skills", description="✧ Дерево навыков"),
         BotCommand(command="learnskill", description="✧ Изучить навык"),
         BotCommand(command="hero", description="🧙 Герой"),
-        BotCommand(command="tower", description="🏰 Руины"),
+        BotCommand(command="tower", description="🏰 Башня и маршруты"),
+        BotCommand(command="room", description="🔎 Действие в комнате Башни"),
         BotCommand(command="floor", description="🏰 Текущий этаж"),
         BotCommand(command="battle", description="⚔️ Начать бой"),
         BotCommand(command="continue", description="▶️ Продолжить бой"),
@@ -1144,7 +1145,47 @@ async def tower_command(message: Message):
             return
         await visual_answer(message, "⚠️ Не удалось открыть забег Башни. Попробуй позже.", main_keyboard())
         return
-    await visual_answer(message, format_tower_run(started["run"]), main_keyboard())
+    route = command_arg(message)
+    if route in {"safe", "treasure", "elite"}:
+        selected = choose_tower_route(message.from_user.id, route)
+        if not selected.get("ok"):
+            await visual_answer(message, "⚠️ Сейчас нельзя выбрать этот маршрут.", main_keyboard())
+            return
+        run = selected["run"]
+    else:
+        run = started["run"]
+    await visual_answer(message, format_tower_run(run), main_keyboard())
+
+
+@dp.message(Command("room"))
+async def tower_room_command(message: Message):
+    p = require_player(message)
+    if not p:
+        await message.answer("Сначала выбери героя через /start.", reply_markup=heroes_keyboard())
+        return
+    action = command_arg(message)
+    action_aliases = {"investigate": "investigate", "open": "open", "pray": "pray", "disarm": "disarm"}
+    if action not in action_aliases:
+        await message.answer("Действия: /room investigate, /room open, /room pray или /room disarm.")
+        return
+    result = resolve_tower_room(message.from_user.id, action_aliases[action])
+    if not result.get("ok"):
+        await visual_answer(message, "⚠️ Это действие не подходит для текущей комнаты или забег не активен.", main_keyboard())
+        return
+    room = result["room"]
+    rewards = {
+        "event": (25, 40), "cache": (35, 65), "shrine": (30, 35), "trap": (40, 45),
+    }
+    xp_reward, credit_reward = rewards.get(room.get("type"), (20, 25))
+    awarded = grant_reward_once(
+        message.from_user.id, room.get("reward_key", ""),
+        xp_reward, credit_reward,
+        item="scrap_metal" if room.get("type") == "cache" else None,
+    )
+    run = result["run"]
+    next_room = current_tower_room(run)
+    notice = f"\n\nНаграда: +{xp_reward if awarded else 0} XP · +{credit_reward if awarded else 0} кредитов."
+    await visual_answer(message, format_tower_run(run) + notice, main_keyboard())
 
 
 @dp.message(Command("battle"))
