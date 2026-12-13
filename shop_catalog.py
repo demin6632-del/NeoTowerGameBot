@@ -4,6 +4,9 @@ from inventory import ITEMS
 SHOP_PRICES = {
     "steel_armor": 500,
     "health_potion": 100,
+    "minor_healing_draught": 60,
+    "greater_health_potion": 240,
+    "supreme_health_potion": 650,
     "steel_sword": 1200,
     "reinforced_armor": 1200,
     "abyss_blade": 3000,
@@ -56,6 +59,10 @@ ITEM_ALIASES = {
     "артефакт_бездны": "abyss_artifact",
     "зелье": "health_potion",
     "зелье_здоровья": "health_potion",
+    "малое_зелье": "minor_healing_draught",
+    "лечебный_отвар": "minor_healing_draught",
+    "большое_зелье": "greater_health_potion",
+    "эликсир_жизни": "supreme_health_potion",
 }
 
 
