@@ -18,6 +18,7 @@ from skill_service import build_skill_tree, learn_skill
 from dialogue_service import choose_dialogue
 from crafting_service import build_upgrade_catalog, upgrade_equipment
 from world_service import perform_world_action
+from tower_run_service import start_tower_run, get_tower_run, current_tower_room, format_tower_run, start_tower_room_battle
 
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
@@ -1136,8 +1137,14 @@ async def tower_command(message: Message):
     if not p:
         await message.answer("Сначала выбери героя через /start.", reply_markup=heroes_keyboard())
         return
-    await visual_answer(message, f"🏰 БАШНЯ\n\nТекущий этаж: {p['floor']}\n"
-        "Победи врага, чтобы открыть следующий этаж.", main_keyboard())
+    started = start_tower_run(message.from_user.id, int(p["floor"]))
+    if not started.get("ok"):
+        if started.get("error") == "floor_not_unlocked":
+            await visual_answer(message, "🔒 Этот этаж ещё не открыт.", main_keyboard())
+            return
+        await visual_answer(message, "⚠️ Не удалось открыть забег Башни. Попробуй позже.", main_keyboard())
+        return
+    await visual_answer(message, format_tower_run(started["run"]), main_keyboard())
 
 
 @dp.message(Command("battle"))
@@ -1810,11 +1817,20 @@ async def _run_fight_unlocked(uid, message):
     state = get_battle_session(uid)
 
     if state is None:
-        if p["tower_cleared"]:
-            await visual_answer(message, "👑 Этот путь уже пройден. Все 10 испытаний позади.", main_keyboard())
-            return
-        state = start_battle(p, p["floor"])
-        save_battle_session(uid, state)
+        tower_run = get_tower_run(uid)
+        tower_room = current_tower_room(tower_run)
+        if tower_room and tower_room.get("type") in {"battle", "elite", "boss"}:
+            started = start_tower_room_battle(uid)
+            if not started.get("ok"):
+                await visual_answer(message, "⚠️ Не удалось начать бой в комнате Башни.", main_keyboard())
+                return
+            state = started["state"]
+        else:
+            if p["tower_cleared"]:
+                await visual_answer(message, "👑 Этот путь уже пройден. Все 10 испытаний позади.", main_keyboard())
+                return
+            state = start_battle(p, p["floor"])
+            save_battle_session(uid, state)
 
     state = ensure_battle_id(state)
     save_battle_session(uid, state)
@@ -1858,7 +1874,18 @@ async def _process_battle_action_unlocked(uid, message, action, request_id):
         return
 
     if outcome == "victory":
-        await visual_answer(message, format_battle_victory(result, MAX_FLOOR), main_keyboard())
+        if result.get("tower_room"):
+            run = result.get("tower_run") or {}
+            room = current_tower_room(run)
+            if result.get("tower_floor_completed"):
+                summary = f"👑 СТРАЖ ПОВЕРЖЕН\n\nЭтаж {run.get('floor')} пройден!\nНаграда: +{result.get('xp_reward', 0)} XP · +{result.get('reward', 0)} кредитов."
+            elif room:
+                summary = f"⚔️ ПОБЕДА\n\n{result.get('enemy_name', 'Противник')} повержен.\nНаграда: +{result.get('xp_reward', 0)} XP · +{result.get('reward', 0)} кредитов.\n\nСледующая комната:\n{room.get('title', 'Неизвестная комната')}\n{room.get('description', '')}\n\nПродолжай через /tower."
+            else:
+                summary = "⚔️ Победа! Забег сохранён. Открой /tower, чтобы продолжить."
+            await visual_answer(message, summary, main_keyboard())
+        else:
+            await visual_answer(message, format_battle_victory(result, MAX_FLOOR), main_keyboard())
         return
 
     if outcome == "defeat":
