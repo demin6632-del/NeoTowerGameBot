@@ -172,10 +172,6 @@ def craft_item(user_id, item_id):
     try:
         db.execute("BEGIN IMMEDIATE")
         lock = " FOR UPDATE" if __import__("database").DATABASE_URL else ""
-        player = db.execute("SELECT inventory FROM players WHERE id=?" + lock, (user_id,)).fetchone()
-        if not player:
-            db.rollback()
-            return {"ok": False, "error": "player_not_found"}
         db.execute(
             "INSERT INTO story_progress(user_id, scene, flags, completed) VALUES(?,0,'[]',0) "
             "ON CONFLICT(user_id) DO NOTHING", (user_id,)
@@ -193,6 +189,10 @@ def craft_item(user_id, item_id):
         if required_flag and required_flag not in flags:
             db.rollback()
             return {"ok": False, "error": "recipe_locked"}
+        player = db.execute("SELECT inventory FROM players WHERE id=?" + lock, (user_id,)).fetchone()
+        if not player:
+            db.rollback()
+            return {"ok": False, "error": "player_not_found"}
         inventory = [value for value in (player["inventory"] or "").split(",") if value]
         if item_id in inventory:
             db.rollback()
@@ -218,15 +218,6 @@ def upgrade_equipment(user_id, item_id):
     try:
         db.execute("BEGIN IMMEDIATE")
         lock = " FOR UPDATE" if __import__("database").DATABASE_URL else ""
-        player = db.execute("SELECT inventory FROM players WHERE id=?" + lock, (user_id,)).fetchone()
-        if not player:
-            db.rollback()
-            return {"ok": False, "error": "player_not_found"}
-        inventory = [value for value in (player["inventory"] or "").split(",") if value]
-        if item_id not in inventory:
-            db.rollback()
-            return {"ok": False, "error": "equipment_not_owned"}
-
         db.execute(
             "INSERT INTO story_progress(user_id, scene, flags, completed) VALUES(?,0,'[]',0) ON CONFLICT(user_id) DO NOTHING",
             (user_id,),
@@ -239,6 +230,14 @@ def upgrade_equipment(user_id, item_id):
             flags = []
         if not isinstance(flags, list):
             flags = []
+        player = db.execute("SELECT inventory FROM players WHERE id=?" + lock, (user_id,)).fetchone()
+        if not player:
+            db.rollback()
+            return {"ok": False, "error": "player_not_found"}
+        inventory = [value for value in (player["inventory"] or "").split(",") if value]
+        if item_id not in inventory:
+            db.rollback()
+            return {"ok": False, "error": "equipment_not_owned"}
         level = equipment_upgrade_levels(flags).get(item_id, 0)
         if level >= MAX_UPGRADE_LEVEL:
             db.rollback()
