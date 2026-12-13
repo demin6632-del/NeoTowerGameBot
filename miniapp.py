@@ -100,6 +100,9 @@ async def miniapp_rate_limit_middleware(request, handler):
             result = await asyncio.to_thread(
                 consume_shared_rate_limit, identity, scope, window, limit
             )
+        except Exception:
+            logger.exception("Shared Mini App rate limiter failed; using local limiter")
+        else:
             if not result["allowed"]:
                 return web.json_response(
                     {"ok": False, "data": None, "error": {"code": "rate_limited"}},
@@ -107,8 +110,6 @@ async def miniapp_rate_limit_middleware(request, handler):
                     headers={"Retry-After": str(result["retry_after"])},
                 )
             return await handler(request)
-        except Exception:
-            logger.exception("Shared Mini App rate limiter failed; using local limiter")
 
     key = (identity, window, limit)
     now = time.monotonic()
