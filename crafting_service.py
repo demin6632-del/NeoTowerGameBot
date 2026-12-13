@@ -10,7 +10,7 @@ RECIPES = {
     "steel_sword": {
         "name": "Стальной клинок",
         "description": "Надёжный клинок для первых серьёзных походов.",
-        "materials": {"iron_ore": 2, "scrap_metal": 1, "beast_hide": 1},
+        "materials": {"scrap_metal": 3, "beast_hide": 1},
     },
     "reinforced_armor": {
         "name": "Усиленная броня",
