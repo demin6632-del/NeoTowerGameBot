@@ -2580,7 +2580,7 @@
         duplicate_in_progress: "Запрос ещё обрабатывается. Повтори то же действие через несколько секунд.",
         stale_position_or_move_rejected: "Состояние изменилось. Обнови данные."
       };
-      if (["skill_on_cooldown", "no_potions", "hp_full", "tower_completed", "invalid_action", "invalid_request_id"].includes(error.message)) {
+      if (["skill_on_cooldown", "no_potions", "hp_full", "tower_completed", "invalid_action", "invalid_request_id", "action_failed"].includes(error.message)) {
         state.battleRequest = null;
       }
       state.battleNotice = messages[error.message] || "Не удалось подтвердить действие. Повтори то же действие, чтобы проверить результат без повторного хода.";
