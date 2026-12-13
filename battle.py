@@ -87,7 +87,7 @@ def battle_turn(player, state, action):
 
     progress_flags = _player_progress_flags(player)
     upgrade_levels = _equipment_upgrade_flags(player, progress_flags)
-    attack_bonus = get_equipment_bonus(player, upgrade_levels)
+    attack_bonus = get_equipment_bonus(player, upgrade_levels) + max(0, int(state.get("tower_attack_bonus", 0)))
     armor_bonus = get_equipment_armor_bonus(player, upgrade_levels)
     effective_armor = player["armor"] + armor_bonus
     log = state["log"]

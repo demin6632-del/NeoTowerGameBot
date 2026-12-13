@@ -18,6 +18,7 @@ ROOM_TEMPLATES = {
     "elite": ("☠️ Элитное испытание", "Из темноты выходит усиленный противник."),
     "trap": ("⚠️ Ловушка", "Пол покрыт трещинами, а из стен выступают шипы."),
     "shrine": ("✧ Святилище", "Древний алтарь всё ещё хранит остатки силы."),
+    "secret": ("🗝️ Скрытая камера", "За треснувшей стеной обнаружен тайный проход. Внутри может ждать редкая добыча или опасность."),
     "boss": ("👑 Страж этажа", "Последний проход охраняет владыка этажа."),
 }
 ROUTES = {
@@ -32,6 +33,8 @@ def _make_rooms(user_id, floor, run_id):
     rng = random.Random(seed)
     middle = ["event", "cache", "trap", "shrine"]
     rng.shuffle(middle)
+    if rng.random() < min(0.24, 0.12 + floor * 0.003):
+        middle[0] = "secret"
     kinds = ["battle", "fork", middle[0], middle[1], "boss"]
     rooms = []
     for index, kind in enumerate(kinds):
@@ -121,6 +124,7 @@ def start_tower_run(user_id, floor):
             "route": None,
             "completed_rooms": [],
             "claimed_room_rewards": [],
+            "effects": [],
             "created_at": int(time.time()),
             "status": "active",
             "version": 1,
@@ -215,6 +219,68 @@ def resolve_tower_room(user_id, action):
         db.close()
 
 
+
+def resolve_tower_room_effect(user_id, action):
+    """Apply a non-combat room effect and advance it in one database transaction."""
+    action_types = {"investigate": "event", "open": "cache", "pray": "shrine", "disarm": "trap", "search": "secret"}
+    if action not in action_types:
+        return {"ok": False, "error": "invalid_room_action"}
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        run = _locked_run(db, user_id)
+        if not run or run["status"] != "active":
+            db.rollback()
+            return {"ok": False, "error": "no_active_run"}
+        room = current_tower_room(run)
+        if not room or room["type"] != action_types[action] or room["status"] != "pending":
+            db.rollback()
+            return {"ok": False, "error": "room_action_unavailable"}
+        player = db.execute(
+            "SELECT hp,current_hp FROM players WHERE id=?" + (" FOR UPDATE" if DATABASE_URL else ""),
+            (int(user_id),),
+        ).fetchone()
+        if not player:
+            db.rollback()
+            return {"ok": False, "error": "player_not_found"}
+        maximum = max(1, int(player["hp"] or 1))
+        current = max(0, min(int(player["current_hp"] or 0), maximum))
+        floor = max(1, int(run["floor"]))
+        effect = {"kind": "none", "amount": 0}
+        if action == "pray":
+            amount = min(maximum - current, max(20, int(maximum * 0.25) + floor * 2))
+            current += amount
+            effect = {"kind": "healing", "amount": amount}
+            db.execute("UPDATE players SET current_hp=? WHERE id=?", (current, int(user_id)))
+        elif action == "disarm":
+            amount = min(max(0, current - 1), 8 + floor * 2)
+            current -= amount
+            effect = {"kind": "trap_damage", "amount": amount}
+            db.execute("UPDATE players SET current_hp=? WHERE id=?", (current, int(user_id)))
+        elif action == "investigate":
+            amount = max(3, floor * 2)
+            run.setdefault("effects", []).append(
+                {"kind": "attack_bonus", "amount": amount, "source_room": room["room_id"]}
+            )
+            effect = {"kind": "attack_bonus", "amount": amount}
+        elif action == "search":
+            effect = {"kind": "secret_discovered", "amount": 1}
+        room["status"] = "completed"
+        room["action"] = action
+        room["effect"] = effect
+        room["reward_key"] = f"tower-room:{run['run_id']}:{room['room_id']}"
+        run.setdefault("completed_rooms", []).append(room["room_id"])
+        run["room_index"] += 1
+        _save_locked(db, user_id, run)
+        db.commit()
+        return {"ok": True, "run": run, "room": room, "effect": effect, "current_hp": current}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
 def current_tower_room(run):
     if not run or run.get("status") != "active":
         return None
@@ -236,7 +302,7 @@ def format_tower_run(run):
         lines.extend([room["title"], room["description"]])
         if room["type"] == "fork":
             lines.extend(["", "Выбери маршрут: безопасный, к тайнику или к элитному противнику."])
-        elif room["type"] in {"event", "cache", "shrine", "trap"}:
+        elif room["type"] in {"event", "cache", "shrine", "trap", "secret"}:
             lines.extend(["", "Выполни действие комнаты, чтобы продолжить."])
         elif room["type"] in {"battle", "elite", "boss"}:
             lines.extend(["", "Боевая встреча будет запускаться через общую боевую систему."])
@@ -285,8 +351,13 @@ def start_tower_room_battle(user_id):
     state["tower_run_id"] = run["run_id"]
     state["tower_room_id"] = room["room_id"]
     state["tower_room_type"] = room["type"]
+    pending_attack = next((effect for effect in run.get("effects", []) if effect.get("kind") == "attack_bonus"), None)
+    if pending_attack:
+        state["tower_attack_bonus"] = max(0, int(pending_attack.get("amount", 0)))
     state["battle_id"] = uuid.uuid4().hex
     state["log"] = [f"🏰 {room['title']}: {enemy['name']} вступает в бой."]
+    if pending_attack:
+        state["log"].append(f"❖ Эхо Бездны усиливает атаку на {state['tower_attack_bonus']}.")
     save_battle_session(user_id, state)
     return {"ok": True, "resumed": False, "state": state, "room": room}
 
@@ -309,6 +380,7 @@ def complete_tower_combat_room(user_id, run_id, room_id):
             return {"ok": False, "error": "room_already_resolved"}
         room["status"] = "completed"
         room["reward_key"] = f"tower-room:{run_id}:{room_id}"
+        run["effects"] = [effect for effect in run.get("effects", []) if effect.get("kind") != "attack_bonus"]
         run["completed_rooms"].append(room_id)
         run["claimed_room_rewards"].append(room["reward_key"])
         run["room_index"] += 1
@@ -342,6 +414,7 @@ def tower_room_loot(run, room, action):
                   ("health_potion", 25)],
         "shrine": [("health_potion", 60), ("abyss_crystal", 10), ("beast_hide", 30)],
         "trap": [("scrap_metal", 45), ("beast_hide", 35), ("abyss_crystal", 20)],
+        "secret": [("abyss_crystal", 35), ("health_potion", 25), ("beast_hide", 25), ("scrap_metal", 15)],
     }
     pool = pools.get(room.get("type"), pools["event"])
     roll = rng.randint(1, sum(weight for _, weight in pool))

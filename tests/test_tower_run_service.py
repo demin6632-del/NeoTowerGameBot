@@ -7,7 +7,7 @@ import database
 from tower_run_service import (
     start_tower_run, get_tower_run, choose_tower_route,
     resolve_tower_room, current_tower_room, start_tower_room_battle,
-    complete_tower_combat_room, tower_room_loot,
+    complete_tower_combat_room, tower_room_loot, resolve_tower_room_effect,
 )
 
 
@@ -127,6 +127,46 @@ class TowerRunServiceTests(unittest.TestCase):
         first = tower_room_loot(run, room, "open")
         other = dict(room, room_id=room["room_id"] + ":different")
         self.assertIn(tower_room_loot(run, other, "open"), database.ITEMS)
+
+
+    def test_shrine_restores_hp_once_and_advances_room(self):
+        run = start_tower_run(991122, 1)["run"]
+        run["rooms"][0]["type"] = "shrine"
+        self._set_run_state(run)
+        database.update_current_hp(991122, 40)
+        result = resolve_tower_room_effect(991122, "pray")
+        self.assertTrue(result["ok"])
+        self.assertGreater(database.get_player(991122)["current_hp"], 40)
+        repeated = resolve_tower_room_effect(991122, "pray")
+        self.assertFalse(repeated["ok"])
+        self.assertEqual(database.get_player(991122)["current_hp"], result["current_hp"])
+
+    def test_trap_deals_bounded_damage_and_never_kills(self):
+        run = start_tower_run(991122, 1)["run"]
+        run["rooms"][0]["type"] = "trap"
+        self._set_run_state(run)
+        database.update_current_hp(991122, 5)
+        result = resolve_tower_room_effect(991122, "disarm")
+        self.assertTrue(result["ok"])
+        self.assertEqual(database.get_player(991122)["current_hp"], 1)
+
+    def test_event_attack_bonus_is_saved_for_next_battle(self):
+        run = start_tower_run(991122, 1)["run"]
+        run["rooms"][0]["type"] = "event"
+        self._set_run_state(run)
+        result = resolve_tower_room_effect(991122, "investigate")
+        self.assertTrue(result["ok"])
+        saved = get_tower_run(991122)
+        self.assertEqual(saved["effects"][0]["kind"], "attack_bonus")
+
+    def test_secret_room_search_resolves_and_rewards_once(self):
+        run = start_tower_run(991122, 1)["run"]
+        run["rooms"][0]["type"] = "secret"
+        self._set_run_state(run)
+        result = resolve_tower_room_effect(991122, "search")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["effect"]["kind"], "secret_discovered")
+        self.assertEqual(current_tower_room(result["run"])["type"], "fork")
 
     def test_invalid_route_does_not_change_run(self):
         start_tower_run(991122, 1)
