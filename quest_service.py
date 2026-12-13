@@ -190,7 +190,7 @@ def build_quest_log(player, progress, daily_claim=None, today=None):
             "gather": f"Собери припасы в двух точках маршрута.",
             "delivery": f"Найди груз по координатам {endless_job['x']} : {endless_job['y']} и вернись к NPC.",
             "patrol": "Исследуй обе точки патрульного маршрута.",
-            "escort": "Исследуй обе точки маршрута сопровождения.",
+            "escort": "Доведи выжившего до указанной точки и вернись к заказчику.",
         }
         quests.append({
             "id": "endless_job",
