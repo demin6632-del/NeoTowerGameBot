@@ -186,7 +186,9 @@ def build_quest_log(player, progress, daily_claim=None, today=None):
         objective_labels = {
             "explore": f"Обыщи местность {endless_job['x']} : {endless_job['y']}.",
             "hunt": "Победи двух противников в мировых столкновениях.",
-            "gather": f"Добудь материал по координатам {endless_job['x']} : {endless_job['y']}.",
+            "gather": f"Собери припасы в двух точках маршрута.",
+            "delivery": f"Найди груз по координатам {endless_job['x']} : {endless_job['y']} и вернись к NPC.",
+            "patrol": "Исследуй обе точки патрульного маршрута.",
             "escort": "Исследуй обе точки маршрута сопровождения.",
         }
         quests.append({
