@@ -98,6 +98,24 @@ class EndlessQuestServiceTests(unittest.TestCase):
             "world_found_1_1", "world_found_2_2"
         ]), (2, 2))
 
+    def test_patrol_contract_flag_round_trips_both_checkpoints(self):
+        from endless_quest_service import parse_active_job
+        job = parse_active_job(
+            "endless_job_active:marta:4:patrol:1:2:3:4::0"
+        )
+        self.assertEqual(job["kind"], "patrol")
+        self.assertEqual(job["targets"], [(1, 2), (3, 4)])
+
+    def test_hunt_victory_marker_is_only_created_for_active_hunt_contract(self):
+        from endless_quest_service import record_endless_hunt_progress
+        active = "endless_job_active:marta:2:hunt:0:0:0:0::0"
+        with patch("endless_quest_service.get_story_progress",
+                   return_value={"flags": [active]}):
+            markers = record_endless_hunt_progress(42, "world_event_seen_4_2_1")
+        self.assertEqual(markers, [
+            "endless_hunt_progress:marta:2:world_event_seen_4_2_1"
+        ])
+
     def test_replayed_reward_marker_never_grants_a_second_reward(self):
         active_flag = "endless_job_active:marta:2:3:3"
         progress = {
