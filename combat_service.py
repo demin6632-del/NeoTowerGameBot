@@ -15,6 +15,8 @@ from database import (
     grant_reward_once,
     resolve_world_event_once,
     record_alpha_test_activity,
+    claim_battle_action_request,
+    complete_battle_action_request,
 )
 from tower import MAX_FLOOR
 from world import material_for_loot_tier
@@ -74,7 +76,7 @@ async def start_world_encounter(user_id, pending_flag, reward_flag, xp_reward=26
         return {"ok": True, "state": state}
 
 
-async def execute_battle_action(user_id, action):
+async def _execute_battle_action_once(user_id, action):
     """Apply one validated action to the same persisted battle used by Telegram."""
     if action not in {"start", "attack", "skill", "defend", "potion", "escape"}:
         return {"ok": False, "error": "invalid_action"}
@@ -177,3 +179,51 @@ async def execute_battle_action(user_id, action):
         await asyncio.to_thread(update_current_hp, user_id, state["player_hp"])
         await asyncio.to_thread(save_battle_session, user_id, state)
         return {"ok": True, "outcome": "active", "state": state}
+
+
+
+async def execute_battle_action(user_id, action, request_id=None):
+    """Execute a battle command once for a stable transport request ID.
+
+    Requests without an ID retain backward-compatible behavior. Mini App and
+    Telegram entry points supply stable IDs so network/webhook retries replay
+    the original result instead of consuming another turn or item.
+    """
+    if request_id is None:
+        return await _execute_battle_action_once(user_id, action)
+
+    if (
+        not isinstance(request_id, str)
+        or not 8 <= len(request_id) <= 128
+        or not request_id.isascii()
+        or not all(char.isalnum() or char in "-_:." for char in request_id)
+    ):
+        return {"ok": False, "error": "invalid_request_id"}
+
+    claim = await asyncio.to_thread(
+        claim_battle_action_request, user_id, request_id
+    )
+    if claim["status"] == "complete":
+        return claim["response"]
+    if claim["status"] == "processing":
+        return {"ok": False, "error": "duplicate_in_progress"}
+    if claim["status"] != "claimed":
+        return {"ok": False, "error": "idempotency_unavailable"}
+
+    try:
+        result = await _execute_battle_action_once(user_id, action)
+        stored = await asyncio.to_thread(
+            complete_battle_action_request, user_id, request_id, result
+        )
+        if not stored:
+            return {"ok": False, "error": "idempotency_store_failed"}
+        return result
+    except Exception:
+        # Keep the request claimed if execution failed mid-flight: some
+        # database side effects may already have committed, so releasing it
+        # could let a transport retry apply the same turn twice.
+        await asyncio.to_thread(
+            complete_battle_action_request,
+            user_id, request_id, {"ok": False, "error": "action_failed"}
+        )
+        raise

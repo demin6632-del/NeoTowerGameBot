@@ -1147,14 +1147,24 @@ async def battle_action_handler(request):
         payload = await request.json()
     except (ValueError, json.JSONDecodeError):
         return _json_error("invalid_json", 400)
-    if not isinstance(payload, dict) or set(payload) != {"action"}:
+    if not isinstance(payload, dict) or set(payload) != {"action", "request_id"}:
         return _json_error("invalid_battle_action", 400)
     action = payload.get("action")
     if action not in {"start", "attack", "skill", "defend", "potion", "escape"}:
         return _json_error("invalid_action", 400)
+    request_id = payload.get("request_id")
+    if (
+        not isinstance(request_id, str)
+        or not 8 <= len(request_id) <= 128
+        or not request_id.isascii()
+        or not all(char.isalnum() or char in "-_:." for char in request_id)
+    ):
+        return _json_error("invalid_request_id", 400)
 
     telegram_user, _player = authenticated
-    result = await execute_battle_action(telegram_user["id"], action)
+    result = await execute_battle_action(
+        telegram_user["id"], action, request_id=request_id
+    )
     if not result["ok"]:
         statuses = {
             "player_not_found": 404,
@@ -1162,6 +1172,11 @@ async def battle_action_handler(request):
             "skill_on_cooldown": 409,
             "no_potions": 409,
             "hp_full": 409,
+            "duplicate_in_progress": 409,
+            "idempotency_unavailable": 503,
+            "idempotency_store_failed": 503,
+            "action_failed": 500,
+            "invalid_request_id": 400,
         }
         return _json_error(result["error"], statuses.get(result["error"], 400))
 

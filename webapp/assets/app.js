@@ -2,7 +2,7 @@
   "use strict";
 
   const tg = window.Telegram && window.Telegram.WebApp;
-  const state = { questOffer: null, me: null, initialized: false, avatars: [], avatarImages: {}, avatarNotice: "", inventory: [], shop: [], world: null, quests: null, skills: null, crafting: null, upgrades: [], social: null, story: null, battle: null, battleNotice: "", worldNotice: "", feedbackNotice: "", feedbackStatus: null, feedbackStatusLoading: false, promoCodes: [], promoNotice: "", tab: "character", inventoryFilter: "all" };
+  const state = { questOffer: null, me: null, initialized: false, avatars: [], avatarImages: {}, avatarNotice: "", inventory: [], shop: [], world: null, quests: null, skills: null, crafting: null, upgrades: [], social: null, story: null, battle: null, battleRequest: null, battleNotice: "", worldNotice: "", feedbackNotice: "", feedbackStatus: null, feedbackStatusLoading: false, promoCodes: [], promoNotice: "", tab: "character", inventoryFilter: "all" };
   const $ = (id) => document.getElementById(id);
 
   function show(id) {
@@ -2523,15 +2523,32 @@
     });
   }
 
+  function createBattleRequestId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return window.crypto.randomUUID();
+    }
+    return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "-" + Math.random().toString(36).slice(2);
+  }
+
   async function battleAction(action, button) {
     if (button.disabled) return;
+    if (state.battleRequest && state.battleRequest.action !== action) {
+      state.battleNotice = "Предыдущее действие ещё не подтверждено. Повтори его, чтобы безопасно завершить запрос.";
+      renderTab("battle");
+      return;
+    }
+    if (!state.battleRequest) {
+      state.battleRequest = { action, requestId: createBattleRequestId() };
+    }
+    const requestId = state.battleRequest.requestId;
     document.querySelectorAll(".battle-action-button, .primary-button").forEach((item) => { item.disabled = true; });
     state.battleNotice = "";
     try {
       const result = await api("/api/v1/battle/action", {
         method: "POST",
-        body: { action }
+        body: { action, request_id: requestId }
       });
+      state.battleRequest = null;
       const messages = {
         active: "Ход выполнен. Состояние боя сохранено.",
         victory: result.awarded
@@ -2560,9 +2577,13 @@
         no_potions: "В инвентаре нет зелий здоровья.",
         hp_full: "Здоровье уже полностью восстановлено.",
         tower_completed: "Башня уже пройдена.",
+        duplicate_in_progress: "Запрос ещё обрабатывается. Повтори то же действие через несколько секунд.",
         stale_position_or_move_rejected: "Состояние изменилось. Обнови данные."
       };
-      state.battleNotice = messages[error.message] || "Не удалось выполнить действие. Обнови данные и попробуй снова.";
+      if (["skill_on_cooldown", "no_potions", "hp_full", "tower_completed", "invalid_action", "invalid_request_id", "action_failed"].includes(error.message)) {
+        state.battleRequest = null;
+      }
+      state.battleNotice = messages[error.message] || "Не удалось подтвердить действие. Повтори то же действие, чтобы проверить результат без повторного хода.";
       state.battle = await api("/api/v1/battle");
       renderTab("battle");
     }

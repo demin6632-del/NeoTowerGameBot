@@ -179,6 +179,43 @@ class PromoAdminAccessRouteTests(unittest.IsolatedAsyncioTestCase):
             delete_code.assert_not_called()
 
 
+class BattleActionIdempotencyRouteTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.app = web.Application()
+        register_miniapp_routes(self.app, BOT_TOKEN)
+        self.client = TestClient(TestServer(self.app))
+        await self.client.start_server()
+
+    async def asyncTearDown(self):
+        await self.client.close()
+
+    async def test_battle_action_requires_and_forwards_request_id(self):
+        from unittest.mock import patch
+
+        auth = AsyncMock(return_value=(({ "id": 4242 }, {}), None))
+        result = {
+            "ok": True, "outcome": "active", "state": None,
+            "awarded": False, "reward": 0, "xp_reward": 0,
+        }
+        with patch("miniapp._authenticated_player", auth), patch(
+            "miniapp.execute_battle_action", AsyncMock(return_value=result)
+        ) as execute:
+            missing = await self.client.post(
+                "/api/v1/battle/action", json={"action": "attack"}
+            )
+            self.assertEqual(missing.status, 400)
+            execute.assert_not_awaited()
+
+            response = await self.client.post(
+                "/api/v1/battle/action",
+                json={"action": "attack", "request_id": "miniapp-retry-0001"},
+            )
+            self.assertEqual(response.status, 200)
+            execute.assert_awaited_once_with(
+                4242, "attack", request_id="miniapp-retry-0001"
+            )
+
+
 class GuildActionRouteTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.app = web.Application()
