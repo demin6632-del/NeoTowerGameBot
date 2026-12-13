@@ -2018,6 +2018,8 @@ async def _process_battle_action_unlocked(uid, message, action, request_id):
             room = current_tower_room(run)
             if result.get("tower_floor_completed"):
                 summary = f"👑 СТРАЖ ПОВЕРЖЕН\n\nЭтаж {run.get('floor')} пройден!\nНаграда: +{result.get('xp_reward', 0)} XP · +{result.get('reward', 0)} кредитов."
+                if result.get("boss_trophy"):
+                    summary += "\n🏆 Получен Трофей стража. Открыты рецепты снаряжения стражей."
             elif room:
                 summary = f"⚔️ ПОБЕДА\n\n{result.get('enemy_name', 'Противник')} повержен.\nНаграда: +{result.get('xp_reward', 0)} XP · +{result.get('reward', 0)} кредитов.\n\nСледующая комната:\n{room.get('title', 'Неизвестная комната')}\n{room.get('description', '')}\n\nПродолжай через /tower."
             else:
