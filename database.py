@@ -1945,6 +1945,25 @@ def move_world_position(user_id, expected_x, expected_y, direction):
             db.rollback()
             return None
 
+        # A survivor in an active escort contract follows one tile behind.
+        escort_flag = next((flag for flag in flags
+                            if flag.startswith("endless_job_active:") and ":escort:" in flag), None)
+        if escort_flag:
+            parts = escort_flag.split(":")
+            if len(parts) == 10:
+                _, escort_npc, escort_serial, _kind, escort_x, escort_y = parts[:6]
+                try:
+                    destination = (int(escort_x), int(escort_y))
+                    arrived_marker = "endless_escort_arrived:{}:{}".format(escort_npc, escort_serial)
+                    position_prefix = "endless_escort_position:{}:{}:".format(escort_npc, escort_serial)
+                    if arrived_marker not in flags:
+                        flags = [flag for flag in flags if not flag.startswith(position_prefix)]
+                        flags.append("{}{}:{}".format(position_prefix, current_x, current_y))
+                        if (current_x, current_y) == destination:
+                            flags.append(arrived_marker)
+                except (TypeError, ValueError):
+                    pass
+
         flags = [flag for flag in flags if not flag.startswith("world_pos_")]
         flags.append(f"world_pos_{new_x}_{new_y}")
         # Preserve access for a legacy save that was already inside a region
