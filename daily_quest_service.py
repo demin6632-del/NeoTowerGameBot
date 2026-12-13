@@ -10,7 +10,7 @@ DAILY_REWARDS = {"survey": (20, 35), "gather": (30, 45), "hunt": (35, 50)}
 
 
 def daily_kind(user_id, day_key):
-    digest = hashlib.sha256("nexus-daily:{}:{}".format(int(user_id), day_key).encode()).digest()
+    digest = hashlib.sha256("nexus-daily:{}:{}".format(int(user_id or 0), day_key).encode()).digest()
     return DAILY_TYPES[digest[0] % len(DAILY_TYPES)]
 
 
@@ -23,10 +23,12 @@ def daily_progress(user_id, day_key, flags):
             "completed": "daily_world_done:{}".format(day_key) in flags}
 
 
-def record_daily_world_progress(user_id, day_key, action_kind, action_id):
+def record_daily_world_progress(user_id, day_key, action_kind, action_id, flags=None):
     """Return markers/reward to add to the same atomic reward transaction."""
-    progress = get_story_progress(user_id)
-    flags = [value for value in progress.get("flags", []) if isinstance(value, str)]
+    if flags is None:
+        progress = get_story_progress(user_id)
+        flags = progress.get("flags", [])
+    flags = [value for value in flags if isinstance(value, str)]
     state = daily_progress(user_id, day_key, flags)
     if state["completed"] or state["kind"] != action_kind:
         return [], 0, 0
