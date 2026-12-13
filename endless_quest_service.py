@@ -42,12 +42,11 @@ def parse_active_job(flag):
             return {"npc_id": npc_id, "serial": int(serial), "kind": "explore",
                     "x": int(x), "y": int(y), "targets": [(int(x), int(y))],
                     "item": None, "baseline": 0}
-        _, npc_id, serial, kind, x, y, item, baseline = parts
+        _, npc_id, serial, kind, x, y, x2, y2, item, baseline = parts
         job = {"npc_id": npc_id, "serial": int(serial), "kind": kind,
                "x": int(x), "y": int(y), "targets": [(int(x), int(y))],
                "item": item or None, "baseline": int(baseline)}
         if kind == "escort":
-            _, _, _, _, x2, y2, item, baseline = parts
             job["targets"].append((int(x2), int(y2)))
         return job
     except (TypeError, ValueError):
@@ -172,7 +171,7 @@ def _complete_if_ready(user_id, npc_id, job, active_flag, progress, flags):
         return {"ok": True, "status": "quest_done",
                 "message": "Награда за это поручение уже была получена."}
     return {"ok": True, "status": "quest_completed",
-            "message": f"Ты вернулся к {NPC_JOBS[npc_id]['name']} с результатами. Поручение «{JOB_LABELS[job['kind']}» выполнено. Новое поручение можно получить здесь же.",
+            "message": f"Ты вернулся к {NPC_JOBS[npc_id]['name']} с результатами. Поручение «{JOB_LABELS[job['kind']]» выполнено. Новое поручение можно получить здесь же.",
             "xp": job["xp"], "credits": job["credits"]}
 
 
@@ -227,7 +226,7 @@ def handle_endless_job(user_id, npc_id, progress, choice=None):
         return {"ok": False, "error": "no_unsearched_world_tiles"}
     job["xp"], job["credits"] = 25 + job["tier"] * 8, 15 + job["tier"] * 7
     description = _job_description(user_id, job, flags)
-    message = (f"{NPC_JOBS[npc_id]['name'].capitalize()} предлагает поручение «{JOB_LABELS[job['kind']}». "
+    message = (f"{NPC_JOBS[npc_id]['name'].capitalize()} предлагает поручение «{JOB_LABELS[job['kind']]». "
                f"{description} Награда: {job['xp']} XP и {job['credits']} кредитов. "
                "Сложность растёт вместе с уровнем.")
     if choice == "decline":
