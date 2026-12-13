@@ -1860,7 +1860,10 @@ async def _run_fight_unlocked(uid, message):
     if state is None:
         tower_run = get_tower_run(uid)
         tower_room = current_tower_room(tower_run)
-        if tower_room and tower_room.get("type") in {"battle", "elite", "boss"}:
+        if tower_run and tower_run.get("status") == "active":
+            if not tower_room or tower_room.get("type") not in {"battle", "elite", "boss"}:
+                await visual_answer(message, format_tower_run(tower_run) + "\n\nВыполни действие текущей комнаты, прежде чем начинать бой.", main_keyboard())
+                return
             started = start_tower_room_battle(uid)
             if not started.get("ok"):
                 await visual_answer(message, "⚠️ Не удалось начать бой в комнате Башни.", main_keyboard())
