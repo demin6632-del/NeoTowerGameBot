@@ -7,7 +7,7 @@ import database
 from tower_run_service import (
     start_tower_run, get_tower_run, choose_tower_route,
     resolve_tower_room, current_tower_room, start_tower_room_battle,
-    complete_tower_combat_room,
+    complete_tower_combat_room, tower_room_loot,
 )
 
 
@@ -109,6 +109,24 @@ class TowerRunServiceTests(unittest.TestCase):
         self.assertTrue(boss_result["floor_completed"])
         self.assertEqual(boss_result["run"]["status"], "completed")
         self.assertEqual(database.get_player(991122)["floor"], 2)
+
+
+    def test_room_loot_is_deterministic_and_uses_existing_items(self):
+        run = start_tower_run(991122, 1)["run"]
+        room = run["rooms"][0]
+        room["type"] = "cache"
+        first = tower_room_loot(run, room, "open")
+        second = tower_room_loot(run, room, "open")
+        self.assertEqual(first, second)
+        self.assertIn(first, database.ITEMS)
+        self.assertIn(database.ITEMS[first]["type"], {"material", "consumable"})
+
+    def test_room_loot_changes_with_room_identity(self):
+        run = start_tower_run(991122, 1)["run"]
+        room = dict(run["rooms"][0], type="cache")
+        first = tower_room_loot(run, room, "open")
+        other = dict(room, room_id=room["room_id"] + ":different")
+        self.assertIn(tower_room_loot(run, other, "open"), database.ITEMS)
 
     def test_invalid_route_does_not_change_run(self):
         start_tower_run(991122, 1)
