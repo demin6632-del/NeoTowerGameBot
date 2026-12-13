@@ -1,4 +1,7 @@
+import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -106,6 +109,76 @@ class CombatServiceTests(unittest.IsolatedAsyncioTestCase):
         saved = database.get_battle_session(87654)
         self.assertEqual(saved["enemy_turns"], first["state"]["enemy_turns"] + 1)
         self.assertEqual(saved["enemy_hp"], first["state"]["enemy_hp"] - 1)
+
+    async def test_battle_and_request_receipt_survive_a_new_python_process(self):
+        await execute_battle_action(87654, "start")
+
+        def deterministic_turn(player, state, action):
+            state["enemy_hp"] -= 1
+            state["enemy_turns"] += 1
+            return state
+
+        with patch("combat_service.battle_turn", side_effect=deterministic_turn):
+            original = await execute_battle_action(
+                87654, "attack", request_id="restart-replay-0001"
+            )
+
+        saved_before_restart = database.get_battle_session(87654)
+        self.assertEqual(saved_before_restart, original["state"])
+
+        child_code = """
+import asyncio
+import json
+import combat_service
+from database import get_battle_session
+from unittest.mock import patch
+
+def deterministic_turn(player, state, action):
+    state["enemy_hp"] -= 1
+    state["enemy_turns"] += 1
+    return state
+
+async def run():
+    with patch("combat_service.battle_turn", side_effect=deterministic_turn):
+        replay = await combat_service.execute_battle_action(
+            87654, "attack", request_id="restart-replay-0001"
+        )
+        next_action = await combat_service.execute_battle_action(
+            87654, "attack", request_id="after-restart-attack-0002"
+        )
+    print(json.dumps({
+        "replay": replay,
+        "next_action": next_action,
+        "saved": get_battle_session(87654),
+    }, ensure_ascii=False))
+
+asyncio.run(run())
+"""
+        env = os.environ.copy()
+        env.pop("DATABASE_URL", None)
+        env["DATABASE_PATH"] = database.DATABASE
+        completed = subprocess.run(
+            [sys.executable, "-c", child_code],
+            check=True,
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=30,
+        )
+        recovered = json.loads(completed.stdout)
+
+        self.assertEqual(recovered["replay"], original)
+        self.assertTrue(recovered["next_action"]["ok"])
+        self.assertEqual(recovered["next_action"]["outcome"], "active")
+        self.assertEqual(
+            recovered["saved"]["battle_id"], saved_before_restart["battle_id"]
+        )
+        self.assertEqual(
+            recovered["saved"]["enemy_turns"], saved_before_restart["enemy_turns"] + 1
+        )
+        self.assertEqual(
+            recovered["saved"]["enemy_hp"], saved_before_restart["enemy_hp"] - 1
+        )
 
     async def test_duplicate_request_claim_is_atomic_under_parallel_calls(self):
         from concurrent.futures import ThreadPoolExecutor
