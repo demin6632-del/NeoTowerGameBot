@@ -1,10 +1,13 @@
-"""Repeatable exploration contracts issued by NPCs after their story quest."""
+"""Repeatable NPC contracts integrated with exploration and world encounters."""
 
 import random
 
-from database import get_player, grant_reward_once, set_story_progress
-from world import REGION_RECOMMENDED_LEVELS, region_for_coordinates, region_is_unlocked
-
+from database import get_player, get_inventory, grant_reward_once, set_story_progress
+from inventory import ITEMS
+from world import (
+    REGION_RECOMMENDED_LEVELS, coordinate_search_reward,
+    region_for_coordinates, region_is_unlocked,
+)
 
 NPC_JOBS = {
     "marta": {"name": "Марта", "position": (0, 0), "verb": "разыскать следы каравана"},
@@ -13,6 +16,14 @@ NPC_JOBS = {
     "mire": {"name": "искательница Иара", "position": (-1, 0), "verb": "отыскать следы пропавшего дозора"},
     "cartographer": {"name": "картограф Севир", "position": (2, 0), "verb": "нанести неизвестную область на карту"},
 }
+JOB_TYPES = ("explore", "hunt", "gather", "escort")
+JOB_LABELS = {
+    "explore": "Разведка",
+    "hunt": "Охота",
+    "gather": "Сбор припасов",
+    "escort": "Сопровождение",
+}
+MATERIALS = [item for item, data in ITEMS.items() if data.get("type") == "material"]
 
 
 def _active_flag(flags, npc_id):
@@ -24,8 +35,21 @@ def parse_active_job(flag):
     if not flag:
         return None
     try:
-        _prefix, npc_id, serial, x, y = flag.split(":")
-        return {"npc_id": npc_id, "serial": int(serial), "x": int(x), "y": int(y)}
+        parts = flag.split(":")
+        # Backward compatibility with the first exploration-only contract format.
+        if len(parts) == 5:
+            _, npc_id, serial, x, y = parts
+            return {"npc_id": npc_id, "serial": int(serial), "kind": "explore",
+                    "x": int(x), "y": int(y), "targets": [(int(x), int(y))],
+                    "item": None, "baseline": 0}
+        _, npc_id, serial, kind, x, y, item, baseline = parts
+        job = {"npc_id": npc_id, "serial": int(serial), "kind": kind,
+               "x": int(x), "y": int(y), "targets": [(int(x), int(y))],
+               "item": item or None, "baseline": int(baseline)}
+        if kind == "escort":
+            _, _, _, _, x2, y2, item, baseline = parts
+            job["targets"].append((int(x2), int(y2)))
+        return job
     except (TypeError, ValueError):
         return None
 
@@ -53,16 +77,13 @@ def _next_serial(flags, npc_id):
     return max(serials, default=0) + 1
 
 
-def _make_job(user_id, npc_id, serial, flags, level):
-    origin_x, origin_y = NPC_JOBS[npc_id]["position"]
-    rng = random.Random(f"{int(user_id)}:{npc_id}:{serial}")
-    # Pick only a fresh tile in a region already unlocked for this player.
-    # The search radius expands with completed contracts and character level.
+def _candidate_tiles(origin, serial, flags, level, count=1):
+    origin_x, origin_y = origin
     radius = min(60, 3 + serial // 2 + max(0, int(level) // 5))
     candidates = []
     for x in range(origin_x - radius, origin_x + radius + 1):
         for y in range(origin_y - radius, origin_y + radius + 1):
-            if (x, y) == (origin_x, origin_y):
+            if (x, y) == origin:
                 continue
             region_id = region_for_coordinates(x, y)["id"]
             if not region_is_unlocked(region_id, flags, current_region="ashen_reach"):
@@ -71,22 +92,92 @@ def _make_job(user_id, npc_id, serial, flags, level):
                 continue
             if f"world_found_{x}_{y}" not in flags:
                 candidates.append((x, y))
-    if not candidates:
-        return None
-    x, y = rng.choice(candidates)
+    rng = random.Random(f"{serial}:{origin_x}:{origin_y}:{int(level)}")
+    rng.shuffle(candidates)
+    return candidates[:count]
+
+
+def _make_job(user_id, npc_id, serial, flags, level):
+    origin = NPC_JOBS[npc_id]["position"]
+    kind = JOB_TYPES[(serial - 1) % len(JOB_TYPES)]
     tier = max(1, min(5, 1 + max(0, int(level) - 1) // 10))
-    xp = 25 + tier * 8
-    credits = 15 + tier * 7
+    xp, credits = 25 + tier * 8, 15 + tier * 7
+    targets = []
+    item = None
+    baseline = 0
+
+    if kind in {"explore", "gather", "escort"}:
+        count = 2 if kind == "escort" else 1
+        targets = _candidate_tiles(origin, serial, flags, level, count)
+        if len(targets) < count:
+            return None
+    if kind in {"gather", "escort"}:
+        x, y = targets[0]
+        item = coordinate_search_reward(x, y)["material"]
+        baseline = get_inventory(user_id).count(item)
     return {
-        "npc_id": npc_id, "serial": serial, "x": x, "y": y,
-        "xp": xp, "credits": credits, "tier": tier,
-        "active_flag": f"endless_job_active:{npc_id}:{serial}:{x}:{y}",
-        "reward_flag": f"endless_job_done:{npc_id}:{serial}",
+        "npc_id": npc_id, "serial": serial, "kind": kind,
+        "targets": targets, "x": targets[0][0] if targets else origin[0],
+        "y": targets[0][1] if targets else origin[1],
+        "item": item, "baseline": baseline, "tier": tier,
+        "xp": xp, "credits": credits,
     }
 
 
+def _active_marker(job):
+    x, y = job["targets"][0] if job["targets"] else (job["x"], job["y"])
+    x2, y2 = job["targets"][1] if len(job["targets"]) > 1 else (x, y)
+    return (f"endless_job_active:{job['npc_id']}:{job['serial']}:{job['kind']}:"
+            f"{x}:{y}:{x2}:{y2}:{job['item'] or ''}:{job['baseline']}")
+
+
+def _job_progress(user_id, job, flags):
+    if job["kind"] == "explore":
+        return sum(f"world_found_{x}_{y}" in flags for x, y in job["targets"]), 1
+    if job["kind"] == "escort":
+        return sum(f"world_found_{x}_{y}" in flags for x, y in job["targets"]), 2
+    if job["kind"] == "gather":
+        inventory = get_inventory(user_id)
+        return max(0, inventory.count(job["item"]) - job["baseline"]), 1
+    prefix = f"endless_hunt_progress:{job['npc_id']}:{job['serial']}:"
+    return sum(flag.startswith(prefix) for flag in flags), 2
+
+
+def _job_description(user_id, job, flags):
+    kind = job["kind"]
+    if kind == "explore":
+        return f"Исследуй координаты {job['x']} : {job['y']} и обыщи местность."
+    if kind == "hunt":
+        current, total = _job_progress(user_id, job, flags)
+        return f"Победи двух противников в случайных мировых столкновениях ({current}/{total})."
+    if kind == "gather":
+        current, total = _job_progress(user_id, job, flags)
+        return f"Добудь материал «{ITEMS[job['item']]['name']}» поиском по координатам {job['x']} : {job['y']} ({current}/{total})."
+    current, total = _job_progress(user_id, job, flags)
+    x2, y2 = job["targets"][1]
+    return (f"Проведи разведку по двум точкам маршрута: {job['targets'][0][0]} : "
+            f"{job['targets'][0][1]} и {x2} : {y2} ({current}/{total}).")
+
+
+def _complete_if_ready(user_id, npc_id, job, active_flag, progress, flags):
+    current, total = _job_progress(user_id, job, flags)
+    if current < total:
+        return None
+    granted = grant_reward_once(
+        user_id, f"endless_job_done:{npc_id}:{job['serial']}",
+        job.get("xp", 0), job.get("credits", 0),
+        remove_flags=[active_flag],
+    )
+    if not granted:
+        return {"ok": True, "status": "quest_done",
+                "message": "Награда за это поручение уже была получена."}
+    return {"ok": True, "status": "quest_completed",
+            "message": f"Ты вернулся к {NPC_JOBS[npc_id]['name']} с результатами. Поручение «{JOB_LABELS[job['kind']}» выполнено. Новое поручение можно получить здесь же.",
+            "xp": job["xp"], "credits": job["credits"]}
+
+
 def handle_endless_job(user_id, npc_id, progress, choice=None):
-    """Offer, accept, abandon, or turn in one repeatable NPC exploration contract."""
+    """Offer, accept, abandon, or turn in one repeatable NPC contract."""
     if npc_id not in NPC_JOBS:
         return {"ok": False, "error": "invalid_endless_job"}
     flags = [value for value in progress.get("flags", []) if isinstance(value, str)]
@@ -95,29 +186,28 @@ def handle_endless_job(user_id, npc_id, progress, choice=None):
     global_active = active_endless_job(flags)
     if global_active and global_active["npc_id"] != npc_id:
         return {"ok": True, "status": "quest_waiting",
-                "message": f"Сначала заверши поручение {global_active['npc_name']}. "
-                           f"Цель: {global_active['x']} : {global_active['y']}."}
+                "message": f"Сначала заверши поручение {global_active['npc_name']}."}
 
     if active:
-        target_flag = f"world_found_{active['x']}_{active['y']}"
-        if target_flag in flags:
+        # Legacy contracts retain their original exploration objective.
+        if active["kind"] == "explore":
+            current, total = _job_progress(user_id, active, flags)
+            if current >= total:
+                level = int(dict(get_player(user_id) or {}).get("level", 1))
+                tier = max(1, min(5, 1 + max(0, level - 1) // 10))
+                active.update({"xp": 25 + tier * 8, "credits": 15 + tier * 7})
+                completed = _complete_if_ready(user_id, npc_id, active, active_flag, progress, flags)
+                if completed:
+                    return completed
+        else:
             level = int(dict(get_player(user_id) or {}).get("level", 1))
             tier = max(1, min(5, 1 + max(0, level - 1) // 10))
-            xp, credits = 25 + tier * 8, 15 + tier * 7
-            granted = grant_reward_once(
-                user_id, f"endless_job_done:{npc_id}:{active['serial']}",
-                xp, credits, remove_flags=[active_flag],
-            )
-            if not granted:
-                return {"ok": True, "status": "quest_done",
-                        "message": "Награда за это поручение уже была получена."}
-            return {"ok": True, "status": "quest_completed",
-                    "message": f"Ты вернулся к {NPC_JOBS[npc_id]['name']} с результатами разведки. Поручение выполнено. Новое поручение можно получить здесь же.",
-                    "xp": xp, "credits": credits}
+            active.update({"xp": 25 + tier * 8, "credits": 15 + tier * 7})
+            completed = _complete_if_ready(user_id, npc_id, active, active_flag, progress, flags)
+            if completed:
+                return completed
 
-        message = (f"Текущее бесконечное поручение: исследуй координаты "
-                   f"{active['x']} : {active['y']} и обыщи местность. "
-                   "Затем вернись к заказчику.")
+        message = _job_description(user_id, active, flags) + " Затем вернись к заказчику."
         if choice == "decline":
             flags = [flag for flag in flags if flag != active_flag]
             flags.append(f"endless_job_abandoned:{npc_id}:{active['serial']}")
@@ -131,14 +221,15 @@ def handle_endless_job(user_id, npc_id, progress, choice=None):
         return {"ok": True, "status": "quest_waiting", "message": message}
 
     serial = _next_serial(flags, npc_id)
-    level = int((get_player(user_id) or {}).get("level", 1))
+    level = int(dict(get_player(user_id) or {}).get("level", 1))
     job = _make_job(user_id, npc_id, serial, flags, level)
     if job is None:
         return {"ok": False, "error": "no_unsearched_world_tiles"}
-    message = (f"{NPC_JOBS[npc_id]['name'].capitalize()} предлагает бесконечное поручение: "
-               f"{NPC_JOBS[npc_id]['verb']}. Найди и обыщи местность по координатам "
-               f"{job['x']} : {job['y']}. Награда: {job['xp']} XP и {job['credits']} кредитов. "
-               f"Сложность растёт вместе с уровнем.")
+    job["xp"], job["credits"] = 25 + job["tier"] * 8, 15 + job["tier"] * 7
+    description = _job_description(user_id, job, flags)
+    message = (f"{NPC_JOBS[npc_id]['name'].capitalize()} предлагает поручение «{JOB_LABELS[job['kind']}». "
+               f"{description} Награда: {job['xp']} XP и {job['credits']} кредитов. "
+               "Сложность растёт вместе с уровнем.")
     if choice == "decline":
         return {"ok": True, "status": "quest_declined",
                 "message": "Ты отказался от поручения. Предложение останется доступно."}
@@ -146,25 +237,18 @@ def handle_endless_job(user_id, npc_id, progress, choice=None):
         return {"ok": True, "status": "quest_offer", "message": message,
                 "choices": [{"id": "accept", "label": "ПРИНЯТЬ ПОРУЧЕНИЕ"},
                             {"id": "decline", "label": "ПОЗЖЕ"}]}
-    # Telegram's compact NPC callback has no choice payload; preserve its one-tap
-    # interaction by accepting the generated contract on that path.
+    job["active_flag"] = _active_marker(job)
     flags.append(job["active_flag"])
     set_story_progress(user_id, progress["scene"], flags, progress["completed"])
-    return {"ok": True, "status": "quest_started",
-            "message": message + " Поручение принято."}
+    return {"ok": True, "status": "quest_started", "message": message + " Поручение принято."}
 
 
-def accept_endless_job(user_id, npc_id, progress):
+def record_endless_hunt_progress(user_id, battle_reward_flag):
+    """Record one distinct world-battle victory for an active hunting contract."""
+    progress = __import__("database").get_story_progress(user_id)
     flags = [value for value in progress.get("flags", []) if isinstance(value, str)]
-    if _active_flag(flags, npc_id):
-        return {"ok": False, "error": "endless_job_already_active"}
-    serial = _next_serial(flags, npc_id)
-    level = int((get_player(user_id) or {}).get("level", 1))
-    job = _make_job(user_id, npc_id, serial, flags, level)
-    if job is None:
-        return {"ok": False, "error": "no_unsearched_world_tiles"}
-    flags.append(job["active_flag"])
-    set_story_progress(user_id, progress["scene"], flags, progress["completed"])
-    return {"ok": True, "status": "quest_started",
-            "message": f"Поручение принято. Исследуй координаты {job['x']} : {job['y']} и обыщи местность.",
-            "xp": 0, "credits": 0}
+    job = active_endless_job(flags)
+    if not job or job["kind"] != "hunt":
+        return []
+    marker = f"endless_hunt_progress:{job['npc_id']}:{job['serial']}:{battle_reward_flag}"
+    return [marker]
