@@ -1147,13 +1147,13 @@ async def battle_action_handler(request):
         payload = await request.json()
     except (ValueError, json.JSONDecodeError):
         return _json_error("invalid_json", 400)
-    if not isinstance(payload, dict) or set(payload) not in ({"action"}, {"action", "request_id"}):
+    if not isinstance(payload, dict) or set(payload) != {"action", "request_id"}:
         return _json_error("invalid_battle_action", 400)
     action = payload.get("action")
     if action not in {"start", "attack", "skill", "defend", "potion", "escape"}:
         return _json_error("invalid_action", 400)
     request_id = payload.get("request_id")
-    if request_id is not None and (
+    if (
         not isinstance(request_id, str)
         or not 8 <= len(request_id) <= 128
         or not request_id.isascii()
