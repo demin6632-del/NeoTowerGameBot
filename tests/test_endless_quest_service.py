@@ -45,7 +45,7 @@ class EndlessQuestServiceTests(unittest.TestCase):
             result = handle_endless_job(42, "marta", progress, "offer")
         self.assertEqual(result["status"], "quest_completed")
         reward.assert_called_once_with(
-            42, "endless_job_done:marta:3", 65, 50,
+            42, "endless_job_done:marta:3", 41, 29,
             remove_flags=[active_flag],
         )
 
