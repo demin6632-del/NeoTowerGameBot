@@ -76,6 +76,27 @@ class EndlessQuestServiceTests(unittest.TestCase):
         self.assertEqual(len(jobs[5]["targets"]), 1)
         self.assertIsNotNone(jobs[3]["item"])
 
+    def test_escort_progress_requires_the_follower_to_reach_the_destination(self):
+        from endless_quest_service import _job_progress
+        job = {"npc_id": "marta", "serial": 6, "kind": "escort", "x": 4, "y": 2}
+        self.assertEqual(_job_progress(42, job, []), (0, 1))
+        self.assertEqual(_job_progress(42, job, ["endless_escort_arrived:marta:6"]), (1, 1))
+
+    def test_accepting_escort_persists_follower_position(self):
+        flags = self.progress["flags"] + [
+            "endless_job_done:marta:1", "endless_job_done:marta:2",
+            "endless_job_done:marta:3", "endless_job_done:marta:4",
+            "endless_job_done:marta:5",
+        ]
+        progress = {**self.progress, "flags": flags}
+        with patch("endless_quest_service.get_player", return_value={"level": 1}), patch(
+            "endless_quest_service.set_story_progress"
+        ) as save:
+            result = handle_endless_job(42, "marta", progress, "accept")
+        self.assertEqual(result["status"], "quest_started")
+        saved_flags = save.call_args.args[2]
+        self.assertTrue(any(flag.startswith("endless_escort_position:marta:6:") for flag in saved_flags))
+
     def test_hunt_progress_counts_distinct_world_battle_markers(self):
         from endless_quest_service import _job_progress
         job = {"npc_id": "marta", "serial": 2, "kind": "hunt"}
