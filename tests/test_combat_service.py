@@ -69,6 +69,46 @@ class CombatServiceTests(unittest.IsolatedAsyncioTestCase):
         if result["outcome"] == "active":
             self.assertEqual(database.get_battle_session(87654), result["state"])
 
+    async def test_battle_progress_save_is_atomic_when_session_write_fails(self):
+        await execute_battle_action(87654, "start")
+        original_state = database.get_battle_session(87654)
+        original_player = database.get_player(87654)
+        changed_state = dict(original_state)
+        changed_state["player_hp"] = max(1, original_state["player_hp"] - 7)
+        changed_state["enemy_hp"] = max(1, original_state["enemy_hp"] - 9)
+
+        db = database.connect()
+        try:
+            db.execute("""
+                CREATE TRIGGER fail_battle_session_update
+                BEFORE UPDATE ON battle_sessions
+                BEGIN
+                    SELECT RAISE(ABORT, 'simulated crash during battle save');
+                END
+            """)
+            db.commit()
+        finally:
+            db.close()
+
+        with self.assertRaises(Exception):
+            database.save_battle_progress(87654, changed_state)
+
+        self.assertEqual(database.get_battle_session(87654), original_state)
+        player_after = database.get_player(87654)
+        self.assertEqual(player_after["current_hp"], original_player["current_hp"])
+
+    async def test_battle_progress_save_commits_hp_and_session_together(self):
+        await execute_battle_action(87654, "start")
+        state = database.get_battle_session(87654)
+        state["player_hp"] = max(1, state["player_hp"] - 11)
+        state["enemy_hp"] = max(1, state["enemy_hp"] - 13)
+
+        self.assertTrue(database.save_battle_progress(87654, state))
+        self.assertEqual(database.get_battle_session(87654), state)
+        self.assertEqual(
+            database.get_player(87654)["current_hp"], state["player_hp"]
+        )
+
     async def test_skill_cooldown_rejects_action_without_advancing_battle(self):
         await execute_battle_action(87654, "start")
         state = database.get_battle_session(87654)
