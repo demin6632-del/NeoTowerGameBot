@@ -1,8 +1,6 @@
 """UTC-rotating exploration contracts with idempotent progress markers."""
 import hashlib
 
-from database import get_story_progress
-
 DAILY_TYPES = ("survey", "gather", "hunt")
 DAILY_LABELS = {"survey": "Разведка дня", "gather": "Сбор припасов", "hunt": "Охота дня"}
 DAILY_GOALS = {"survey": 1, "gather": 2, "hunt": 2}
@@ -23,21 +21,11 @@ def daily_progress(user_id, day_key, flags):
             "completed": "daily_world_done:{}".format(day_key) in flags}
 
 
-def record_daily_world_progress(user_id, day_key, action_kind, action_id, flags=None):
-    """Return markers/reward to add to the same atomic reward transaction."""
-    if flags is None:
-        progress = get_story_progress(user_id)
-        flags = progress.get("flags", [])
-    flags = [value for value in flags if isinstance(value, str)]
-    state = daily_progress(user_id, day_key, flags)
-    if state["completed"] or state["kind"] != action_kind:
-        return [], 0, 0
-    marker = "daily_world_progress:{}:{}:{}".format(day_key, action_kind, action_id)
-    if marker in flags:
-        return [], 0, 0
-    markers = [marker]
-    if state["current"] + 1 >= state["total"]:
-        markers.append("daily_world_done:{}".format(day_key))
-        xp, credits = state["reward"]
-        return markers, xp, credits
-    return markers, 0, 0
+def daily_contract_for_action(user_id, day_key, action_kind, action_id):
+    """Describe progress to be applied atomically with the action's normal reward."""
+    kind = daily_kind(user_id, day_key)
+    if kind != action_kind:
+        return None
+    xp, credits = DAILY_REWARDS[kind]
+    return {"day_key": day_key, "kind": kind, "action_id": str(action_id),
+            "goal": DAILY_GOALS[kind], "xp": xp, "credits": credits}
