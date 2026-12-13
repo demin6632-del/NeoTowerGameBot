@@ -249,6 +249,18 @@ def init_db():
     )
     """)
     cursor.execute("""
+    CREATE TABLE IF NOT EXISTS tower_runs(
+        user_id BIGINT PRIMARY KEY,
+        run_id TEXT NOT NULL UNIQUE,
+        floor INTEGER NOT NULL,
+        state TEXT NOT NULL,
+        status TEXT NOT NULL,
+        version INTEGER NOT NULL DEFAULT 1,
+        updated_at INTEGER NOT NULL
+    )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_tower_runs_status ON tower_runs(status, updated_at)")
+    cursor.execute("""
     CREATE TABLE IF NOT EXISTS battle_action_requests(
         user_id BIGINT NOT NULL,
         request_id TEXT NOT NULL,
