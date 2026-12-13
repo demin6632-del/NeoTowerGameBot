@@ -216,6 +216,30 @@ def build_quest_log(player, progress, daily_claim=None, today=None):
             "reward": "Опыт · кредиты",
         })
 
+    # One UTC-day world contract rotates between survey, gathering and hunting.
+    if today:
+        from daily_quest_service import daily_progress
+        daily = daily_progress(player.get("id"), today, flags)
+        daily_objectives = {
+            "survey": "Исследуй одну ещё не обысканную местность.",
+            "gather": "Обыщи две местности и собери припасы.",
+            "hunt": "Победи двух противников в мировых столкновениях.",
+        }
+        quests.append({
+            "id": "daily_world",
+            "title": daily["title"],
+            "category": "Ежедневное поручение",
+            "icon": "📅",
+            "status": "completed" if daily["completed"] else "active",
+            "description": "Новое поручение появляется каждый день по UTC. Прогресс засчитывается во время обычного исследования и мировых столкновений.",
+            "objective": "Поручение дня выполнено." if daily["completed"] else daily_objectives[daily["kind"]],
+            "progress": {
+                "current": daily["total"] if daily["completed"] else daily["current"],
+                "total": daily["total"],
+            },
+            "reward": "{} XP · {} кредитов".format(*daily["reward"]),
+        })
+
     # Hidden quest appears in the journal only after the player discovers its clue.
     if "quest_silent_name_started" in flags:
         silent_name_done = "quest_silent_name_done" in flags
