@@ -66,3 +66,32 @@ class SharedRateLimitTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SharedRateLimitFallbackTests(unittest.IsolatedAsyncioTestCase):
+    async def test_database_failure_uses_local_limiter_and_calls_handler_once(self):
+        from types import SimpleNamespace
+        import miniapp
+
+        miniapp._RATE_LIMIT_BUCKETS.clear()
+        request = SimpleNamespace(
+            path="/api/v1/test",
+            method="GET",
+            headers={},
+            remote="127.0.0.9",
+            app={},
+        )
+        calls = []
+
+        async def handler(_request):
+            calls.append("called")
+            return "ok"
+
+        with patch.object(miniapp, "SHARED_RATE_LIMITER_ENABLED", True), \
+             patch.object(miniapp, "consume_shared_rate_limit", side_effect=RuntimeError("database unavailable")), \
+             patch.object(miniapp.logger, "exception"):
+            result = await miniapp.miniapp_rate_limit_middleware(request, handler)
+
+        self.assertEqual(result, "ok")
+        self.assertEqual(calls, ["called"])
+        miniapp._RATE_LIMIT_BUCKETS.clear()
