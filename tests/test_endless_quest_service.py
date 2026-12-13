@@ -66,13 +66,14 @@ class EndlessQuestServiceTests(unittest.TestCase):
         with patch("endless_quest_service.get_inventory", return_value=[]):
             jobs = [
                 _make_job(42, "marta", serial, self.progress["flags"], 1)
-                for serial in range(1, 5)
+                for serial in range(1, 6)
             ]
         self.assertEqual([job["kind"] for job in jobs], [
-            "explore", "hunt", "gather", "escort"
+            "explore", "hunt", "gather", "delivery", "patrol"
         ])
-        self.assertEqual(len(jobs[3]["targets"]), 2)
-        self.assertIsNotNone(jobs[2]["item"])
+        self.assertEqual(len(jobs[2]["targets"]), 2)
+        self.assertEqual(len(jobs[4]["targets"]), 2)
+        self.assertIsNotNone(jobs[3]["item"])
 
     def test_hunt_progress_counts_distinct_world_battle_markers(self):
         from endless_quest_service import _job_progress
@@ -83,14 +84,17 @@ class EndlessQuestServiceTests(unittest.TestCase):
         ]
         self.assertEqual(_job_progress(None, job, flags), (2, 2))
 
-    def test_gather_and_escort_progress_follow_searched_route_tiles(self):
+    def test_gather_delivery_and_patrol_progress_follow_searched_tiles(self):
         from endless_quest_service import _job_progress
-        gather = {"kind": "gather", "x": 2, "y": -1, "item": "scrap_metal"}
-        self.assertEqual(_job_progress(None, gather, []), (0, 1))
-        self.assertEqual(_job_progress(None, gather, ["world_found_2_-1"]), (1, 1))
-        escort = {"kind": "escort", "targets": [(1, 1), (2, 2)]}
-        self.assertEqual(_job_progress(None, escort, ["world_found_1_1"]), (1, 2))
-        self.assertEqual(_job_progress(None, escort, [
+        gather = {"kind": "gather", "targets": [(2, -1), (3, -1)]}
+        self.assertEqual(_job_progress(None, gather, []), (0, 2))
+        self.assertEqual(_job_progress(None, gather, ["world_found_2_-1"]), (1, 2))
+        delivery = {"kind": "delivery", "x": 2, "y": -1}
+        self.assertEqual(_job_progress(None, delivery, []), (0, 1))
+        self.assertEqual(_job_progress(None, delivery, ["world_found_2_-1"]), (1, 1))
+        patrol = {"kind": "patrol", "targets": [(1, 1), (2, 2)]}
+        self.assertEqual(_job_progress(None, patrol, ["world_found_1_1"]), (1, 2))
+        self.assertEqual(_job_progress(None, patrol, [
             "world_found_1_1", "world_found_2_2"
         ]), (2, 2))
 
