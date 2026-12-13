@@ -88,7 +88,7 @@ def handle_endless_job(user_id, npc_id, progress, choice=None):
     if active:
         target_flag = f"world_found_{active['x']}_{active['y']}"
         if target_flag in flags:
-            level = int((get_player(user_id) or {}).get("level", 1))
+            level = int(dict(get_player(user_id) or {}).get("level", 1))
             tier = max(1, min(5, 1 + max(0, level - 1) // 10))
             xp, credits = 25 + tier * 8, 15 + tier * 7
             granted = grant_reward_once(
