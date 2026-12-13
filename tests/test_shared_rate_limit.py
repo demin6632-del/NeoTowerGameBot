@@ -95,3 +95,34 @@ class SharedRateLimitFallbackTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, "ok")
         self.assertEqual(calls, ["called"])
         miniapp._RATE_LIMIT_BUCKETS.clear()
+
+
+class SharedRateLimitMiddlewareTests(unittest.IsolatedAsyncioTestCase):
+    async def test_shared_limit_returns_429_and_retry_after(self):
+        from types import SimpleNamespace
+        import miniapp
+
+        request = SimpleNamespace(
+            path="/api/v1/test",
+            method="GET",
+            headers={},
+            remote="127.0.0.10",
+            app={},
+        )
+        calls = []
+
+        async def handler(_request):
+            calls.append("called")
+            return "ok"
+
+        with patch.object(miniapp, "SHARED_RATE_LIMITER_ENABLED", True), \
+             patch.object(
+                 miniapp,
+                 "consume_shared_rate_limit",
+                 return_value={"allowed": False, "retry_after": 37},
+             ):
+            response = await miniapp.miniapp_rate_limit_middleware(request, handler)
+
+        self.assertEqual(response.status, 429)
+        self.assertEqual(response.headers.get("Retry-After"), "37")
+        self.assertEqual(calls, [])
