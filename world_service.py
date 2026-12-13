@@ -79,20 +79,16 @@ async def perform_world_action(user_id, action, choice=None):
                 reward["credits"] += reward["credits"] * bonus // 100
             extra_flags = ["world_looted_sunken_archive"] if (x, y) == (0, 1) else []
             from datetime import datetime, timezone
-            from daily_quest_service import record_daily_world_progress
+            from daily_quest_service import daily_contract_for_action
             day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-            daily_flags, daily_xp, daily_credits = await asyncio.to_thread(
-                record_daily_world_progress, user_id, day_key, "gather", f"{x}_{y}", flags
+            daily_contract = (
+                daily_contract_for_action(user_id, day_key, "gather", f"{x}_{y}")
+                or daily_contract_for_action(user_id, day_key, "survey", f"{x}_{y}")
             )
-            survey_flags, survey_xp, survey_credits = await asyncio.to_thread(
-                record_daily_world_progress, user_id, day_key, "survey", f"{x}_{y}", flags
-            )
-            extra_flags.extend(daily_flags + survey_flags)
             granted = await asyncio.to_thread(
-                grant_reward_once, user_id, reward_flag,
-                reward["xp"] + daily_xp + survey_xp,
-                reward["credits"] + daily_credits + survey_credits,
-                item=reward["material"], extra_flags=extra_flags
+                grant_reward_once, user_id, reward_flag, reward["xp"],
+                reward["credits"], item=reward["material"], extra_flags=extra_flags,
+                daily_contract=daily_contract
             )
             if not granted:
                 return {"ok": True, "status": "already_searched",
