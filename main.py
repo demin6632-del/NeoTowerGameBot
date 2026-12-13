@@ -1843,8 +1843,8 @@ async def run_fight(uid, message):
         await _run_fight_unlocked(uid, message)
 
 
-async def _process_battle_action_unlocked(uid, message, action):
-    result = await execute_battle_action(uid, action)
+async def _process_battle_action_unlocked(uid, message, action, request_id):
+    result = await execute_battle_action(uid, action, request_id=request_id)
     if not result["ok"]:
         errors = {
             "invalid_action": "❌ Неизвестное действие.",
@@ -1879,8 +1879,10 @@ async def _process_battle_action_unlocked(uid, message, action):
     )
 
 
-async def process_battle_action(uid, message, action):
-    await _process_battle_action_unlocked(uid, message, action)
+async def process_battle_action(uid, message, action, request_id=None):
+    if request_id is None:
+        request_id = f"message:{message.chat.id}:{message.message_id}"
+    await _process_battle_action_unlocked(uid, message, action, request_id)
 
 
 @dp.callback_query(lambda c: c.data and c.data.startswith("battle_"))
@@ -1891,7 +1893,10 @@ async def battle_action_callback(callback: CallbackQuery):
         return
     # Stop Telegram's loading indicator before performing database/message work.
     await callback.answer()
-    await process_battle_action(callback.from_user.id, callback.message, action)
+    await process_battle_action(
+        callback.from_user.id, callback.message, action,
+        request_id=f"callback:{callback.id}",
+    )
 
 @dp.callback_query(lambda c: c.data == "equipment_menu")
 async def equipment_menu_callback(callback: CallbackQuery):
