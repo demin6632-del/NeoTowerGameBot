@@ -16,11 +16,13 @@ NPC_JOBS = {
     "mire": {"name": "искательница Иара", "position": (-1, 0), "verb": "отыскать следы пропавшего дозора"},
     "cartographer": {"name": "картограф Севир", "position": (2, 0), "verb": "нанести неизвестную область на карту"},
 }
-JOB_TYPES = ("explore", "hunt", "gather", "escort")
+JOB_TYPES = ("explore", "hunt", "gather", "delivery", "patrol")
 JOB_LABELS = {
     "explore": "Разведка",
     "hunt": "Охота",
     "gather": "Сбор припасов",
+    "delivery": "Доставка припасов",
+    "patrol": "Патруль маршрута",
     "escort": "Сопровождение",
 }
 MATERIALS = [item for item, data in ITEMS.items() if data.get("type") == "material"]
@@ -46,7 +48,7 @@ def parse_active_job(flag):
         job = {"npc_id": npc_id, "serial": int(serial), "kind": kind,
                "x": int(x), "y": int(y), "targets": [(int(x), int(y))],
                "item": item or None, "baseline": int(baseline)}
-        if kind == "escort":
+        if kind in {"escort", "patrol", "gather"}:
             job["targets"].append((int(x2), int(y2)))
         return job
     except (TypeError, ValueError):
@@ -105,12 +107,12 @@ def _make_job(user_id, npc_id, serial, flags, level):
     item = None
     baseline = 0
 
-    if kind in {"explore", "gather", "escort"}:
-        count = 2 if kind == "escort" else 1
+    if kind in {"explore", "gather", "delivery", "patrol"}:
+        count = 2 if kind in {"gather", "patrol"} else 1
         targets = _candidate_tiles(origin, serial, flags, level, count)
         if len(targets) < count:
             return None
-    if kind in {"gather", "escort"}:
+    if kind == "delivery":
         x, y = targets[0]
         item = coordinate_search_reward(x, y)["material"]
         baseline = get_inventory(user_id).count(item)
@@ -133,14 +135,10 @@ def _active_marker(job):
 def _job_progress(user_id, job, flags):
     if job["kind"] == "explore":
         return sum(f"world_found_{x}_{y}" in flags for x, y in job["targets"]), 1
-    if job["kind"] == "escort":
-        return sum(f"world_found_{x}_{y}" in flags for x, y in job["targets"]), 2
-    if job["kind"] == "gather":
-        target_flag = f"world_found_{job['x']}_{job['y']}"
-        if target_flag in flags:
-            return 1, 1
-        inventory = get_inventory(user_id) if user_id is not None else []
-        return max(0, inventory.count(job["item"]) - int(job.get("baseline", 0))), 1
+    if job["kind"] in {"escort", "patrol", "gather"}:
+        return sum(f"world_found_{x}_{y}" in flags for x, y in job["targets"]), len(job["targets"])
+    if job["kind"] == "delivery":
+        return int(f"world_found_{job['x']}_{job['y']}" in flags), 1
     prefix = f"endless_hunt_progress:{job['npc_id']}:{job['serial']}:"
     return sum(flag.startswith(prefix) for flag in flags), 2
 
@@ -154,10 +152,13 @@ def _job_description(user_id, job, flags):
         return f"Победи двух противников в случайных мировых столкновениях ({current}/{total})."
     if kind == "gather":
         current, total = _job_progress(user_id, job, flags)
-        return f"Добудь материал «{ITEMS[job['item']]['name']}» поиском по координатам {job['x']} : {job['y']} ({current}/{total})."
+        return f"Собери припасы в двух местах: {job['targets'][0][0]} : {job['targets'][0][1]} и {job['targets'][1][0]} : {job['targets'][1][1]} ({current}/{total})."
+    if kind == "delivery":
+        current, total = _job_progress(user_id, job, flags)
+        return f"Найди груз «{ITEMS[job['item']]['name']}» по координатам {job['x']} : {job['y']} и доставь его заказчику ({current}/{total})."
     current, total = _job_progress(user_id, job, flags)
     x2, y2 = job["targets"][1]
-    return (f"Проведи разведку по двум точкам маршрута: {job['targets'][0][0]} : "
+    return (f"Проведи патруль по двум точкам маршрута: {job['targets'][0][0]} : "
             f"{job['targets'][0][1]} и {x2} : {y2} ({current}/{total}).")
 
 
