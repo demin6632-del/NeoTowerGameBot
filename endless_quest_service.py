@@ -16,7 +16,7 @@ NPC_JOBS = {
     "mire": {"name": "искательница Иара", "position": (-1, 0), "verb": "отыскать следы пропавшего дозора"},
     "cartographer": {"name": "картограф Севир", "position": (2, 0), "verb": "нанести неизвестную область на карту"},
 }
-JOB_TYPES = ("explore", "hunt", "gather", "delivery", "patrol")
+JOB_TYPES = ("explore", "hunt", "gather", "delivery", "patrol", "escort")
 JOB_LABELS = {
     "explore": "Разведка",
     "hunt": "Охота",
@@ -47,7 +47,7 @@ def parse_active_job(flag):
         job = {"npc_id": npc_id, "serial": int(serial), "kind": kind,
                "x": int(x), "y": int(y), "targets": [(int(x), int(y))],
                "item": item or None, "baseline": int(baseline)}
-        if kind in {"escort", "patrol", "gather"}:
+        if kind in {"patrol", "gather"}:
             job["targets"].append((int(x2), int(y2)))
         return job
     except (TypeError, ValueError):
@@ -106,7 +106,7 @@ def _make_job(user_id, npc_id, serial, flags, level):
     item = None
     baseline = 0
 
-    if kind in {"explore", "gather", "delivery", "patrol"}:
+    if kind in {"explore", "gather", "delivery", "patrol", "escort"}:
         count = 2 if kind in {"gather", "patrol"} else 1
         targets = _candidate_tiles(user_id, origin, serial, flags, level, count)
         if len(targets) < count:
@@ -134,7 +134,10 @@ def _active_marker(job):
 def _job_progress(user_id, job, flags):
     if job["kind"] == "explore":
         return sum(f"world_found_{x}_{y}" in flags for x, y in job["targets"]), 1
-    if job["kind"] in {"escort", "patrol", "gather"}:
+    if job["kind"] == "escort":
+        marker = "endless_escort_arrived:{}:{}".format(job["npc_id"], job["serial"])
+        return int(marker in flags), 1
+    if job["kind"] in {"patrol", "gather"}:
         return sum(f"world_found_{x}_{y}" in flags for x, y in job["targets"]), len(job["targets"])
     if job["kind"] == "delivery":
         return int(f"world_found_{job['x']}_{job['y']}" in flags), 1
@@ -155,6 +158,11 @@ def _job_description(user_id, job, flags):
     if kind == "delivery":
         current, total = _job_progress(user_id, job, flags)
         return f"Найди груз «{ITEMS[job['item']]['name']}» по координатам {job['x']} : {job['y']} и доставь его заказчику ({current}/{total})."
+    if kind == "escort":
+        current, total = _job_progress(user_id, job, flags)
+        return ("Сопроводи выжившего до координат {} : {}. Он следует за тобой "
+                "на одну клетку позади; после достижения цели сделай ещё один шаг ({}/{})."
+                .format(job["x"], job["y"], current, total))
     current, total = _job_progress(user_id, job, flags)
     x2, y2 = job["targets"][1]
     return (f"Проведи патруль по двум точкам маршрута: {job['targets'][0][0]} : "
@@ -165,10 +173,14 @@ def _complete_if_ready(user_id, npc_id, job, active_flag, progress, flags):
     current, total = _job_progress(user_id, job, flags)
     if current < total:
         return None
+    remove_flags = [active_flag]
+    if job["kind"] == "escort":
+        position_prefix = "endless_escort_position:{}:{}:".format(npc_id, job["serial"])
+        remove_flags.extend(flag for flag in flags if flag.startswith(position_prefix))
     granted = grant_reward_once(
         user_id, f"endless_job_done:{npc_id}:{job['serial']}",
         job.get("xp", 0), job.get("credits", 0),
-        remove_flags=[active_flag],
+        remove_flags=remove_flags,
     )
     if not granted:
         return {"ok": True, "status": "quest_done",
@@ -211,7 +223,8 @@ def handle_endless_job(user_id, npc_id, progress, choice=None):
 
         message = _job_description(user_id, active, flags) + " Затем вернись к заказчику."
         if choice == "decline":
-            flags = [flag for flag in flags if flag != active_flag]
+            position_prefix = "endless_escort_position:{}:{}:".format(npc_id, active["serial"])
+            flags = [flag for flag in flags if flag != active_flag and not flag.startswith(position_prefix)]
             flags.append(f"endless_job_abandoned:{npc_id}:{active['serial']}")
             set_story_progress(user_id, progress["scene"], flags, progress["completed"])
             return {"ok": True, "status": "quest_declined",
@@ -241,6 +254,11 @@ def handle_endless_job(user_id, npc_id, progress, choice=None):
                             {"id": "decline", "label": "ПОЗЖЕ"}]}
     job["active_flag"] = _active_marker(job)
     flags.append(job["active_flag"])
+    if job["kind"] == "escort":
+        origin_x, origin_y = NPC_JOBS[npc_id]["position"]
+        flags.append("endless_escort_position:{}:{}:{}:{}".format(
+            npc_id, job["serial"], origin_x, origin_y
+        ))
     set_story_progress(user_id, progress["scene"], flags, progress["completed"])
     return {"ok": True, "status": "quest_started", "message": message + " Поручение принято."}
 
