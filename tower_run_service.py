@@ -18,6 +18,7 @@ ROOM_TEMPLATES = {
     "elite": ("☠️ Элитное испытание", "Из темноты выходит усиленный противник."),
     "trap": ("⚠️ Ловушка", "Пол покрыт трещинами, а из стен выступают шипы."),
     "shrine": ("✧ Святилище", "Древний алтарь всё ещё хранит остатки силы."),
+    "secret": ("🗝️ Скрытая камера", "За треснувшей стеной обнаружен тайный проход. Внутри может ждать редкая добыча или опасность."),
     "boss": ("👑 Страж этажа", "Последний проход охраняет владыка этажа."),
 }
 ROUTES = {
@@ -32,6 +33,8 @@ def _make_rooms(user_id, floor, run_id):
     rng = random.Random(seed)
     middle = ["event", "cache", "trap", "shrine"]
     rng.shuffle(middle)
+    if rng.random() < min(0.24, 0.12 + floor * 0.003):
+        middle[0] = "secret"
     kinds = ["battle", "fork", middle[0], middle[1], "boss"]
     rooms = []
     for index, kind in enumerate(kinds):
@@ -219,7 +222,7 @@ def resolve_tower_room(user_id, action):
 
 def resolve_tower_room_effect(user_id, action):
     """Apply a non-combat room effect and advance it in one database transaction."""
-    action_types = {"investigate": "event", "open": "cache", "pray": "shrine", "disarm": "trap"}
+    action_types = {"investigate": "event", "open": "cache", "pray": "shrine", "disarm": "trap", "search": "secret"}
     if action not in action_types:
         return {"ok": False, "error": "invalid_room_action"}
     db = connect()
@@ -260,6 +263,8 @@ def resolve_tower_room_effect(user_id, action):
                 {"kind": "attack_bonus", "amount": amount, "source_room": room["room_id"]}
             )
             effect = {"kind": "attack_bonus", "amount": amount}
+        elif action == "search":
+            effect = {"kind": "secret_discovered", "amount": 1}
         room["status"] = "completed"
         room["action"] = action
         room["effect"] = effect
@@ -297,7 +302,7 @@ def format_tower_run(run):
         lines.extend([room["title"], room["description"]])
         if room["type"] == "fork":
             lines.extend(["", "Выбери маршрут: безопасный, к тайнику или к элитному противнику."])
-        elif room["type"] in {"event", "cache", "shrine", "trap"}:
+        elif room["type"] in {"event", "cache", "shrine", "trap", "secret"}:
             lines.extend(["", "Выполни действие комнаты, чтобы продолжить."])
         elif room["type"] in {"battle", "elite", "boss"}:
             lines.extend(["", "Боевая встреча будет запускаться через общую боевую систему."])
@@ -409,6 +414,7 @@ def tower_room_loot(run, room, action):
                   ("health_potion", 25)],
         "shrine": [("health_potion", 60), ("abyss_crystal", 10), ("beast_hide", 30)],
         "trap": [("scrap_metal", 45), ("beast_hide", 35), ("abyss_crystal", 20)],
+        "secret": [("abyss_crystal", 35), ("health_potion", 25), ("beast_hide", 25), ("scrap_metal", 15)],
     }
     pool = pools.get(room.get("type"), pools["event"])
     roll = rng.randint(1, sum(weight for _, weight in pool))
