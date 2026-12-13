@@ -140,7 +140,7 @@ def _job_progress(user_id, job, flags):
         if target_flag in flags:
             return 1, 1
         inventory = get_inventory(user_id) if user_id is not None else []
-        return max(0, inventory.count(job["item"]) - job["baseline"]), 1
+        return max(0, inventory.count(job["item"]) - int(job.get("baseline", 0))), 1
     prefix = f"endless_hunt_progress:{job['npc_id']}:{job['serial']}:"
     return sum(flag.startswith(prefix) for flag in flags), 2
 
