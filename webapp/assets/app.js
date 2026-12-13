@@ -657,6 +657,12 @@
     card.append(element("h3", "", world.location.name));
     card.append(element("p", "", world.location.description));
     card.append(element("div", "coordinates", "КООРДИНАТЫ  " + world.position.x + " : " + world.position.y));
+    if (world.escort) {
+      card.append(element("div", "coordinates", "🧍 СПУТНИК · " + world.escort.name.toUpperCase() +
+        " · СЛЕДУЕТ ПОЗАДИ · " + world.escort.x + " : " + world.escort.y));
+      card.append(element("small", "battle-meta", "ЦЕЛЬ СОПРОВОЖДЕНИЯ · " +
+        world.escort.destination.x + " : " + world.escort.destination.y));
+    }
     if (world.region) {
       card.append(element("div", "coordinates", "РЕГИОН · " + world.region.name.toUpperCase() +
         " · УГРОЗА: " + world.region.threat_label.toUpperCase()));
