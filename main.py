@@ -1164,20 +1164,20 @@ async def tower_room_command(message: Message):
         await message.answer("Сначала выбери героя через /start.", reply_markup=heroes_keyboard())
         return
     action = command_arg(message)
-    action_aliases = {"investigate": "investigate", "open": "open", "pray": "pray", "disarm": "disarm"}
+    action_aliases = {"investigate": "investigate", "open": "open", "pray": "pray", "disarm": "disarm", "search": "search"}
     if action not in action_aliases:
-        await message.answer("Действия: /room investigate, /room open, /room pray или /room disarm.")
+        await message.answer("Действия: /room investigate, /room open, /room pray или /room disarm; для скрытой камеры — /room search.")
         return
     user_id = message.from_user.id
     run_before = get_tower_run(user_id)
     room_before = current_tower_room(run_before)
-    expected_type = {"investigate": "event", "open": "cache", "pray": "shrine", "disarm": "trap"}[action]
+    expected_type = {"investigate": "event", "open": "cache", "pray": "shrine", "disarm": "trap", "search": "secret"}[action]
     if not room_before or room_before.get("type") != expected_type or room_before.get("status") != "pending":
         await visual_answer(message, "⚠️ Это действие не подходит для текущей комнаты или забег не активен.", main_keyboard())
         return
     floor = int(run_before["floor"])
     xp_reward, credit_reward = {
-        "event": (25, 40), "cache": (35, 65), "shrine": (30, 35), "trap": (40, 45),
+        "event": (25, 40), "cache": (35, 65), "shrine": (30, 35), "trap": (40, 45), "secret": (55, 90),
     }[expected_type]
     xp_reward += max(0, floor - 1) * 3
     credit_reward += max(0, floor - 1) * 5
