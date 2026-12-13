@@ -60,12 +60,12 @@ class EconomyReplayConcurrencyTests(unittest.TestCase):
     def test_global_promo_limit_survives_parallel_redemption(self):
         self.assertTrue(database.create_promo_code("RACEONE", 100, 25, max_uses=1))
 
-        results = self.run_concurrently(
-            lambda: database.redeem_promo_code(700101, "RACEONE")
-            if __import__("threading").current_thread().name.endswith("0")
-            else database.redeem_promo_code(700102, "RACEONE"),
-            count=2,
-        )
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [
+                pool.submit(database.redeem_promo_code, user_id, "RACEONE")
+                for user_id in (700101, 700102)
+            ]
+            results = [future.result() for future in futures]
 
         self.assertEqual(sum(result["status"] == "success" for result in results), 1)
         self.assertEqual(
