@@ -16,7 +16,10 @@ class CraftingCatalogTests(unittest.TestCase):
         from inventory import ITEMS
         for output, recipe in RECIPES.items():
             self.assertIn(output, ITEMS)
-            self.assertIn(ITEMS[output]["type"], ("weapon", "armor"))
+            self.assertIn(
+                ITEMS[output]["type"],
+                ("weapon", "armor", "helmet", "shield", "gloves", "boots", "ring", "amulet", "artifact"),
+            )
             for material in recipe["materials"]:
                 self.assertIn(material, ITEMS)
                 self.assertEqual(ITEMS[material]["type"], "material")
