@@ -61,18 +61,19 @@ class EndlessQuestServiceTests(unittest.TestCase):
                       if flag.startswith("endless_job_active:marta:"))
         self.assertEqual(parse_active_job(active)["serial"], 2)
 
-    def test_job_rotation_includes_hunting_gathering_and_escort(self):
+    def test_job_rotation_includes_hunting_gathering_and_real_escort(self):
         from endless_quest_service import _make_job
         with patch("endless_quest_service.get_inventory", return_value=[]):
             jobs = [
                 _make_job(42, "marta", serial, self.progress["flags"], 1)
-                for serial in range(1, 6)
+                for serial in range(1, 7)
             ]
         self.assertEqual([job["kind"] for job in jobs], [
-            "explore", "hunt", "gather", "delivery", "patrol"
+            "explore", "hunt", "gather", "delivery", "patrol", "escort"
         ])
         self.assertEqual(len(jobs[2]["targets"]), 2)
         self.assertEqual(len(jobs[4]["targets"]), 2)
+        self.assertEqual(len(jobs[5]["targets"]), 1)
         self.assertIsNotNone(jobs[3]["item"])
 
     def test_hunt_progress_counts_distinct_world_battle_markers(self):
