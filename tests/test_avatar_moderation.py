@@ -77,9 +77,10 @@ class AvatarDatabaseTests(unittest.TestCase):
         avatar_id = database.add_player_avatar(1002, b"image", "image/jpeg")["avatar_id"]
         result = database.review_player_avatar(avatar_id, "rejected", "Политическая агитация")
         self.assertTrue(result["ok"])
-        avatar = database.list_player_avatars(1002)[0]
-        self.assertEqual(avatar["status"], "rejected")
-        self.assertEqual(avatar["rejection_reason"], "Политическая агитация")
+        self.assertEqual(result["status"], "rejected")
+        self.assertEqual(result["reason"], "Политическая агитация")
+        # Rejected images are intentionally deleted rather than retained as player history.
+        self.assertEqual(database.list_player_avatars(1002), [])
 
     def test_upload_limit_counts_pending_and_approved_only(self):
         database.add_player_avatar(1003, b"one", "image/jpeg", max_slots=1)
