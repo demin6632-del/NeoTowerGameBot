@@ -17,7 +17,6 @@ from database import (
     record_alpha_test_activity,
     claim_battle_action_request,
     complete_battle_action_request,
-    abandon_battle_action_request,
 )
 from tower import MAX_FLOOR
 from world import material_for_loot_tier
@@ -220,7 +219,11 @@ async def execute_battle_action(user_id, action, request_id=None):
             return {"ok": False, "error": "idempotency_store_failed"}
         return result
     except Exception:
+        # Keep the request claimed if execution failed mid-flight: some
+        # database side effects may already have committed, so releasing it
+        # could let a transport retry apply the same turn twice.
         await asyncio.to_thread(
-            abandon_battle_action_request, user_id, request_id
+            complete_battle_action_request,
+            user_id, request_id, {"ok": False, "error": "action_failed"}
         )
         raise
