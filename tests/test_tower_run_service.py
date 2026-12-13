@@ -159,6 +159,15 @@ class TowerRunServiceTests(unittest.TestCase):
         saved = get_tower_run(991122)
         self.assertEqual(saved["effects"][0]["kind"], "attack_bonus")
 
+    def test_secret_room_search_resolves_and_rewards_once(self):
+        run = start_tower_run(991122, 1)["run"]
+        run["rooms"][0]["type"] = "secret"
+        self._set_run_state(run)
+        result = resolve_tower_room_effect(991122, "search")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["effect"]["kind"], "secret_discovered")
+        self.assertEqual(current_tower_room(result["run"])["type"], "fork")
+
     def test_invalid_route_does_not_change_run(self):
         start_tower_run(991122, 1)
         before = get_tower_run(991122)
