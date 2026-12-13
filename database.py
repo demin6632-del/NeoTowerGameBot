@@ -1749,6 +1749,41 @@ def get_battle_session(user_id, cleanup_invalid=True):
         db.close()
 
 
+def save_battle_progress(user_id, state):
+    """Atomically persist the battle turn and the player's current HP."""
+    payload = json.dumps(state, ensure_ascii=False, separators=(",", ":"))
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        player = db.execute(
+            "SELECT hp FROM players WHERE id=?", (user_id,)
+        ).fetchone()
+        if not player:
+            db.rollback()
+            return False
+        maximum = max(1, int(player["hp"] or 1))
+        current_hp = max(0, min(int(state.get("player_hp", 0)), maximum))
+        db.execute(
+            "UPDATE players SET current_hp=? WHERE id=?",
+            (current_hp, user_id),
+        )
+        db.execute(
+            """INSERT INTO battle_sessions(user_id,state,updated_at)
+               VALUES(?,?,?)
+               ON CONFLICT(user_id) DO UPDATE SET
+               state=excluded.state,
+               updated_at=excluded.updated_at""",
+            (user_id, payload, int(time.time())),
+        )
+        db.commit()
+        return True
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
 def save_battle_session(user_id, state):
     payload = json.dumps(state, ensure_ascii=False, separators=(",", ":"))
     db = connect()
