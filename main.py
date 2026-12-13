@@ -18,7 +18,7 @@ from skill_service import build_skill_tree, learn_skill
 from dialogue_service import choose_dialogue
 from crafting_service import build_upgrade_catalog, upgrade_equipment
 from world_service import perform_world_action
-from tower_run_service import start_tower_run, get_tower_run, current_tower_room, format_tower_run, start_tower_room_battle, choose_tower_route, resolve_tower_room, tower_room_loot
+from tower_run_service import start_tower_run, get_tower_run, current_tower_room, format_tower_run, start_tower_room_battle, choose_tower_route, resolve_tower_room, resolve_tower_room_effect, tower_room_loot
 
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
@@ -1186,17 +1186,25 @@ async def tower_room_command(message: Message):
     awarded = grant_reward_once(
         user_id, reward_key, xp_reward, credit_reward, item=loot_item,
     )
-    result = resolve_tower_room(user_id, action)
+    result = resolve_tower_room_effect(user_id, action)
     if not result.get("ok"):
         await visual_answer(message, "⚠️ Комната уже изменилась. Проверь текущее состояние через /tower.", main_keyboard())
         return
     run = result["run"]
     loot_name = ITEMS.get(loot_item, {}).get("name", loot_item)
+    effect = result.get("effect", {})
+    effect_notice = ""
+    if effect.get("kind") == "healing":
+        effect_notice = f"\n✧ Святилище восстановило {effect.get('amount', 0)} HP."
+    elif effect.get("kind") == "trap_damage":
+        effect_notice = f"\n⚠️ Ловушка нанесла {effect.get('amount', 0)} урона."
+    elif effect.get("kind") == "attack_bonus":
+        effect_notice = f"\n❖ След Бездны усилил следующую атаку на {effect.get('amount', 0)}."
     if awarded:
         notice = f"\n\nНаграда: +{xp_reward} XP · +{credit_reward} кредитов.\nДобыча: {loot_name}"
     else:
         notice = "\n\nЭта комната уже была отмечена как награждённая; повторная добыча не выдана."
-    await visual_answer(message, format_tower_run(run) + notice, main_keyboard())
+    await visual_answer(message, format_tower_run(run) + effect_notice + notice, main_keyboard())
 
 
 @dp.message(Command("battle"))
