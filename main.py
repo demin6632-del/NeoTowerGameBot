@@ -16,7 +16,7 @@ from quest_service import build_quest_log
 from telegram_visuals import format_battle_status, format_battle_victory, format_battle_defeat, format_quest_log, format_daily_reward, format_world_event, format_world_discovery, format_world_event_result
 from skill_service import build_skill_tree, learn_skill
 from dialogue_service import choose_dialogue
-from crafting_service import build_upgrade_catalog, upgrade_equipment
+from crafting_service import build_crafting_catalog, build_upgrade_catalog, craft_item, upgrade_equipment
 from world_service import perform_world_action
 from tower_run_service import start_tower_run, get_tower_run, current_tower_room, format_tower_run, start_tower_room_battle, choose_tower_route, resolve_tower_room, resolve_tower_room_effect, tower_room_loot
 
@@ -295,7 +295,7 @@ async def help_command(message: Message):
         "📚 NEXUS: TOWER OF ABYSS — ОСНОВНЫЕ КОМАНДЫ\n\n"
         "/start — создать или открыть персонажа\n/app — открыть единый игровой интерфейс\n/explore — исследовать открытый мир\n/quests — журнал заданий\n/story — основная сюжетная линия\n/profile — профиль персонажа\n"
         "/battle — начать бой\n/continue — продолжить бой\n/attack — атака\n/defend — защита\n/potion — использовать зелье\n/escape — отступить\n"
-        "/backpack — инвентарь\n/equipment — экипировка\n/forge — улучшение снаряжения\n/shop — магазин\n/buy <item> — купить предмет\n/sell <item> — продать предмет\n"
+        "/backpack — инвентарь\n/equipment — экипировка\n/forge — создание и улучшение снаряжения\n/shop — магазин\n/buy <item> — купить предмет\n/sell <item> — продать предмет\n"
         "/daily — ежедневная награда\n/top — рейтинг игроков\n/feedback — отправить отзыв или сообщить об ошибке\n/support — помощь\n/help — показать этот список\n\n"
         "Остальные разделы и дополнительные действия собраны в игровом интерфейсе /app. Старые команды-синонимы сохранены для совместимости."
     )
@@ -1342,14 +1342,36 @@ async def equipment_command(message: Message):
 def _forge_view(user_id):
     items = get_inventory(user_id)
     progress = get_story_progress(user_id)
+    recipes = build_crafting_catalog(items)
     upgrades = build_upgrade_catalog(items, progress["flags"])
-    if not upgrades:
-        return ("⚒ МАСТЕРСКАЯ БЕЗДНЫ\n\n"
-                "Пока нечего улучшать. Найди оружие или броню в Башне либо создай предмет в Mini App.\n"
-                "Материалы для закалки: металлолом, шкуры чудовищ и кристаллы Бездны."), None
-    lines = ["⚒ МАСТЕРСКАЯ БЕЗДНЫ", "",
-             "Улучшения сохраняются в общем персонаже и усиливают экипировку в бою."]
+    lines = [
+        "⚒ МАСТЕРСКАЯ БЕЗДНЫ",
+        "",
+        "Создавай оружие, броню и реликвии из найденных материалов.",
+        "Улучшения экипировки сохраняются и усиливают характеристики в бою.",
+        "",
+        "🔨 СОЗДАНИЕ СНАРЯЖЕНИЯ",
+    ]
     rows = []
+    for recipe in recipes:
+        lines.extend(["", f"◆ {recipe['name']}"])
+        if recipe["materials"]:
+            lines.append("Ресурсы: " + ", ".join(
+                f"{material['name']} {material['owned']}/{material['required']}"
+                for material in recipe["materials"]
+            ))
+        if recipe["owned"]:
+            lines.append("Уже есть: " + str(recipe["owned"]))
+        elif recipe["can_craft"]:
+            rows.append([InlineKeyboardButton(
+                text=f"🔨 Создать: {recipe['name']}",
+                callback_data="forge:craft:" + recipe["id"],
+            )])
+        else:
+            lines.append("Нужно больше ресурсов.")
+    lines.extend(["", "✦ УЛУЧШЕНИЕ ЭКИПИРОВКИ"])
+    if not upgrades:
+        lines.append("Экипируй или найди предмет, чтобы открыть его улучшение.")
     for item in upgrades:
         lines.extend([
             "",
@@ -1374,7 +1396,6 @@ def _forge_view(user_id):
             lines.append("Не хватает материалов.")
     return "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
 
-
 @dp.message(Command("forge"))
 async def forge_command(message: Message):
     player = require_player(message)
@@ -1383,6 +1404,26 @@ async def forge_command(message: Message):
         return
     text, keyboard = _forge_view(message.from_user.id)
     await message.answer(text, reply_markup=keyboard)
+
+
+
+@dp.callback_query(lambda c: c.data and c.data.startswith("forge:craft:"))
+async def forge_craft_callback(callback: CallbackQuery):
+    item_id = callback.data.split(":", 2)[2]
+    result = await asyncio.to_thread(craft_item, callback.from_user.id, item_id)
+    if not result["ok"]:
+        messages = {
+            "unknown_recipe": "Такого рецепта не существует.",
+            "player_not_found": "Персонаж не найден. Открой игру через /start.",
+            "already_owned": "Этот предмет уже есть в рюкзаке.",
+            "materials_missing": "Не хватает материалов для создания.",
+        }
+        await callback.answer(messages.get(result["error"], "Не удалось создать предмет."), show_alert=True)
+        return
+    await callback.answer("Создание завершено!")
+    item_name = result["item"]["name"]
+    text, keyboard = _forge_view(callback.from_user.id)
+    await callback.message.answer(f"🔨 Создано: {item_name}\n\n" + text, reply_markup=keyboard)
 
 
 @dp.callback_query(lambda c: c.data and c.data.startswith("forge:upgrade:"))

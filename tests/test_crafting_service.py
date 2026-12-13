@@ -1,4 +1,8 @@
+import os
+import tempfile
 import unittest
+
+import database
 
 from crafting_service import (
     MAX_UPGRADE_LEVEL,
@@ -7,6 +11,7 @@ from crafting_service import (
     build_crafting_catalog,
     build_upgrade_catalog,
     equipment_upgrade_levels,
+    craft_item,
 )
 from battle import get_equipment_bonus, get_equipment_armor_bonus
 
@@ -85,6 +90,56 @@ class CraftingCatalogTests(unittest.TestCase):
         player = {"equipment": "steel_sword,guardian_armor"}
         self.assertEqual(get_equipment_bonus(player, {"steel_sword": 2}), 24)
         self.assertEqual(get_equipment_armor_bonus(player, {"guardian_armor": 3}), 37)
+
+
+class CraftingTransactionTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.old_database = database.DATABASE
+        database.DATABASE = os.path.join(self.temp_dir.name, "crafting.db")
+        database.init_db()
+        database.create_player(882211, "ForgeTester", "cyborg", 120, 12, 8)
+
+    def tearDown(self):
+        database.DATABASE = self.old_database
+        self.temp_dir.cleanup()
+
+    def test_crafting_consumes_materials_and_grants_unique_equipment(self):
+        for item in ("scrap_metal", "scrap_metal", "scrap_metal", "beast_hide"):
+            database.add_item(882211, item)
+        result = craft_item(882211, "steel_sword")
+        self.assertTrue(result["ok"])
+        inventory = database.get_inventory(882211)
+        self.assertIn("steel_sword", inventory)
+        self.assertEqual(inventory.count("iron_ore"), 0)
+        self.assertEqual(inventory.count("scrap_metal"), 0)
+        self.assertEqual(inventory.count("beast_hide"), 0)
+
+    def test_insufficient_materials_leave_inventory_unchanged(self):
+        database.add_item(882211, "iron_ore")
+        before = database.get_inventory(882211)
+        result = craft_item(882211, "void_reaper")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "materials_missing")
+        self.assertEqual(database.get_inventory(882211), before)
+
+    def test_equipment_cannot_be_crafted_twice(self):
+        for item, amount in (("scrap_metal", 3), ("beast_hide", 1)):
+            for _ in range(amount):
+                database.add_item(882211, item)
+        first = craft_item(882211, "steel_sword")
+        self.assertTrue(first["ok"])
+        after_first = database.get_inventory(882211)
+        second = craft_item(882211, "steel_sword")
+        self.assertFalse(second["ok"])
+        self.assertEqual(second["error"], "already_owned")
+        self.assertEqual(database.get_inventory(882211), after_first)
+
+    def test_new_tower_materials_are_used_by_forge_recipes(self):
+        used = {material for recipe in RECIPES.values() for material in recipe["materials"]}
+        self.assertTrue({"iron_ore", "dark_wood", "arcane_dust", "monster_fang",
+                         "soul_shard", "guardian_core"}.issubset(used))
+
 
 
 if __name__ == "__main__":
