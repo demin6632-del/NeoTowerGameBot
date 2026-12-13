@@ -181,7 +181,7 @@ class TowerRunServiceTests(unittest.TestCase):
         run = start_tower_run(991122, 1)["run"]
         room = dict(run["rooms"][0], type="secret")
         found = set()
-        for index in range(80):
+        for index in range(1000):
             candidate = dict(room, room_id=f"secret-blueprint-{index}")
             item = tower_room_loot(run, candidate, "search")
             if item.startswith("blueprint_"):
