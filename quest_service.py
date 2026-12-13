@@ -17,6 +17,7 @@ QUEST_METADATA = {
     "first_victory": ("easy", "Простая", "challenge", "Испытание"),
     "fourth_floor": ("hard", "Сложная", "challenge", "Испытание"),
     "daily_reward": ("easy", "Простая", "daily", "Ежедневное"),
+    "daily_world": ("normal", "Обычная", "daily", "Ежедневное"),
     "five_hundred_credits": ("normal", "Обычная", "challenge", "Испытание"),
     "silent_name": ("very_hard", "Очень сложная", "hidden", "Скрытое поручение"),
     "endless_job": ("adaptive", "Адаптивная", "repeatable", "Бесконечное поручение"),
