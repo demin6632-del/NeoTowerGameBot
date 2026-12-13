@@ -82,10 +82,10 @@ async def perform_world_action(user_id, action, choice=None):
             from daily_quest_service import record_daily_world_progress
             day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
             daily_flags, daily_xp, daily_credits = await asyncio.to_thread(
-                record_daily_world_progress, user_id, day_key, "gather", f"{x}_{y}"
+                record_daily_world_progress, user_id, day_key, "gather", f"{x}_{y}", flags
             )
             survey_flags, survey_xp, survey_credits = await asyncio.to_thread(
-                record_daily_world_progress, user_id, day_key, "survey", f"{x}_{y}"
+                record_daily_world_progress, user_id, day_key, "survey", f"{x}_{y}", flags
             )
             extra_flags.extend(daily_flags + survey_flags)
             granted = await asyncio.to_thread(
