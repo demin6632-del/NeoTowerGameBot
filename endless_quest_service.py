@@ -39,14 +39,16 @@ def active_endless_job(flags):
 
 
 def _next_serial(flags, npc_id):
-    prefix = f"endless_job_done:{npc_id}:"
+    prefixes = (f"endless_job_done:{npc_id}:", f"endless_job_abandoned:{npc_id}:")
     serials = []
     for flag in flags:
-        if flag.startswith(prefix):
-            try:
-                serials.append(int(flag[len(prefix):]))
-            except ValueError:
-                continue
+        for prefix in prefixes:
+            if flag.startswith(prefix):
+                try:
+                    serials.append(int(flag[len(prefix):]))
+                except ValueError:
+                    pass
+                break
     return max(serials, default=0) + 1
 
 
@@ -84,6 +86,11 @@ def handle_endless_job(user_id, npc_id, progress, choice=None):
     flags = [value for value in progress.get("flags", []) if isinstance(value, str)]
     active_flag = _active_flag(flags, npc_id)
     active = parse_active_job(active_flag)
+    global_active = active_endless_job(flags)
+    if global_active and global_active["npc_id"] != npc_id:
+        return {"ok": True, "status": "quest_waiting",
+                "message": f"Сначала заверши поручение {global_active['npc_name']}. "
+                           f"Цель: {global_active['x']} : {global_active['y']}."}
 
     if active:
         target_flag = f"world_found_{active['x']}_{active['y']}"
