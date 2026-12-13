@@ -77,7 +77,7 @@ def _next_serial(flags, npc_id):
     return max(serials, default=0) + 1
 
 
-def _candidate_tiles(origin, serial, flags, level, count=1):
+def _candidate_tiles(user_id, origin, serial, flags, level, count=1):
     origin_x, origin_y = origin
     radius = min(60, 3 + serial // 2 + max(0, int(level) // 5))
     candidates = []
@@ -92,7 +92,7 @@ def _candidate_tiles(origin, serial, flags, level, count=1):
                 continue
             if f"world_found_{x}_{y}" not in flags:
                 candidates.append((x, y))
-    rng = random.Random(f"{serial}:{origin_x}:{origin_y}:{int(level)}")
+    rng = random.Random(f"{int(user_id)}:{serial}:{origin_x}:{origin_y}:{int(level)}")
     rng.shuffle(candidates)
     return candidates[:count]
 
@@ -108,7 +108,7 @@ def _make_job(user_id, npc_id, serial, flags, level):
 
     if kind in {"explore", "gather", "delivery", "patrol"}:
         count = 2 if kind in {"gather", "patrol"} else 1
-        targets = _candidate_tiles(origin, serial, flags, level, count)
+        targets = _candidate_tiles(user_id, origin, serial, flags, level, count)
         if len(targets) < count:
             return None
     if kind == "delivery":
