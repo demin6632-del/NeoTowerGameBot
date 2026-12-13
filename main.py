@@ -1354,21 +1354,21 @@ def _forge_view(user_id):
     ]
     rows = []
     for recipe in recipes:
-        lines.extend(["", f"◆ {recipe['name']}", recipe["description"]])
+        lines.extend(["", f"◆ {recipe['name']}"])
         if recipe["materials"]:
             lines.append("Ресурсы: " + ", ".join(
                 f"{material['name']} {material['owned']}/{material['required']}"
                 for material in recipe["materials"]
             ))
         if recipe["owned"]:
-            lines.append("Уже создано: " + str(recipe["owned"]))
+            lines.append("Уже есть: " + str(recipe["owned"]))
         elif recipe["can_craft"]:
             rows.append([InlineKeyboardButton(
                 text=f"🔨 Создать: {recipe['name']}",
                 callback_data="forge:craft:" + recipe["id"],
             )])
         else:
-            lines.append("Недостаточно материалов.")
+            lines.append("Нужно больше ресурсов.")
     lines.extend(["", "✦ УЛУЧШЕНИЕ ЭКИПИРОВКИ"])
     if not upgrades:
         lines.append("Экипируй или найди предмет, чтобы открыть его улучшение.")
