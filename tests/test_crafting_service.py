@@ -118,7 +118,7 @@ class CraftingTransactionTests(unittest.TestCase):
     def test_insufficient_materials_leave_inventory_unchanged(self):
         database.add_item(882211, "iron_ore")
         before = database.get_inventory(882211)
-        result = craft_item(882211, "void_reaper")
+        result = craft_item(882211, "abyss_blade")
         self.assertFalse(result["ok"])
         self.assertEqual(result["error"], "materials_missing")
         self.assertEqual(database.get_inventory(882211), before)
