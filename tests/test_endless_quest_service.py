@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from endless_quest_service import handle_endless_job, parse_active_job
+from endless_quest_service import NPC_JOBS, handle_endless_job, parse_active_job
 
 
 class EndlessQuestServiceTests(unittest.TestCase):
@@ -74,6 +74,9 @@ class EndlessQuestServiceTests(unittest.TestCase):
         self.assertEqual(len(jobs[2]["targets"]), 2)
         self.assertEqual(len(jobs[4]["targets"]), 2)
         self.assertEqual(len(jobs[5]["targets"]), 1)
+        from world import region_for_coordinates
+        self.assertEqual(region_for_coordinates(*jobs[5]["targets"][0])["id"],
+                         region_for_coordinates(*NPC_JOBS["marta"]["position"])["id"])
         self.assertIsNotNone(jobs[3]["item"])
 
     def test_escort_progress_requires_the_follower_to_reach_the_destination(self):
