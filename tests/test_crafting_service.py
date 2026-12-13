@@ -118,7 +118,7 @@ class CraftingTransactionTests(unittest.TestCase):
     def test_insufficient_materials_leave_inventory_unchanged(self):
         database.add_item(882211, "iron_ore")
         before = database.get_inventory(882211)
-        result = craft_item(882211, "void_reaper")
+        result = craft_item(882211, "abyss_blade")
         self.assertFalse(result["ok"])
         self.assertEqual(result["error"], "materials_missing")
         self.assertEqual(database.get_inventory(882211), before)
@@ -141,6 +141,45 @@ class CraftingTransactionTests(unittest.TestCase):
                          "soul_shard", "guardian_core"}.issubset(used))
 
 
+
+
+    def test_rare_recipe_requires_blueprint_and_unlocks_after_discovery(self):
+        locked = build_crafting_catalog([], [])
+        dragon = next(recipe for recipe in locked if recipe["id"] == "dragon_fang")
+        self.assertTrue(dragon["locked"])
+        self.assertFalse(dragon["can_craft"])
+        self.assertEqual(craft_item(882211, "dragon_fang")["error"], "recipe_locked")
+
+        self.assertTrue(database.grant_reward_once(
+            882211, "test:dragon-blueprint", item="blueprint_dragon_fang",
+            extra_flags=["recipe_unlocked:dragon_fang"],
+        ))
+        for item, amount in (("monster_fang", 3), ("dark_wood", 2),
+                             ("soul_shard", 2), ("abyss_crystal", 3)):
+            for _ in range(amount):
+                database.add_item(882211, item)
+        unlocked = build_crafting_catalog(database.get_inventory(882211),
+                                           database.get_story_progress(882211)["flags"])
+        dragon = next(recipe for recipe in unlocked if recipe["id"] == "dragon_fang")
+        self.assertFalse(dragon["locked"])
+        self.assertTrue(dragon["can_craft"])
+        self.assertTrue(craft_item(882211, "dragon_fang")["ok"])
+
+    def test_boss_trophy_and_recipe_unlock_are_one_atomic_reward(self):
+        self.assertTrue(database.grant_reward_once(
+            882211, "test:boss-victory", item="abyss_crystal",
+            extra_items=["guardian_trophy"],
+            extra_flags=["recipe_unlocked:guardian_armor"],
+        ))
+        inventory = database.get_inventory(882211)
+        self.assertIn("guardian_trophy", inventory)
+        self.assertIn("abyss_crystal", inventory)
+        flags = database.get_story_progress(882211)["flags"]
+        self.assertIn("recipe_unlocked:guardian_armor", flags)
+        self.assertFalse(database.grant_reward_once(
+            882211, "test:boss-victory", extra_items=["guardian_trophy"]
+        ))
+        self.assertEqual(database.get_inventory(882211).count("guardian_trophy"), 1)
 
 if __name__ == "__main__":
     unittest.main()

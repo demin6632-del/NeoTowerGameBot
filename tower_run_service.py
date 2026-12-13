@@ -415,7 +415,7 @@ def tower_room_loot(run, room, action):
                   ("arcane_dust", 6), ("ancient_key", 4), ("sealed_treasure_map", 4)],
         "shrine": [("health_potion", 42), ("minor_healing_draught", 18), ("abyss_crystal", 10), ("beast_hide", 15), ("arcane_dust", 10), ("soul_shard", 5)],
         "trap": [("scrap_metal", 32), ("beast_hide", 25), ("abyss_crystal", 15), ("iron_ore", 12), ("monster_fang", 10), ("arcane_dust", 6)],
-        "secret": [("abyss_crystal", 24), ("health_potion", 15), ("greater_health_potion", 10), ("beast_hide", 15), ("scrap_metal", 10), ("soul_shard", 8), ("ancient_key", 7), ("sealed_treasure_map", 6), ("guardian_core", 5)],
+        "secret": [("abyss_crystal", 20), ("health_potion", 13), ("greater_health_potion", 8), ("beast_hide", 12), ("scrap_metal", 8), ("soul_shard", 8), ("ancient_key", 7), ("sealed_treasure_map", 6), ("guardian_core", 5), ("blueprint_dragon_fang", 4), ("blueprint_void_reaper", 2), ("blueprint_void_aegis", 2), ("blueprint_abyss_artifact", 3)],
     }
     pool = pools.get(room.get("type"), pools["event"])
     roll = rng.randint(1, sum(weight for _, weight in pool))

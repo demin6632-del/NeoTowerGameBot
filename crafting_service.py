@@ -25,30 +25,31 @@ RECIPES = {
     "hunter_blade": {"name": "Клинок охотника", "description": "Лёгкое оружие следопытов для быстрых ударов.", "materials": {"iron_ore": 2, "monster_fang": 2, "beast_hide": 1}},
     "runic_saber": {"name": "Руническая сабля", "description": "Сабля с рунами, усиливающими режущую кромку.", "materials": {"iron_ore": 3, "arcane_dust": 2, "abyss_crystal": 1}},
     "storm_halberd": {"name": "Алебарда бури", "description": "Тяжёлое оружие, пропитанное энергией грозы.", "materials": {"iron_ore": 4, "dark_wood": 2, "arcane_dust": 2, "abyss_crystal": 2}},
-    "dragon_fang": {"name": "Клык дракона", "description": "Редкий клинок из трофеев древнего чудовища.", "materials": {"monster_fang": 3, "dark_wood": 2, "soul_shard": 2, "abyss_crystal": 3}},
-    "void_reaper": {"name": "Жнец Пустоты", "description": "Легендарное оружие из чистой энергии Бездны.", "materials": {"dark_wood": 4, "arcane_dust": 4, "soul_shard": 5, "guardian_core": 1, "abyss_crystal": 6}},
+    "dragon_fang": {"name": "Клык дракона", "description": "Редкий клинок из трофеев древнего чудовища.", "materials": {"monster_fang": 3, "dark_wood": 2, "soul_shard": 2, "abyss_crystal": 3}, "unlock_flag": "recipe_unlocked:dragon_fang"},
+    "void_reaper": {"name": "Жнец Пустоты", "description": "Легендарное оружие из чистой энергии Бездны.", "materials": {"dark_wood": 4, "arcane_dust": 4, "soul_shard": 5, "guardian_core": 1, "abyss_crystal": 6}, "unlock_flag": "recipe_unlocked:void_reaper"},
     "scout_armor": {"name": "Доспех разведчика", "description": "Подвижная броня для долгих вылазок.", "materials": {"iron_ore": 2, "dark_wood": 2, "beast_hide": 2}},
     "rune_plate": {"name": "Рунический панцирь", "description": "Панцирь с защитными рунами.", "materials": {"iron_ore": 3, "dark_wood": 2, "arcane_dust": 2, "abyss_crystal": 1}},
     "storm_guard": {"name": "Броня грозового стража", "description": "Тяжёлая броня, закалённая энергией бури.", "materials": {"iron_ore": 4, "dark_wood": 3, "guardian_core": 1, "abyss_crystal": 2}},
     "dragon_scale": {"name": "Чешуйчатый доспех", "description": "Прочный комплект из чешуи древнего дракона.", "materials": {"dark_wood": 4, "monster_fang": 3, "guardian_core": 1, "abyss_crystal": 4}},
-    "void_aegis": {"name": "Эгида Пустоты", "description": "Легендарный панцирь, выдерживающий удары Бездны.", "materials": {"dark_wood": 5, "arcane_dust": 5, "soul_shard": 4, "guardian_core": 2, "abyss_crystal": 7}},
+    "void_aegis": {"name": "Эгида Пустоты", "description": "Легендарный панцирь, выдерживающий удары Бездны.", "materials": {"dark_wood": 5, "arcane_dust": 5, "soul_shard": 4, "guardian_core": 2, "abyss_crystal": 7}, "unlock_flag": "recipe_unlocked:void_aegis"},
     "iron_helm": {"name": "Железный шлем", "description": "Простой шлем для защиты головы.", "materials": {"scrap_metal": 3}},
     "abyss_helm": {"name": "Шлем Бездны", "description": "Шлем, закалённый энергией Бездны.", "materials": {"iron_ore": 3, "arcane_dust": 3, "abyss_crystal": 3}},
     "tower_shield": {"name": "Башенный щит", "description": "Надёжный щит защитников башни.", "materials": {"iron_ore": 3, "dark_wood": 1, "beast_hide": 1}},
-    "guardian_shield": {"name": "Щит стража", "description": "Тяжёлый щит древнего стража.", "materials": {"iron_ore": 4, "arcane_dust": 2, "guardian_core": 1, "abyss_crystal": 3}},
+    "guardian_shield": {"name": "Щит стража", "description": "Тяжёлый щит древнего стража.", "materials": {"iron_ore": 4, "arcane_dust": 2, "guardian_core": 1, "guardian_trophy": 1, "abyss_crystal": 3}, "unlock_flag": "recipe_unlocked:guardian_shield"},
     "scout_gloves": {"name": "Перчатки разведчика", "description": "Улучшают хват и точность ударов.", "materials": {"dark_wood": 2, "monster_fang": 1, "beast_hide": 2}},
-    "titan_gauntlets": {"name": "Рукавицы титана", "description": "Мощные рукавицы с усиленными пластинами.", "materials": {"iron_ore": 4, "dark_wood": 2, "guardian_core": 1, "abyss_crystal": 2}},
+    "titan_gauntlets": {"name": "Рукавицы титана", "description": "Мощные рукавицы с усиленными пластинами.", "materials": {"iron_ore": 4, "dark_wood": 2, "guardian_core": 1, "guardian_trophy": 1, "abyss_crystal": 2}, "unlock_flag": "recipe_unlocked:titan_gauntlets"},
     "swift_boots": {"name": "Сапоги странника", "description": "Лёгкая обувь для дальних походов.", "materials": {"dark_wood": 2, "beast_hide": 3}},
     "void_boots": {"name": "Сапоги Пустоты", "description": "Обувь, наполненная энергией разлома.", "materials": {"dark_wood": 3, "soul_shard": 2, "abyss_crystal": 4}},
     "warrior_ring": {"name": "Кольцо бойца", "description": "Простое кольцо, усиливающее атаки.", "materials": {"iron_ore": 1, "arcane_dust": 1, "abyss_crystal": 1}},
     "abyss_ring": {"name": "Кольцо Бездны", "description": "Легендарное кольцо с двойным усилением.", "materials": {"arcane_dust": 3, "soul_shard": 3, "abyss_crystal": 5}},
     "old_amulet": {"name": "Древний амулет", "description": "Амулет с защитными рунами.", "materials": {"dark_wood": 1, "soul_shard": 1, "abyss_crystal": 2}},
     "heart_amulet": {"name": "Амулет живого сердца", "description": "Мощный талисман защиты.", "materials": {"dark_wood": 2, "soul_shard": 2, "abyss_crystal": 3}},
-    "abyss_artifact": {"name": "Артефакт Бездны", "description": "Реликвия, усиливающая и атаку, и защиту.", "materials": {"arcane_dust": 4, "soul_shard": 4, "guardian_core": 1, "abyss_crystal": 6}},
+    "abyss_artifact": {"name": "Артефакт Бездны", "description": "Реликвия, усиливающая и атаку, и защиту.", "materials": {"arcane_dust": 4, "soul_shard": 4, "guardian_core": 1, "abyss_crystal": 6}, "unlock_flag": "recipe_unlocked:abyss_artifact"},
     "guardian_armor": {
         "name": "Доспех стража",
         "description": "Тяжёлая броня, скреплённая осколками Бездны.",
-        "materials": {"dark_wood": 2, "monster_fang": 1, "guardian_core": 1, "abyss_crystal": 2},
+        "materials": {"dark_wood": 2, "monster_fang": 1, "guardian_core": 1, "guardian_trophy": 1, "abyss_crystal": 2},
+        "unlock_flag": "recipe_unlocked:guardian_armor",
     },
 }
 
@@ -89,8 +90,9 @@ def _material_rows(materials, counts):
     ]
 
 
-def build_crafting_catalog(items):
+def build_crafting_catalog(items, flags=None):
     counts = Counter(item for item in items if item in ITEMS)
+    unlocked_flags = set(flag for flag in (flags or []) if isinstance(flag, str))
     result = []
     for item_id, recipe in RECIPES.items():
         result.append({
@@ -99,7 +101,9 @@ def build_crafting_catalog(items):
             "description": recipe["description"],
             "materials": _material_rows(recipe["materials"], counts),
             "owned": counts.get(item_id, 0),
-            "can_craft": counts.get(item_id, 0) == 0 and all(
+            "locked": bool(recipe.get("unlock_flag") and recipe["unlock_flag"] not in unlocked_flags),
+            "can_craft": (not recipe.get("unlock_flag") or recipe["unlock_flag"] in unlocked_flags)
+            and counts.get(item_id, 0) == 0 and all(
                 counts.get(material, 0) >= amount
                 for material, amount in recipe["materials"].items()
             ),
@@ -168,6 +172,23 @@ def craft_item(user_id, item_id):
     try:
         db.execute("BEGIN IMMEDIATE")
         lock = " FOR UPDATE" if __import__("database").DATABASE_URL else ""
+        db.execute(
+            "INSERT INTO story_progress(user_id, scene, flags, completed) VALUES(?,0,'[]',0) "
+            "ON CONFLICT(user_id) DO NOTHING", (user_id,)
+        )
+        progress = db.execute(
+            "SELECT flags FROM story_progress WHERE user_id=?" + lock, (user_id,)
+        ).fetchone()
+        try:
+            flags = json.loads(progress["flags"] or "[]") if progress else []
+        except (TypeError, ValueError):
+            flags = []
+        if not isinstance(flags, list):
+            flags = []
+        required_flag = recipe.get("unlock_flag")
+        if required_flag and required_flag not in flags:
+            db.rollback()
+            return {"ok": False, "error": "recipe_locked"}
         player = db.execute("SELECT inventory FROM players WHERE id=?" + lock, (user_id,)).fetchone()
         if not player:
             db.rollback()
@@ -197,15 +218,6 @@ def upgrade_equipment(user_id, item_id):
     try:
         db.execute("BEGIN IMMEDIATE")
         lock = " FOR UPDATE" if __import__("database").DATABASE_URL else ""
-        player = db.execute("SELECT inventory FROM players WHERE id=?" + lock, (user_id,)).fetchone()
-        if not player:
-            db.rollback()
-            return {"ok": False, "error": "player_not_found"}
-        inventory = [value for value in (player["inventory"] or "").split(",") if value]
-        if item_id not in inventory:
-            db.rollback()
-            return {"ok": False, "error": "equipment_not_owned"}
-
         db.execute(
             "INSERT INTO story_progress(user_id, scene, flags, completed) VALUES(?,0,'[]',0) ON CONFLICT(user_id) DO NOTHING",
             (user_id,),
@@ -218,6 +230,14 @@ def upgrade_equipment(user_id, item_id):
             flags = []
         if not isinstance(flags, list):
             flags = []
+        player = db.execute("SELECT inventory FROM players WHERE id=?" + lock, (user_id,)).fetchone()
+        if not player:
+            db.rollback()
+            return {"ok": False, "error": "player_not_found"}
+        inventory = [value for value in (player["inventory"] or "").split(",") if value]
+        if item_id not in inventory:
+            db.rollback()
+            return {"ok": False, "error": "equipment_not_owned"}
         level = equipment_upgrade_levels(flags).get(item_id, 0)
         if level >= MAX_UPGRADE_LEVEL:
             db.rollback()

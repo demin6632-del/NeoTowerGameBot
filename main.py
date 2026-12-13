@@ -1183,8 +1183,16 @@ async def tower_room_command(message: Message):
     credit_reward += max(0, floor - 1) * 5
     loot_item = tower_room_loot(run_before, room_before, action)
     reward_key = f"tower-room:{run_before['run_id']}:{room_before['room_id']}"
+    blueprint_unlocks = {
+        "blueprint_dragon_fang": "recipe_unlocked:dragon_fang",
+        "blueprint_void_reaper": "recipe_unlocked:void_reaper",
+        "blueprint_void_aegis": "recipe_unlocked:void_aegis",
+        "blueprint_abyss_artifact": "recipe_unlocked:abyss_artifact",
+    }
+    extra_flags = [blueprint_unlocks[loot_item]] if loot_item in blueprint_unlocks else []
     awarded = grant_reward_once(
         user_id, reward_key, xp_reward, credit_reward, item=loot_item,
+        extra_flags=extra_flags,
     )
     result = resolve_tower_room_effect(user_id, action)
     if not result.get("ok"):
@@ -1342,7 +1350,7 @@ async def equipment_command(message: Message):
 def _forge_view(user_id):
     items = get_inventory(user_id)
     progress = get_story_progress(user_id)
-    recipes = build_crafting_catalog(items)
+    recipes = build_crafting_catalog(items, progress["flags"])
     upgrades = build_upgrade_catalog(items, progress["flags"])
     lines = [
         "⚒ МАСТЕРСКАЯ БЕЗДНЫ",
@@ -1355,7 +1363,9 @@ def _forge_view(user_id):
     rows = []
     for recipe in recipes:
         lines.extend(["", f"◆ {recipe['name']}"])
-        if recipe["materials"]:
+        if recipe["locked"]:
+            lines.append("🔒 Нужен найденный чертёж.")
+        elif recipe["materials"]:
             lines.append("Ресурсы: " + ", ".join(
                 f"{material['name']} {material['owned']}/{material['required']}"
                 for material in recipe["materials"]
@@ -1367,7 +1377,7 @@ def _forge_view(user_id):
                 text=f"🔨 Создать: {recipe['name']}",
                 callback_data="forge:craft:" + recipe["id"],
             )])
-        else:
+        elif not recipe["locked"]:
             lines.append("Нужно больше ресурсов.")
     lines.extend(["", "✦ УЛУЧШЕНИЕ ЭКИПИРОВКИ"])
     if not upgrades:
@@ -2008,6 +2018,8 @@ async def _process_battle_action_unlocked(uid, message, action, request_id):
             room = current_tower_room(run)
             if result.get("tower_floor_completed"):
                 summary = f"👑 СТРАЖ ПОВЕРЖЕН\n\nЭтаж {run.get('floor')} пройден!\nНаграда: +{result.get('xp_reward', 0)} XP · +{result.get('reward', 0)} кредитов."
+                if result.get("boss_trophy"):
+                    summary += "\n🏆 Получен Трофей стража. Открыты рецепты снаряжения стражей."
             elif room:
                 summary = f"⚔️ ПОБЕДА\n\n{result.get('enemy_name', 'Противник')} повержен.\nНаграда: +{result.get('xp_reward', 0)} XP · +{result.get('reward', 0)} кредитов.\n\nСледующая комната:\n{room.get('title', 'Неизвестная комната')}\n{room.get('description', '')}\n\nПродолжай через /tower."
             else:
