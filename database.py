@@ -1826,15 +1826,18 @@ def set_story_progress(user_id, scene, flags, completed=False):
 
 
 def add_player_avatar(user_id, image_data, mime_type, max_slots=5):
-    """Store an unapproved avatar; pending images never become visible in profiles."""
+    """Store an unapproved avatar if the player's pending/approved slot limit allows it."""
     db = connect()
     try:
         with db:
-            # Preserve the approved avatar while its replacement is reviewed.
-            db.execute(
-                "DELETE FROM player_avatars WHERE user_id=? AND status IN ('pending','rejected')",
+            # Pending uploads count toward the limit; rejected uploads are not retained.
+            current = db.execute(
+                "SELECT COUNT(*) AS count FROM player_avatars "
+                "WHERE user_id=? AND status IN ('pending','approved')",
                 (int(user_id),),
-            )
+            ).fetchone()
+            if int(current["count"] if current else 0) >= max(1, int(max_slots)):
+                return {"ok": False, "error": "avatar_limit"}
             params = (int(user_id), image_data, str(mime_type), int(time.time()))
             if DATABASE_URL:
                 row = db.execute(
