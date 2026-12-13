@@ -158,8 +158,19 @@ async def _execute_battle_action_once(user_id, action):
                 xp_reward = 60 + floor * 20
                 material = battle_material_drop(floor)
                 reward_key = f"tower-room:{run_id}:{room_id}"
+                run_before = await asyncio.to_thread(get_tower_run, user_id)
+                room_before = current_tower_room(run_before)
+                boss_victory = bool(room_before and room_before.get("type") == "boss")
+                boss_unlocks = [
+                    "recipe_unlocked:guardian_armor",
+                    "recipe_unlocked:guardian_shield",
+                    "recipe_unlocked:titan_gauntlets",
+                ] if boss_victory else []
                 awarded = await asyncio.to_thread(
-                    grant_reward_once, user_id, reward_key, xp_reward, reward, item=material
+                    grant_reward_once, user_id, reward_key, xp_reward, reward,
+                    item=material,
+                    extra_items=["guardian_trophy"] if boss_victory else [],
+                    extra_flags=boss_unlocks,
                 )
                 completed = await asyncio.to_thread(
                     complete_tower_combat_room, user_id, run_id, room_id
@@ -184,6 +195,7 @@ async def _execute_battle_action_once(user_id, action):
                     "tower_floor_completed": bool(completed.get("floor_completed")),
                     "tower_run": completed.get("run"),
                     "material": material if awarded else None,
+                    "boss_trophy": bool(awarded and boss_victory),
                 }
             if state.get("mode") == "world":
                 encounter = state.get("world_encounter", {})
