@@ -249,6 +249,17 @@ def init_db():
     )
     """)
     cursor.execute("""
+    CREATE TABLE IF NOT EXISTS battle_action_requests(
+        user_id BIGINT NOT NULL,
+        request_id TEXT NOT NULL,
+        status TEXT NOT NULL,
+        response TEXT,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY(user_id, request_id)
+    )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_battle_action_requests_created ON battle_action_requests(created_at)")
+    cursor.execute("""
     CREATE TABLE IF NOT EXISTS battle_rewards(
         battle_id TEXT PRIMARY KEY,
         user_id INTEGER NOT NULL,
@@ -1759,6 +1770,74 @@ def delete_battle_session(user_id):
     try:
         with db:
             db.execute("DELETE FROM battle_sessions WHERE user_id=?", (user_id,))
+    finally:
+        db.close()
+
+
+def claim_battle_action_request(user_id, request_id, now=None, lease_seconds=300):
+    """Claim a battle request ID once, or return its cached result on replay."""
+    now = int(time.time() if now is None else now)
+    db = connect()
+    try:
+        with db:
+            cursor = db.execute(
+                """INSERT INTO battle_action_requests
+                       (user_id, request_id, status, response, created_at)
+                   VALUES(?, ?, 'processing', NULL, ?)
+                   ON CONFLICT(user_id, request_id) DO UPDATE SET
+                       status='processing', response=NULL, created_at=excluded.created_at
+                   WHERE battle_action_requests.status='processing'
+                     AND battle_action_requests.created_at < ?""",
+                (int(user_id), str(request_id), now, now - int(lease_seconds)),
+            )
+            if cursor.rowcount == 1:
+                if now % 100 == 0:
+                    db.execute(
+                        "DELETE FROM battle_action_requests WHERE created_at < ?",
+                        (now - 7 * 24 * 60 * 60,),
+                    )
+                return {"status": "claimed", "response": None}
+
+            row = db.execute(
+                "SELECT status, response FROM battle_action_requests WHERE user_id=? AND request_id=?",
+                (int(user_id), str(request_id)),
+            ).fetchone()
+            if not row:
+                return {"status": "unavailable", "response": None}
+            if row["status"] == "complete" and row["response"]:
+                try:
+                    return {"status": "complete", "response": json.loads(row["response"])}
+                except (TypeError, ValueError):
+                    return {"status": "unavailable", "response": None}
+            return {"status": "processing", "response": None}
+    finally:
+        db.close()
+
+
+def complete_battle_action_request(user_id, request_id, response):
+    payload = json.dumps(response, ensure_ascii=False, separators=(",", ":"))
+    db = connect()
+    try:
+        with db:
+            cursor = db.execute(
+                """UPDATE battle_action_requests
+                   SET status='complete', response=?
+                   WHERE user_id=? AND request_id=? AND status='processing'""",
+                (payload, int(user_id), str(request_id)),
+            )
+            return cursor.rowcount == 1
+    finally:
+        db.close()
+
+
+def abandon_battle_action_request(user_id, request_id):
+    db = connect()
+    try:
+        with db:
+            db.execute(
+                "DELETE FROM battle_action_requests WHERE user_id=? AND request_id=? AND status='processing'",
+                (int(user_id), str(request_id)),
+            )
     finally:
         db.close()
 
