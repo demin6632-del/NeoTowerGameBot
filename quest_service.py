@@ -1,6 +1,6 @@
 """Shared quest journal projection built from existing persistent story flags."""
 
-from endless_quest_service import active_endless_job
+from endless_quest_service import active_endless_job, endless_job_progress, JOB_LABELS
 
 
 QUEST_METADATA = {
@@ -180,19 +180,25 @@ def build_quest_log(player, progress, daily_claim=None, today=None):
         "quest_mire_done", "quest_observatory_done",
     ))
     if endless_job:
-        target_flag = f"world_found_{endless_job['x']}_{endless_job['y']}"
+        current, total = endless_job_progress(player.get("id"), endless_job, flags)
         level = max(1, int(player.get("level", 1)))
         tier = max(1, min(5, 1 + (level - 1) // 10))
+        objective_labels = {
+            "explore": f"Обыщи местность {endless_job['x']} : {endless_job['y']}.",
+            "hunt": "Победи двух противников в мировых столкновениях.",
+            "gather": f"Добудь материал по координатам {endless_job['x']} : {endless_job['y']}.",
+            "escort": "Исследуй обе точки маршрута сопровождения.",
+        }
         quests.append({
             "id": "endless_job",
-            "title": f"Поручение без конца · {endless_job['npc_name']}",
+            "title": f"{endless_job['npc_name']} · {JOB_LABELS.get(endless_job["kind"], "Поручение")}",
             "category": "Бесконечное поручение",
             "icon": "♾️",
             "status": "active",
-            "description": "Повторяемая разведка, которую можно получать снова после каждого выполнения.",
-            "objective": ("Вернись к заказчику: местность уже исследована." if target_flag in flags
-                          else f"Обыщи местность по координатам {endless_job['x']} : {endless_job['y']}."),
-            "progress": {"current": 1 if target_flag in flags else 0, "total": 1},
+            "description": "Повторяемое поручение мира. После сдачи можно сразу получить следующее.",
+            "objective": ("Вернись к заказчику: цель достигнута." if current >= total
+                          else objective_labels.get(endless_job["kind"], "Выполни поручение.")),
+            "progress": {"current": current, "total": total},
             "reward": f"{25 + tier * 8} XP · {15 + tier * 7} кредитов",
         })
     elif repeatable_unlocked:
