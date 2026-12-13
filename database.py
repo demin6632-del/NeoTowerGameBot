@@ -1221,11 +1221,14 @@ def add_reward(user_id, xp, credits, item=None):
 
 
 def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
-                      extra_flags=None, remove_flags=None, daily_contract=None):
+                      extra_flags=None, remove_flags=None, daily_contract=None, extra_items=None):
     """Atomically grant a one-time reward and persist its story/world marker."""
     if not reward_flag or xp < 0 or credits < 0:
         return False
     if item is not None and item not in ITEMS:
+        return False
+    extra_items = list(extra_items or [])
+    if any(value not in ITEMS for value in extra_items):
         return False
 
     extra_flags = list(extra_flags or [])
@@ -1292,13 +1295,15 @@ def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
                     credits += daily_credits
 
         inventory = [value for value in (player["inventory"] or "").split(",") if value]
-        if item:
-            # Equipment remains unique; crafting materials are stackable resources.
-            if (item in inventory and item != "health_potion"
-                    and ITEMS[item].get("type") != "material"):
+        reward_items = ([item] if item else []) + extra_items
+        for reward_item in reward_items:
+            # Equipment remains unique; materials and quest blueprints can stack.
+            if (reward_item in inventory and reward_item != "health_potion"
+                    and not ITEMS[reward_item].get("stackable")
+                    and ITEMS[reward_item].get("type") != "material"):
                 db.rollback()
                 return False
-            inventory.append(item)
+            inventory.append(reward_item)
 
         new_xp = player["xp"] + xp
         new_level = max(1, 1 + new_xp // 500)
