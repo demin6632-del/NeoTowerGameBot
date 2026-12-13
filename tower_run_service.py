@@ -409,12 +409,13 @@ def tower_room_loot(run, room, action):
     rng = random.Random(seed)
     floor = max(1, int(run.get("floor", 1)))
     pools = {
-        "event": [("scrap_metal", 55), ("beast_hide", 30), ("health_potion", 15)],
-        "cache": [("scrap_metal", 25), ("beast_hide", 30), ("abyss_crystal", 20),
-                  ("health_potion", 25)],
-        "shrine": [("health_potion", 60), ("abyss_crystal", 10), ("beast_hide", 30)],
-        "trap": [("scrap_metal", 45), ("beast_hide", 35), ("abyss_crystal", 20)],
-        "secret": [("abyss_crystal", 35), ("health_potion", 25), ("beast_hide", 25), ("scrap_metal", 15)],
+        "event": [("scrap_metal", 42), ("beast_hide", 25), ("health_potion", 15), ("minor_healing_draught", 8), ("iron_ore", 6), ("dark_wood", 4)],
+        "cache": [("scrap_metal", 18), ("beast_hide", 20), ("abyss_crystal", 14),
+                  ("health_potion", 18), ("greater_health_potion", 8), ("iron_ore", 8),
+                  ("arcane_dust", 6), ("ancient_key", 4), ("sealed_treasure_map", 4)],
+        "shrine": [("health_potion", 42), ("minor_healing_draught", 18), ("abyss_crystal", 10), ("beast_hide", 15), ("arcane_dust", 10), ("soul_shard", 5)],
+        "trap": [("scrap_metal", 32), ("beast_hide", 25), ("abyss_crystal", 15), ("iron_ore", 12), ("monster_fang", 10), ("arcane_dust", 6)],
+        "secret": [("abyss_crystal", 24), ("health_potion", 15), ("greater_health_potion", 10), ("beast_hide", 15), ("scrap_metal", 10), ("soul_shard", 8), ("ancient_key", 7), ("sealed_treasure_map", 6), ("guardian_core", 5)],
     }
     pool = pools.get(room.get("type"), pools["event"])
     roll = rng.randint(1, sum(weight for _, weight in pool))
