@@ -751,7 +751,8 @@
       const labels = {
         available: "ПОГОВОРИТЬ",
         active: "ВЕРНУТЬСЯ",
-        completed: "ЗАДАНИЕ ВЫПОЛНЕНО"
+        completed: "ЗАДАНИЕ ВЫПОЛНЕНО",
+        repeatable: "НОВОЕ ПОРУЧЕНИЕ"
       };
       const button = element("button", "item-action-button secondary",
         npc.icon + " " + labels[npc.status] + " · " + npc.name);
@@ -830,7 +831,7 @@
         }
         if (quest.reward) copy.append(element("small", "quest-reward", "Награда: " + quest.reward));
         row.append(copy);
-        row.append(element("span", "pill", quest.status === "completed" ? "ЗАВЕРШЕНО" : (quest.status === "active" ? "АКТИВНО" : "ДОСТУПНО")));
+        row.append(element("span", "pill", quest.status === "completed" ? "ЗАВЕРШЕНО" : (quest.status === "active" ? "АКТИВНО" : (quest.quest_type === "repeatable" ? "БЕСКОНЕЧНОЕ" : "ДОСТУПНО"))));
         list.append(row);
       });
       container.append(list);
