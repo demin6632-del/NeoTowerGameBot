@@ -119,7 +119,7 @@ class QuestJournalTests(unittest.TestCase):
         explored = {**active, "flags": active["flags"] + ["world_found_4_-3"]}
         result = build_quest_log(self.player, explored)
         quest = next(q for q in result["quests"] if q["id"] == "endless_job")
-        self.assertIn("уже исследована", quest["objective"])
+        self.assertIn("цель достигнута", quest["objective"])
         self.assertEqual(quest["progress"], {"current": 1, "total": 1})
 
     def test_hidden_quest_is_not_shown_until_discovered(self):
