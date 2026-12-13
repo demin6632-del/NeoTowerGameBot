@@ -1853,6 +1853,10 @@ async def _process_battle_action_unlocked(uid, message, action, request_id):
             "skill_on_cooldown": "⏳ Навык ещё перезаряжается.",
             "no_potions": "❌ Зелий здоровья нет в рюкзаке. Купи его в /shop.",
             "hp_full": "❤️ HP уже полностью восстановлено.",
+            "duplicate_in_progress": "⏳ Предыдущий запрос ещё обрабатывается. Подожди немного.",
+            "idempotency_unavailable": "⚠️ Не удалось проверить повтор действия. Попробуй позже.",
+            "idempotency_store_failed": "⚠️ Не удалось подтвердить результат действия. Повтори тот же запрос позже.",
+            "action_failed": "⚠️ Действие завершилось внутренней ошибкой. Проверь состояние боя перед новым ходом.",
         }
         await message.answer(errors.get(result["error"], "Не удалось выполнить действие."))
         return
