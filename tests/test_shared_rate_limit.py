@@ -115,7 +115,7 @@ class SharedRateLimitMiddlewareTests(unittest.IsolatedAsyncioTestCase):
             calls.append("called")
             return "ok"
 
-        with patch.object(miniapp, "SHARED_RATE_LIMITER_ENABLED", True), \\
+        with patch.object(miniapp, "SHARED_RATE_LIMITER_ENABLED", True), \
              patch.object(
                  miniapp,
                  "consume_shared_rate_limit",
