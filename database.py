@@ -1410,7 +1410,7 @@ def buy_item(user_id, item, price):
             return False
 
         items = [value for value in (player["inventory"] or "").split(",") if value]
-        if item in items and item != "health_potion":
+        if item in items and not ITEMS[item].get("stackable", item == "health_potion"):
             db.rollback()
             return False
         if player["credits"] < price:
@@ -1480,7 +1480,7 @@ def add_item(user_id, item):
             if not player:
                 return False
             items = [x for x in (player["inventory"] or "").split(",") if x]
-            if item in items and item != "health_potion":
+            if item in items and not ITEMS[item].get("stackable", item == "health_potion"):
                 return False
             items.append(item)
             db.execute("UPDATE players SET inventory=? WHERE id=?", (",".join(items), user_id))
@@ -1508,6 +1508,48 @@ def remove_item(user_id, item):
                 (",".join(items), ",".join(equipment_items), user_id)
             )
             return True
+    finally:
+        db.close()
+
+
+
+def use_consumable(user_id, item):
+    """Consume one healing item and restore HP atomically."""
+    data = ITEMS.get(item)
+    if not data or data.get("type") != "consumable" or int(data.get("heal", 0)) <= 0:
+        return {"ok": False, "error": "not_consumable"}
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        lock_clause = " FOR UPDATE" if DATABASE_URL else ""
+        player = db.execute(
+            "SELECT hp,current_hp,inventory FROM players WHERE id=?" + lock_clause,
+            (int(user_id),),
+        ).fetchone()
+        if not player:
+            db.rollback()
+            return {"ok": False, "error": "player_not_found"}
+        items = [value for value in (player["inventory"] or "").split(",") if value]
+        if item not in items:
+            db.rollback()
+            return {"ok": False, "error": "item_not_owned"}
+        maximum = max(1, int(player["hp"] or 1))
+        current = max(0, min(int(player["current_hp"] or 0), maximum))
+        restored = min(maximum - current, int(data["heal"]))
+        if restored <= 0:
+            db.rollback()
+            return {"ok": False, "error": "hp_full"}
+        items.remove(item)
+        new_hp = current + restored
+        db.execute(
+            "UPDATE players SET current_hp=?,inventory=? WHERE id=?",
+            (new_hp, ",".join(items), int(user_id)),
+        )
+        db.commit()
+        return {"ok": True, "healed": restored, "current_hp": new_hp, "max_hp": maximum}
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()
 
