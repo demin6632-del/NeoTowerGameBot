@@ -1,5 +1,7 @@
 """Shared quest journal projection built from existing persistent story flags."""
 
+from endless_quest_service import active_endless_job
+
 
 QUEST_METADATA = {
     # id: (difficulty, label, type, type label)
@@ -17,6 +19,7 @@ QUEST_METADATA = {
     "daily_reward": ("easy", "Простая", "daily", "Ежедневное"),
     "five_hundred_credits": ("normal", "Обычная", "challenge", "Испытание"),
     "silent_name": ("very_hard", "Очень сложная", "hidden", "Скрытое поручение"),
+    "endless_job": ("adaptive", "Адаптивная", "repeatable", "Бесконечное поручение"),
 }
 
 
@@ -170,6 +173,41 @@ def build_quest_log(player, progress, daily_claim=None, today=None):
          "status":"completed" if credits >= 500 else "available","description":"Накопи не менее 500 кредитов.",
          "objective":"Исследуй мир, побеждай врагов и торгуй.","progress":{"current":min(500,max(0,credits)),"total":500},"reward":"Испытание"},
     ]
+    # Repeatable exploration contracts are projected from the same persistent world flags.
+    endless_job = active_endless_job(flags)
+    repeatable_unlocked = any(marker in flags for marker in (
+        "quest_archive_done", "quest_scout_done", "quest_keeper_done",
+        "quest_mire_done", "quest_observatory_done",
+    ))
+    if endless_job:
+        target_flag = f"world_found_{endless_job['x']}_{endless_job['y']}"
+        level = max(1, int(player.get("level", 1)))
+        tier = max(1, min(5, 1 + (level - 1) // 10))
+        quests.append({
+            "id": "endless_job",
+            "title": f"Поручение без конца · {endless_job['npc_name']}",
+            "category": "Бесконечное поручение",
+            "icon": "♾️",
+            "status": "active",
+            "description": "Повторяемая разведка, которую можно получать снова после каждого выполнения.",
+            "objective": ("Вернись к заказчику: местность уже исследована." if target_flag in flags
+                          else f"Обыщи местность по координатам {endless_job['x']} : {endless_job['y']}."),
+            "progress": {"current": 1 if target_flag in flags else 0, "total": 1},
+            "reward": f"{25 + tier * 8} XP · {15 + tier * 7} кредитов",
+        })
+    elif repeatable_unlocked:
+        quests.append({
+            "id": "endless_job",
+            "title": "Бесконечные поручения",
+            "category": "Повторяемые задания",
+            "icon": "♾️",
+            "status": "available",
+            "description": "После завершения поручения NPC открываются новые задания на исследование мира.",
+            "objective": "Вернись к Марте, Рену, Эдрику, Иаре или Севиру и получи следующее поручение.",
+            "progress": {"current": 0, "total": 1},
+            "reward": "Опыт · кредиты",
+        })
+
     # Hidden quest appears in the journal only after the player discovers its clue.
     if "quest_silent_name_started" in flags:
         silent_name_done = "quest_silent_name_done" in flags
