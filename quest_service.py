@@ -1,5 +1,7 @@
 """Shared quest journal projection built from existing persistent story flags."""
 
+from endless_quest_service import active_endless_job, endless_job_progress, JOB_LABELS
+
 
 QUEST_METADATA = {
     # id: (difficulty, label, type, type label)
@@ -15,8 +17,10 @@ QUEST_METADATA = {
     "first_victory": ("easy", "Простая", "challenge", "Испытание"),
     "fourth_floor": ("hard", "Сложная", "challenge", "Испытание"),
     "daily_reward": ("easy", "Простая", "daily", "Ежедневное"),
+    "daily_world": ("normal", "Обычная", "daily", "Ежедневное"),
     "five_hundred_credits": ("normal", "Обычная", "challenge", "Испытание"),
     "silent_name": ("very_hard", "Очень сложная", "hidden", "Скрытое поручение"),
+    "endless_job": ("adaptive", "Адаптивная", "repeatable", "Бесконечное поручение"),
 }
 
 
@@ -170,6 +174,73 @@ def build_quest_log(player, progress, daily_claim=None, today=None):
          "status":"completed" if credits >= 500 else "available","description":"Накопи не менее 500 кредитов.",
          "objective":"Исследуй мир, побеждай врагов и торгуй.","progress":{"current":min(500,max(0,credits)),"total":500},"reward":"Испытание"},
     ]
+    # Repeatable exploration contracts are projected from the same persistent world flags.
+    endless_job = active_endless_job(flags)
+    repeatable_unlocked = any(marker in flags for marker in (
+        "quest_archive_done", "quest_scout_done", "quest_keeper_done",
+        "quest_mire_done", "quest_observatory_done",
+    ))
+    if endless_job:
+        current, total = endless_job_progress(player.get("id"), endless_job, flags)
+        level = max(1, int(player.get("level", 1)))
+        tier = max(1, min(5, 1 + (level - 1) // 10))
+        objective_labels = {
+            "explore": f"Обыщи местность {endless_job['x']} : {endless_job['y']}.",
+            "hunt": "Победи двух противников в мировых столкновениях.",
+            "gather": f"Собери припасы в двух точках маршрута.",
+            "delivery": f"Найди груз по координатам {endless_job['x']} : {endless_job['y']} и вернись к NPC.",
+            "patrol": "Исследуй обе точки патрульного маршрута.",
+            "escort": "Доведи выжившего до указанной точки и вернись к заказчику.",
+        }
+        quests.append({
+            "id": "endless_job",
+            "title": f"{endless_job['npc_name']} · {JOB_LABELS.get(endless_job["kind"], "Поручение")}",
+            "category": "Бесконечное поручение",
+            "icon": "♾️",
+            "status": "active",
+            "description": "Повторяемое поручение мира. После сдачи можно сразу получить следующее.",
+            "objective": ("Вернись к заказчику: цель достигнута." if current >= total
+                          else objective_labels.get(endless_job["kind"], "Выполни поручение.")),
+            "progress": {"current": current, "total": total},
+            "reward": f"{25 + tier * 8} XP · {15 + tier * 7} кредитов",
+        })
+    elif repeatable_unlocked:
+        quests.append({
+            "id": "endless_job",
+            "title": "Бесконечные поручения",
+            "category": "Повторяемые задания",
+            "icon": "♾️",
+            "status": "available",
+            "description": "После завершения поручения NPC открываются новые задания на исследование мира.",
+            "objective": "Вернись к Марте, Рену, Эдрику, Иаре или Севиру и получи следующее поручение.",
+            "progress": {"current": 0, "total": 1},
+            "reward": "Опыт · кредиты",
+        })
+
+    # One UTC-day world contract rotates between survey, gathering and hunting.
+    if today:
+        from daily_quest_service import daily_progress
+        daily = daily_progress(player.get("id"), today, flags)
+        daily_objectives = {
+            "survey": "Исследуй одну ещё не обысканную местность.",
+            "gather": "Обыщи две местности и собери припасы.",
+            "hunt": "Победи двух противников в мировых столкновениях.",
+        }
+        quests.append({
+            "id": "daily_world",
+            "title": daily["title"],
+            "category": "Ежедневное поручение",
+            "icon": "📅",
+            "status": "completed" if daily["completed"] else "active",
+            "description": "Новое поручение появляется каждый день по UTC. Прогресс засчитывается во время обычного исследования и мировых столкновений.",
+            "objective": "Поручение дня выполнено." if daily["completed"] else daily_objectives[daily["kind"]],
+            "progress": {
+                "current": daily["total"] if daily["completed"] else daily["current"],
+                "total": daily["total"],
+            },
+            "reward": "{} XP · {} кредитов".format(*daily["reward"]),
+        })
+
     # Hidden quest appears in the journal only after the player discovers its clue.
     if "quest_silent_name_started" in flags:
         silent_name_done = "quest_silent_name_done" in flags

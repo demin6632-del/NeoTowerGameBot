@@ -1209,7 +1209,7 @@ def add_reward(user_id, xp, credits, item=None):
 
 
 def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
-                      extra_flags=None, remove_flags=None):
+                      extra_flags=None, remove_flags=None, daily_contract=None):
     """Atomically grant a one-time reward and persist its story/world marker."""
     if not reward_flag or xp < 0 or credits < 0:
         return False
@@ -1249,6 +1249,36 @@ def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
             db.rollback()
             return False
 
+        daily_extra_flags = []
+        if daily_contract:
+            try:
+                day_key = str(daily_contract["day_key"])
+                daily_kind = str(daily_contract["kind"])
+                action_id = str(daily_contract["action_id"])
+                daily_goal = int(daily_contract["goal"])
+                daily_xp = int(daily_contract["xp"])
+                daily_credits = int(daily_contract["credits"])
+                if (daily_kind not in {"survey", "gather", "hunt"} or not day_key
+                        or not action_id or not 1 <= daily_goal <= 10
+                        or daily_xp < 0 or daily_credits < 0):
+                    raise ValueError("invalid daily contract")
+            except (KeyError, TypeError, ValueError):
+                db.rollback()
+                return False
+            daily_done = "daily_world_done:{}".format(day_key)
+            daily_prefix = "daily_world_progress:{}:{}:".format(day_key, daily_kind)
+            daily_marker = daily_prefix + action_id
+            if daily_done not in flags and daily_marker not in flags:
+                daily_extra_flags.append(daily_marker)
+                current_daily = sum(
+                    value.startswith(daily_prefix) for value in flags
+                    if isinstance(value, str)
+                )
+                if current_daily + 1 >= daily_goal:
+                    daily_extra_flags.append(daily_done)
+                    xp += daily_xp
+                    credits += daily_credits
+
         inventory = [value for value in (player["inventory"] or "").split(",") if value]
         if item:
             # Equipment remains unique; crafting materials are stackable resources.
@@ -1262,7 +1292,7 @@ def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
         new_level = max(1, 1 + new_xp // 500)
         levels_gained = max(0, new_level - player["level"])
         flags = [value for value in flags if value not in remove_flags]
-        flags.extend([reward_flag, *extra_flags])
+        flags.extend([reward_flag, *extra_flags, *daily_extra_flags])
         payload = json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":"))
 
         db.execute(
@@ -1944,6 +1974,25 @@ def move_world_position(user_id, expected_x, expected_y, direction):
         if not region_is_unlocked(target_region, flags, current_region=current_region):
             db.rollback()
             return None
+
+        # A survivor in an active escort contract follows one tile behind.
+        escort_flag = next((flag for flag in flags
+                            if flag.startswith("endless_job_active:") and ":escort:" in flag), None)
+        if escort_flag:
+            parts = escort_flag.split(":")
+            if len(parts) == 10:
+                _, escort_npc, escort_serial, _kind, escort_x, escort_y = parts[:6]
+                try:
+                    destination = (int(escort_x), int(escort_y))
+                    arrived_marker = "endless_escort_arrived:{}:{}".format(escort_npc, escort_serial)
+                    position_prefix = "endless_escort_position:{}:{}:".format(escort_npc, escort_serial)
+                    if arrived_marker not in flags:
+                        flags = [flag for flag in flags if not flag.startswith(position_prefix)]
+                        flags.append("{}{}:{}".format(position_prefix, current_x, current_y))
+                        if (current_x, current_y) == destination:
+                            flags.append(arrived_marker)
+                except (TypeError, ValueError):
+                    pass
 
         flags = [flag for flag in flags if not flag.startswith("world_pos_")]
         flags.append(f"world_pos_{new_x}_{new_y}")

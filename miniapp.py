@@ -375,7 +375,7 @@ async def world_handler(request):
     npcs = [
         {
             "id": npc_id, "name": name, "icon": icon,
-            "status": "completed" if done_flag in flags else ("active" if started_flag in flags else "available"),
+            "status": "repeatable" if done_flag in flags else ("active" if started_flag in flags else "available"),
             "kind": "quest",
         }
         for (npc_x, npc_y), npc_id, name, icon, started_flag, done_flag in [
@@ -392,6 +392,22 @@ async def world_handler(request):
         npcs.append({"id": dialogue["id"], "name": dialogue["name"], "icon": "💬",
                      "kind": "dialogue", "choices": dialogue["choices"],
                      "relationship": dialogue.get("relationship", {"score": 0, "label": "Незнакомец"})})
+    escort = None
+    active_escort = next((flag for flag in flags
+                          if flag.startswith("endless_job_active:") and ":escort:" in flag), None)
+    if active_escort:
+        parts = active_escort.split(":")
+        if len(parts) == 10:
+            _, escort_npc, escort_serial, _kind, destination_x, destination_y = parts[:6]
+            prefix = "endless_escort_position:{}:{}:".format(escort_npc, escort_serial)
+            position_flag = next((flag for flag in flags if flag.startswith(prefix)), None)
+            if position_flag:
+                try:
+                    escort_x, escort_y = map(int, position_flag[len(prefix):].split(":", 1))
+                    escort = {"name": "Выживший", "x": escort_x, "y": escort_y,
+                              "destination": {"x": int(destination_x), "y": int(destination_y)}}
+                except (TypeError, ValueError):
+                    escort = None
     return _json_ok({
         "position": {"x": x, "y": y},
         "region": region_data,
@@ -404,6 +420,7 @@ async def world_handler(request):
         },
         "searched": f"world_found_{x}_{y}" in flags,
         "event_pending": pending_event,
+        "escort": escort,
         "marta_available": (x, y) == (0, 0),
         "marta_quest": "completed" if "quest_archive_done" in flags else ("active" if "quest_archive_started" in flags else "available"),
         "npcs": npcs

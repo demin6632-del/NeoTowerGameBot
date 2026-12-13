@@ -107,6 +107,21 @@ class QuestJournalTests(unittest.TestCase):
         self.assertEqual(by_id["keeper_seal"]["status"], "completed")
 
 
+    def test_endless_contract_appears_in_journal_and_tracks_exploration(self):
+        active_flag = "endless_job_active:marta:2:4:-3"
+        active = {**self.progress, "flags": ["quest_archive_done", active_flag]}
+        result = build_quest_log(self.player, active)
+        quest = next(q for q in result["quests"] if q["id"] == "endless_job")
+        self.assertEqual(quest["status"], "active")
+        self.assertIn("4 : -3", quest["objective"])
+        self.assertEqual(quest["progress"], {"current": 0, "total": 1})
+
+        explored = {**active, "flags": active["flags"] + ["world_found_4_-3"]}
+        result = build_quest_log(self.player, explored)
+        quest = next(q for q in result["quests"] if q["id"] == "endless_job")
+        self.assertIn("цель достигнута", quest["objective"])
+        self.assertEqual(quest["progress"], {"current": 1, "total": 1})
+
     def test_hidden_quest_is_not_shown_until_discovered(self):
         hidden = build_quest_log(self.player, self.progress)
         self.assertNotIn("silent_name", [quest["id"] for quest in hidden["quests"]])

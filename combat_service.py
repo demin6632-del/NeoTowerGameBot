@@ -133,10 +133,23 @@ async def _execute_battle_action_once(user_id, action):
                 encounter = state.get("world_encounter", {})
                 await asyncio.to_thread(update_current_hp, user_id, state["player_hp"])
                 material_drop = material_for_loot_tier(encounter.get("loot_tier", "common"))
+                from endless_quest_service import record_endless_hunt_progress
+                hunt_flags = await asyncio.to_thread(
+                    record_endless_hunt_progress, user_id,
+                    encounter.get("reward_flag", ""),
+                )
+                from datetime import datetime, timezone
+                from daily_quest_service import daily_contract_for_action
+                day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+                daily_contract = daily_contract_for_action(
+                    user_id, day_key, "hunt", encounter.get("reward_flag", "")
+                )
                 awarded = await asyncio.to_thread(grant_reward_once, user_id,
                     encounter.get("reward_flag", ""), int(encounter.get("xp_reward", 0)),
                     int(encounter.get("credit_reward", 0)), item=material_drop,
-                    remove_flags=[encounter.get("pending_flag", "")])
+                    extra_flags=hunt_flags,
+                    remove_flags=[encounter.get("pending_flag", "")],
+                    daily_contract=daily_contract)
                 if awarded:
                     await asyncio.to_thread(record_alpha_test_activity, user_id, "battle")
                 await asyncio.to_thread(delete_battle_session, user_id)

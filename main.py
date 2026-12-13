@@ -100,7 +100,6 @@ async def on_startup(app: web.Application):
         BotCommand(command="start", description="🎮 Запуск"),
         BotCommand(command="app", description="🎮 Открыть NEXUS"),
         BotCommand(command="rules", description="📜 Правила игры"),
-        BotCommand(command="guide", description="📖 Инструкция игрока"),
         BotCommand(command="help", description="📚 Все команды"),
         BotCommand(command="menu", description="📖 Мир Бездны"),
         BotCommand(command="story", description="📜 Продолжить историю"),
@@ -133,7 +132,6 @@ async def on_startup(app: web.Application):
         BotCommand(command="buy", description="💳 Купить предмет"),
         BotCommand(command="sell", description="💰 Продать предмет"),
         BotCommand(command="coins", description="💰 Баланс"),
-        BotCommand(command="balance", description="💰 Баланс"),
         BotCommand(command="level", description="⭐ Уровень"),
         BotCommand(command="xp", description="✨ Опыт"),
         BotCommand(command="achievements", description="🏆 Достижения"),
@@ -144,7 +142,6 @@ async def on_startup(app: web.Application):
         BotCommand(command="promohelp", description="🎟 Инструкция по промокодам"),
         BotCommand(command="bonus", description="🎁 Бонусы"),
         BotCommand(command="next", description="🎯 Следующее действие"),
-        BotCommand(command="guide", description="📖 Гайд"),
         BotCommand(command="settings", description="⚙️ Настройки"),
         BotCommand(command="language", description="🌐 Язык"),
         BotCommand(command="save", description="💾 Сохранить бой"),
@@ -293,19 +290,12 @@ def require_player(message: Message):
 @dp.message(Command("help"))
 async def help_command(message: Message):
     await message.answer(
-        "📚 ХРОНИКИ БЕЗДНЫ — КОМАНДЫ\n\n"
-        "/start — начать игру\n/app — открыть игровой интерфейс NEXUS\n/rules — правила игры\n/menu — мир Бездны\n/explore — свободно исследовать мир\n/story — основная история (необязательно)\n/quests — журнал заданий\n/profile — профиль\n/status — полное состояние\n"
-        "/stats — характеристики\n/hero — герой\n/tower — башня\n/floor — этаж\n"
-        "/battle — начать бой\n/continue — продолжить бой\n/attack — атака\n/defend — защита\n"
-        "/potion — зелье\n/escape — побег\n/enemy — текущий враг\n/auto — авто-бой\n"
-        "/backpack — рюкзак\n/inventory — предметы\n/equipment — экипировка\n/forge — улучшить оружие и броню\n"
-        "/equip <item> — экипировать\n/unequip — снять\n/items — все предметы\n"
-        "/shop — магазин\n/buy <item> — купить\n/sell <item> — продать\n"
-        "/coins — кредиты\n/balance — баланс\n/level — уровень\n/xp — опыт\n"
-        "/achievements — достижения\n/rating — рейтинг\n/top — топ игроков\n"
-        "/daily — ежедневная награда\n/promo <код> — активировать промокод\n/promohelp — инструкция по промокодам\n/bonus — бонусы\n/next — следующее действие\n"
-        "/guide — гайд\n/settings — настройки\n/language — язык\n/save — сохранить бой\n"
-        "/about — об игре\n/support — помощь\n/feedback — отправить баг или предложение"
+        "📚 NEXUS: TOWER OF ABYSS — ОСНОВНЫЕ КОМАНДЫ\n\n"
+        "/start — создать или открыть персонажа\n/app — открыть единый игровой интерфейс\n/explore — исследовать открытый мир\n/quests — журнал заданий\n/story — основная сюжетная линия\n/profile — профиль персонажа\n"
+        "/battle — начать бой\n/continue — продолжить бой\n/attack — атака\n/defend — защита\n/potion — использовать зелье\n/escape — отступить\n"
+        "/backpack — инвентарь\n/equipment — экипировка\n/forge — улучшение снаряжения\n/shop — магазин\n/buy <item> — купить предмет\n/sell <item> — продать предмет\n"
+        "/daily — ежедневная награда\n/top — рейтинг игроков\n/feedback — отправить отзыв или сообщить об ошибке\n/support — помощь\n/help — показать этот список\n\n"
+        "Остальные разделы и дополнительные действия собраны в игровом интерфейсе /app. Старые команды-синонимы сохранены для совместимости."
     )
 
 
