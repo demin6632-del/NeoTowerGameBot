@@ -280,6 +280,7 @@ def start_tower_room_battle(user_id):
         enemy["special"] = enemy.get("special") or "Удар Стража"
         enemy["special_multiplier"] = max(1.5, float(enemy.get("special_multiplier", 1.5)))
     state["enemy_hp"] = enemy["hp"]
+    state["floor"] = int(run["floor"])
     state["mode"] = "tower_room"
     state["tower_run_id"] = run["run_id"]
     state["tower_room_id"] = room["room_id"]
