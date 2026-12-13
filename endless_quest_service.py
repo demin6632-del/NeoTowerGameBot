@@ -136,7 +136,10 @@ def _job_progress(user_id, job, flags):
     if job["kind"] == "escort":
         return sum(f"world_found_{x}_{y}" in flags for x, y in job["targets"]), 2
     if job["kind"] == "gather":
-        inventory = get_inventory(user_id)
+        target_flag = f"world_found_{job['x']}_{job['y']}"
+        if target_flag in flags:
+            return 1, 1
+        inventory = get_inventory(user_id) if user_id is not None else []
         return max(0, inventory.count(job["item"]) - job["baseline"]), 1
     prefix = f"endless_hunt_progress:{job['npc_id']}:{job['serial']}:"
     return sum(flag.startswith(prefix) for flag in flags), 2
