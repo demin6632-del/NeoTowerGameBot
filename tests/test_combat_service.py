@@ -77,6 +77,50 @@ class CombatServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["error"], "skill_on_cooldown")
         self.assertEqual(database.get_battle_session(87654), state)
 
+    async def test_duplicate_request_id_replays_result_without_advancing_battle_twice(self):
+        await execute_battle_action(87654, "start")
+        calls = []
+
+        def deterministic_turn(player, state, action):
+            calls.append(action)
+            state["enemy_hp"] -= 1
+            state["enemy_turns"] += 1
+            return state
+
+        with patch("combat_service.battle_turn", side_effect=deterministic_turn):
+            first = await execute_battle_action(
+                87654, "attack", request_id="retry-attack-0001"
+            )
+            replay = await execute_battle_action(
+                87654, "attack", request_id="retry-attack-0001"
+            )
+            self.assertEqual(first, replay)
+            self.assertEqual(len(calls), 1)
+
+            second_turn = await execute_battle_action(
+                87654, "attack", request_id="retry-attack-0002"
+            )
+
+        self.assertTrue(second_turn["ok"])
+        self.assertEqual(len(calls), 2)
+        saved = database.get_battle_session(87654)
+        self.assertEqual(saved["enemy_turns"], first["state"]["enemy_turns"] + 1)
+        self.assertEqual(saved["enemy_hp"], first["state"]["enemy_hp"] - 1)
+
+    async def test_duplicate_request_claim_is_atomic_under_parallel_calls(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        def claim(_):
+            return database.claim_battle_action_request(
+                87654, "parallel-attack-0001", now=1_800_000_000
+            )["status"]
+
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            statuses = list(pool.map(claim, range(24)))
+
+        self.assertEqual(statuses.count("claimed"), 1)
+        self.assertEqual(statuses.count("processing"), 23)
+
     async def test_victory_reward_is_granted_once_and_battle_is_removed(self):
         await execute_battle_action(87654, "start")
 
