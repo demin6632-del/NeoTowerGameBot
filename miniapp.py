@@ -19,7 +19,7 @@ from aiohttp import web
 from aiogram import Bot
 from aiogram.types import BufferedInputFile
 
-from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, buy_item, sell_item, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, add_player_avatar, list_player_avatars, get_player_avatar_image, select_player_avatar, delete_pending_player_avatar, review_player_avatar, remove_player_avatar, create_promo_code, list_promo_codes, delete_promo_code, redeem_promo_code
+from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, buy_item, sell_item, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, add_player_avatar, list_player_avatars, get_player_avatar_image, select_player_avatar, delete_pending_player_avatar, review_player_avatar, remove_player_avatar, create_promo_code, list_promo_codes, delete_promo_code, redeem_promo_code, consume_shared_rate_limit
 from feedback_moderation import inspect_feedback_text
 from combat_service import execute_battle_action
 from inventory import ITEMS
@@ -55,6 +55,9 @@ MAX_FUTURE_AUTH_SKEW_SECONDS = 60
 
 MAX_INIT_DATA_LENGTH = 8192
 
+# Opt-in shared PostgreSQL/SQLite limiter. Disabled by default to avoid extra DB writes.
+SHARED_RATE_LIMITER_ENABLED = os.getenv("SHARED_RATE_LIMITER_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+
 # Per-process request throttling for authenticated Mini App traffic.
 # Mutations are limited separately from read-only requests to preserve normal gameplay.
 _RATE_LIMIT_BUCKETS = {}
@@ -87,6 +90,25 @@ async def miniapp_rate_limit_middleware(request, handler):
         window, limit = 600, 3
     elif request.path == "/api/v1/avatars" and request.method == "POST":
         window, limit = 600, 5
+
+    if SHARED_RATE_LIMITER_ENABLED:
+        # The database UPSERT is atomic across application instances. Keep the
+        # local limiter as a continuity fallback if the database is temporarily
+        # unavailable; log the failure so it is visible to operators.
+        scope = f"{request.method}:{window}:{limit}"
+        try:
+            result = await asyncio.to_thread(
+                consume_shared_rate_limit, identity, scope, window, limit
+            )
+            if not result["allowed"]:
+                return web.json_response(
+                    {"ok": False, "data": None, "error": {"code": "rate_limited"}},
+                    status=429,
+                    headers={"Retry-After": str(result["retry_after"])},
+                )
+            return await handler(request)
+        except Exception:
+            logger.exception("Shared Mini App rate limiter failed; using local limiter")
 
     key = (identity, window, limit)
     now = time.monotonic()
