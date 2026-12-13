@@ -375,7 +375,7 @@ async def world_handler(request):
     npcs = [
         {
             "id": npc_id, "name": name, "icon": icon,
-            "status": "completed" if done_flag in flags else ("active" if started_flag in flags else "available"),
+            "status": "repeatable" if done_flag in flags else ("active" if started_flag in flags else "available"),
             "kind": "quest",
         }
         for (npc_x, npc_y), npc_id, name, icon, started_flag, done_flag in [
