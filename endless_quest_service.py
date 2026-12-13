@@ -229,7 +229,7 @@ def handle_endless_job(user_id, npc_id, progress, choice=None):
         return {"ok": False, "error": "no_unsearched_world_tiles"}
     job["xp"], job["credits"] = 25 + job["tier"] * 8, 15 + job["tier"] * 7
     description = _job_description(user_id, job, flags)
-    message = (f"{NPC_JOBS[npc_id]['name'].capitalize()} предлагает поручение «{JOB_LABELS[job['kind']]». "
+    message = (f"{NPC_JOBS[npc_id]['name'].capitalize()} предлагает поручение «{JOB_LABELS[job['kind']]}». "
                f"{description} Награда: {job['xp']} XP и {job['credits']} кредитов. "
                "Сложность растёт вместе с уровнем.")
     if choice == "decline":
