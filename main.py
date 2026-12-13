@@ -67,32 +67,11 @@ async def health_handler(request: web.Request):
 
 
 async def diagnostics_handler(request: web.Request):
-    """Safe operational diagnostics; never expose tokens, URLs, or connection strings."""
-    try:
-        info = await bot.get_webhook_info()
-        expected_base = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
-        configured = bool(expected_base and info.url == expected_base + WEBHOOK_PATH)
-        database = database_diagnostics()
-        status = (
-            "ok" if configured and database["connected"]
-            else "database_error" if not database["connected"]
-            else "webhook_mismatch"
-        )
-        return web.json_response({
-            "service": "NeoTowerGameBot",
-            "status": status,
-            "webhook_configured": bool(info.url),
-            "webhook_matches_render_url": configured,
-            "pending_update_count": info.pending_update_count,
-            "last_error_date": info.last_error_date.isoformat() if info.last_error_date else None,
-            "last_error_message": info.last_error_message,
-            "max_connections": info.max_connections,
-            "allowed_updates": info.allowed_updates,
-            "database": database,
-        }, status=200 if database["connected"] else 503)
-    except Exception:
-        logger.exception("Diagnostics could not query Telegram or database status")
-        return web.json_response({"service": "NeoTowerGameBot", "status": "diagnostics_error"}, status=503)
+    """Public liveness response only; detailed operational diagnostics stay private."""
+    return web.json_response({
+        "service": "NeoTowerGameBot",
+        "status": "alive",
+    })
 
 
 async def telegram_webhook(request: web.Request):
