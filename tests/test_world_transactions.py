@@ -67,6 +67,25 @@ class WorldMovementTransactionTests(unittest.TestCase):
         self.assertIn("world_pos_6_-3", flags)
         self.assertNotIn("world_pos_5_-3", flags)
 
+    def test_escort_follower_moves_one_tile_behind_and_arrives_at_destination(self):
+        escort = "endless_job_active:marta:6:escort:6:-3:6:-3::0"
+        position = "endless_escort_position:marta:6:5:-3"
+        connection = sqlite3.connect(self.db_path)
+        connection.execute("UPDATE story_progress SET flags=? WHERE user_id=42",
+                           (json.dumps(["world_pos_5_-3", escort, position]),))
+        connection.commit()
+        connection.close()
+
+        self.assertEqual(database.move_world_position(42, 5, -3, "east"), {"x": 6, "y": -3})
+        flags = json.loads(self.read_progress()[1])
+        self.assertIn("endless_escort_position:marta:6:5:-3", flags)
+        self.assertNotIn("endless_escort_arrived:marta:6", flags)
+
+        self.assertEqual(database.move_world_position(42, 6, -3, "north"), {"x": 6, "y": -4})
+        flags = json.loads(self.read_progress()[1])
+        self.assertIn("endless_escort_position:marta:6:6:-3", flags)
+        self.assertIn("endless_escort_arrived:marta:6", flags)
+
     def test_locked_region_requires_its_quest_before_crossing(self):
         connection = sqlite3.connect(self.db_path)
         connection.execute("UPDATE story_progress SET flags=? WHERE user_id=42", (json.dumps(["world_pos_-2_0"]),))
