@@ -77,7 +77,7 @@ def _next_serial(flags, npc_id):
     return max(serials, default=0) + 1
 
 
-def _candidate_tiles(user_id, origin, serial, flags, level, count=1):
+def _candidate_tiles(user_id, origin, serial, flags, level, count=1, only_region=None):
     origin_x, origin_y = origin
     radius = min(60, 3 + serial // 2 + max(0, int(level) // 5))
     candidates = []
@@ -86,6 +86,8 @@ def _candidate_tiles(user_id, origin, serial, flags, level, count=1):
             if (x, y) == origin:
                 continue
             region_id = region_for_coordinates(x, y)["id"]
+            if only_region and region_id != only_region:
+                continue
             if not region_is_unlocked(region_id, flags, current_region="ashen_reach"):
                 continue
             if REGION_RECOMMENDED_LEVELS.get(region_id, 1) > int(level) + 2:
@@ -108,7 +110,8 @@ def _make_job(user_id, npc_id, serial, flags, level):
 
     if kind in {"explore", "gather", "delivery", "patrol", "escort"}:
         count = 2 if kind in {"gather", "patrol"} else 1
-        targets = _candidate_tiles(user_id, origin, serial, flags, level, count)
+        only_region = region_for_coordinates(*origin)["id"] if kind == "escort" else None
+        targets = _candidate_tiles(user_id, origin, serial, flags, level, count, only_region)
         if len(targets) < count:
             return None
     if kind == "delivery":
