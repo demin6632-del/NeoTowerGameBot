@@ -6,7 +6,8 @@ import unittest
 import database
 from tower_run_service import (
     start_tower_run, get_tower_run, choose_tower_route,
-    resolve_tower_room, current_tower_room,
+    resolve_tower_room, current_tower_room, start_tower_room_battle,
+    complete_tower_combat_room,
 )
 
 
@@ -74,6 +75,40 @@ class TowerRunServiceTests(unittest.TestCase):
         repeated = resolve_tower_room(991122, "investigate")
         self.assertFalse(repeated["ok"])
         self.assertEqual(repeated["error"], "room_action_unavailable")
+
+
+    def test_combat_room_starts_persistent_tower_battle(self):
+        started = start_tower_run(991122, 1)
+        battle = start_tower_room_battle(991122)
+        self.assertTrue(battle["ok"])
+        self.assertEqual(battle["state"]["mode"], "tower_room")
+        self.assertEqual(battle["state"]["tower_run_id"], started["run"]["run_id"])
+        self.assertEqual(battle["state"]["tower_room_id"], started["run"]["rooms"][0]["room_id"])
+        self.assertGreater(battle["state"]["enemy_hp"], 0)
+
+    def test_combat_victory_advances_room_once_and_completes_boss_floor(self):
+        run = start_tower_run(991122, 1)["run"]
+        result = complete_tower_combat_room(
+            991122, run["run_id"], run["rooms"][0]["room_id"]
+        )
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["run"]["room_index"], 1)
+        repeated = complete_tower_combat_room(
+            991122, run["run_id"], run["rooms"][0]["room_id"]
+        )
+        self.assertFalse(repeated["ok"])
+
+        run = result["run"]
+        run["room_index"] = 4
+        run["rooms"][4]["type"] = "boss"
+        self._set_run_state(run)
+        boss_result = complete_tower_combat_room(
+            991122, run["run_id"], run["rooms"][4]["room_id"]
+        )
+        self.assertTrue(boss_result["ok"])
+        self.assertTrue(boss_result["floor_completed"])
+        self.assertEqual(boss_result["run"]["status"], "completed")
+        self.assertEqual(database.get_player(991122)["floor"], 2)
 
     def test_invalid_route_does_not_change_run(self):
         start_tower_run(991122, 1)

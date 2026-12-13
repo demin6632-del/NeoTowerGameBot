@@ -21,6 +21,7 @@ from database import (
 )
 from tower import MAX_FLOOR
 from world import material_for_loot_tier
+from tower_run_service import start_tower_room_battle, complete_tower_combat_room, get_tower_run, current_tower_room
 
 battle_locks = {}
 
@@ -91,17 +92,37 @@ async def _execute_battle_action_once(user_id, action):
         state = await asyncio.to_thread(get_battle_session, user_id)
         if action == "start":
             if state is None:
-                if player["tower_cleared"]:
-                    return {"ok": False, "error": "tower_completed"}
-                state = start_battle(player, player["floor"])
+                tower_run = await asyncio.to_thread(get_tower_run, user_id)
+                tower_room = current_tower_room(tower_run)
+                if tower_run and tower_run.get("status") == "active":
+                    if not tower_room or tower_room.get("type") not in {"battle", "elite", "boss"}:
+                        return {"ok": False, "error": "tower_room_not_combat"}
+                    started = await asyncio.to_thread(start_tower_room_battle, user_id)
+                    if not started.get("ok"):
+                        return started
+                    state = started["state"]
+                else:
+                    if player["tower_cleared"]:
+                        return {"ok": False, "error": "tower_completed"}
+                    state = start_battle(player, player["floor"])
             state = _battle_id(state)
             await asyncio.to_thread(save_battle_session, user_id, state)
             return {"ok": True, "outcome": "active", "state": state}
 
         if state is None:
-            if player["tower_cleared"]:
-                return {"ok": False, "error": "tower_completed"}
-            state = start_battle(player, player["floor"])
+            tower_run = await asyncio.to_thread(get_tower_run, user_id)
+            tower_room = current_tower_room(tower_run)
+            if tower_run and tower_run.get("status") == "active":
+                if not tower_room or tower_room.get("type") not in {"battle", "elite", "boss"}:
+                    return {"ok": False, "error": "tower_room_not_combat"}
+                started = await asyncio.to_thread(start_tower_room_battle, user_id)
+                if not started.get("ok"):
+                    return started
+                state = started["state"]
+            else:
+                if player["tower_cleared"]:
+                    return {"ok": False, "error": "tower_completed"}
+                state = start_battle(player, player["floor"])
 
         state = _battle_id(state)
         if action == "skill" and int(state.get("skill_cooldown", 0)) > 0:
@@ -129,6 +150,41 @@ async def _execute_battle_action_once(user_id, action):
 
         state = battle_turn(player, state, action)
         if state["enemy_hp"] <= 0:
+            if state.get("mode") == "tower_room":
+                run_id = state.get("tower_run_id", "")
+                room_id = state.get("tower_room_id", "")
+                floor = int(state.get("floor", player["floor"]))
+                reward = max(1, int(state["enemy"].get("reward", 100)))
+                xp_reward = 60 + floor * 20
+                material = battle_material_drop(floor)
+                reward_key = f"tower-room:{run_id}:{room_id}"
+                awarded = await asyncio.to_thread(
+                    grant_reward_once, user_id, reward_key, xp_reward, reward, item=material
+                )
+                completed = await asyncio.to_thread(
+                    complete_tower_combat_room, user_id, run_id, room_id
+                )
+                if not completed.get("ok"):
+                    if completed.get("error") == "room_already_resolved":
+                        await asyncio.to_thread(delete_battle_session, user_id)
+                        return {"ok": True, "outcome": "victory", "state": state,
+                                "awarded": False, "reward": 0, "xp_reward": 0,
+                                "enemy_name": state["enemy"]["name"], "tower_room": True,
+                                "tower_run": get_tower_run(user_id)}
+                    return {"ok": False, "error": "tower_room_completion_failed"}
+                await asyncio.to_thread(update_current_hp, user_id, state["player_hp"])
+                await asyncio.to_thread(delete_battle_session, user_id)
+                if awarded:
+                    await asyncio.to_thread(record_alpha_test_activity, user_id, "battle")
+                return {
+                    "ok": True, "outcome": "victory", "state": state,
+                    "awarded": bool(awarded), "reward": reward if awarded else 0,
+                    "xp_reward": xp_reward if awarded else 0,
+                    "enemy_name": state["enemy"]["name"], "tower_room": True,
+                    "tower_floor_completed": bool(completed.get("floor_completed")),
+                    "tower_run": completed.get("run"),
+                    "material": material if awarded else None,
+                }
             if state.get("mode") == "world":
                 encounter = state.get("world_encounter", {})
                 await asyncio.to_thread(update_current_hp, user_id, state["player_hp"])

@@ -6,8 +6,9 @@ import random
 import time
 import uuid
 
-from database import connect, DATABASE_URL
+from database import connect, DATABASE_URL, get_player, save_battle_session
 from tower import MAX_FLOOR
+from battle import start_battle
 
 ROOM_TEMPLATES = {
     "battle": ("⚔️ Столкновение", "В проходе обнаружен противник."),
@@ -243,3 +244,86 @@ def format_tower_run(run):
         lines.extend(["Этаж пройден.", "Ожидается фиксация результата босса."])
     lines.extend(["", f"Пройдено комнат: {len(run.get('completed_rooms', []))}/5"])
     return "\n".join(lines)
+
+
+
+def start_tower_room_battle(user_id):
+    """Create or resume the battle belonging to the current Tower room."""
+    from database import get_battle_session
+
+    run = get_tower_run(user_id)
+    room = current_tower_room(run)
+    if not run or run.get("status") != "active":
+        return {"ok": False, "error": "no_active_run"}
+    if not room or room.get("type") not in {"battle", "elite", "boss"} or room.get("status") != "pending":
+        return {"ok": False, "error": "room_not_combat"}
+    existing = get_battle_session(user_id)
+    if existing:
+        if existing.get("mode") == "tower_room" and existing.get("tower_run_id") == run["run_id"]:
+            return {"ok": True, "resumed": True, "state": existing}
+        return {"ok": False, "error": "battle_already_active"}
+    player = get_player(user_id)
+    if not player:
+        return {"ok": False, "error": "player_not_found"}
+    state = start_battle(player, int(run["floor"]))
+    enemy = state["enemy"]
+    scale = 1.0 if room["type"] == "battle" else 1.45 if room["type"] == "elite" else 1.8
+    enemy["hp"] = max(1, int(enemy["hp"] * scale))
+    enemy["damage"] = max(1, int(enemy["damage"] * (1.0 if room["type"] == "battle" else 1.2 if room["type"] == "elite" else 1.35)))
+    enemy["reward"] = max(1, int(enemy.get("reward", 100) * scale))
+    if room["type"] == "elite":
+        enemy["name"] = "☠️ Элитный " + enemy["name"]
+        enemy["boss"] = False
+    elif room["type"] == "boss":
+        enemy["name"] = "👑 Страж этажа · " + enemy["name"]
+        enemy["boss"] = True
+        enemy["special"] = enemy.get("special") or "Удар Стража"
+        enemy["special_multiplier"] = max(1.5, float(enemy.get("special_multiplier", 1.5)))
+    state["enemy_hp"] = enemy["hp"]
+    state["floor"] = int(run["floor"])
+    state["mode"] = "tower_room"
+    state["tower_run_id"] = run["run_id"]
+    state["tower_room_id"] = room["room_id"]
+    state["tower_room_type"] = room["type"]
+    state["battle_id"] = uuid.uuid4().hex
+    state["log"] = [f"🏰 {room['title']}: {enemy['name']} вступает в бой."]
+    save_battle_session(user_id, state)
+    return {"ok": True, "resumed": False, "state": state, "room": room}
+
+
+def complete_tower_combat_room(user_id, run_id, room_id):
+    """Advance exactly the defeated combat room; boss victory completes the floor."""
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        run = _locked_run(db, user_id)
+        if not run or run.get("run_id") != run_id or run.get("status") != "active":
+            db.rollback()
+            return {"ok": False, "error": "run_not_active"}
+        room = current_tower_room(run)
+        if not room or room.get("room_id") != room_id or room.get("type") not in {"battle", "elite", "boss"}:
+            db.rollback()
+            return {"ok": False, "error": "room_mismatch"}
+        if room.get("status") != "pending":
+            db.rollback()
+            return {"ok": False, "error": "room_already_resolved"}
+        room["status"] = "completed"
+        room["reward_key"] = f"tower-room:{run_id}:{room_id}"
+        run["completed_rooms"].append(room_id)
+        run["claimed_room_rewards"].append(room["reward_key"])
+        run["room_index"] += 1
+        floor_completed = room["type"] == "boss"
+        if floor_completed:
+            run["status"] = "completed"
+            db.execute(
+                "UPDATE players SET floor=CASE WHEN floor < ? THEN ? ELSE floor END, tower_cleared=CASE WHEN ? >= ? THEN 1 ELSE tower_cleared END WHERE id=?",
+                (int(run["floor"]) + 1, int(run["floor"]) + 1, int(run["floor"]), MAX_FLOOR, int(user_id)),
+            )
+        _save_locked(db, user_id, run)
+        db.commit()
+        return {"ok": True, "run": run, "room": room, "floor_completed": floor_completed}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()

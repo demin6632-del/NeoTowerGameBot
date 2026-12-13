@@ -18,6 +18,7 @@ from skill_service import build_skill_tree, learn_skill
 from dialogue_service import choose_dialogue
 from crafting_service import build_upgrade_catalog, upgrade_equipment
 from world_service import perform_world_action
+from tower_run_service import start_tower_run, get_tower_run, current_tower_room, format_tower_run, start_tower_room_battle, choose_tower_route, resolve_tower_room
 
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
@@ -111,7 +112,8 @@ async def on_startup(app: web.Application):
         BotCommand(command="skills", description="✧ Дерево навыков"),
         BotCommand(command="learnskill", description="✧ Изучить навык"),
         BotCommand(command="hero", description="🧙 Герой"),
-        BotCommand(command="tower", description="🏰 Руины"),
+        BotCommand(command="tower", description="🏰 Башня и маршруты"),
+        BotCommand(command="room", description="🔎 Действие в комнате Башни"),
         BotCommand(command="floor", description="🏰 Текущий этаж"),
         BotCommand(command="battle", description="⚔️ Начать бой"),
         BotCommand(command="continue", description="▶️ Продолжить бой"),
@@ -1136,8 +1138,54 @@ async def tower_command(message: Message):
     if not p:
         await message.answer("Сначала выбери героя через /start.", reply_markup=heroes_keyboard())
         return
-    await visual_answer(message, f"🏰 БАШНЯ\n\nТекущий этаж: {p['floor']}\n"
-        "Победи врага, чтобы открыть следующий этаж.", main_keyboard())
+    started = start_tower_run(message.from_user.id, int(p["floor"]))
+    if not started.get("ok"):
+        if started.get("error") == "floor_not_unlocked":
+            await visual_answer(message, "🔒 Этот этаж ещё не открыт.", main_keyboard())
+            return
+        await visual_answer(message, "⚠️ Не удалось открыть забег Башни. Попробуй позже.", main_keyboard())
+        return
+    route = command_arg(message)
+    if route in {"safe", "treasure", "elite"}:
+        selected = choose_tower_route(message.from_user.id, route)
+        if not selected.get("ok"):
+            await visual_answer(message, "⚠️ Сейчас нельзя выбрать этот маршрут.", main_keyboard())
+            return
+        run = selected["run"]
+    else:
+        run = started["run"]
+    await visual_answer(message, format_tower_run(run), main_keyboard())
+
+
+@dp.message(Command("room"))
+async def tower_room_command(message: Message):
+    p = require_player(message)
+    if not p:
+        await message.answer("Сначала выбери героя через /start.", reply_markup=heroes_keyboard())
+        return
+    action = command_arg(message)
+    action_aliases = {"investigate": "investigate", "open": "open", "pray": "pray", "disarm": "disarm"}
+    if action not in action_aliases:
+        await message.answer("Действия: /room investigate, /room open, /room pray или /room disarm.")
+        return
+    result = resolve_tower_room(message.from_user.id, action_aliases[action])
+    if not result.get("ok"):
+        await visual_answer(message, "⚠️ Это действие не подходит для текущей комнаты или забег не активен.", main_keyboard())
+        return
+    room = result["room"]
+    rewards = {
+        "event": (25, 40), "cache": (35, 65), "shrine": (30, 35), "trap": (40, 45),
+    }
+    xp_reward, credit_reward = rewards.get(room.get("type"), (20, 25))
+    awarded = grant_reward_once(
+        message.from_user.id, room.get("reward_key", ""),
+        xp_reward, credit_reward,
+        item="scrap_metal" if room.get("type") == "cache" else None,
+    )
+    run = result["run"]
+    next_room = current_tower_room(run)
+    notice = f"\n\nНаграда: +{xp_reward if awarded else 0} XP · +{credit_reward if awarded else 0} кредитов."
+    await visual_answer(message, format_tower_run(run) + notice, main_keyboard())
 
 
 @dp.message(Command("battle"))
@@ -1810,11 +1858,23 @@ async def _run_fight_unlocked(uid, message):
     state = get_battle_session(uid)
 
     if state is None:
-        if p["tower_cleared"]:
-            await visual_answer(message, "👑 Этот путь уже пройден. Все 10 испытаний позади.", main_keyboard())
-            return
-        state = start_battle(p, p["floor"])
-        save_battle_session(uid, state)
+        tower_run = get_tower_run(uid)
+        tower_room = current_tower_room(tower_run)
+        if tower_run and tower_run.get("status") == "active":
+            if not tower_room or tower_room.get("type") not in {"battle", "elite", "boss"}:
+                await visual_answer(message, format_tower_run(tower_run) + "\n\nВыполни действие текущей комнаты, прежде чем начинать бой.", main_keyboard())
+                return
+            started = start_tower_room_battle(uid)
+            if not started.get("ok"):
+                await visual_answer(message, "⚠️ Не удалось начать бой в комнате Башни.", main_keyboard())
+                return
+            state = started["state"]
+        else:
+            if p["tower_cleared"]:
+                await visual_answer(message, "👑 Этот путь уже пройден. Все 10 испытаний позади.", main_keyboard())
+                return
+            state = start_battle(p, p["floor"])
+            save_battle_session(uid, state)
 
     state = ensure_battle_id(state)
     save_battle_session(uid, state)
@@ -1858,7 +1918,18 @@ async def _process_battle_action_unlocked(uid, message, action, request_id):
         return
 
     if outcome == "victory":
-        await visual_answer(message, format_battle_victory(result, MAX_FLOOR), main_keyboard())
+        if result.get("tower_room"):
+            run = result.get("tower_run") or {}
+            room = current_tower_room(run)
+            if result.get("tower_floor_completed"):
+                summary = f"👑 СТРАЖ ПОВЕРЖЕН\n\nЭтаж {run.get('floor')} пройден!\nНаграда: +{result.get('xp_reward', 0)} XP · +{result.get('reward', 0)} кредитов."
+            elif room:
+                summary = f"⚔️ ПОБЕДА\n\n{result.get('enemy_name', 'Противник')} повержен.\nНаграда: +{result.get('xp_reward', 0)} XP · +{result.get('reward', 0)} кредитов.\n\nСледующая комната:\n{room.get('title', 'Неизвестная комната')}\n{room.get('description', '')}\n\nПродолжай через /tower."
+            else:
+                summary = "⚔️ Победа! Забег сохранён. Открой /tower, чтобы продолжить."
+            await visual_answer(message, summary, main_keyboard())
+        else:
+            await visual_answer(message, format_battle_victory(result, MAX_FLOOR), main_keyboard())
         return
 
     if outcome == "defeat":
