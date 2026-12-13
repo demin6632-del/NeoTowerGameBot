@@ -1175,6 +1175,7 @@ async def battle_action_handler(request):
             "duplicate_in_progress": 409,
             "idempotency_unavailable": 503,
             "idempotency_store_failed": 503,
+            "action_failed": 500,
             "invalid_request_id": 400,
         }
         return _json_error(result["error"], statuses.get(result["error"], 400))
