@@ -327,3 +327,32 @@ def complete_tower_combat_room(user_id, run_id, room_id):
         raise
     finally:
         db.close()
+
+
+def tower_room_loot(run, room, action):
+    """Deterministic, floor-scaled loot for a resolved non-combat Tower room."""
+    seed = int(hashlib.sha256(
+        f"tower-loot:{run['run_id']}:{room['room_id']}:{action}".encode()
+    ).hexdigest()[:16], 16)
+    rng = random.Random(seed)
+    floor = max(1, int(run.get("floor", 1)))
+    pools = {
+        "event": [("scrap_metal", 55), ("beast_hide", 30), ("health_potion", 15)],
+        "cache": [("scrap_metal", 25), ("beast_hide", 30), ("abyss_crystal", 20),
+                  ("health_potion", 25)],
+        "shrine": [("health_potion", 60), ("abyss_crystal", 10), ("beast_hide", 30)],
+        "trap": [("scrap_metal", 45), ("beast_hide", 35), ("abyss_crystal", 20)],
+    }
+    pool = pools.get(room.get("type"), pools["event"])
+    roll = rng.randint(1, sum(weight for _, weight in pool))
+    item = pool[-1][0]
+    for item_id, weight in pool:
+        roll -= weight
+        if roll <= 0:
+            item = item_id
+            break
+    if floor >= 5 and item == "scrap_metal" and rng.random() < 0.35:
+        item = "beast_hide"
+    if floor >= 10 and item == "beast_hide" and rng.random() < 0.25:
+        item = "abyss_crystal"
+    return item
