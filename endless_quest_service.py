@@ -2,7 +2,7 @@
 
 import random
 
-from database import get_player, get_inventory, grant_reward_once, set_story_progress
+from database import get_player, get_inventory, get_story_progress, grant_reward_once, set_story_progress
 from inventory import ITEMS
 from world import (
     REGION_RECOMMENDED_LEVELS, coordinate_search_reward,
@@ -171,7 +171,7 @@ def _complete_if_ready(user_id, npc_id, job, active_flag, progress, flags):
         return {"ok": True, "status": "quest_done",
                 "message": "Награда за это поручение уже была получена."}
     return {"ok": True, "status": "quest_completed",
-            "message": f"Ты вернулся к {NPC_JOBS[npc_id]['name']} с результатами. Поручение «{JOB_LABELS[job['kind']]» выполнено. Новое поручение можно получить здесь же.",
+            "message": f"Ты вернулся к {NPC_JOBS[npc_id]['name']} с результатами. Поручение «{JOB_LABELS[job['kind']]}» выполнено. Новое поручение можно получить здесь же.",
             "xp": job["xp"], "credits": job["credits"]}
 
 
@@ -244,10 +244,15 @@ def handle_endless_job(user_id, npc_id, progress, choice=None):
 
 def record_endless_hunt_progress(user_id, battle_reward_flag):
     """Record one distinct world-battle victory for an active hunting contract."""
-    progress = __import__("database").get_story_progress(user_id)
+    progress = get_story_progress(user_id)
     flags = [value for value in progress.get("flags", []) if isinstance(value, str)]
     job = active_endless_job(flags)
     if not job or job["kind"] != "hunt":
         return []
     marker = f"endless_hunt_progress:{job['npc_id']}:{job['serial']}:{battle_reward_flag}"
     return [marker]
+
+
+def endless_job_progress(user_id, job, flags):
+    """Public journal projection for an active repeatable contract."""
+    return _job_progress(user_id, job, flags)
