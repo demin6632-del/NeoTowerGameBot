@@ -106,6 +106,58 @@ def connect():
 
 
 
+def consume_shared_rate_limit(identity, scope, window_seconds, limit, now=None):
+    """Atomically consume one shared fixed-window rate-limit slot.
+
+    PostgreSQL and SQLite use the same UPSERT/RETURNING contract. The caller
+    controls whether this database-backed limiter is enabled; local throttling
+    remains the default to avoid adding a database write to every API request.
+    """
+    now = int(time.time() if now is None else now)
+    window_seconds = max(1, int(window_seconds))
+    limit = max(1, int(limit))
+    db = connect()
+    try:
+        row = db.execute(
+            """INSERT INTO shared_rate_limit_buckets
+                   (identity, scope, window_started_at, request_count, expires_at)
+               VALUES(?,?,?,1,?)
+               ON CONFLICT(identity, scope) DO UPDATE SET
+                   window_started_at = CASE
+                       WHEN shared_rate_limit_buckets.window_started_at <= ?
+                       THEN excluded.window_started_at
+                       ELSE shared_rate_limit_buckets.window_started_at
+                   END,
+                   request_count = CASE
+                       WHEN shared_rate_limit_buckets.window_started_at <= ?
+                       THEN 1
+                       ELSE shared_rate_limit_buckets.request_count + 1
+                   END,
+                   expires_at = CASE
+                       WHEN shared_rate_limit_buckets.window_started_at <= ?
+                       THEN excluded.expires_at
+                       ELSE shared_rate_limit_buckets.expires_at
+                   END
+               RETURNING window_started_at, request_count""",
+            (str(identity), str(scope), now, now + window_seconds + 600,
+             now - window_seconds, now - window_seconds, now - window_seconds),
+        ).fetchone()
+        if now % 100 == 0:
+            db.execute(
+                "DELETE FROM shared_rate_limit_buckets WHERE expires_at < ?",
+                (now,),
+            )
+        db.commit()
+        retry_after = max(1, int(row["window_started_at"]) + window_seconds - now)
+        allowed = int(row["request_count"]) <= limit
+        return {"allowed": allowed, "retry_after": retry_after}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
 def _migrate_sqlite_progress(db):
     """Copy local progress once when Neon is empty; never overwrite Neon data."""
     if not DATABASE_URL or not os.path.isfile(DATABASE):
@@ -160,6 +212,20 @@ def _migrate_sqlite_progress(db):
 def init_db():
     db = connect()
     cursor = db.cursor()
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS shared_rate_limit_buckets(
+        identity TEXT NOT NULL,
+        scope TEXT NOT NULL,
+        window_started_at INTEGER NOT NULL,
+        request_count INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        PRIMARY KEY(identity, scope)
+    )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_shared_rate_limit_expiry "
+        "ON shared_rate_limit_buckets(expires_at)"
+    )
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS players(
         id INTEGER PRIMARY KEY,
