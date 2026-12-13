@@ -4,6 +4,7 @@ import random
 
 from database import get_story_progress, grant_reward_once, resolve_world_event_once, set_story_progress, rest_player, record_alpha_test_activity
 from quest_service import QUEST_STAGE_REQUIREMENTS
+from endless_quest_service import handle_endless_job
 from regional_world_service import get_regional_world_state, get_territory_control_effect
 from world import (
     COORDINATE_EVENTS,
@@ -279,7 +280,7 @@ async def perform_world_action(user_id, action, choice=None):
                 return {"ok": True, "status": "quest_completed",
                         "message": "Марта соединяет страницу Эйдраса, карту Рена и знак Иары. На полях проступает схема трёх сигнальных огней. «Теперь мы знаем, что дозор не исчез — он получил приказ молчать». Цепочка «Три огня дозора» завершена.",
                         "xp": 90, "credits": 80}
-            return {"ok": True, "status": "quest_done", "message": quest["repeat"]}
+            return await asyncio.to_thread(handle_endless_job, user_id, action, progress, choice)
         if choice == "offer":
             if quest["started"] in flags:
                 missing_stage = next(
