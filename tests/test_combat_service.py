@@ -37,6 +37,19 @@ class CombatServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(battle_material_drop(7), "abyss_crystal")
         self.assertEqual(battle_material_drop(10), "abyss_crystal")
 
+    async def test_completed_victory_wears_equipped_gear_once(self):
+        database.add_item(87654, "iron_sword")
+        self.assertTrue(database.equip_item(87654, "iron_sword"))
+        await execute_battle_action(87654, "start")
+        state = database.get_battle_session(87654)
+        state["enemy_hp"] = 1
+        database.save_battle_session(87654, state)
+        with patch("combat_service.battle_turn", side_effect=lambda player, saved, action: {**saved, "enemy_hp": 0}):
+            result = await execute_battle_action(87654, "attack", request_id="wear-test-001")
+        self.assertEqual(result["outcome"], "victory")
+        flags = database.get_story_progress(87654)["flags"]
+        self.assertIn("gear_durability:iron_sword:97:100", flags)
+
     async def test_start_creates_shared_persisted_battle(self):
         result = await execute_battle_action(87654, "start")
         self.assertTrue(result["ok"])
