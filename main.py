@@ -50,8 +50,63 @@ world_locks = {}
 alpha_moderation_locks = {}
 alpha_group_invite_url = None
 
-# Fantasy illustrations will be added as curated chapter assets. Never show unrelated sci-fi photos.
+# Telegram uses the same curated fantasy artwork as the Mini App.
+# Only explicit, semantically matching assets are selected; unsupported categories
+# deliberately remain text-only instead of receiving a misleading picture.
+TELEGRAM_ARTWORK = (
+    # Locations and world scenes
+    (("башня пепла", "башня бездны", "башня", "испытание · этаж"), "locations/abyss_tower.png"),
+    (("пепельная деревня", "сгоревшая деревня", "пепельные руины"), "locations/burning_ruins.png"),
+    (("разрушенный замок", "руины замка", "королевский замок"), "locations/ruined_castle.png"),
+    (("собор", "древний храм", "часовня"), "locations/cathedral.png"),
+    (("кристальная пещера", "пещера кристаллов"), "locations/crystal_cavern.png"),
+    (("подземная тюрьма", "темница"), "locations/underground_prison.png"),
+    # Enemies and bosses with a clear visual match
+    (("рыцарь инея", "ледяной призрак", "ледяной дух"), "enemies/ice_wraith.png"),
+    (("солнечный автоматон", "каменный голем", "голем"), "enemies/stone_golem.png"),
+    (("пепельный легионер", "скелет", "умертвие", "нежить", "скелет-воин"), "enemies/skeleton_warrior.png"),
+    (("волк", "теневой волк", "инеевый волк"), "enemies/shadow_wolf.png"),
+    (("паук бездны", "паук", "корневой падальщик", "болотный пожиратель"), "enemies/abyss_spider.png"),
+    (("демон", "крылатый демон"), "enemies/winged_demon.png"),
+    (("тёмный маг", "темный маг", "колдун"), "enemies/dark_mage.png"),
+    (("огненный демон", "демон пламени"), "enemies/fire_demon.png"),
+    (("орочий налётчик", "орк"), "enemies/orc_raider.png"),
+    # Weapons
+    (("жнец пустоты", "клинок бездны", "клинок охотника", "стальной клинок"), "weapons/dark_sword.png"),
+    (("железный меч",), "weapons/iron_sword.png"),
+    (("руническая сабля",), "weapons/violet_sword.png"),
+    (("алебарда бури", "боевой топор", "чёрный топор", "черный топор"), "weapons/war_axe.png"),
+    (("клык дракона", "пламенный меч"), "weapons/flame_sword.png"),
+    (("арбалет",), "weapons/crossbow.png"),
+    (("лук",), "weapons/ornate_bow.png"),
+    (("посох",), "weapons/blue_staff.png"),
+    (("кристальная булава",), "weapons/crystal_mace.png"),
+    # Armor and equipment
+    (("эгида пустоты", "щит стража", "башенный щит", "щит"), "armor/lion_shield.png"),
+    (("шлем бездны", "железный шлем", "шлем"), "armor/dark_helmet.png"),
+    (("сапоги странника", "сапоги пустоты", "сапоги"), "armor/boots.png"),
+    (("доспех стража", "стальная броня", "усиленная броня", "рунический панцирь", "броня грозового стража", "чешуйчатый доспех", "доспех разведчика"), "armor/iron_chestplate.png"),
+    (("кольцо бездны",), "consumables/ruby_ring.png"),
+    (("кольцо бойца",), "consumables/gold_ring.png"),
+    (("древний амулет",), "consumables/sapphire_ring.png"),
+    (("артефакт бездны", "древний фолиант"), "consumables/ancient_tome.png"),
+    (("зелье здоровья", "лечебное зелье", "health potion"), "consumables/health_potion_red.png"),
+    (("кристалл бездны",), "consumables/crystal_violet.png"),
+    # Discoveries and containers
+    (("тайник обнаружен", "сундук", "сокровищница"), "props/gold_chest.png"),
+    (("древние врата", "чёрные врата", "черные врата", "портал"), "props/ancient_gate.png"),
+    (("ритуальный круг", "алтарь"), "props/ritual_circle.png"),
+    (("лагерь", "костёр", "костер"), "props/campfire.png"),
+)
+
+
 def image_for_text(text: str) -> str | None:
+    """Return a public URL for a curated asset matching this Telegram message."""
+    normalized = str(text or "").casefold()
+    for keywords, asset_path in TELEGRAM_ARTWORK:
+        if any(keyword in normalized for keyword in keywords):
+            base_url = os.environ.get("RENDER_EXTERNAL_URL", "https://neotowergamebot.onrender.com").rstrip("/")
+            return f"{base_url}/app/assets/game_assets/{asset_path}"
     return None
 
 
@@ -213,11 +268,13 @@ async def visual_answer(message: Message, text: str, reply_markup=None):
         await message.answer(text, reply_markup=reply_markup)
         return
     try:
-        await message.answer_photo(
-            photo_url,
-            caption=text,
-            reply_markup=reply_markup
-        )
+        # Telegram photo captions are limited to 1024 characters. Keep long
+        # story/status text intact by sending the illustration first and text second.
+        if len(text) <= 1024:
+            await message.answer_photo(photo_url, caption=text, reply_markup=reply_markup)
+        else:
+            await message.answer_photo(photo_url, caption="Иллюстрация к событию")
+            await message.answer(text, reply_markup=reply_markup)
     except Exception:
         logger.exception("Photo delivery failed; sending matching text without image")
         await message.answer(text, reply_markup=reply_markup)
