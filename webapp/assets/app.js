@@ -560,20 +560,13 @@
       iron_helm: "armor/iron_helmet.svg",
       abyss_helm: "armor/dark_helmet.svg",
       tower_shield: "armor/silver_helmet.svg",
-      guardian_shield: "armor/blue_helmet.svg",
-      scout_gloves: "armor/gold_helmet.svg",
-      titan_gauntlets: "armor/blue_chestplate.svg",
       swift_boots: "armor/boots.svg",
-      void_boots: "armor/blue_cloak.svg",
       warrior_ring: "consumables/gold_ring.svg",
       abyss_ring: "consumables/ruby_ring.svg",
       old_amulet: "consumables/sapphire_ring.svg",
-      heart_amulet: "consumables/forest_potion_green.svg",
       abyss_artifact: "consumables/ancient_tome.svg",
       health_potion: "consumables/health_potion_red.svg",
-      abyss_crystal: "consumables/crystal_violet.svg",
-      scrap_metal: "props/iron_chest.svg",
-      beast_hide: "enemies/shadow_wolf.svg"
+      abyss_crystal: "consumables/crystal_violet.svg"
     };
     return exact[id] || null;
   }
