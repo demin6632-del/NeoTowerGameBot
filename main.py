@@ -106,6 +106,7 @@ TELEGRAM_ARTWORK = (
 # Location art is selected only from an exact location heading. Never scan
 # the whole narrative: descriptions often mention unrelated places or objects.
 LOCATION_ARTWORK = {
+    "выжженные плато": "locations/scorched_plateaus.svg",
     "ледяные карнизы": "locations/ice_ledges_unique.svg",
     "холодные рубежи": "locations/cold_frontiers.svg",
     "затопленные низины": "locations/flooded_lowlands.svg",
