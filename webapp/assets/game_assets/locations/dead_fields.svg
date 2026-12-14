@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#111827"/><stop offset=".55" stop-color="#4a3540"/><stop offset="1" stop-color="#c07848"/></linearGradient>
+ <linearGradient id="earth" x2="0" y2="1"><stop stop-color="#55443b"/><stop offset="1" stop-color="#171b1c"/></linearGradient>
+ <linearGradient id="mist" x2="0" y2="1"><stop stop-color="#e0b18a" stop-opacity=".0"/><stop offset="1" stop-color="#d6b49b" stop-opacity=".28"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="1000" cy="175" r="78" fill="#e9a36b" opacity=".8"/>
+<circle cx="1000" cy="175" r="112" fill="#e9a36b" opacity=".12"/>
+<path d="M0 360 L150 260 250 330 380 230 520 340 670 245 820 330 950 240 1100 325 1280 235V510H0Z" fill="#302d32"/>
+<path d="M0 430 L180 350 300 405 470 320 610 420 790 335 940 410 1110 315 1280 400V560H0Z" fill="#423c3a"/>
+<!-- distant dead grass plains -->
+<path d="M0 445 Q220 395 430 450T850 435T1280 425V720H0Z" fill="url(#earth)"/>
+<g fill="#9b7958" opacity=".7">
+ <path d="M40 488l-18-52 27 42 5-65 9 70 27-43-15 56z"/><path d="M170 500l-20-62 30 48 4-70 10 76 25-42-13 57z"/>
+ <path d="M360 475l-18-54 27 41 6-62 8 68 26-38-14 52z"/><path d="M570 500l-20-68 30 52 3-76 12 82 25-48-13 60z"/>
+ <path d="M820 480l-17-55 27 44 5-68 10 73 25-40-14 56z"/><path d="M1090 490l-22-70 31 52 4-78 12 85 26-46-14 62z"/>
+ <path d="M1200 468l-18-55 28 44 5-65 10 70 25-40-13 55z"/>
+</g>
+<!-- ruined windmill / watch structure -->
+<g transform="translate(735 250)" fill="#211f22" stroke="#15181a" stroke-width="12">
+ <path d="M-42 165L-25 10 28 10 46 165Z"/><path d="M-55 15L0-28 58 15Z"/>
+ <path d="M0-28V-150 M0-28L-115-95 M0-28L112-105 M0-28L92 65 M0-28L-90 75" fill="none" stroke="#252125" stroke-width="16"/>
+ <circle r="13" fill="#9a6346" stroke="none"/>
+</g>
+<!-- broken fence -->
+<path d="M0 545l0-85m0 35l80-25m0-45v95m0-50l78-30m0-55v105m0-60l75-25m0-45v95m0-42l76-20" stroke="#292526" stroke-width="12" fill="none"/>
+<!-- cracked ground -->
+<path d="M0 615L180 580 280 615 420 565 545 615 680 570 830 620 980 560 1120 600 1280 550V720H0Z" fill="#171c1c"/>
+<g stroke="#c27a4d" stroke-width="5" opacity=".75" fill="none" filter="url(#glow)">
+ <path d="M80 720l48-70-18-44 66-50m210 164l-25-72 56-46-8-56m210 174l38-78-24-45 58-62m180 261l-18-72 52-55-8-56m175 183l-34-68 36-49"/>
+</g>
+<g fill="#c6a07c" opacity=".6">
+ <path d="M180 620l45-40 28 9-40 35zM500 650l60-40 35 15-55 38zM930 610l54-35 33 12-47 34z"/>
+</g>
+<!-- windblown ash and low fog -->
+<path d="M0 470Q180 430 360 480T720 470T1080 465T1280 450V590Q1080 550 900 585T500 570T0 600Z" fill="url(#mist)"/>
+<g fill="#e4c4a4" opacity=".38">
+ <circle cx="180" cy="360" r="3"/><circle cx="280" cy="410" r="2"/><circle cx="455" cy="385" r="3"/><circle cx="890" cy="355" r="2"/><circle cx="1120" cy="395" r="3"/><circle cx="650" cy="450" r="2"/>
+</g>
+<path d="M0 700Q250 660 480 695T920 680T1280 690V720H0Z" fill="#0c1113" opacity=".7"/>
+</svg>
