@@ -692,7 +692,7 @@
       const row = element("div", "item-row");
       const itemImage = itemAsset(item);
       if (itemImage) row.append(gameImage(itemImage, "item-icon-image", item.name));
-      else row.append(element("div", "item-icon", itemIcon(item.type)));
+      else row.append(element("div", "item-icon-placeholder", ""));
       const copy = element("div", "item-copy");
       copy.append(element("strong", "", item.name));
       const traits = [];
