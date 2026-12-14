@@ -557,8 +557,13 @@
       guardian_shield: "armor/lion_shield.png",
       swift_boots: "armor/boots.png",
       void_boots: "armor/boots.png",
+      scout_gloves: "armor/iron_chestplate.png",
+      titan_gauntlets: "armor/gold_chestplate.png",
       warrior_ring: "consumables/gold_ring.png",
       abyss_ring: "consumables/ruby_ring.png",
+      old_amulet: "consumables/sapphire_ring.png",
+      heart_amulet: "consumables/gold_ring.png",
+      abyss_artifact: "consumables/crystal_violet.png",
       health_potion: "consumables/health_potion_red.png",
       abyss_crystal: "consumables/crystal_violet.png",
       beast_hide: "props/wooden_barrel.png",
@@ -575,6 +580,14 @@
 
   function locationAsset(location) {
     const id = String(location && location.id || "").toLowerCase();
+    const regionAssets = {
+      ashen_reach: "locations/ruined_castle.png",
+      forgotten_mires: "locations/underground_prison.png",
+      sunfractured_frontier: "locations/burning_ruins.png",
+      northern_wastes: "locations/crystal_cavern.png",
+      drowned_coast: "locations/cathedral.png"
+    };
+    if (regionAssets[id]) return regionAssets[id];
     if (id.includes("forest") || id.includes("village") || id.includes("marsh")) return "locations/ruined_castle.png";
     if (id.includes("archive") || id.includes("cathedral")) return "locations/cathedral.png";
     if (id.includes("cemetery") || id.includes("sarcophagus") || id.includes("prison")) return "locations/underground_prison.png";
@@ -735,7 +748,7 @@
   function renderWorld(container) {
     const world = state.world;
     const card = element("div", "location-card");
-    card.append(gameImage(locationAsset(world.location), "location-art", world.location.name));
+    card.append(gameImage(locationAsset(world.region || world.location), "location-art", world.location.name));
     card.append(element("h3", "", world.location.name));
     card.append(element("p", "", world.location.description));
     card.append(element("div", "coordinates", "КООРДИНАТЫ  " + world.position.x + " : " + world.position.y));
@@ -765,7 +778,7 @@
     (world.regions || []).forEach((region) => {
       const row = element("article", "quest-row region-row" +
         (region.current ? " region-current" : "") + (!region.unlocked ? " region-locked" : ""));
-      row.append(element("div", "item-icon", region.current ? "📍" : (region.unlocked ? "🧭" : "🔒")));
+      row.append(gameImage(locationAsset(region), "region-art", region.name));
       const copy = element("div", "quest-copy");
       copy.append(element("strong", "", region.name));
       copy.append(element("small", "", "Угроза: " + region.threat_label +
