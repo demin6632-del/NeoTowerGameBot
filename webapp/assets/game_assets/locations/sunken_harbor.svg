@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101c31"/><stop offset=".55" stop-color="#526b79"/><stop offset="1" stop-color="#b0a99d"/></linearGradient>
+ <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#183d50"/><stop offset="1" stop-color="#071923"/></linearGradient>
+ <linearGradient id="wood" x2="0" y2="1"><stop stop-color="#766451"/><stop offset="1" stop-color="#292a30"/></linearGradient>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="970" cy="145" r="95" fill="#d9d4c3" opacity=".22"/>
+<!-- distant storm coast -->
+<path d="M0 360L130 310 250 340 360 270 490 350 610 295 740 350 890 265 1010 330 1150 280 1280 340V510H0Z" fill="#263544"/>
+<path d="M0 420L150 380 280 405 390 350 510 415 660 365 790 410 930 350 1080 405 1200 355 1280 390V540H0Z" fill="#3c4c57"/>
+<path d="M0 465Q220 430 430 470T850 455T1280 470V720H0Z" fill="url(#sea)"/>
+<!-- drowned town silhouettes -->
+<g fill="#293642" stroke="#71808a" stroke-width="6" opacity=".9">
+ <path d="M90 455V330H155V455Z M80 330L122 280 165 330Z"/>
+ <path d="M190 450V360H245V450Z M180 360L218 325 255 360Z"/>
+ <path d="M1040 455V315H1115V455Z M1025 315L1077 250 1130 315Z"/>
+ <path d="M1140 465V365H1200V465Z M1130 365L1170 330 1210 365Z"/>
+</g>
+<!-- lighthouse ruin -->
+<path d="M820 390L850 190H915L945 390Z" fill="#5e6263" stroke="#a2a19a" stroke-width="8"/>
+<path d="M840 190H925L910 150H855Z" fill="#343e48" stroke="#b6b0a2" stroke-width="7"/>
+<path d="M860 150L885 105 910 150Z" fill="#6c7374" stroke="#b8b2a7" stroke-width="6"/>
+<path d="M870 230H900V290H870Z" fill="#e1c68b" opacity=".75"/>
+<path d="M875 235L895 235" stroke="#fff0bd" stroke-width="9"/>
+<!-- broken piers -->
+<path d="M0 520L380 485 410 505 0 555Z" fill="#655c51"/>
+<path d="M0 520L0 565 28 568 28 518M120 510L120 555 145 552 145 508M260 497L260 540 286 537 286 495" fill="#3c3a3b"/>
+<path d="M1280 525L960 485 935 505 1280 560Z" fill="#514c49"/>
+<path d="M1120 505V548M1010 495V535" stroke="#8b8172" stroke-width="20"/>
+<!-- wrecked ship -->
+<path d="M420 500L735 470 700 555Q585 590 465 548Z" fill="#3d3432" stroke="#a08a70" stroke-width="8"/>
+<path d="M560 480V260M650 475V310" stroke="#302d30" stroke-width="15"/>
+<path d="M560 270L465 410 560 390Z" fill="#6b6260" stroke="#b1a69a" stroke-width="6" opacity=".8"/>
+<path d="M650 320L730 425 650 410Z" fill="#4d555b" stroke="#a0a5a2" stroke-width="6" opacity=".8"/>
+<path d="M470 520L710 500" stroke="#b39b7b" stroke-width="7" opacity=".65"/>
+<!-- mast remnants and ropes -->
+<path d="M560 270L450 480M650 320L750 480M560 270L700 480" stroke="#292a30" stroke-width="5"/>
+<!-- water reflections -->
+<g fill="none" stroke="#9bb5b8" stroke-width="5" opacity=".35">
+ <path d="M70 590Q180 575 290 590T510 590M780 570Q900 555 1020 570T1230 570"/>
+ <path d="M150 640Q280 625 410 640T660 640M730 675Q880 655 1040 675T1260 675"/>
+ <path d="M0 615Q75 605 150 615M960 620Q1060 608 1160 620"/>
+</g>
+<!-- half submerged barrels and debris -->
+<g fill="#594b40" stroke="#9b866d" stroke-width="5"><path d="M185 560L205 540 240 545 250 575 225 592 190 580Z"/><path d="M1030 575L1050 552 1085 560 1090 590 1060 602Z"/></g>
+<path d="M300 555L390 545 410 560 320 572ZM870 535L950 550 970 565 880 550Z" fill="#6c6255"/>
+<!-- rain and sea mist -->
+<g stroke="#d4d8d4" stroke-width="3" opacity=".35"><path d="M100 80L75 150M260 50L235 120M430 105L405 175M700 45L675 115M880 65L855 135M1110 95L1085 165M1220 40L1195 110"/></g>
+<g fill="none" stroke="#b6c4c2" stroke-width="18" opacity=".13"><path d="M0 450Q250 420 500 450T1000 440T1280 450"/><path d="M0 500Q250 470 500 500T1000 490T1280 500"/></g>
+</svg>
