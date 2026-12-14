@@ -7,6 +7,8 @@ import uuid
 import time
 from pathlib import Path
 
+import cairosvg
+
 from aiohttp import web
 
 from miniapp import register_miniapp_routes, configure_telegram_menu_button
@@ -21,7 +23,7 @@ from world_service import perform_world_action
 
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
-from aiogram.types import Message, CallbackQuery, BotCommand, Update, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo, ChatPermissions, ChatMemberUpdated
+from aiogram.types import Message, CallbackQuery, BotCommand, Update, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo, ChatPermissions, ChatMemberUpdated, BufferedInputFile
 
 from feedback_moderation import inspect_feedback_text
 from alpha_group_moderation import (configure_alpha_group, get_alpha_group_id, get_alpha_topic_id, get_alpha_admin_id, get_alpha_member_state, record_alpha_violation, claim_alpha_message, release_alpha_message, create_alpha_appeal, get_alpha_appeal, resolve_alpha_appeal, reset_alpha_member_state)
@@ -49,6 +51,7 @@ from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCA
 world_locks = {}
 alpha_moderation_locks = {}
 alpha_group_invite_url = None
+ARTWORK_DIR = Path(__file__).resolve().parent / "webapp" / "assets" / "game_assets"
 
 # Telegram uses the same curated fantasy artwork as the Mini App.
 # Only explicit, semantically matching assets are selected; unsupported categories
@@ -104,8 +107,9 @@ def image_for_text(text: str) -> str | None:
     normalized = str(text or "").casefold()
     for keywords, asset_path in TELEGRAM_ARTWORK:
         if any(keyword in normalized for keyword in keywords):
-            base_url = os.environ.get("RENDER_EXTERNAL_URL", "https://neotowergamebot.onrender.com").rstrip("/")
-            return f"{base_url}/app/assets/game_assets/{asset_path}"
+            local_path = ARTWORK_DIR / asset_path
+            # The curated game assets are SVG; Telegram photos need raster images.
+            return local_path if local_path.is_file() else None
     return None
 
 
@@ -262,20 +266,22 @@ async def send_story_scene(message: Message, scene: int, flags: list[str]):
 
 
 async def visual_answer(message: Message, text: str, reply_markup=None):
-    photo_url = image_for_text(text)
-    if not photo_url:
+    artwork_path = image_for_text(text)
+    if not artwork_path:
         await message.answer(text, reply_markup=reply_markup)
         return
     try:
-        # Telegram photo captions are limited to 1024 characters. Keep long
-        # story/status text intact by sending the illustration first and text second.
+        # Telegram does not accept SVG as a photo. Rasterize the curated game
+        # illustration locally and upload PNG bytes through the Bot API.
+        png_bytes = cairosvg.svg2png(url=str(artwork_path), output_width=900)
+        photo = BufferedInputFile(png_bytes, filename="nexus-illustration.png")
         if len(text) <= 1024:
-            await message.answer_photo(photo_url, caption=text, reply_markup=reply_markup)
+            await message.answer_photo(photo, caption=text, reply_markup=reply_markup)
         else:
-            await message.answer_photo(photo_url, caption="Иллюстрация к событию")
+            await message.answer_photo(photo, caption="Иллюстрация к событию")
             await message.answer(text, reply_markup=reply_markup)
     except Exception:
-        logger.exception("Photo delivery failed; sending matching text without image")
+        logger.exception("Artwork rendering or delivery failed; sending text without image")
         await message.answer(text, reply_markup=reply_markup)
 
 
