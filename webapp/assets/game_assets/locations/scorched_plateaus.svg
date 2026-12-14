@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#321b25"/><stop offset=".48" stop-color="#a94b2c"/><stop offset="1" stop-color="#f0a04e"/></linearGradient>
+<linearGradient id="ground" x2="0" y2="1"><stop stop-color="#a64b2e"/><stop offset=".55" stop-color="#552d2c"/><stop offset="1" stop-color="#171e28"/></linearGradient>
+<linearGradient id="glass" x2=".8" y2="1"><stop stop-color="#f7c879"/><stop offset=".4" stop-color="#a65c46"/><stop offset="1" stop-color="#263c4b"/></linearGradient>
+<filter id="glow"><feGaussianBlur stdDeviation="18"/></filter>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="850" cy="205" r="115" fill="#ffd58b" opacity=".55" filter="url(#glow)"/><circle cx="850" cy="205" r="72" fill="#ffca72" opacity=".82"/>
+<!-- distant volcanic ridges -->
+<path d="M0 400 130 300 245 355 360 245 470 365 590 275 715 370 845 255 960 360 1080 270 1190 355 1280 300V550H0Z" fill="#392b31"/>
+<path d="m360 245 45 130-65-55-40 38ZM845 255l65 120-80-48-45 38ZM1080 270l60 90-70-30-35 30Z" fill="#d27a4d" opacity=".65"/>
+<path d="M0 445 180 400 320 450 470 390 620 450 770 400 930 455 1080 405 1280 445V720H0Z" fill="url(#ground)"/>
+<!-- glassified plateau shelves -->
+<path d="m0 520 180-45 160 38 145-55 180 55 155-48 180 50 150-42 130 40v70H0Z" fill="url(#glass)" stroke="#d68b55" stroke-width="7"/>
+<g fill="none" stroke="#ffd28a" stroke-width="6" opacity=".8"><path d="m70 540 90-35 55 28 70-40m90 36 80-30 65 25 75-38m120 48 85-35 65 28 95-42m80 50 65-30 70 20"/></g>
+<!-- black obsidian spires -->
+<g fill="#17232e" stroke="#9e5742" stroke-width="6"><path d="m155 480 48-190 50 190Z"/><path d="m270 480 28-110 35 110Z"/><path d="m970 465 58-220 65 220Z"/><path d="m1090 470 32-135 40 135Z"/><path d="m650 470 38-150 42 150Z"/></g>
+<g fill="#f3a75d" opacity=".7"><path d="m203 290 15 150-15-30-12 30Z"/><path d="m1028 245 18 180-20-45-15 40Z"/></g>
+<!-- ancient solar mirror monument -->
+<path d="M485 445V270l75-75 75 75v175Z" fill="#45313a" stroke="#d88a55" stroke-width="9"/>
+<circle cx="560" cy="285" r="48" fill="#f7bd66" stroke="#ffe0a0" stroke-width="10"/>
+<circle cx="560" cy="285" r="24" fill="#6c3d36"/>
+<path d="M560 195v-55m0 285v-45M485 285h-55m205 0h-55" stroke="#ffcf83" stroke-width="8"/>
+<path d="m485 445-40 65h230l-40-65Z" fill="#342b32" stroke="#b86d4d" stroke-width="7"/>
+<!-- heat shimmer -->
+<g fill="none" stroke="#ffd08a" stroke-width="5" opacity=".45"><path d="M80 300q35-25 70 0t70 0m-20 45q35-25 70 0t70 0m660-75q35-25 70 0t70 0m-35 55q35-25 70 0t70 0"/></g>
+<!-- ember flecks -->
+<g fill="#ffd18a"><circle cx="320" cy="330" r="4"/><circle cx="420" cy="420" r="3"/><circle cx="760" cy="340" r="4"/><circle cx="910" cy="455" r="3"/><circle cx="1160" cy="390" r="4"/><circle cx="600" cy="510" r="3"/></g>
+<path d="M0 650Q220 610 420 660T850 645T1280 650V720H0Z" fill="#101b25" opacity=".55"/>
+</svg>
