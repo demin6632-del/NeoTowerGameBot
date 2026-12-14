@@ -117,7 +117,7 @@ LOCATION_ARTWORK = {
     "крепость расколотого солнца": "locations/ruined_castle.png",
     "северный дозорный перевал": "locations/crystal_cavern.png",
     "затонувшая гавань": None,
-    "пепельные земли": None,
+    "пепельные земли": "locations/ashlands.jpg",
     "топи забвения": None,
     "рубеж расколотого солнца": None,
     "северные пустоши": None,
