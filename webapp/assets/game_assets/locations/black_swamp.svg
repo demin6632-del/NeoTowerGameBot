@@ -1,1 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#10191c"/><stop offset=".6" stop-color="#263b32"/><stop offset="1" stop-color="#536044"/></linearGradient><linearGradient id="water" x2="0" y2="1"><stop stop-color="#273b2d"/><stop offset="1" stop-color="#080f12"/></linearGradient><radialGradient id="orb"><stop stop-color="#d8ff80" stop-opacity=".85"/><stop offset="1" stop-color="#b3e65a" stop-opacity="0"/></radialGradient><linearGradient id="bark" x2="1" y2="0"><stop stop-color="#101918"/><stop offset=".5" stop-color="#354138"/><stop offset="1" stop-color="#121b19"/></linearGradient></defs><rect width="1280" height="720" fill="url(#sky)"/><circle cx="850" cy="210" r="130" fill="#b9c68a" opacity=".14"/><!-- dead trees in silhouette --><g fill="url(#bark)"><path d="M75 720Q115 520 80 350Q45 210 125 80Q100 250 155 350Q130 550 180 720Z"/><path d="M300 720Q340 540 310 380Q275 220 355 100Q330 270 390 370Q360 560 410 720Z"/><path d="M910 720Q950 530 920 360Q885 190 970 55Q945 250 1000 355Q970 550 1020 720Z"/><path d="M1120 720Q1150 540 1130 390Q1100 250 1170 120Q1150 280 1200 380Q1180 560 1220 720Z"/></g><g stroke="#111b18" stroke-width="24" fill="none" stroke-linecap="round"><path d="M120 390L20 300M120 320L220 225M350 390L250 275M350 300L445 190M960 370L850 260M960 285L1050 180M1160 400L1070 290M1160 310L1260 220"/></g><!-- sparse sickly canopy --><g fill="#344735" opacity=".9"><circle cx="80" cy="250" r="70"/><circle cx="205" cy="275" r="55"/><circle cx="310" cy="185" r="75"/><circle cx="430" cy="250" r="62"/><circle cx="875" cy="235" r="65"/><circle cx="1000" cy="155" r="78"/><circle cx="1110" cy="250" r="68"/></g><!-- swamp fog layers --><path d="M0 430Q180 360 360 430T720 420T1080 415T1280 390V600H0Z" fill="#a0aa78" opacity=".12"/><path d="M0 500Q200 440 400 500T800 490T1280 460" fill="none" stroke="#b8c28c" stroke-width="28" opacity=".12"/><!-- black water --> <path d="M0 535Q170 490 340 540T680 530T1020 535T1280 500V720H0Z" fill="url(#water)"/><path d="M0 615Q180 570 360 615T720 605T1080 610T1280 580" fill="none" stroke="#78845b" stroke-width="7" opacity=".3"/><path d="M0 680Q220 640 440 680T880 670T1280 650" fill="none" stroke="#66734e" stroke-width="5" opacity=".22"/><!-- glowing bog lights --> <g fill="url(#orb)"><circle cx="235" cy="500" r="65"/><circle cx="505" cy="455" r="55"/><circle cx="790" cy="505" r="75"/><circle cx="1080" cy="465" r="70"/></g><g fill="#d7f78b"><circle cx="235" cy="500" r="8"/><circle cx="505" cy="455" r="7"/><circle cx="790" cy="505" r="9"/><circle cx="1080" cy="465" r="8"/></g><!-- half-submerged stone marker --> <g fill="#27332d"><path d="M615 545V385L690 335 765 385V545Z"/><path d="M600 390L690 320 780 390Z"/></g><path d="M675 545V445Q690 425 705 445V545Z" fill="#b6d77b" opacity=".35"/><!-- reeds --> <g stroke="#17231d" stroke-width="8" fill="none"><path d="M100 720L120 570M120 720L155 590M1180 720L1150 560M1150 720L1115 590M450 720L430 610M470 720L490 600"/></g><g fill="#1b2b20"><path d="M105 580l15-28 15 28zM140 600l15-25 15 25zM1135 575l15-28 15 28zM1100 605l15-25 15 25z"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#080f1b"/><stop offset=".55" stop-color="#172b2b"/><stop offset="1" stop-color="#465044"/></linearGradient>
+ <radialGradient id="moon"><stop stop-color="#e0e8c0" stop-opacity=".9"/><stop offset="1" stop-color="#b9d1a0" stop-opacity="0"/></radialGradient>
+ <linearGradient id="bog" x2="0" y2="1"><stop stop-color="#1b302c"/><stop offset="1" stop-color="#050d13"/></linearGradient>
+ <linearGradient id="stone" x2="1" y2="1"><stop stop-color="#52605a"/><stop offset="1" stop-color="#171f24"/></linearGradient>
+ <radialGradient id="green"><stop stop-color="#d5ff9b" stop-opacity=".9"/><stop offset="1" stop-color="#9bdf72" stop-opacity="0"/></radialGradient>
+ <filter id="mist"><feGaussianBlur stdDeviation="20"/></filter>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="850" cy="205" r="180" fill="url(#moon)"/><circle cx="850" cy="205" r="72" fill="#cbd8b2" opacity=".58"/>
+<!-- distant black cypress forest -->
+<path d="M0 430L70 230 115 410 180 170 235 420 300 245 350 430 430 185 490 430 570 245 620 435 700 195 760 430 840 230 900 430 990 180 1045 420 1110 230 1170 420 1230 200 1280 425V720H0Z" fill="#0b171b"/>
+<!-- twisted dead trunks framing the scene -->
+<g fill="#111b1b" stroke="#080f15" stroke-width="12">
+ <path d="M55 720Q110 530 75 365Q35 210 135 45Q100 260 170 365Q135 555 205 720Z"/>
+ <path d="M1080 720Q1120 535 1095 365Q1060 200 1175 35Q1135 250 1210 370Q1170 565 1240 720Z"/>
+</g>
+<g stroke="#10191a" stroke-width="25" fill="none" stroke-linecap="round">
+ <path d="M115 390L15 275M125 300L235 190M1140 390L1040 275M1150 300L1260 180"/>
+ <path d="M95 250L40 155M150 225L210 120M1120 240L1060 145M1180 220L1240 110"/>
+</g>
+<!-- poisonous ground fog -->
+<path d="M0 390Q180 330 360 395T720 380T1080 390T1280 350V590H0Z" fill="#a3b18a" opacity=".13" filter="url(#mist)"/>
+<path d="M0 470Q190 405 380 465T760 450T1120 455T1280 430" fill="none" stroke="#b8c5a0" stroke-width="34" opacity=".12"/>
+<!-- enormous peat sinkhole and black water -->
+<path d="M0 500Q180 450 330 500Q500 570 650 500Q830 420 990 490Q1130 545 1280 475V720H0Z" fill="url(#bog)"/>
+<ellipse cx="650" cy="590" rx="340" ry="115" fill="#02090e" opacity=".8"/>
+<ellipse cx="650" cy="585" rx="240" ry="70" fill="#142624"/>
+<path d="M120 590Q300 550 460 590T790 585T1160 575" fill="none" stroke="#7d9270" stroke-width="5" opacity=".35"/>
+<path d="M0 665Q210 625 420 660T850 655T1280 630" fill="none" stroke="#52684e" stroke-width="4" opacity=".32"/>
+<!-- broken standing stones, not a temple -->
+<g fill="url(#stone)" stroke="#10191e" stroke-width="8">
+ <path d="M380 555L400 385 465 345 500 555Z"/>
+ <path d="M815 555L850 405 900 370 925 555Z"/>
+ <path d="M535 520L550 430 590 400 620 520Z"/>
+</g>
+<g fill="none" stroke="#9bbd83" stroke-width="5" opacity=".6">
+ <path d="M420 410L455 390 470 430M855 430L885 405 900 445M560 455L590 435"/>
+</g>
+<!-- half-drowned iron bell hanging from a leaning frame -->
+<g stroke="#202a2a" stroke-width="17" fill="none" stroke-linecap="round">
+ <path d="M650 475L650 270 760 210 835 255"/>
+ <path d="M650 300L570 250"/>
+</g>
+<path d="M720 250Q780 270 790 335L790 390Q755 425 720 390L720 335Q725 285 720 250Z" fill="#35443e" stroke="#111a1d" stroke-width="10"/>
+<path d="M710 250Q755 220 800 250" fill="none" stroke="#66786a" stroke-width="13"/>
+<path d="M755 385L755 420" stroke="#1b2527" stroke-width="12"/>
+<ellipse cx="755" cy="430" rx="30" ry="10" fill="#10191b"/>
+<!-- eerie lights hovering over the sinkhole -->
+<g fill="url(#green)"><circle cx="250" cy="485" r="95"/><circle cx="515" cy="450" r="78"/><circle cx="910" cy="470" r="100"/><circle cx="1080" cy="430" r="75"/></g>
+<g fill="#d9ffad"><circle cx="250" cy="485" r="8"/><circle cx="515" cy="450" r="7"/><circle cx="910" cy="470" r="9"/><circle cx="1080" cy="430" r="7"/></g>
+<!-- reeds and skeletal roots -->
+<g stroke="#17231f" stroke-width="8" fill="none" stroke-linecap="round">
+ <path d="M90 720L115 555M125 720L155 590M180 720L185 610M1030 720L1000 565M1080 720L1060 585M1170 720L1140 560"/>
+ <path d="M300 720Q340 650 320 600M320 650L365 615M960 720Q930 660 950 610M950 660L910 625"/>
+</g>
+<g fill="#a5b88a" opacity=".65"><circle cx="345" cy="610" r="4"/><circle cx="930" cy="600" r="5"/><circle cx="1000" cy="550" r="3"/><circle cx="180" cy="560" r="4"/></g>
+</svg>
