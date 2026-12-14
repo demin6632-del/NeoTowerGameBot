@@ -50,6 +50,21 @@ ITEMS = {
     "blueprint_void_reaper": {"name": "📜 Чертёж: Жнец Пустоты", "type": "quest", "stackable": True, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ ЧЕРТЁЖ", "description": "Открывает рецепт легендарного оружия."},
     "blueprint_void_aegis": {"name": "📜 Чертёж: Эгида Пустоты", "type": "quest", "stackable": True, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ ЧЕРТЁЖ", "description": "Открывает рецепт легендарной брони."},
     "blueprint_abyss_artifact": {"name": "📜 Чертёж: Артефакт Бездны", "type": "quest", "stackable": True, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ ЧЕРТЁЖ", "description": "Открывает рецепт древней реликвии."},
+    "trophy_ash_maw": {"name": "🔥 Клык Пожирателя праха", "type": "material", "stackable": True, "rarity": "rare", "rarity_label": "ТРОФЕЙ БОССА", "description": "Доказательство победы над Пожирателем праха."},
+    "trophy_packleader": {"name": "🐺 Кровавый клык Вожака", "type": "material", "stackable": True, "rarity": "rare", "rarity_label": "ТРОФЕЙ БОССА", "description": "Трофей хозяина стаи."},
+    "trophy_bone_king": {"name": "💀 Корона костяного короля", "type": "material", "stackable": True, "rarity": "epic", "rarity_label": "ТРОФЕЙ БОССА", "description": "Осколок короны древнего некроманта."},
+    "trophy_golem_heart": {"name": "🪨 Сердце глубинного голема", "type": "material", "stackable": True, "rarity": "epic", "rarity_label": "ТРОФЕЙ БОССА", "description": "Пульсирующее ядро каменного титана."},
+    "trophy_ash_priest": {"name": "🕯 Пепельная печать жреца", "type": "material", "stackable": True, "rarity": "epic", "rarity_label": "ТРОФЕЙ БОССА", "description": "Печать, пропитанная проклятием."},
+    "trophy_mist_horror": {"name": "🌫 Сердце туманного ужаса", "type": "material", "stackable": True, "rarity": "epic", "rarity_label": "ТРОФЕЙ БОССА", "description": "Сгусток бесплотной энергии."},
+    "trophy_executioner": {"name": "⚔️ Клеймо палача", "type": "material", "stackable": True, "rarity": "epic", "rarity_label": "ТРОФЕЙ БОССА", "description": "Знак королевского палача."},
+    "trophy_soul_guard": {"name": "👁 Око стража душ", "type": "material", "stackable": True, "rarity": "epic", "rarity_label": "ТРОФЕЙ БОССА", "description": "Сгусток похищенных душ."},
+    "trophy_ancient_dragon": {"name": "🐉 Сердце древнего дракона", "type": "material", "stackable": True, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ ТРОФЕЙ", "description": "Пылающее сердце владыки девятого этажа."},
+    "trophy_dust_king": {"name": "👑 Прах короля", "type": "material", "stackable": True, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ ТРОФЕЙ", "description": "Последний знак победы над Королём праха."},
+    "ash_maw_helm": {"name": "🔥 Шлем Пожирателя", "type": "helmet", "armor": 22, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ", "description": "Шлем, закалённый в пепельном пламени."},
+    "bone_king_robe": {"name": "💀 Мантия Костяного короля", "type": "armor", "armor": 34, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ", "description": "Мантия, защищающая от проклятий и некромантии."},
+    "golemheart_shield": {"name": "🪨 Щит Сердца голема", "type": "shield", "armor": 30, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ", "description": "Щит из живого камня."},
+    "mistwalker_boots": {"name": "🌫 Сапоги Туманного странника", "type": "boots", "armor": 19, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ", "description": "Обувь, позволяющая ступать между тенями."},
+    "dragonheart_ring": {"name": "🐉 Кольцо Драконьего сердца", "type": "ring", "damage": 15, "armor": 8, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ", "description": "В кольце заключена часть древнего пламени."},
 }
 def starter_inventory():
     return ["iron_sword"]
