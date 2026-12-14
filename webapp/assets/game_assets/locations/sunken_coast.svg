@@ -1,37 +1,55 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
 <defs>
- <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101d32"/><stop offset=".52" stop-color="#31566a"/><stop offset="1" stop-color="#8ba6a5"/></linearGradient>
- <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#315f70"/><stop offset="1" stop-color="#102d42"/></linearGradient>
- <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#84918c"/><stop offset="1" stop-color="#354c55"/></linearGradient>
- <radialGradient id="light"><stop stop-color="#f4d18a" stop-opacity=".85"/><stop offset="1" stop-color="#f4d18a" stop-opacity="0"/></radialGradient>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101b31"/><stop offset=".48" stop-color="#304d62"/><stop offset="1" stop-color="#a0aaa0"/></linearGradient>
+ <linearGradient id="water" x2="0" y2="1"><stop stop-color="#527c82"/><stop offset=".4" stop-color="#244d5d"/><stop offset="1" stop-color="#0b2638"/></linearGradient>
+ <linearGradient id="land" x2="0" y2="1"><stop stop-color="#71817b"/><stop offset="1" stop-color="#263d48"/></linearGradient>
+ <linearGradient id="wreck" x2="0" y2="1"><stop stop-color="#786d5a"/><stop offset="1" stop-color="#202f38"/></linearGradient>
+ <radialGradient id="break"><stop stop-color="#f6dfb0" stop-opacity=".85"/><stop offset=".28" stop-color="#c5d5c7" stop-opacity=".3"/><stop offset="1" stop-color="#c5d5c7" stop-opacity="0"/></radialGradient>
+ <linearGradient id="beam"><stop stop-color="#f6dda0" stop-opacity=".65"/><stop offset="1" stop-color="#f6dda0" stop-opacity="0"/></linearGradient>
 </defs>
 <rect width="1280" height="720" fill="url(#sky)"/>
-<!-- storm clouds -->
-<path d="M0 130Q180 40 350 115T690 100T1030 80T1280 120V310H0Z" fill="#17283c" opacity=".8"/>
-<path d="M0 225Q200 150 390 220T770 190T1120 205T1280 180V350H0Z" fill="#263e50" opacity=".7"/>
-<path d="M930 130L1020 70 1080 165 1140 90 1210 180" fill="none" stroke="#d3dfd8" stroke-width="7" opacity=".55"/>
-<path d="M0 340L150 300 270 350 410 280 560 350 710 295 850 350 1020 280 1160 335 1280 300V720H0Z" fill="#526b70"/>
-<!-- distant cliffs -->
-<path d="M0 410L130 300 230 355 330 270 460 400 610 320 740 410 900 300 1050 400 1180 310 1280 390V720H0Z" fill="#263f4c"/>
-<path d="M0 425L130 300 180 360 230 355 330 270 390 355 460 400 610 320 665 385 740 410 900 300 955 365 1050 400 1180 310 1230 365 1280 390V720H0Z" fill="url(#stone)"/>
-<!-- submerged city skyline -->
-<g fill="#253b48" opacity=".95">
- <path d="M430 490V360L480 330 530 360V490Z M530 490V315L585 275 640 315V490Z M640 490V385L690 350 740 385V490Z"/>
- <path d="M410 365L480 310 550 365Z M510 320L585 250 660 320Z M620 390L690 330 760 390Z"/>
- <path d="M468 335V300H483V335M575 280V240H592V280M680 355V320H695V355"/>
- <path d="M555 490V420Q585 380 615 420V490Z" fill="#b5a17b" opacity=".7"/>
+<!-- distant storm front and a break in the clouds -->
+<path d="M0 85Q150 20 300 82T590 65T880 90T1280 40V275Q1100 250 930 278T600 250T280 280T0 250Z" fill="#17283c"/>
+<path d="M0 185Q180 120 330 185T620 160T930 190T1280 145V330H0Z" fill="#263e50" opacity=".92"/>
+<path d="M755 0L850 0 1000 265 910 265Z" fill="#c6d1c5" opacity=".12"/>
+<ellipse cx="955" cy="250" rx="270" ry="180" fill="url(#break)"/>
+<path d="M780 190L850 145 905 195 970 115 1035 195 1100 150 1170 210" fill="none" stroke="#d8dfd3" stroke-width="8" opacity=".4"/>
+<!-- far headlands -->
+<path d="M0 385L95 315 180 345 270 270 370 345 455 310 560 390 670 330 760 380 870 290 970 360 1080 275 1180 345 1280 295V550H0Z" fill="#263e4a"/>
+<path d="M0 410L95 315 180 345 270 270 330 330 370 345 455 310 560 390 670 330 760 380 870 290 930 340 970 360 1080 275 1140 325 1180 345 1280 295V550H0Z" fill="url(#land)"/>
+<!-- drowned settlement on the low coast -->
+<g fill="#263943" stroke="#172c37" stroke-width="5">
+ <path d="M360 465V380L410 345 460 380V475Z M455 475V350L515 305 575 350V480Z M570 480V400L620 365 670 400V485Z M680 480V365L730 325 780 365V490Z"/>
+ <path d="M340 385L410 330 480 385Z M430 355L515 285 600 355Z M550 405L620 345 690 405Z M655 375L730 305 805 375Z"/>
+ <path d="M400 350V315H416V350M505 305V265H522V305M720 330V292H738V330"/>
 </g>
-<!-- foreground water -->
-<path d="M0 465Q150 435 300 475T600 470T900 480T1280 455V720H0Z" fill="url(#sea)"/>
-<path d="M0 535Q180 490 360 535T720 525T1080 535T1280 510" fill="none" stroke="#9bb9b8" stroke-width="8" opacity=".35"/>
-<path d="M0 600Q180 565 350 600T700 590T1030 600T1280 575" fill="none" stroke="#a9c5c0" stroke-width="5" opacity=".28"/>
-<!-- broken pier and half-sunken ship -->
-<g fill="#1b303c"><path d="M80 470L310 470 350 500 100 500Z"/><path d="M145 465V380L155 370 165 465Z"/><path d="M165 380L245 435 165 435Z"/><path d="M880 490L1040 490 1100 520 900 520Z"/><path d="M950 490V360L965 340 980 490Z"/><path d="M980 370L1080 455 980 445Z"/></g>
-<path d="M870 520Q970 490 1120 525L1080 560 900 555Z" fill="#425e67"/>
-<!-- lighthouse beam and warm window -->
-<path d="M1040 320L1220 245 1240 285 1050 345Z" fill="#d9e7ce" opacity=".17"/>
-<circle cx="585" cy="435" r="115" fill="url(#light)"/>
-<path d="M0 690Q180 660 360 690T720 680T1080 690T1280 670" fill="none" stroke="#b8d0ca" stroke-width="5" opacity=".35"/>
-<!-- rain -->
-<g stroke="#c3d6d5" stroke-width="2" opacity=".28"><path d="M90 190L55 280M230 160L195 250M380 205L345 295M780 145L745 235M930 210L895 300M1120 160L1085 250M1210 230L1175 320"/></g>
+<g fill="#b8aa87" opacity=".5"><path d="M486 475V410Q515 370 544 410V475Z M706 480V420Q730 390 754 420V480Z"/></g>
+<!-- half-submerged rooftops and broken causeway -->
+<path d="M0 475L130 448 250 470 350 438 470 468 570 440 680 472 800 438 920 465 1040 435 1160 465 1280 430V720H0Z" fill="url(#water)"/>
+<path d="M0 505L125 480 250 502 370 477 490 505 620 478 760 505 890 477 1020 500 1140 475 1280 500" fill="none" stroke="#b6c8bc" stroke-width="8" opacity=".42"/>
+<path d="M0 575Q160 540 310 580T620 565T930 585T1280 550" fill="none" stroke="#8eb1b0" stroke-width="5" opacity=".34"/>
+<path d="M0 655Q190 620 370 658T740 640T1080 660T1280 635" fill="none" stroke="#b7c8bd" stroke-width="4" opacity=".25"/>
+<g fill="#344c53"><path d="M85 470L300 465 365 490 105 505Z"/><path d="M120 470V425L133 414 146 470M250 468V430L264 420 277 468"/><path d="M760 470L920 455 985 478 790 495Z"/></g>
+<!-- wrecked fleet: several distinct broken masts on the horizon -->
+<g stroke="#172c37" stroke-width="11" stroke-linecap="round" fill="none">
+ <path d="M180 470L190 300M190 345L120 390M190 365L250 405"/>
+ <path d="M870 465L890 275M890 340L820 390M890 355L960 410"/>
+ <path d="M1080 470L1065 330M1068 385L1015 420"/>
+</g>
+<g fill="#263c46"><path d="M120 390L190 345 176 414Z M190 365L250 405 198 422Z M820 390L890 340 875 425Z M890 355L960 410 900 430Z"/></g>
+<!-- foreground wreck hull -->
+<path d="M690 520Q820 485 1010 510L1110 545 1040 600 800 592 720 560Z" fill="url(#wreck)" stroke="#172d38" stroke-width="9"/>
+<path d="M760 520L820 490 890 515 940 490 1010 515" fill="none" stroke="#a08d6b" stroke-width="8" opacity=".65"/>
+<path d="M890 505L910 360M910 400L980 450" stroke="#1b303a" stroke-width="12" stroke-linecap="round"/>
+<path d="M910 390L980 450 915 442Z" fill="#53646a" opacity=".7"/>
+<!-- tilted beacon on the far headland, not a harbor scene -->
+<path d="M1120 360L1145 260 1170 360Z" fill="#344b53" stroke="#1b303a" stroke-width="6"/>
+<rect x="1135" y="245" width="20" height="24" fill="#d7c69a"/>
+<path d="M1145 250L970 210 985 190 1150 235Z" fill="url(#beam)"/>
+<path d="M1120 360L1145 260 1170 360" fill="none" stroke="#9eaa9d" stroke-width="5"/>
+<!-- rain curtains -->
+<g stroke="#c5d5d1" stroke-width="3" opacity=".25"><path d="M65 130L25 245M210 90L170 205M355 150L315 265M520 100L480 215M700 145L660 260M880 80L840 195M1060 125L1020 240M1210 90L1170 205"/></g>
+<!-- foam around wrecks and rocks -->
+<g fill="none" stroke="#d2ded2" stroke-width="5" opacity=".55"><path d="M660 535q35 -20 70 0t70 0M720 585q40 -18 80 0t80 0M100 540q30 -15 60 0t60 0M1040 610q35 -18 70 0t70 0"/></g>
+<g fill="#182f3a"><path d="M0 690L80 650 145 690 215 660 285 700 370 660 450 705 535 665 615 710H0Z"/><path d="M1040 700L1110 655 1175 695 1235 660 1280 685V720H1040Z"/></g>
 </svg>
