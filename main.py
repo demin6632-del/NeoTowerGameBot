@@ -112,7 +112,7 @@ LOCATION_ARTWORK = {
     "чёрное болото": "locations/black_swamp.svg",
     "черное болото": "locations/black_swamp.svg",
     "кладбище безымянных": "locations/nameless_graveyard.svg",
-    "старая обсерватория": None,
+    "старая обсерватория": "locations/old_observatory.svg",
     "склеп королей": None,
     "крепость расколотого солнца": "locations/ruined_castle.png",
     "северный дозорный перевал": "locations/crystal_cavern.png",
