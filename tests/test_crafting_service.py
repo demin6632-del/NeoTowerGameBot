@@ -6,6 +6,11 @@ import database
 
 from crafting_service import (
     MAX_UPGRADE_LEVEL,
+    UPGRADE_RECIPES,
+    gear_durability,
+    durability_for_item,
+    build_durability_catalog,
+    repair_equipment,
     RECIPES,
     UPGRADE_RECIPES,
     build_crafting_catalog,
@@ -57,7 +62,7 @@ class CraftingCatalogTests(unittest.TestCase):
             "equipment_upgrade:steel_sword:nope",
         ])
         self.assertEqual(levels, {"steel_sword": 2, "guardian_armor": 3})
-        self.assertEqual(MAX_UPGRADE_LEVEL, 3)
+        self.assertEqual(MAX_UPGRADE_LEVEL, 5)
 
     def test_upgrade_catalog_shows_next_stats_and_materials(self):
         catalog = build_upgrade_catalog(
@@ -77,7 +82,9 @@ class CraftingCatalogTests(unittest.TestCase):
             ["guardian_armor"],
             ["equipment_upgrade:guardian_armor:1",
              "equipment_upgrade:guardian_armor:2",
-             "equipment_upgrade:guardian_armor:3"],
+             "equipment_upgrade:guardian_armor:3",
+             "equipment_upgrade:guardian_armor:4",
+             "equipment_upgrade:guardian_armor:5"],
         )
         armor = catalog[0]
         self.assertTrue(armor["maxed"])
@@ -145,6 +152,57 @@ class CraftingTransactionTests(unittest.TestCase):
         database.add_item(882211, "steel_armor")
         self.assertEqual(enchant_equipment(882211, "steel_armor", "flame")["error"],
                          "incompatible_enchantment")
+
+    def test_durability_defaults_by_rarity_and_parses_persisted_flags(self):
+        self.assertEqual(durability_for_item("iron_sword", [])["current"], 100)
+        self.assertEqual(durability_for_item("void_reaper", [])["maximum"], 180)
+        parsed = gear_durability(["gear_durability:iron_sword:0:100", "gear_durability:unknown:4:5"])
+        self.assertEqual(parsed, {"iron_sword": {"current": 0, "maximum": 100}})
+
+    def test_repair_consumes_materials_and_restores_full_durability(self):
+        database.add_item(882211, "iron_sword")
+        for _ in range(4):
+            database.add_item(882211, "scrap_metal")
+        for _ in range(2):
+            database.add_item(882211, "beast_hide")
+        database.set_story_progress(882211, 0, ["gear_durability:iron_sword:0:100"])
+        result = repair_equipment(882211, "iron_sword")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["durability"], 100)
+        flags = database.get_story_progress(882211)["flags"]
+        self.assertEqual(durability_for_item("iron_sword", flags)["current"], 100)
+        self.assertEqual(database.get_inventory(882211).count("scrap_metal"), 0)
+        self.assertEqual(database.get_inventory(882211).count("beast_hide"), 0)
+
+    def test_repair_with_insufficient_materials_is_atomic(self):
+        database.add_item(882211, "iron_sword")
+        database.add_item(882211, "scrap_metal")
+        database.set_story_progress(882211, 0, ["gear_durability:iron_sword:0:100"])
+        before = database.get_inventory(882211)
+        result = repair_equipment(882211, "iron_sword")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "materials_missing")
+        self.assertEqual(database.get_inventory(882211), before)
+
+    def test_upgrade_recipes_include_plus_four_and_plus_five(self):
+        self.assertEqual(set(UPGRADE_RECIPES), {1, 2, 3, 4, 5})
+        self.assertEqual(MAX_UPGRADE_LEVEL, 5)
+
+    def test_broken_equipment_has_no_combat_bonus(self):
+        player = {"id": 882211, "equipment": "iron_sword"}
+        database.set_story_progress(882211, 0, ["gear_durability:iron_sword:0:100"])
+        self.assertEqual(get_equipment_bonus(player), 0)
+
+    def test_unique_boss_artifact_is_not_duplicated_by_later_boss_rewards(self):
+        first = database.grant_reward_once(
+            882211, "test:guardian-boss-one", extra_items=["guardian_crown"]
+        )
+        second = database.grant_reward_once(
+            882211, "test:guardian-boss-two", extra_items=["guardian_crown"]
+        )
+        self.assertTrue(first)
+        self.assertTrue(second)
+        self.assertEqual(database.get_inventory(882211).count("guardian_crown"), 1)
 
 
     def tearDown(self):

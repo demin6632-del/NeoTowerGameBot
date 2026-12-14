@@ -3,7 +3,7 @@ import random
 from tower import TOWER
 from inventory import ITEMS
 from database import get_story_progress
-from crafting_service import equipment_upgrade_levels, gear_stat_modifiers
+from crafting_service import equipment_upgrade_levels, gear_stat_modifiers, durability_for_item
 
 
 def create_enemy(floor):
@@ -31,27 +31,31 @@ def _equipment_upgrade_flags(player, progress_flags=None):
     return equipment_upgrade_levels(progress_flags)
 
 
-def get_equipment_bonus(player, upgrade_levels=None):
+def get_equipment_bonus(player, upgrade_levels=None, progress_flags=None):
     equipment = player["equipment"] if "equipment" in player.keys() else ""
-    levels = upgrade_levels if upgrade_levels is not None else _equipment_upgrade_flags(player)
-    modifiers = gear_stat_modifiers(_player_progress_flags(player))
+    flags = progress_flags if progress_flags is not None else _player_progress_flags(player)
+    levels = upgrade_levels if upgrade_levels is not None else equipment_upgrade_levels(flags)
+    modifiers = gear_stat_modifiers(flags)
     return sum(
         ITEMS.get(item, {}).get("damage", 0)
         + (levels.get(item, 0) * 3 if ITEMS.get(item, {}).get("damage") else 0)
         + modifiers.get(item, {}).get("damage", 0)
-        for item in (equipment or "").split(",") if item in ITEMS
+        for item in (equipment or "").split(",")
+        if item in ITEMS and durability_for_item(item, flags)["current"] > 0
     )
 
 
-def get_equipment_armor_bonus(player, upgrade_levels=None):
+def get_equipment_armor_bonus(player, upgrade_levels=None, progress_flags=None):
     equipment = player["equipment"] if "equipment" in player.keys() else ""
-    levels = upgrade_levels if upgrade_levels is not None else _equipment_upgrade_flags(player)
-    modifiers = gear_stat_modifiers(_player_progress_flags(player))
+    flags = progress_flags if progress_flags is not None else _player_progress_flags(player)
+    levels = upgrade_levels if upgrade_levels is not None else equipment_upgrade_levels(flags)
+    modifiers = gear_stat_modifiers(flags)
     return sum(
         ITEMS.get(item, {}).get("armor", 0)
         + (levels.get(item, 0) * 3 if ITEMS.get(item, {}).get("armor") else 0)
         + modifiers.get(item, {}).get("armor", 0)
-        for item in (equipment or "").split(",") if item in ITEMS
+        for item in (equipment or "").split(",")
+        if item in ITEMS and durability_for_item(item, flags)["current"] > 0
     )
 
 
@@ -93,8 +97,8 @@ def battle_turn(player, state, action):
 
     progress_flags = _player_progress_flags(player)
     upgrade_levels = _equipment_upgrade_flags(player, progress_flags)
-    attack_bonus = get_equipment_bonus(player, upgrade_levels) + max(0, int(state.get("tower_attack_bonus", 0)))
-    armor_bonus = get_equipment_armor_bonus(player, upgrade_levels)
+    attack_bonus = get_equipment_bonus(player, upgrade_levels, progress_flags) + max(0, int(state.get("tower_attack_bonus", 0)))
+    armor_bonus = get_equipment_armor_bonus(player, upgrade_levels, progress_flags)
     effective_armor = player["armor"] + armor_bonus
     log = state["log"]
     enemy = state["enemy"]

@@ -2,6 +2,7 @@
 from collections import Counter
 import hashlib
 import json
+import math
 
 from database import connect, get_story_progress
 from inventory import ITEMS
@@ -199,12 +200,73 @@ def enchant_equipment(user_id, item_id, enchant_id):
         db.close()
 
 
-MAX_UPGRADE_LEVEL = 3
+MAX_UPGRADE_LEVEL = 5
 UPGRADE_RECIPES = {
     1: {"scrap_metal": 2, "beast_hide": 1},
     2: {"scrap_metal": 2, "abyss_crystal": 2},
     3: {"abyss_crystal": 3, "beast_hide": 2},
+    4: {"abyss_crystal": 5, "arcane_dust": 3, "guardian_trophy": 1},
+    5: {"abyss_crystal": 8, "soul_shard": 5, "guardian_trophy": 2, "guardian_core": 1},
 }
+
+EQUIPMENT_TYPES = {"weapon", "armor", "helmet", "shield", "gloves", "boots", "ring", "amulet", "artifact"}
+
+
+def max_gear_durability(item_id):
+    rarity = ITEMS.get(item_id, {}).get("rarity", "common")
+    return {"common": 100, "uncommon": 120, "rare": 140,
+            "epic": 160, "legendary": 180}.get(rarity, 100)
+
+
+def gear_durability(flags):
+    result = {}
+    for flag in flags or []:
+        if not isinstance(flag, str) or not flag.startswith("gear_durability:"):
+            continue
+        parts = flag.split(":")
+        if len(parts) != 4 or parts[1] not in ITEMS:
+            continue
+        try:
+            maximum = max(1, min(int(parts[3]), 300))
+            current = max(0, min(int(parts[2]), maximum))
+        except (TypeError, ValueError):
+            continue
+        result[parts[1]] = {"current": current, "maximum": maximum}
+    return result
+
+
+def durability_for_item(item_id, flags):
+    saved = gear_durability(flags).get(item_id)
+    maximum = max_gear_durability(item_id)
+    if not saved:
+        return {"current": maximum, "maximum": maximum}
+    return {"current": min(saved["current"], maximum), "maximum": maximum}
+
+
+def build_durability_catalog(items, flags):
+    counts = Counter(item for item in items if item in ITEMS)
+    result = []
+    for item_id, quantity in counts.items():
+        if ITEMS[item_id].get("type") not in EQUIPMENT_TYPES:
+            continue
+        state = durability_for_item(item_id, flags)
+        missing = state["maximum"] - state["current"]
+        if missing <= 0:
+            continue
+        materials = {
+            "scrap_metal": max(1, math.ceil(missing / 25)),
+            "beast_hide": max(1, math.ceil(missing / 50)),
+        }
+        owned = Counter(items)
+        result.append({
+            "id": item_id, "name": ITEMS[item_id]["name"],
+            "current": state["current"], "maximum": state["maximum"],
+            "percent": int(state["current"] * 100 / state["maximum"]),
+            "broken": state["current"] <= 0, "quantity": quantity,
+            "materials": _material_rows(materials, owned),
+            "can_repair": all(owned.get(key, 0) >= amount for key, amount in materials.items()),
+        })
+    return result
 
 
 def equipment_upgrade_levels(flags):
@@ -357,6 +419,69 @@ def craft_item(user_id, item_id):
         db.execute("UPDATE players SET inventory=? WHERE id=?", (",".join(inventory), user_id))
         db.commit()
         return {"ok": True, "item": ITEMS[item_id], "inventory": inventory, "affix": affix_id}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+
+def repair_equipment(user_id, item_id):
+    if item_id not in ITEMS or ITEMS[item_id].get("type") not in EQUIPMENT_TYPES:
+        return {"ok": False, "error": "unknown_equipment"}
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        lock = " FOR UPDATE" if __import__("database").DATABASE_URL else ""
+        db.execute(
+            "INSERT INTO story_progress(user_id, scene, flags, completed) "
+            "VALUES(?,0,'[]',0) ON CONFLICT(user_id) DO NOTHING", (user_id,)
+        )
+        progress = db.execute(
+            "SELECT flags FROM story_progress WHERE user_id=?" + lock, (user_id,)
+        ).fetchone()
+        try:
+            flags = json.loads(progress["flags"] or "[]") if progress else []
+        except (TypeError, ValueError):
+            flags = []
+        if not isinstance(flags, list):
+            flags = []
+        player = db.execute(
+            "SELECT inventory FROM players WHERE id=?" + lock, (user_id,)
+        ).fetchone()
+        if not player:
+            db.rollback()
+            return {"ok": False, "error": "player_not_found"}
+        inventory = [value for value in (player["inventory"] or "").split(",") if value]
+        if item_id not in inventory:
+            db.rollback()
+            return {"ok": False, "error": "equipment_not_owned"}
+        state = durability_for_item(item_id, flags)
+        missing = state["maximum"] - state["current"]
+        if missing <= 0:
+            db.rollback()
+            return {"ok": False, "error": "already_repaired"}
+        materials = {
+            "scrap_metal": max(1, math.ceil(missing / 25)),
+            "beast_hide": max(1, math.ceil(missing / 50)),
+        }
+        if not _remove_materials(inventory, materials):
+            db.rollback()
+            return {"ok": False, "error": "materials_missing"}
+        prefix = "gear_durability:" + item_id + ":"
+        flags = [value for value in flags if not (
+            isinstance(value, str) and value.startswith(prefix)
+        )]
+        flags.append(f"gear_durability:{item_id}:{state['maximum']}:{state['maximum']}")
+        db.execute("UPDATE players SET inventory=? WHERE id=?", (",".join(inventory), user_id))
+        db.execute(
+            "UPDATE story_progress SET flags=? WHERE user_id=?",
+            (json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":")), user_id),
+        )
+        db.commit()
+        return {"ok": True, "item": item_id, "durability": state["maximum"],
+                "inventory": inventory, "materials": materials}
     except Exception:
         db.rollback()
         raise
