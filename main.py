@@ -103,13 +103,68 @@ TELEGRAM_ARTWORK = (
 )
 
 
+# Location art is selected only from an exact location heading. Never scan
+# the whole narrative: descriptions often mention unrelated places or objects.
+LOCATION_ARTWORK = {
+    "пепельная деревня": "locations/burning_ruins.png",
+    "шепчущий лес": None,
+    "затонувший архив": None,
+    "чёрное болото": None,
+    "черное болото": None,
+    "кладбище безымянных": "locations/cathedral.png",
+    "старая обсерватория": None,
+    "склеп королей": None,
+    "крепость расколотого солнца": "locations/ruined_castle.png",
+    "северный дозорный перевал": "locations/crystal_cavern.png",
+    "затонувшая гавань": None,
+    "пепельные земли": None,
+    "топи забвения": None,
+    "рубеж расколотого солнца": None,
+    "северные пустоши": None,
+    "затонувшее побережье": None,
+    "пепельная равнина": "locations/burning_ruins.png",
+    "шёпотная чаща": None,
+    "шепотная чаща": None,
+    "поля забытых святынь": "locations/cathedral.png",
+    "корневые топи": None,
+    "кипящие трясины": None,
+    "острова мёртвого лотоса": None,
+    "острова мертвого лотоса": None,
+    "выжженные плато": "locations/burning_ruins.png",
+    "поля сломанных машин": None,
+    "пески расколотого света": None,
+    "ине́йные пустоши": None,
+    "инейные пустоши": "locations/crystal_cavern.png",
+    "ледяные карнизы": "locations/crystal_cavern.png",
+    "ночи синего пламени": None,
+    "приливные руины": None,
+    "кладбище кораблей": None,
+    "берег чёрных раковин": None,
+    "берег черных раковин": None,
+}
+
 def image_for_text(text: str) -> str | None:
-    """Return a public URL for a curated asset matching this Telegram message."""
-    normalized = str(text or "").casefold()
-    for keywords, asset_path in TELEGRAM_ARTWORK:
-        if any(keyword in normalized for keyword in keywords):
+    """Return only a semantically valid curated image for the message."""
+    lines = [line.strip().strip("🏚🌲📚🌫🪦🔭⚰️🏰🏔️⚓❄️🌿🫧🪷☀️⚙️🏜️🌊🐚")
+             .strip().casefold() for line in str(text or "").splitlines() if line.strip()]
+    # World/location messages have a stable first-line title (icon + uppercase name).
+    if lines:
+        location_name = lines[0].strip(" .:—-")
+        if location_name in LOCATION_ARTWORK:
+            asset_path = LOCATION_ARTWORK[location_name]
+            if not asset_path:
+                return None
             local_path = ARTWORK_DIR / asset_path
-            # The curated game assets are SVG; Telegram photos need raster images.
+            return local_path if local_path.is_file() else None
+
+    # Non-location artwork is also matched against the title only, not the
+    # descriptive body, to prevent unrelated words from selecting an image.
+    title = lines[0] if lines else ""
+    for keywords, asset_path in TELEGRAM_ARTWORK:
+        if asset_path.startswith("locations/"):
+            continue
+        if any(title == keyword or title.startswith(keyword + " ") for keyword in keywords):
+            local_path = ARTWORK_DIR / asset_path
             return local_path if local_path.is_file() else None
     return None
 
