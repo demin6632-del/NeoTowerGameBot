@@ -773,6 +773,28 @@ def init_db():
     if "treasury" not in guild_columns:
         cursor.execute("ALTER TABLE guilds ADD COLUMN treasury INTEGER NOT NULL DEFAULT 0")
 
+    # Telegram user IDs are 64-bit. PostgreSQL INTEGER is only 32-bit and
+    # rejects real Telegram accounts (typically around 10 digits), which made
+    # character creation fail before the player could enter the game.
+    if DATABASE_URL:
+        player_id_type = cursor.execute(
+            "SELECT data_type FROM information_schema.columns "
+            "WHERE table_schema = current_schema() AND table_name = 'players' "
+            "AND column_name = 'id'"
+        ).fetchone()
+        if player_id_type and player_id_type["data_type"] == "integer":
+            cursor.execute("ALTER TABLE players ALTER COLUMN id TYPE BIGINT")
+
+        user_id_columns = cursor.execute(
+            "SELECT table_name FROM information_schema.columns "
+            "WHERE table_schema = current_schema() AND column_name = 'user_id' "
+            "AND data_type = 'integer'"
+        ).fetchall()
+        for row in user_id_columns:
+            table_name = row["table_name"]
+            if re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_]*", table_name):
+                cursor.execute(f'ALTER TABLE "{table_name}" ALTER COLUMN user_id TYPE BIGINT')
+
     # Migrate existing databases without deleting player progress.
     if DATABASE_URL:
         columns = {
