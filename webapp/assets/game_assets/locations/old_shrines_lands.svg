@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#202638"/><stop offset=".58" stop-color="#78606a"/><stop offset="1" stop-color="#c59a79"/></linearGradient>
+ <linearGradient id="plain" x2="0" y2="1"><stop stop-color="#79664d"/><stop offset="1" stop-color="#282725"/></linearGradient>
+ <linearGradient id="rock" x2="0" y2="1"><stop stop-color="#9d8a76"/><stop offset="1" stop-color="#3d3938"/></linearGradient>
+ <radialGradient id="aura"><stop stop-color="#f8d995" stop-opacity=".85"/><stop offset="1" stop-color="#f8d995" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="300" cy="170" r="115" fill="url(#aura)"/><circle cx="300" cy="170" r="42" fill="#efd4a2" opacity=".8"/>
+<path d="M0 370L145 295 270 355 420 265 570 350 730 275 875 355 1040 270 1180 350 1280 300V520H0Z" fill="#343239"/>
+<path d="M0 445L160 375 330 430 500 350 680 430 855 360 1030 430 1180 365 1280 410V590H0Z" fill="#55483f"/>
+<path d="M0 465Q220 420 420 470T850 455T1280 455V720H0Z" fill="url(#plain)"/>
+<!-- distant ruined sanctuary -->
+<g transform="translate(890 305)" fill="#514943" stroke="#28282a" stroke-width="9">
+ <path d="M-145 110V-25L0-105 145-25V110Z"/>
+ <path d="M-170-25H170L0-135Z" fill="#807060"/>
+ <path d="M-112 0H-80V110H-112ZM-18 0H18V110H-18ZM80 0H112V110H80Z"/>
+ <path d="M-45 110V48Q0-8 45 48V110Z" fill="#24252a"/>
+ <path d="M-155 112H155" stroke="#b09a7e" stroke-width="13"/>
+</g>
+<!-- sacred standing stones -->
+<g fill="url(#rock)" stroke="#302d2d" stroke-width="8">
+ <path d="M145 560L170 365 230 330 275 560Z"/>
+ <path d="M330 590L350 445 402 415 440 590Z"/>
+ <path d="M1070 570L1090 380 1145 345 1180 570Z"/>
+ <path d="M690 550L708 430 752 400 780 550Z"/>
+</g>
+<!-- carved symbols -->
+<g stroke="#d7b57d" stroke-width="5" fill="none" opacity=".65">
+ <path d="M195 390l24 28-24 28 24 28-24 28M375 470l18-20 18 20-18 20zM1110 420l25 24-25 24 25 24"/>
+ <circle cx="725" cy="465" r="17"/><path d="M725 440v50m-25-25h50"/>
+</g>
+<!-- broken altar circle -->
+<ellipse cx="610" cy="610" rx="190" ry="50" fill="#17191b" opacity=".5"/>
+<path d="M460 600L485 535 735 535 765 600Z" fill="#6f6256" stroke="#2e2c2b" stroke-width="10"/>
+<path d="M500 535L535 485 685 485 720 535Z" fill="#9b8872" stroke="#35302e" stroke-width="8"/>
+<path d="M560 485L575 420 645 420 660 485Z" fill="#554e49" stroke="#302d2d" stroke-width="8"/>
+<path d="M600 420V365m-28 25h56" stroke="#eac783" stroke-width="8"/>
+<circle cx="600" cy="390" r="78" fill="url(#aura)"/>
+<!-- fallen pillars and stone fragments -->
+<g fill="#847463" stroke="#3b3634" stroke-width="6">
+ <path d="M40 660L205 620 228 643 62 690Z"/>
+ <path d="M960 665L1080 620 1100 644 980 690Z"/>
+ <path d="M360 680L430 645 450 662 380 700Z"/>
+ <path d="M760 680L825 650 845 668 780 705Z"/>
+</g>
+<!-- sparse dry grasses -->
+<g stroke="#b99a69" stroke-width="5" fill="none" opacity=".8">
+ <path d="M25 700l-8-78m8 78l27-54m-27 54l-28-39M280 700l-12-72m12 72l24-53m-24 53l-32-37M1190 700l-10-85m10 85l25-57m-25 57l-32-42"/>
+</g>
+<!-- drifting sacred motes -->
+<g fill="#f3d9a8" opacity=".7">
+ <circle cx="410" cy="340" r="3"/><circle cx="520" cy="410" r="2"/><circle cx="760" cy="300" r="3"/><circle cx="1000" cy="455" r="2"/><circle cx="250" cy="490" r="3"/><circle cx="660" cy="240" r="2"/>
+</g>
+<path d="M0 700Q230 670 470 700T900 690T1280 700V720H0Z" fill="#17191a" opacity=".7"/>
+</svg>
