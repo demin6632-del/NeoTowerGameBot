@@ -127,7 +127,7 @@ LOCATION_ARTWORK = {
     "кладбище кораблей": "locations/ship_graveyard.svg",
     "старая обсерватория": "locations/old_observatory.svg",
     "склеп королей": "locations/kings_crypt.svg",
-    "крепость расколотого солнца": "locations/ruined_castle.png",
+    "крепость расколотого солнца": "locations/sunfractured_keep.svg",
     "северный дозорный перевал": "locations/northern_watch_pass.svg",
     "затонувшая гавань": "locations/sunken_harbor.svg",
     "пепельные земли": "locations/ashlands.jpg",
@@ -143,7 +143,7 @@ LOCATION_ARTWORK = {
     "кипящие трясины": "locations/boiling_mire.svg",
     "острова мёртвого лотоса": "locations/dead_lotus_islands.svg",
     "острова мертвого лотоса": "locations/dead_lotus_islands.svg",
-    "выжженные плато": "locations/burning_ruins.png",
+    # Removed duplicate key: keep scorched_plateaus.svg above.
     "поля сломанных машин": "locations/broken_machinery_fields.svg",
     "пески расколотого света": "locations/shattered_light_sands.svg",
     "ине́йные пустоши": "locations/frostbitten_wastes.svg",
