@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#171e28"/><stop offset=".48" stop-color="#51545a"/><stop offset="1" stop-color="#a09a88"/></linearGradient>
+ <linearGradient id="ground" x2="0" y2="1"><stop stop-color="#777467"/><stop offset="1" stop-color="#292d30"/></linearGradient>
+ <linearGradient id="ash" x2="0" y2="1"><stop stop-color="#b6ad98" stop-opacity=".45"/><stop offset="1" stop-color="#77776f" stop-opacity="0"/></linearGradient>
+ <radialGradient id="sun"><stop stop-color="#e4d7b6" stop-opacity=".65"/><stop offset="1" stop-color="#e4d7b6" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="880" cy="235" r="205" fill="url(#sun)"/>
+<circle cx="880" cy="235" r="64" fill="#c6bda8" opacity=".28"/>
+<!-- distant ridges -->
+<path d="M0 390 120 300 225 355 360 245 470 350 610 270 735 355 860 255 990 350 1110 275 1280 365V540H0Z" fill="#44494b"/>
+<path d="M0 445 160 365 300 425 455 330 600 420 755 345 900 420 1060 335 1190 410 1280 375V570H0Z" fill="#353c3e"/>
+<!-- ruined road and abandoned watch structure -->
+<g opacity=".8">
+ <path d="M500 455V330L555 285 610 330V455Z" fill="#343a3a" stroke="#20292b" stroke-width="10"/>
+ <path d="M480 332 555 265 630 332Z" fill="#4a4b46" stroke="#20292b" stroke-width="9"/>
+ <path d="M535 455V365Q555 335 575 365V455Z" fill="#171f21"/>
+ <path d="M545 300 555 280 566 300" fill="none" stroke="#a99d83" stroke-width="5"/>
+</g>
+<path d="M525 720Q610 610 635 525Q655 470 710 420Q760 480 735 545Q700 635 790 720Z" fill="#a69c85" opacity=".55"/>
+<path d="M595 720Q655 615 670 530Q680 485 710 455Q730 505 700 575Q675 650 735 720Z" fill="#d0c3a5" opacity=".24"/>
+<!-- broken road markers and rusted remains -->
+<g fill="#272f31" stroke="#59605d" stroke-width="7">
+ <path d="M185 535 215 435 245 535Z"/><path d="M215 440V385" fill="none" stroke-width="10"/>
+ <path d="M1030 500 1075 390 1110 505Z"/><path d="M1070 405V350" fill="none" stroke-width="9"/>
+ <path d="M860 565 900 510 950 570 925 590Z"/>
+</g>
+<g fill="none" stroke="#3b4140" stroke-width="18" stroke-linecap="round">
+ <path d="M70 630 175 570 245 590 310 545"/>
+ <path d="M980 655 1060 600 1140 625 1215 570"/>
+</g>
+<!-- ash drifts -->
+<path d="M0 540Q130 490 260 535T520 540Q650 500 790 535T1080 525Q1180 505 1280 545V720H0Z" fill="url(#ground)"/>
+<g fill="#c2b9a5" opacity=".23">
+ <path d="M0 590Q130 550 270 585T520 585Q680 555 820 590T1100 580Q1200 560 1280 590V635Q1140 605 1030 625T780 625Q600 600 450 630T160 625L0 650Z"/>
+ <path d="M100 680Q260 630 400 675T700 670Q850 635 1000 675T1280 660V720H100Z"/>
+</g>
+<!-- windblown ash streaks -->
+<g fill="none" stroke="#d0c7b2" stroke-linecap="round" opacity=".42">
+ <path d="M55 470Q190 445 320 460" stroke-width="5"/><path d="M770 390Q910 365 1080 385" stroke-width="4"/>
+ <path d="M340 615Q510 590 650 605" stroke-width="6"/><path d="M880 675Q1040 650 1190 665" stroke-width="5"/>
+ <path d="M20 350Q150 330 265 345" stroke-width="3"/><path d="M620 300Q710 285 795 295" stroke-width="3"/>
+</g>
+<!-- dead trees -->
+<g fill="none" stroke="#252d2d" stroke-linecap="round">
+ <path d="M75 585Q100 480 82 390Q65 325 20 285M85 420Q135 380 150 315M80 465Q30 420 10 390" stroke-width="19"/>
+ <path d="M1190 580Q1150 475 1185 380Q1210 320 1260 285M1175 430Q1115 390 1100 325M1180 475Q1235 435 1270 410" stroke-width="22"/>
+ <path d="M350 565Q375 505 365 450Q355 415 325 390M365 465Q405 435 420 400" stroke-width="12"/>
+</g>
+<!-- distant ash haze -->
+<g fill="#d1c9b8" opacity=".17"><ellipse cx="330" cy="430" rx="300" ry="48"/><ellipse cx="900" cy="465" rx="360" ry="55"/><ellipse cx="640" cy="550" rx="520" ry="45"/></g>
+<!-- scattered ember specks -->
+<g fill="#d9a477" opacity=".75">
+ <circle cx="260" cy="570" r="3"/><circle cx="430" cy="500" r="2"/><circle cx="945" cy="545" r="3"/><circle cx="1090" cy="470" r="2"/><circle cx="710" cy="610" r="2"/>
+</g>
+</svg>
