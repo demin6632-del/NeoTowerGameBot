@@ -556,13 +556,16 @@
       rune_plate: "armor/dark_cloak.svg",
       storm_guard: "armor/red_cloak.svg",
       dragon_scale: "armor/blue_cloak.svg",
+      void_aegis: "armor/lion_shield.svg",
       iron_helm: "armor/iron_helmet.svg",
       abyss_helm: "armor/dark_helmet.svg",
+      swift_boots: "armor/boots.svg",
       warrior_ring: "consumables/gold_ring.svg",
       abyss_ring: "consumables/ruby_ring.svg",
-      abyss_artifact: "consumables/crystal_violet.svg",
+      old_amulet: "consumables/sapphire_ring.svg",
+      abyss_artifact: "consumables/ancient_tome.svg",
       health_potion: "consumables/health_potion_red.svg",
-      abyss_crystal: "consumables/crystal_blue.svg",
+      abyss_crystal: "consumables/crystal_violet.svg"
     };
     return exact[id] || null;
   }
