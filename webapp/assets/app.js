@@ -719,7 +719,7 @@
       if (itemImage) row.append(gameImage(itemImage, "item-icon-image", item.name));
       else row.append(element("div", "item-icon", itemIcon(item.type)));
       const copy = element("div", "item-copy");
-      copy.append(element("strong", "", item.name));
+      copy.append(element("strong", "", displayItemName(item.name)));
       const traits = [];
       if (item.damage !== null) traits.push("Урон +" + item.damage);
       if (item.armor !== null) traits.push("Защита +" + item.armor);
