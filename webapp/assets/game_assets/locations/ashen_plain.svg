@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#202b35"/><stop offset=".55" stop-color="#59616a"/><stop offset="1" stop-color="#a18e7c"/></linearGradient>
+ <linearGradient id="ash" x2="0" y2="1"><stop stop-color="#77736f"/><stop offset=".48" stop-color="#4c4b4b"/><stop offset="1" stop-color="#242b30"/></linearGradient>
+ <linearGradient id="smoke" x2="0" y2="1"><stop stop-color="#c1b9ad" stop-opacity=".05"/><stop offset="1" stop-color="#d0c5b7" stop-opacity=".55"/></linearGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="22"/></filter>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<!-- distant ash cloud banks -->
+<g fill="#c0b5a8" opacity=".22" filter="url(#blur)">
+ <ellipse cx="250" cy="210" rx="300" ry="80"/><ellipse cx="760" cy="160" rx="360" ry="95"/><ellipse cx="1120" cy="280" rx="260" ry="75"/>
+</g>
+<path d="M0 390 120 340 240 370 360 310 500 375 650 325 790 380 930 315 1080 365 1190 320 1280 350V560H0Z" fill="#343a3e"/>
+<!-- far silhouettes of burned settlement -->
+<g fill="#252c30" stroke="#171e23" stroke-width="10">
+ <path d="M130 430V300l70-65 75 65v130Z"/><path d="M165 300 200 235l35 65"/>
+ <path d="M355 420V270l92-78 90 78v150Z"/><path d="M390 270 447 192l52 78"/>
+ <path d="M865 420V295l75-58 78 58v125Z"/><path d="M900 295 940 237l43 58"/>
+ <path d="M1080 430V315l68-56 70 56v115Z"/>
+</g>
+<!-- collapsed rooflines and exposed beams -->
+<g fill="none" stroke="#171b1e" stroke-linecap="round">
+ <path d="m115 320 95-95 70 80m-150-35 95 75m-30-115-5 170" stroke-width="16"/>
+ <path d="m330 290 120-110 105 120m-160-65 135 100m-90-145-10 220" stroke-width="18"/>
+ <path d="m840 310 100-85 95 90m-130-55 130 105m-65-130-8 190" stroke-width="15"/>
+ <path d="m1060 330 90-85 90 80m-120-45 120 90" stroke-width="14"/>
+</g>
+<!-- ash-covered plain -->
+<path d="M0 470Q180 430 340 475T660 465T980 470T1280 450V720H0Z" fill="url(#ash)"/>
+<path d="M0 540Q190 500 360 545T720 530T1040 535T1280 510" fill="none" stroke="#aaa198" stroke-width="16" opacity=".24"/>
+<!-- charred beams emerging from ground -->
+<g stroke="#171c20" stroke-linecap="round" fill="none">
+ <path d="M170 635 215 475m-30 105-65-60m82 20 55-55" stroke-width="24"/>
+ <path d="M430 680 470 510m-20 95-75-45m80 10 65-70" stroke-width="30"/>
+ <path d="M770 700 820 490m-25 125-80-55m90 15 75-75" stroke-width="27"/>
+ <path d="M1080 690 1115 505m-20 105-70-50m85 0 65-65" stroke-width="25"/>
+</g>
+<!-- ash drifts and cracked cinders -->
+<g fill="none" stroke="#c1b6a8" opacity=".45">
+ <path d="m40 590 120-22 70 15 95-30m140 75 115-28 85 12m105-38 130-25 95 18m75 52 120-28" stroke-width="5"/>
+ <path d="m90 680 80-18 50 12m250-12 75-18 65 15m220 10 100-20 60 12m110-45 85-16" stroke-width="3"/>
+</g>
+<!-- drifting ash streaks -->
+<g stroke="#d0c6b8" stroke-width="4" opacity=".42">
+ <path d="M0 455h180M300 430h145M600 445h210M940 425h150M1120 470h160"/>
+ <path d="M70 520h110M380 505h130M730 515h150M1020 495h170"/>
+</g>
+<g fill="#d2c7b9" opacity=".75">
+ <circle cx="95" cy="390" r="3"/><circle cx="280" cy="455" r="4"/><circle cx="580" cy="365" r="3"/><circle cx="735" cy="430" r="4"/><circle cx="1010" cy="380" r="3"/><circle cx="1190" cy="445" r="4"/><circle cx="330" cy="600" r="3"/><circle cx="900" cy="625" r="3"/>
+</g>
+<rect y="650" width="1280" height="70" fill="#171e24" opacity=".32"/>
+</svg>

@@ -135,7 +135,7 @@ LOCATION_ARTWORK = {
     "рубеж расколотого солнца": "locations/split_sun_frontier.svg",
     "северные пустоши": "locations/northern_wastes.svg",
     "затонувшее побережье": "locations/sunken_coast.svg",
-    "пепельная равнина": "locations/burning_ruins.png",
+    "пепельная равнина": "locations/ashen_plain.svg",
     "шёпотная чаща": "locations/whispering_grove.svg",
     "шепотная чаща": "locations/whispering_grove.svg",
     "поля забытых святынь": "locations/forgotten_shrines_fields.svg",
