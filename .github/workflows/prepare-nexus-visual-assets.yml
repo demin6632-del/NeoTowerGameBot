@@ -1,0 +1,63 @@
+name: Prepare NEXUS Mini App visual assets
+
+on:
+  push:
+    branches:
+      - feat/miniapp-visual-assets-review
+
+permissions:
+  contents: write
+
+jobs:
+  extract-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/miniapp-visual-assets-review
+      - name: Extract approved image pack
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import shutil
+
+          archive = Path("nexus_visual_assets_pack.zip")
+          if not archive.is_file():
+              raise SystemExit("nexus_visual_assets_pack.zip is missing")
+
+          destination = Path("webapp/assets/game_assets")
+          expected = ("nexus_visual_assets/",)
+          allowed = {".png", ".json", ".txt"}
+          written = 0
+
+          with ZipFile(archive) as bundle:
+              for entry in bundle.infolist():
+                  name = entry.filename
+                  if entry.is_dir() or not name.startswith(expected):
+                      continue
+                  relative = Path(name).relative_to("nexus_visual_assets")
+                  if relative.suffix.lower() not in allowed:
+                      continue
+                  target = destination / relative
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with bundle.open(entry) as source, target.open("wb") as output:
+                      shutil.copyfileobj(source, output)
+                  written += 1
+
+          if written < 60:
+              raise SystemExit(f"Expected at least 60 asset files, extracted {written}")
+          print(f"Extracted {written} files into {destination}")
+          PY
+      - name: Commit extracted assets to this feature branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add webapp/assets/game_assets
+          if git diff --cached --quiet; then
+            echo "No extracted asset changes to commit."
+          else
+            git commit -m "Extract NEXUS Mini App visual assets"
+            git push
+          fi
