@@ -550,7 +550,7 @@
       rune_plate: "armor/blue_chestplate.png",
       storm_guard: "armor/gold_chestplate.png",
       dragon_scale: "armor/dark_helmet.png",
-      void_aegis: "armor/dark_chestplate.png",
+      void_aegis: "armor/blue_chestplate.png",
       iron_helm: "armor/iron_helmet.png",
       abyss_helm: "armor/dark_helmet.png",
       tower_shield: "armor/lion_shield.png",
