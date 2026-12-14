@@ -134,7 +134,7 @@ LOCATION_ARTWORK = {
     "острова мёртвого лотоса": "locations/dead_lotus_islands.svg",
     "острова мертвого лотоса": "locations/dead_lotus_islands.svg",
     "выжженные плато": "locations/burning_ruins.png",
-    "поля сломанных машин": None,
+    "поля сломанных машин": "locations/broken_machinery_fields.svg",
     "пески расколотого света": None,
     "ине́йные пустоши": None,
     "инейные пустоши": "locations/crystal_cavern.png",
