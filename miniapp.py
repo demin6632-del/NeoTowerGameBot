@@ -261,6 +261,7 @@ def serialize_player(player):
 
 def serialize_inventory(items, equipment, upgrade_levels=None, progress_flags=None):
     from crafting_service import gear_stat_modifiers, gear_affixes, gear_enchantments, durability_for_item
+    from gear_sets import SET_ITEM_TO_ID, SET_NAME, active_set_bonus
     upgrade_levels = upgrade_levels or {}
     gear_modifiers = gear_stat_modifiers(progress_flags or [])
     affixes = gear_affixes(progress_flags or [])
@@ -292,6 +293,8 @@ def serialize_inventory(items, equipment, upgrade_levels=None, progress_flags=No
             "durability": durability_for_item(item_id, progress_flags or [])["current"],
             "max_durability": durability_for_item(item_id, progress_flags or [])["maximum"],
             "broken": durability_for_item(item_id, progress_flags or [])["current"] <= 0,
+            "set_id": SET_ITEM_TO_ID.get(item_id),
+            "set_name": SET_NAME if item_id in SET_ITEM_TO_ID else None,
             "equipped_item_name": current["name"] if current else None,
             "damage_diff": (damage or 0) - current_damage if current and damage is not None else None,
             "armor_diff": (armor or 0) - current_armor if current and armor is not None else None,
@@ -346,7 +349,11 @@ async def inventory_handler(request):
         asyncio.to_thread(get_story_progress, user_id),
     )
     upgrades = equipment_upgrade_levels(progress["flags"])
-    return _json_ok({"items": serialize_inventory(items, equipment, upgrades, progress["flags"])})
+    from gear_sets import equipment_set_overview
+    return _json_ok({
+        "items": serialize_inventory(items, equipment, upgrades, progress["flags"]),
+        "equipment_sets": equipment_set_overview(equipment, progress["flags"]),
+    })
 
 
 async def world_handler(request):
@@ -570,7 +577,11 @@ async def equipment_handler(request):
         asyncio.to_thread(get_story_progress, user_id),
     )
     upgrades = equipment_upgrade_levels(progress["flags"])
-    return _json_ok({"items": serialize_inventory(items, equipment, upgrades)})
+    from gear_sets import equipment_set_overview
+    return _json_ok({
+        "items": serialize_inventory(items, equipment, upgrades, progress["flags"]),
+        "equipment_sets": equipment_set_overview(equipment, progress["flags"]),
+    })
 
 
 async def quests_handler(request):
