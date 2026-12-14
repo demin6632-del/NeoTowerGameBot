@@ -66,7 +66,7 @@ class GearSetBonusTests(unittest.TestCase):
 
     def test_equipment_stats_include_only_active_set_thresholds(self):
         player = self.equip_parts(3)
-        self.assertEqual(get_equipment_bonus(player), 3)
+        self.assertEqual(get_equipment_bonus(player), 13)  # starter sword 10 + set bonus 3
         self.assertGreaterEqual(get_equipment_armor_bonus(player), 5)
 
     def test_five_piece_egis_reduces_only_first_incoming_hit(self):
