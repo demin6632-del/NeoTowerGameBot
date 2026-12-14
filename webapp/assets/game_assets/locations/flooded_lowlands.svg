@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs><linearGradient id="s" x2="0" y2="1"><stop stop-color="#172b3a"/><stop offset=".6" stop-color="#647b78"/><stop offset="1" stop-color="#b0a58b"/></linearGradient><linearGradient id="w" x2="0" y2="1"><stop stop-color="#456c70"/><stop offset="1" stop-color="#142f3a"/></linearGradient><linearGradient id="m" x2="0" y2="1"><stop stop-color="#d1d1b8" stop-opacity="0"/><stop offset="1" stop-color="#d1d1b8" stop-opacity=".45"/></linearGradient><filter id="b"><feGaussianBlur stdDeviation="18"/></filter></defs>
+<rect width="1280" height="720" fill="url(#s)"/><circle cx="1000" cy="170" r="95" fill="#d7c99c" opacity=".2" filter="url(#b)"/>
+<path d="M0 335 150 260 260 310 390 225 520 315 650 245 780 320 930 250 1080 315 1280 240V470H0Z" fill="#263e43" opacity=".8"/>
+<path d="M0 395Q160 365 300 405T600 395T900 405T1280 380V720H0Z" fill="url(#w)"/>
+<g fill="#59645d" stroke="#a19c82" stroke-width="8"><path d="m95 425 175-27 60 34-5 33-195 25-45-25Z"/><path d="m420 390 145-25 60 30-10 35-165 25-45-25Z"/><path d="m890 400 170-30 65 35-10 37-185 24-55-28Z"/></g>
+<g fill="none" stroke="#8c9a8b" stroke-width="12" opacity=".72"><path d="M120 435V340l65-20 65 30v65M450 410V310l65-30 65 40v70M930 415V325l65-30 65 35v60"/></g>
+<path d="m0 555 170-35 110 28 120-33 110 30 125-35 125 35 115-35 125 35 130-35 150 25" fill="none" stroke="#9c9278" stroke-width="30"/><path d="m0 555 170-35 110 28 120-33 110 30 125-35 125 35 115-35 125 35 130-35 150 25" fill="none" stroke="#4d5d5a" stroke-width="12" stroke-dasharray="65 28"/>
+<path d="M515 430Q640 300 765 430" fill="none" stroke="#776f5c" stroke-width="28"/><path d="M515 430Q640 300 765 430" fill="none" stroke="#b1a184" stroke-width="7"/>
+<g stroke="#4b5148" stroke-width="18" fill="none"><path d="M540 420v85m200-85v85M560 397v48m160-48v48"/></g>
+<g stroke="#202f30" stroke-width="22" stroke-linecap="round" fill="none"><path d="m170 470 10-230m0 75-75-80m75 115 80-85m-80 20 40-80M1080 465l15-260m-5 95-75-70m75 110 80-95m-80 15 55-80M820 470l10-170m0 50-60-55m60 80 65-70"/></g>
+<g stroke="#9a9a70" stroke-width="5" fill="none"><path d="m35 650-12-110m12 110 18-90m110 85-5-120m5 120 30-90m1000 95-10-125m10 125 25-100m35 95-4-115"/></g>
+<g fill="#c6b67d" opacity=".65"><ellipse cx="355" cy="610" rx="45" ry="5"/><ellipse cx="930" cy="585" rx="60" ry="6"/><ellipse cx="700" cy="670" rx="90" ry="7"/></g>
+<rect y="380" width="1280" height="340" fill="url(#m)"/><g fill="#e1d7a3" opacity=".65"><circle cx="300" cy="500" r="4"/><circle cx="355" cy="535" r="3"/><circle cx="865" cy="495" r="4"/><circle cx="950" cy="555" r="3"/></g></svg>
