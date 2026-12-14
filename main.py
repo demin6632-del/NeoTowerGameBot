@@ -16,7 +16,7 @@ from quest_service import build_quest_log
 from telegram_visuals import format_battle_status, format_battle_victory, format_battle_defeat, format_quest_log, format_daily_reward, format_world_event, format_world_discovery, format_world_event_result
 from skill_service import build_skill_tree, learn_skill
 from dialogue_service import choose_dialogue
-from crafting_service import build_crafting_catalog, build_upgrade_catalog, build_enchantment_catalog, gear_affixes, gear_enchantments, enchant_equipment, craft_item, upgrade_equipment, AFFIXES
+from crafting_service import build_crafting_catalog, build_upgrade_catalog, build_enchantment_catalog, build_durability_catalog, gear_affixes, gear_enchantments, enchant_equipment, craft_item, upgrade_equipment, repair_equipment, AFFIXES
 from world_service import perform_world_action
 from tower_run_service import start_tower_run, get_tower_run, current_tower_room, format_tower_run, start_tower_room_battle, choose_tower_route, resolve_tower_room, resolve_tower_room_effect, tower_room_loot
 
@@ -1353,6 +1353,7 @@ def _forge_view(user_id):
     recipes = build_crafting_catalog(items, progress["flags"])
     upgrades = build_upgrade_catalog(items, progress["flags"])
     enchantments = build_enchantment_catalog(items, progress["flags"])
+    durability = build_durability_catalog(items, progress["flags"])
     affixes = gear_affixes(progress["flags"])
     applied_enchants = gear_enchantments(progress["flags"])
     lines = [
@@ -1400,6 +1401,21 @@ def _forge_view(user_id):
                 text=f"✧ {item['name']}: {label}",
                 callback_data=f"forge:enchant:{item['id']}:{option}",
             )])
+    lines.extend(["", "🔧 ПРОЧНОСТЬ И РЕМОНТ"])
+    if not durability:
+        lines.append("Вся экипировка полностью исправна.")
+    for item in durability:
+        status = " · СЛОМАНО" if item["broken"] else ""
+        lines.append(f"• {item['name']}: {item['current']}/{item['maximum']} ({item['percent']}%){status}")
+        lines.append("Ремонт: " + ", ".join(
+            f"{material['name']} {material['owned']}/{material['required']}"
+            for material in item["materials"]
+        ))
+        if item["can_repair"]:
+            rows.append([InlineKeyboardButton(
+                text=f"🔧 Починить: {item['name']}",
+                callback_data="forge:repair:" + item["id"],
+            )])
     lines.extend(["", "✦ УЛУЧШЕНИЕ ЭКИПИРОВКИ"])
     if not upgrades:
         lines.append("Экипируй или найди предмет, чтобы открыть его улучшение.")
@@ -1407,7 +1423,7 @@ def _forge_view(user_id):
         lines.extend([
             "",
             f"✦ {item['name']}",
-            f"Уровень: {item['level']}/3",
+            f"Уровень: {item['level']}/5",
             f"{item['stat_name']}: {item['current_stat']}" +
             (f" → {item['next_stat']}" if not item["maxed"] else " · максимум"),
         ])
@@ -1475,6 +1491,23 @@ async def forge_enchant_callback(callback: CallbackQuery):
         await callback.answer(messages.get(result["error"], "Не удалось зачаровать предмет."), show_alert=True)
         return
     await callback.answer("Зачарование успешно!")
+    text, keyboard = _forge_view(callback.from_user.id)
+    await callback.message.answer(text, reply_markup=keyboard)
+
+
+@dp.callback_query(lambda c: c.data and c.data.startswith("forge:repair:"))
+async def forge_repair_callback(callback: CallbackQuery):
+    item_id = callback.data.split(":", 2)[2]
+    result = await asyncio.to_thread(repair_equipment, callback.from_user.id, item_id)
+    if not result["ok"]:
+        messages = {
+            "materials_missing": "Не хватает металлолома или шкуры для ремонта.",
+            "equipment_not_owned": "Предмет больше не находится в рюкзаке.",
+            "already_repaired": "Экипировка уже полностью исправна.",
+        }
+        await callback.answer(messages.get(result["error"], "Не удалось отремонтировать предмет."), show_alert=True)
+        return
+    await callback.answer("Экипировка полностью отремонтирована!")
     text, keyboard = _forge_view(callback.from_user.id)
     await callback.message.answer(text, reply_markup=keyboard)
 
