@@ -111,7 +111,7 @@ LOCATION_ARTWORK = {
     "затонувший архив": "locations/sunken_archive.svg",
     "чёрное болото": "locations/black_swamp.svg",
     "черное болото": "locations/black_swamp.svg",
-    "кладбище безымянных": "locations/cathedral.png",
+    "кладбище безымянных": "locations/nameless_graveyard.svg",
     "старая обсерватория": None,
     "склеп королей": None,
     "крепость расколотого солнца": "locations/ruined_castle.png",
