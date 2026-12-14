@@ -114,7 +114,7 @@ LOCATION_ARTWORK = {
     "мёртвые поля": "locations/dead_fields.svg",
     "мертвые поля": "locations/dead_fields.svg",
     "разбитое нагорье": "locations/broken_highlands.svg",
-    "пепельная деревня": "locations/burning_ruins.png",
+    "пепельная деревня": "locations/ashen_village.svg",
     "серая пустошь": "locations/grey_ash_wastes.svg",
     "сумрачная чаща": "locations/gloamwood_thicket.svg",
     "кристальная пещера": "locations/crystal_cavern_unique.svg",
