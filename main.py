@@ -57,13 +57,14 @@ ARTWORK_DIR = Path(__file__).resolve().parent / "webapp" / "assets" / "game_asse
 # Only explicit, semantically matching assets are selected; unsupported categories
 # deliberately remain text-only instead of receiving a misleading picture.
 TELEGRAM_ARTWORK = (
-    # Locations and world scenes
+    # Locations and world scenes. Coordinate-world names are included so supported
+    # landmarks and biomes receive their matching landscape when visited.
     (("башня пепла", "башня бездны", "башня", "испытание · этаж"), "locations/abyss_tower.png"),
     (("пепельная деревня", "сгоревшая деревня", "пепельные руины", "пепельная равнина", "выжженные плато"), "locations/burning_ruins.png"),
-    (("разрушенный замок", "руины замка", "королевский замок"), "locations/ruined_castle.png"),
-    (("собор", "древний храм", "часовня", "поля забытых святынь", "земли старых святынь"), "locations/cathedral.png"),
-    (("кристальная пещера", "пещера кристаллов", "разбитое нагорье"), "locations/crystal_cavern.png"),
-    (("подземная тюрьма", "темница", "корневые топи"), "locations/underground_prison.png"),
+    (("разрушенный замок", "руины замка", "королевский замок", "крепость расколотого солнца"), "locations/ruined_castle.png"),
+    (("собор", "древний храм", "часовня", "поля забытых святынь", "земли старых святынь", "кладбище безымянных"), "locations/cathedral.png"),
+    (("кристальная пещера", "пещера кристаллов", "разбитое нагорье", "ледяные карнизы", "северный дозорный перевал"), "locations/crystal_cavern.png"),
+    (("подземная тюрьма", "темница", "корневые топи", "склеп королей", "затонувший архив"), "locations/underground_prison.png"),
     # Enemies and bosses with a clear visual match
     (("рыцарь инея", "ледяной призрак", "ледяной дух"), "enemies/ice_wraith.png"),
     (("солнечный автоматон", "каменный голем", "голем"), "enemies/stone_golem.png"),
@@ -797,10 +798,11 @@ async def explore_command(message: Message):
         await message.answer("Сначала создай героя через /start.", reply_markup=heroes_keyboard())
         return
     state = get_story_progress(uid)
-    await message.answer(
+    await visual_answer(
         "🧭 СВОБОДНОЕ ИССЛЕДОВАНИЕ\n\n"
         "Мир не заканчивается за краем карты. Выбирай направление — новые земли будут открываться по мере путешествия. "
-        "Основная история необязательна и никуда не исчезнет.",
+        "Основная история необязательна и никуда не исчезнет.\\n\\n"
+        + tile_text(*position_from_flags(state["flags"]), state["flags"]),
         reply_markup=coordinate_map_keyboard(state["flags"]),
     )
 
@@ -821,8 +823,10 @@ async def _world_choice_unlocked(callback: CallbackQuery):
     # Coordinate-based free-roam: movement is unlimited in all four directions.
     if len(action) == 2 and action[1] == "map":
         await callback.answer()
-        await callback.message.answer(
-            "🧭 КАРТА ОТКРЫТОГО МИРА\nНикаких границ: каждый шаг открывает новую территорию.",
+        await visual_answer(
+            callback.message,
+            "🧭 КАРТА ОТКРЫТОГО МИРА\\nНикаких границ: каждый шаг открывает новую территорию.\\n\\n"
+            + tile_text(*position_from_flags(flags), flags),
             reply_markup=coordinate_map_keyboard(flags),
         )
         return
