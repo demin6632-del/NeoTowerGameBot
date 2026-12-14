@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101c38"/><stop offset=".58" stop-color="#41647a"/><stop offset="1" stop-color="#b1a58b"/></linearGradient>
+ <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#397c91"/><stop offset=".5" stop-color="#16485f"/><stop offset="1" stop-color="#071d32"/></linearGradient>
+ <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#9a927e"/><stop offset="1" stop-color="#343e4a"/></linearGradient>
+ <linearGradient id="waterfall" x2="0" y2="1"><stop stop-color="#d8faff" stop-opacity=".95"/><stop offset="1" stop-color="#43b9d1" stop-opacity=".15"/></linearGradient>
+ <radialGradient id="sun"><stop stop-color="#f6dfaa" stop-opacity=".65"/><stop offset="1" stop-color="#f6dfaa" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="950" cy="170" r="180" fill="url(#sun)"/>
+<path d="M0 355 135 245 260 330 390 215 525 350 670 230 800 340 940 210 1080 330 1190 245 1280 310V500H0Z" fill="#243b50" opacity=".8"/>
+<path d="M0 430 170 345 290 400 430 310 565 425 720 320 850 420 1010 315 1150 400 1280 340V540H0Z" fill="#344e5c"/>
+<rect y="435" width="1280" height="285" fill="url(#sea)"/>
+<path d="M0 505Q150 480 300 510T600 505T900 500T1280 510" fill="none" stroke="#a7e4e6" stroke-width="5" opacity=".35"/>
+<path d="M0 590Q190 560 370 590T730 585T1060 590T1280 575" fill="none" stroke="#8bd0d7" stroke-width="4" opacity=".28"/>
+<!-- ancient drowned temple -->
+<g stroke="#343d49" stroke-width="9" stroke-linejoin="round">
+ <path d="M320 465V295L400 245 480 295V465Z" fill="url(#stone)"/>
+ <path d="M290 300 400 220 510 300Z" fill="#7d827b"/>
+ <path d="M350 465V335Q400 285 450 335V465Z" fill="#182d3e"/>
+ <path d="M525 465V330L585 290 650 330V465Z" fill="url(#stone)"/>
+ <path d="M505 330 585 270 670 330Z" fill="#777f7b"/>
+ <path d="M555 465V365Q585 330 620 365V465Z" fill="#172c3c"/>
+ <path d="M700 465V310L765 260 830 310V465Z" fill="url(#stone)"/>
+ <path d="M675 310 765 240 855 310Z" fill="#85877e"/>
+ <path d="M735 465V350Q765 315 795 350V465Z" fill="#1b3444"/>
+</g>
+<!-- broken colonnade -->
+<g fill="#69736f" stroke="#323f4a" stroke-width="7">
+ <path d="M190 450 210 325 245 325 265 450Z"/><path d="M235 325 220 300 255 280 275 325Z"/>
+ <path d="M890 460 915 330 950 330 970 460Z"/><path d="M910 330 930 295 960 315 970 330Z"/>
+ <path d="M1020 470 1040 370 1070 370 1090 470Z"/>
+</g>
+<!-- sea spilling through temple -->
+<path d="M405 350Q430 405 415 475L435 520 455 475Q440 400 460 350Z" fill="url(#waterfall)" opacity=".8"/>
+<path d="M590 360Q610 410 600 475L620 510 635 475Q620 410 640 360Z" fill="url(#waterfall)" opacity=".65"/>
+<!-- foreground rocks -->
+<g fill="#172b3b" stroke="#53616a" stroke-width="6">
+ <path d="M0 650 85 565 180 590 250 720H0Z"/><path d="M960 720 1010 590 1100 560 1190 625 1280 610V720Z"/>
+ <path d="M250 720 330 640 430 660 490 720Z"/><path d="M760 720 830 645 920 660 970 720Z"/>
+</g>
+<!-- half submerged stairs and pillars -->
+<g fill="#8a8b7d" opacity=".8">
+ <path d="M440 520h120v18H440zM420 545h160v18H420zM390 570h210v18H390z"/>
+ <path d="M160 540 175 475 195 475 210 540Z"/>
+ <path d="M1110 555 1125 485 1148 485 1160 555Z"/>
+</g>
+<!-- foam, rain and glints -->
+<g fill="none" stroke="#d3f4f1" stroke-linecap="round">
+ <path d="M40 535q45 -12 90 0M700 545q60 -16 120 0M1030 520q55 -12 110 0" stroke-width="5" opacity=".7"/>
+ <path d="M80 120l-22 48M220 70l-20 45M610 110l-20 48M1140 90l-22 50M1220 210l-20 45" stroke-width="3" opacity=".25"/>
+</g>
+<g fill="#e1ffff"><circle cx="305" cy="490" r="3"/><circle cx="670" cy="515" r="4"/><circle cx="870" cy="470" r="3"/><circle cx="520" cy="610" r="3"/><circle cx="1150" cy="585" r="4"/></g>
+</svg>
