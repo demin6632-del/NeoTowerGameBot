@@ -142,8 +142,8 @@ LOCATION_ARTWORK = {
     "ночи синего пламени": "locations/blue_flame_nights.svg",
     "приливные руины": "locations/tidal_ruins.svg",
     "кладбище кораблей": None,
-    "берег чёрных раковин": None,
-    "берег черных раковин": None,
+    "берег чёрных раковин": "locations/black_shell_shore.svg",
+    "берег черных раковин": "locations/black_shell_shore.svg",
 }
 
 def image_for_text(text: str) -> str | None:

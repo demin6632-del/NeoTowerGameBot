@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101a30"/><stop offset=".62" stop-color="#53606a"/><stop offset="1" stop-color="#b1a28e"/></linearGradient>
+ <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#345b68"/><stop offset=".48" stop-color="#172f3d"/><stop offset="1" stop-color="#081722"/></linearGradient>
+ <linearGradient id="wet" x2="0" y2="1"><stop stop-color="#515d60"/><stop offset="1" stop-color="#111e29"/></linearGradient>
+ <radialGradient id="moon"><stop stop-color="#f1dfbd" stop-opacity=".45"/><stop offset="1" stop-color="#f1dfbd" stop-opacity="0"/></radialGradient>
+ <linearGradient id="shell" x2="1" y2="1"><stop stop-color="#66737a"/><stop offset=".5" stop-color="#202e3a"/><stop offset="1" stop-color="#080f1b"/></linearGradient>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="930" cy="170" r="205" fill="url(#moon)"/>
+<path d="M0 365 125 285 250 340 390 250 510 355 640 265 780 355 920 255 1060 350 1175 275 1280 335V480H0Z" fill="#263544" opacity=".8"/>
+<path d="M0 430 170 355 310 415 470 335 620 430 780 340 930 420 1080 340 1210 405 1280 380V520H0Z" fill="#3c4a50"/>
+<path d="M0 430Q210 400 400 440T800 430T1280 420V720H0Z" fill="url(#sea)"/>
+<g fill="none" stroke="#a9c1c0" opacity=".45">
+ <path d="M0 485q120 -22 240 0t240 0t240 0t240 0t240 0t240 0" stroke-width="5"/>
+ <path d="M30 545q90 -18 180 0t180 0t180 0t180 0t180 0t180 0t180 0" stroke-width="3"/>
+ <path d="M580 470q85 -15 170 0M930 515q95 -20 190 0" stroke-width="4"/>
+</g>
+<!-- black shell-shaped cliffs -->
+<g fill="#111d2a" stroke="#53616a" stroke-width="7">
+ <path d="M0 720V540L85 480 155 510 205 455 285 505 340 590 390 720Z"/>
+ <path d="M890 720 940 600 1005 540 1080 565 1135 490 1210 535 1280 500V720Z"/>
+</g>
+<!-- shell fossil ridges in cliffs -->
+<g fill="none" stroke="#74818a" stroke-width="6" opacity=".55">
+ <path d="M40 620q35 -95 105 -75q70 20 55 95M85 625q-5 -55 35 -75M980 655q25 -100 100 -90q70 10 70 85M1030 650q0 -55 45 -75"/>
+ <path d="M155 690q35 -65 85 -45M1120 700q25 -60 70 -45"/>
+</g>
+<!-- stranded ship silhouette -->
+<path d="M470 430 825 430 770 495 545 500Z" fill="#121d28" stroke="#637078" stroke-width="8"/>
+<path d="M650 425V245M745 425V295" stroke="#192634" stroke-width="13"/>
+<path d="M650 260 555 385 650 365Z" fill="#293944" stroke="#738087" stroke-width="5"/>
+<path d="M665 275 735 385 665 365Z" fill="#202f3b" stroke="#738087" stroke-width="5"/>
+<path d="M745 310 690 390 745 370Z" fill="#273640" stroke="#66747c" stroke-width="5"/>
+<!-- wet black sand -->
+<path d="M0 630Q210 590 390 635T760 625T1100 615T1280 630V720H0Z" fill="url(#wet)"/>
+<path d="M0 650q180 -30 360 0t360 0t360 0t360 0" fill="none" stroke="#7d9999" stroke-width="4" opacity=".35"/>
+<!-- oversized dark shells scattered on shore -->
+<g stroke="#879397" stroke-width="5">
+ <path d="M245 665Q210 600 270 575Q330 550 365 620Q380 665 335 680Z" fill="url(#shell)"/>
+ <path d="M260 655Q260 600 300 580M280 665Q290 610 320 580M305 670Q325 625 340 605" fill="none" opacity=".7"/>
+ <path d="M830 680Q795 620 850 590Q915 560 950 630Q970 675 920 695Z" fill="url(#shell)"/>
+ <path d="M845 675Q845 625 880 595M870 685Q885 630 910 595M900 690Q920 645 935 620" fill="none" opacity=".7"/>
+ <path d="M510 700Q485 660 525 635Q570 610 595 655Q610 690 580 710Z" fill="#263642"/>
+ <path d="M520 690Q525 650 550 635M545 700Q560 660 580 650" fill="none" opacity=".7"/>
+</g>
+<!-- tide pools -->
+<g fill="#0b2637" stroke="#7da3a6" stroke-width="4">
+ <ellipse cx="130" cy="690" rx="72" ry="17"/><ellipse cx="700" cy="680" rx="90" ry="20"/><ellipse cx="1080" cy="700" rx="75" ry="16"/>
+</g>
+<g fill="#c6d9d4" opacity=".8"><circle cx="150" cy="685" r="3"/><circle cx="680" cy="676" r="3"/><circle cx="1095" cy="695" r="3"/><circle cx="360" cy="540" r="3"/><circle cx="910" cy="455" r="3"/></g>
+</svg>
