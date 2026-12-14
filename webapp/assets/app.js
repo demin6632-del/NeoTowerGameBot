@@ -559,7 +559,6 @@
       void_aegis: "armor/lion_shield.svg",
       iron_helm: "armor/iron_helmet.svg",
       abyss_helm: "armor/dark_helmet.svg",
-      tower_shield: "armor/silver_helmet.svg",
       swift_boots: "armor/boots.svg",
       warrior_ring: "consumables/gold_ring.svg",
       abyss_ring: "consumables/ruby_ring.svg",
