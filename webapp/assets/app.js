@@ -533,8 +533,8 @@
 
   function displayItemName(name) {
     return String(name || "")
-      .replace(/[\\p{Extended_Pictographic}\\uFE0F\\u200D]/gu, "")
-      .replace(/\\s{2,}/g, " ")
+      .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "")
+      .replace(/\s{2,}/g, " ")
       .trim();
   }
 
