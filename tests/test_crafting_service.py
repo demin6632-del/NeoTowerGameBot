@@ -82,7 +82,9 @@ class CraftingCatalogTests(unittest.TestCase):
             ["guardian_armor"],
             ["equipment_upgrade:guardian_armor:1",
              "equipment_upgrade:guardian_armor:2",
-             "equipment_upgrade:guardian_armor:3",\n             "equipment_upgrade:guardian_armor:4",\n             "equipment_upgrade:guardian_armor:5"],
+             "equipment_upgrade:guardian_armor:3",
+             "equipment_upgrade:guardian_armor:4",
+             "equipment_upgrade:guardian_armor:5"],
         )
         armor = catalog[0]
         self.assertTrue(armor["maxed"])
