@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#160f25"/><stop offset=".48" stop-color="#713d42"/><stop offset="1" stop-color="#e08a4d"/></linearGradient>
+ <radialGradient id="sun"><stop stop-color="#fff0b0"/><stop offset=".48" stop-color="#f8b65e"/><stop offset="1" stop-color="#e56d45" stop-opacity="0"/></radialGradient>
+ <linearGradient id="plain" x2="0" y2="1"><stop stop-color="#684044"/><stop offset="1" stop-color="#211c2c"/></linearGradient>
+ <linearGradient id="blade" x2="0" y2="1"><stop stop-color="#f4d18c"/><stop offset="1" stop-color="#8b4544"/></linearGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="18"/></filter>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="850" cy="260" r="205" fill="url(#sun)"/><circle cx="850" cy="260" r="92" fill="#ffd58a" opacity=".92"/>
+<path d="M0 400L120 330 230 375 350 280 475 370 600 300 730 380 870 290 1000 370 1130 300 1280 390V720H0Z" fill="#392b3a"/>
+<path d="M0 480L170 410 310 465 460 385 610 470 760 390 930 465 1090 380 1280 470V720H0Z" fill="url(#plain)"/>
+<!-- broken solar halo and its descending rays -->
+<path d="M850 145L880 210 944 177 905 245 970 280 895 286 900 365 850 310 800 365 805 286 730 280 795 245 756 177 820 210Z" fill="none" stroke="#f7bd70" stroke-width="8" opacity=".55"/>
+<path d="M850 356L850 610M830 380L700 650M870 380L1030 650" stroke="url(#blade)" stroke-width="5" opacity=".35"/>
+<!-- shattered fortress -->
+<g fill="#191a2b">
+ <path d="M390 525V350L455 310 520 350V525Z"/><path d="M520 525V285L585 235 650 285V525Z"/>
+ <path d="M650 525V355L710 315 770 355V525Z"/><path d="M355 355L455 280 555 355Z"/><path d="M485 290L585 205 685 290Z"/><path d="M615 360L710 290 805 360Z"/>
+ <path d="M405 350V310H425V350M455 310V270H475V310M535 285V235H555V285M585 235V190H605V235M675 355V315H695V355"/>
+ <path d="M565 525V430Q585 390 605 430V525Z" fill="#eaa45f" opacity=".65"/>
+ <path d="M690 525V430Q710 390 730 430V525Z" fill="#eaa45f" opacity=".35"/>
+</g>
+<path d="M0 575L210 530 350 565 490 525 650 575 820 530 980 575 1130 525 1280 570V720H0Z" fill="#171923"/>
+<!-- fractured luminous road -->
+<path d="M630 720L720 565 680 565 770 480 735 480 850 390 815 505 855 505 775 590 815 590 740 720Z" fill="#e7a65f" opacity=".6" filter="url(#blur)"/>
+<path d="M630 720L720 565 680 565 770 480 735 480 850 390 815 505 855 505 775 590 815 590 740 720Z" fill="#f3bd75" opacity=".65"/>
+<g fill="#d7a06b" opacity=".8"><path d="M160 580l18-45 18 45z"/><path d="M245 610l15-36 15 36z"/><path d="M1080 590l20-50 20 50z"/></g>
+<g stroke="#e9b879" stroke-width="2" opacity=".3"><path d="M0 640L1280 600M0 680L1280 655M80 520L180 505M1000 510L1200 490"/></g>
+</svg>
