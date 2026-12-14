@@ -605,7 +605,7 @@
       row.append(copy);
       if (item.equipped) row.append(element("span", "pill", "НАДЕТО"));
       row.append(element("span", "item-qty", "×" + item.quantity));
-      if (item.type === "weapon" || item.type === "armor") {
+      if (["weapon", "armor", "helmet", "shield", "gloves", "boots", "ring", "amulet", "artifact"].includes(item.type)) {
         const action = element("button", "item-action-button", item.equipped ? "НАДЕТО" : "ЭКИПИРОВАТЬ");
         action.type = "button";
         action.disabled = item.equipped;
