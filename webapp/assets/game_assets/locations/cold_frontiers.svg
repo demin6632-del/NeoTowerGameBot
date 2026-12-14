@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101e36"/><stop offset=".55" stop-color="#536d88"/><stop offset="1" stop-color="#c1d2d7"/></linearGradient>
+<linearGradient id="ice" x2="0" y2="1"><stop stop-color="#b9dce5"/><stop offset="1" stop-color="#426c83"/></linearGradient>
+<linearGradient id="snow" x2="0" y2="1"><stop stop-color="#f0f5f0"/><stop offset="1" stop-color="#9bb9c8"/></linearGradient>
+<filter id="glow"><feGaussianBlur stdDeviation="13"/></filter>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="950" cy="145" r="95" fill="#dcecf0" opacity=".22" filter="url(#glow)"/>
+<!-- distant jagged ice ridge -->
+<path d="M0 390 120 260 205 330 330 170 420 300 555 205 665 335 790 185 900 315 1020 205 1140 315 1280 220V520H0Z" fill="#344e68"/>
+<path d="m250 255 80-85 45 110-45-24-35 42ZM510 250l45-45 60 130-65-43-35 24ZM755 270l35-85 75 130-60-36-25 24ZM985 270l35-65 65 110-58-32-25 22Z" fill="#d6e8ed" opacity=".88"/>
+<!-- frontier plateau -->
+<path d="M0 440 180 400 340 430 500 390 660 425 820 385 1000 430 1140 395 1280 420V720H0Z" fill="url(#ice)"/>
+<!-- ancient border wall and towers -->
+<g fill="#536c7d" stroke="#b7d1d8" stroke-width="8">
+<path d="M90 420V305l45-55 45 55v130Z"/><path d="M170 420V335l30-35 30 35v85Z"/>
+<path d="M1040 425V300l55-65 55 65v130Z"/><path d="M1130 420V330l32-38 32 38v90Z"/>
+<path d="M250 425 270 360 295 425M970 425 995 355 1020 425"/>
+</g>
+<g fill="#172b42"><path d="M120 310h30v50h-30zM1070 305h35v58h-35z"/><path d="M130 250v-55m0 0-24 24m24-24 24 24M1095 235v-60m0 0-26 27m26-27 27 27" stroke="#172b42" stroke-width="8" fill="none"/></g>
+<!-- central bell tower -->
+<path d="M560 455V215l80-105 80 105v240Z" fill="#40596c" stroke="#c5dbe0" stroke-width="10"/>
+<path d="M585 245h110v85H585Z" fill="#15283c"/>
+<path d="M605 215 640 160 675 215Z" fill="#a8c6d0"/>
+<path d="M640 178v70" stroke="#d7e9e9" stroke-width="7"/>
+<path d="M615 275Q640 250 665 275L658 320Q640 342 622 320Z" fill="#c6a96d" stroke="#f0dfb0" stroke-width="7"/>
+<path d="M640 320v30" stroke="#f0dfb0" stroke-width="6"/>
+<circle cx="640" cy="286" r="4" fill="#fff1c8"/>
+<!-- cracked frozen road -->
+<path d="M610 450 520 720H810L670 450Z" fill="url(#snow)" opacity=".92"/>
+<g fill="none" stroke="#5d8da0" stroke-width="5" opacity=".9"><path d="m635 480-40 65 35 40-55 55 20 80M670 500l45 55-25 40 55 55-10 70M615 600l-65 35m145-15 80 25"/></g>
+<!-- ice stakes / boundary markers -->
+<g fill="#b9e2ed" stroke="#e5f5f6" stroke-width="4"><path d="m350 510 22-100 22 100Z"/><path d="m890 520 25-125 25 125Z"/><path d="m455 560 18-75 18 75Z"/><path d="m805 565 20-85 20 85Z"/></g>
+<!-- windblown snow -->
+<g stroke="#e9f4f4" stroke-width="3" opacity=".7"><path d="M40 180h180m-120 25h240M800 120h220m-90 25h250M50 600h190m780-80h230"/></g>
+<g fill="#edf8f7" opacity=".8"><circle cx="240" cy="160" r="3"/><circle cx="420" cy="115" r="4"/><circle cx="870" cy="250" r="3"/><circle cx="1180" cy="170" r="4"/><circle cx="740" cy="360" r="3"/></g>
+<path d="M0 655Q220 610 420 660T850 650T1280 640V720H0Z" fill="#dce9e9" opacity=".55"/>
+</svg>
