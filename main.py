@@ -116,7 +116,7 @@ LOCATION_ARTWORK = {
     "склеп королей": "locations/kings_crypt.svg",
     "крепость расколотого солнца": "locations/ruined_castle.png",
     "северный дозорный перевал": "locations/northern_watch_pass.svg",
-    "затонувшая гавань": None,
+    "затонувшая гавань": "locations/sunken_harbor.svg",
     "пепельные земли": "locations/ashlands.jpg",
     "топи забвения": "locations/swamps.svg",
     "рубеж расколотого солнца": "locations/split_sun_frontier.svg",
