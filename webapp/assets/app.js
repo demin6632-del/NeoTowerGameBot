@@ -549,20 +549,13 @@
       rune_plate: "armor/dark_cloak.png",
       storm_guard: "armor/red_cloak.png",
       dragon_scale: "armor/blue_cloak.png",
-      void_aegis: "armor/blue_helmet.png",
       iron_helm: "armor/iron_helmet.png",
       abyss_helm: "armor/dark_helmet.png",
-      tower_shield: "armor/lion_shield.png",
-      swift_boots: "armor/boots.png",
       warrior_ring: "consumables/gold_ring.png",
       abyss_ring: "consumables/ruby_ring.png",
-      old_amulet: "consumables/sapphire_ring.png",
-      heart_amulet: "consumables/ancient_tome.png",
       abyss_artifact: "consumables/crystal_violet.png",
       health_potion: "consumables/health_potion_red.png",
       abyss_crystal: "consumables/crystal_blue.png",
-      beast_hide: "props/treasure_pile.png",
-      scrap_metal: "props/iron_chest.png"
     };
     return exact[id] || null;
   }
