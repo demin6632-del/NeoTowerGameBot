@@ -540,81 +540,63 @@
 
   function itemAsset(item) {
     const id = String(item && item.id || "").toLowerCase();
-    const type = String(item && item.type || "").toLowerCase();
     const exact = {
-      iron_sword: "weapons/iron_sword.png",
-      steel_sword: "weapons/steel_sword.png",
-      abyss_blade: "weapons/violet_sword.png",
-      hunter_blade: "weapons/dark_sword.png",
-      runic_saber: "weapons/violet_sword.png",
-      storm_halberd: "weapons/war_axe.png",
-      dragon_fang: "weapons/flame_sword.png",
-      void_reaper: "weapons/rune_staff.png",
-      steel_armor: "armor/iron_chestplate.png",
-      reinforced_armor: "armor/gold_chestplate.png",
-      guardian_armor: "armor/blue_chestplate.png",
-      scout_armor: "armor/hood.png",
-      rune_plate: "armor/blue_chestplate.png",
-      storm_guard: "armor/gold_chestplate.png",
-      dragon_scale: "armor/dark_helmet.png",
-      void_aegis: "armor/blue_chestplate.png",
-      iron_helm: "armor/iron_helmet.png",
-      abyss_helm: "armor/dark_helmet.png",
-      tower_shield: "armor/lion_shield.png",
-      guardian_shield: "armor/lion_shield.png",
-      swift_boots: "armor/boots.png",
-      void_boots: "armor/boots.png",
-      scout_gloves: "armor/iron_chestplate.png",
-      titan_gauntlets: "armor/gold_chestplate.png",
-      warrior_ring: "consumables/gold_ring.png",
-      abyss_ring: "consumables/ruby_ring.png",
-      old_amulet: "consumables/sapphire_ring.png",
-      heart_amulet: "consumables/gold_ring.png",
-      abyss_artifact: "consumables/crystal_violet.png",
-      health_potion: "consumables/health_potion_red.png",
-      abyss_crystal: "consumables/crystal_violet.png",
-      beast_hide: "props/wooden_barrel.png",
-      scrap_metal: "props/supply_crate.png"
+      iron_sword: "weapons/iron_sword.svg",
+      steel_sword: "weapons/steel_sword.svg",
+      abyss_blade: "weapons/violet_sword.svg",
+      hunter_blade: "weapons/dark_sword.svg",
+      runic_saber: "weapons/gold_sword.svg",
+      storm_halberd: "weapons/war_axe.svg",
+      dragon_fang: "weapons/flame_sword.svg",
+      void_reaper: "weapons/rune_staff.svg",
+      steel_armor: "armor/iron_chestplate.svg",
+      reinforced_armor: "armor/gold_chestplate.svg",
+      guardian_armor: "armor/blue_chestplate.svg",
+      scout_armor: "armor/hood.svg",
+      rune_plate: "armor/dark_cloak.svg",
+      storm_guard: "armor/red_cloak.svg",
+      dragon_scale: "armor/blue_cloak.svg",
+      iron_helm: "armor/iron_helmet.svg",
+      abyss_helm: "armor/dark_helmet.svg",
+      warrior_ring: "consumables/gold_ring.svg",
+      abyss_ring: "consumables/ruby_ring.svg",
+      abyss_artifact: "consumables/crystal_violet.svg",
+      health_potion: "consumables/health_potion_red.svg",
+      abyss_crystal: "consumables/crystal_blue.svg",
     };
-    if (exact[id]) return exact[id];
-    if (type === "weapon") return "weapons/iron_sword.png";
-    if (["armor", "helmet", "shield", "boots", "gloves"].includes(type)) return "armor/iron_chestplate.png";
-    if (type === "consumable") return "consumables/health_potion_red.png";
-    if (type === "material") return "consumables/crystal_blue.png";
-    if (type === "ring" || type === "amulet" || type === "artifact") return "consumables/gold_ring.png";
-    return null;
+    return exact[id] || null;
   }
 
   function locationAsset(location) {
     const id = String(location && location.id || "").toLowerCase();
     const regionAssets = {
-      ashen_reach: "locations/ruined_castle.png",
-      forgotten_mires: "locations/underground_prison.png",
-      sunfractured_frontier: "locations/burning_ruins.png",
-      northern_wastes: "locations/crystal_cavern.png",
-      drowned_coast: "locations/cathedral.png"
+      ashen_reach: "locations/ruined_castle.svg",
+      forgotten_mires: "locations/underground_prison.svg",
+      sunfractured_frontier: "locations/burning_ruins.svg",
+      northern_wastes: "locations/crystal_cavern.svg",
+      drowned_coast: "locations/cathedral.svg"
     };
     if (regionAssets[id]) return regionAssets[id];
-    if (id.includes("forest") || id.includes("village") || id.includes("marsh")) return "locations/ruined_castle.png";
-    if (id.includes("archive") || id.includes("cathedral")) return "locations/cathedral.png";
-    if (id.includes("cemetery") || id.includes("sarcophagus") || id.includes("prison")) return "locations/underground_prison.png";
-    if (id.includes("observatory") || id.includes("tower")) return "locations/abyss_tower.png";
-    if (id.includes("fire") || id.includes("burn")) return "locations/burning_ruins.png";
-    if (id.includes("crystal") || id.includes("waste")) return "locations/crystal_cavern.png";
-    return "locations/ruined_castle.png";
+    if (id.includes("forest") || id.includes("village") || id.includes("marsh")) return "locations/ruined_castle.svg";
+    if (id.includes("archive") || id.includes("cathedral")) return "locations/cathedral.svg";
+    if (id.includes("cemetery") || id.includes("sarcophagus") || id.includes("prison")) return "locations/underground_prison.svg";
+    if (id.includes("observatory") || id.includes("tower")) return "locations/abyss_tower.svg";
+    if (id.includes("fire") || id.includes("burn")) return "locations/burning_ruins.svg";
+    if (id.includes("crystal") || id.includes("waste")) return "locations/crystal_cavern.svg";
+    return "locations/ruined_castle.svg";
   }
 
   function enemyAsset(enemy) {
     const name = String(enemy && (enemy.name || enemy.id) || "").toLowerCase();
-    if (name.includes("wolf") || name.includes("волк")) return "enemies/shadow_wolf.png";
-    if (name.includes("spider") || name.includes("паук")) return "enemies/abyss_spider.png";
-    if (name.includes("skeleton") || name.includes("скелет")) return "enemies/skeleton_warrior.png";
-    if (name.includes("orc") || name.includes("орк")) return "enemies/orc_raider.png";
-    if (name.includes("golem") || name.includes("голем")) return "enemies/stone_golem.png";
-    if (name.includes("ice") || name.includes("лед")) return "enemies/ice_wraith.png";
-    if (name.includes("mage") || name.includes("маг")) return "enemies/dark_mage.png";
-    if (name.includes("demon") || name.includes("демон")) return "enemies/fire_demon.png";
-    return enemy && enemy.boss ? "enemies/abyss_lord.png" : "enemies/dark_mage.png";
+    if (name.includes("wolf") || name.includes("волк")) return "enemies/shadow_wolf.svg";
+    if (name.includes("spider") || name.includes("паук")) return "enemies/abyss_spider.svg";
+    if (name.includes("skeleton") || name.includes("скелет")) return "enemies/skeleton_warrior.svg";
+    if (name.includes("orc") || name.includes("орк")) return "enemies/orc_raider.svg";
+    if (name.includes("golem") || name.includes("голем")) return "enemies/stone_golem.svg";
+    if (name.includes("ice") || name.includes("лед")) return "enemies/ice_wraith.svg";
+    if (name.includes("mage") || name.includes("маг")) return "enemies/dark_mage.svg";
+    if (name.includes("demon") || name.includes("демон")) return "enemies/fire_demon.svg";
+    return enemy && enemy.boss ? "enemies/abyss_lord.svg" : "enemies/dark_mage.svg";
   }
 
   function itemIcon(type) {
@@ -671,7 +653,7 @@
       const row = element("div", "item-row rarity-row rarity-" + (item.rarity || "common"));
       const itemImage = itemAsset(item);
       if (itemImage) row.append(gameImage(itemImage, "item-icon-image", item.name));
-      else row.append(element("div", "item-icon", itemIcon(item.type)));
+      else row.append(element("div", "item-icon-placeholder", ""));
       const copy = element("div", "item-copy");
       copy.append(element("strong", "", displayItemName(item.name)));
       copy.append(element("span", "rarity-label rarity-label-" + (item.rarity || "common"), item.rarity_label || "ОБЫЧНЫЙ"));

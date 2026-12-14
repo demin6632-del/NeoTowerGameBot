@@ -2103,3 +2103,14 @@ footer { color: #7d8797; }
     margin: 2px 0 0;
   }
 }
+
+
+.item-icon-placeholder {
+  display: block;
+  width: 68px;
+  height: 68px;
+  flex: 0 0 68px;
+  border: 1px solid rgba(208,177,124,.18);
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgba(42,48,62,.42), rgba(13,16,24,.72));
+}
