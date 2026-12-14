@@ -95,6 +95,16 @@ class CraftingCatalogTests(unittest.TestCase):
         self.assertEqual(get_equipment_bonus(player, {"steel_sword": 2}), 24)
         self.assertEqual(get_equipment_armor_bonus(player, {"guardian_armor": 3}), 37)
 
+
+
+class CraftingTransactionTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.old_database = database.DATABASE
+        database.DATABASE = os.path.join(self.temp_dir.name, "crafting.db")
+        database.init_db()
+        database.create_player(882211, "ForgeTester", "cyborg", 120, 12, 8)
+
     def test_crafted_rare_equipment_receives_one_persistent_affix(self):
         for item, amount in (("iron_ore", 2), ("monster_fang", 2), ("beast_hide", 1)):
             for _ in range(amount):
@@ -136,14 +146,6 @@ class CraftingCatalogTests(unittest.TestCase):
         self.assertEqual(enchant_equipment(882211, "steel_armor", "flame")["error"],
                          "incompatible_enchantment")
 
-
-class CraftingTransactionTests(unittest.TestCase):
-    def setUp(self):
-        self.temp_dir = tempfile.TemporaryDirectory()
-        self.old_database = database.DATABASE
-        database.DATABASE = os.path.join(self.temp_dir.name, "crafting.db")
-        database.init_db()
-        database.create_player(882211, "ForgeTester", "cyborg", 120, 12, 8)
 
     def tearDown(self):
         database.DATABASE = self.old_database
