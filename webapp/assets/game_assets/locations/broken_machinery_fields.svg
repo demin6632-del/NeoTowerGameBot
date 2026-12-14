@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#171923"/><stop offset=".55" stop-color="#59402f"/><stop offset="1" stop-color="#bd6736"/></linearGradient>
+ <linearGradient id="ground" x2="0" y2="1"><stop stop-color="#574437"/><stop offset="1" stop-color="#17191d"/></linearGradient>
+ <linearGradient id="rust" x2=".8" y2="1"><stop stop-color="#c77a43"/><stop offset=".45" stop-color="#75412f"/><stop offset="1" stop-color="#292b30"/></linearGradient>
+ <linearGradient id="metal" x2="0" y2="1"><stop stop-color="#687078"/><stop offset=".5" stop-color="#303941"/><stop offset="1" stop-color="#151b21"/></linearGradient>
+ <radialGradient id="sun"><stop stop-color="#ffd18a" stop-opacity=".85"/><stop offset="1" stop-color="#e77a3b" stop-opacity="0"/></radialGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="18"/></filter>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="935" cy="235" r="190" fill="url(#sun)"/>
+<circle cx="935" cy="235" r="62" fill="#e59a58" opacity=".22"/>
+<path d="M0 315L110 250 190 300 290 220 380 295 495 230 590 300 700 235 800 295 920 225 1030 285 1140 220 1280 290V500H0Z" fill="#25272b" opacity=".8"/>
+<g fill="#1b2025" stroke="#9b5b39" stroke-width="8" opacity=".9">
+ <path d="M65 465V255h30v210M80 270l-55 70M80 315l70 55M80 365l-60 65M80 405l75 45"/>
+ <path d="M1110 465V185h28v280M1124 215l-95 75M1124 260l110 70M1124 320l-80 80"/>
+</g>
+<path d="M0 460Q210 405 380 465T760 450T1280 430V720H0Z" fill="url(#ground)"/>
+<path d="M0 550Q220 485 390 545T770 520T1280 535" fill="none" stroke="#d17a43" stroke-width="3" opacity=".35"/>
+<g opacity=".95">
+ <!-- colossal fallen machine torso -->
+ <path d="M355 430L390 330 520 285 665 315 730 400 690 510 530 550 390 505Z" fill="url(#rust)" stroke="#171c21" stroke-width="18"/>
+ <path d="M410 350L510 315 620 340 665 405 590 440 450 420Z" fill="#252d33" stroke="#a65c38" stroke-width="8"/>
+ <circle cx="540" cy="382" r="55" fill="#10171c" stroke="#b56b40" stroke-width="13"/>
+ <circle cx="540" cy="382" r="26" fill="#f3a34e" opacity=".8"/>
+ <path d="M425 465L500 490 620 465 665 500 595 535 455 520Z" fill="#1b2228"/>
+ <!-- broken robot arm -->
+ <path d="M390 375L285 325 220 365 250 430 360 455" fill="none" stroke="#252d33" stroke-width="54" stroke-linecap="round"/>
+ <path d="M390 375L285 325 220 365 250 430 360 455" fill="none" stroke="#a65e3b" stroke-width="30" stroke-linecap="round"/>
+ <path d="M220 365L185 320 145 355 160 420 250 430" fill="url(#metal)" stroke="#171b20" stroke-width="10"/>
+ <path d="M185 320l-40-55m40 55l-65 10m65-10l20-70" stroke="#b36a3e" stroke-width="15"/>
+ <!-- huge detached leg -->
+ <path d="M655 475L735 510 805 585 760 635 685 580 620 540Z" fill="url(#metal)" stroke="#171b20" stroke-width="14"/>
+ <path d="M735 510L805 585 760 635" fill="none" stroke="#b96c40" stroke-width="18"/>
+ <path d="M760 635l70 25 40-20-5-35-65-20Z" fill="#303941" stroke="#171b20" stroke-width="12"/>
+</g>
+<!-- skeletal cranes and industrial ruins -->
+<g fill="none" stroke="#20272d" stroke-width="17" stroke-linejoin="round">
+ <path d="M850 465V180l80-65 105 65M930 115l175 0 55 35M1105 115v90l-40 45"/>
+ <path d="M845 210l-95 90M845 265l120 95M1005 180l-35 95"/>
+ <path d="M1050 465V285l65-55 85 55v180"/>
+</g>
+<g stroke="#c27a49" stroke-width="5" fill="none" opacity=".75">
+ <path d="M930 115l-20 90m20-90l50 80M1105 115l-25 80m25-80l40 75"/>
+ <path d="M845 180l-55 25m55-25l65 25"/>
+</g>
+<!-- gears and debris -->
+<g fill="#343a3e" stroke="#a65e3b" stroke-width="8">
+ <circle cx="170" cy="590" r="62"/><circle cx="170" cy="590" r="24" fill="#171c20"/>
+ <circle cx="1010" cy="600" r="78"/><circle cx="1010" cy="600" r="30" fill="#171c20"/>
+ <circle cx="1135" cy="520" r="34"/><circle cx="1135" cy="520" r="12" fill="#171c20"/>
+</g>
+<g stroke="#a65e3b" stroke-width="15">
+ <path d="M170 510v-25m0 210v-25m-80-80h-25m210 0h-25M1135 478v-18m0 100v-18m-50-22h-18m118 0h-18"/>
+</g>
+<g fill="#171d22">
+ <path d="M0 645l100-55 75 35 65-42 85 52 75-25 75 48H0Z"/>
+ <path d="M720 680l80-55 90 30 55-50 85 45 90-35 160 65Z"/>
+</g>
+<!-- oil pools and glowing cracks -->
+<g fill="#10191d" opacity=".9"><ellipse cx="360" cy="655" rx="190" ry="25"/><ellipse cx="920" cy="680" rx="230" ry="20"/></g>
+<g fill="none" stroke="#f08a43" stroke-width="4" opacity=".8">
+ <path d="M230 610l35 18 20-8 22 17m520-80l-35 18 15 16-28 15m300-95l-20 16 15 18"/>
+</g>
+<g fill="#ffc078" opacity=".9">
+ <circle cx="315" cy="480" r="4"/><circle cx="325" cy="465" r="3"/><circle cx="780" cy="530" r="4"/><circle cx="790" cy="510" r="2"/><circle cx="1040" cy="440" r="3"/>
+</g>
+<rect width="1280" height="720" fill="none" stroke="#0c1015" stroke-width="22"/>
+</svg>
