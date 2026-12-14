@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#081b20"/><stop offset=".6" stop-color="#183c38"/><stop offset="1" stop-color="#42614a"/></linearGradient>
+ <radialGradient id="moon"><stop stop-color="#d8f6c2" stop-opacity=".85"/><stop offset="1" stop-color="#9de7a4" stop-opacity="0"/></radialGradient>
+ <radialGradient id="glow"><stop stop-color="#b9ff9b" stop-opacity=".85"/><stop offset="1" stop-color="#80e99b" stop-opacity="0"/></radialGradient>
+ <linearGradient id="trunk" x2="1" y2="0"><stop stop-color="#101e1c"/><stop offset=".5" stop-color="#344b35"/><stop offset="1" stop-color="#101b1a"/></linearGradient>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="640" cy="210" r="190" fill="url(#moon)"/>
+<circle cx="640" cy="210" r="58" fill="#c6e8b2" opacity=".55"/>
+<!-- distant layered canopy -->
+<path d="M0 360L90 190 190 350 300 145 420 350 530 170 650 360 760 145 880 350 1000 170 1120 355 1220 195 1280 320V720H0Z" fill="#18372e"/>
+<path d="M0 440L120 260 240 430 360 220 500 450 650 245 790 445 930 220 1080 440 1200 260 1280 390V720H0Z" fill="#102a26"/>
+<!-- tall twisted trees -->
+<g fill="url(#trunk)">
+ <path d="M80 720Q115 540 85 390Q55 260 120 130Q105 280 150 365Q125 540 170 720Z"/>
+ <path d="M290 720Q330 530 290 360Q250 200 330 65Q310 240 370 345Q340 540 390 720Z"/>
+ <path d="M930 720Q965 540 930 370Q895 205 970 75Q950 260 1010 355Q980 550 1030 720Z"/>
+ <path d="M1130 720Q1160 560 1135 390Q1100 240 1170 120Q1150 275 1200 375Q1180 560 1220 720Z"/>
+</g>
+<!-- branches -->
+<g stroke="#172b25" stroke-width="24" fill="none" stroke-linecap="round">
+ <path d="M120 390L30 300M120 320L220 230M330 370L230 270M330 285L420 180M970 360L870 260M970 280L1060 190M1160 390L1080 290M1160 300L1250 220"/>
+</g>
+<!-- glowing leaves -->
+<g fill="#4d9b60" opacity=".8">
+ <circle cx="80" cy="245" r="66"/><circle cx="185" cy="280" r="58"/><circle cx="285" cy="170" r="74"/><circle cx="405" cy="240" r="66"/>
+ <circle cx="875" cy="245" r="68"/><circle cx="990" cy="160" r="78"/><circle cx="1100" cy="250" r="68"/><circle cx="1220" cy="215" r="66"/>
+</g>
+<g fill="url(#glow)">
+ <circle cx="160" cy="275" r="85"/><circle cx="340" cy="205" r="92"/><circle cx="930" cy="230" r="95"/><circle cx="1090" cy="205" r="100"/>
+</g>
+<!-- winding forest floor -->
+<path d="M0 530Q190 470 360 540T700 530T1040 540T1280 500V720H0Z" fill="#172b25"/>
+<path d="M510 720Q570 630 650 580Q730 535 810 510Q745 620 700 720Z" fill="#526344" opacity=".8"/>
+<path d="M0 635Q190 590 360 635T700 620T1040 630T1280 600" fill="none" stroke="#71875b" stroke-width="7" opacity=".3"/>
+<!-- luminous mushrooms and motes -->
+<g fill="#b9ff9b"><circle cx="250" cy="590" r="5"/><circle cx="430" cy="520" r="4"/><circle cx="830" cy="575" r="6"/><circle cx="1040" cy="490" r="4"/><circle cx="680" cy="450" r="5"/></g>
+<g fill="#c5f7a0" opacity=".7"><path d="M190 650Q210 610 230 650Z"/><path d="M215 650V670H220V650Z"/><path d="M990 620Q1010 580 1030 620Z"/><path d="M1010 620V645H1015V620Z"/></g>
+<!-- fog ribbons -->
+<g fill="none" stroke="#a4d6a5" stroke-width="18" opacity=".13"><path d="M0 490Q180 440 360 490T720 485T1080 480T1280 450"/><path d="M0 555Q200 510 400 555T800 550T1280 520"/></g>
+</svg>
