@@ -261,7 +261,7 @@ def serialize_player(player):
 
 def serialize_inventory(items, equipment, upgrade_levels=None, progress_flags=None):
     from crafting_service import gear_stat_modifiers, gear_affixes, gear_enchantments, durability_for_item
-    from gear_sets import SET_ITEM_TO_ID, SET_NAME, active_set_bonus
+    from gear_sets import SET_ITEM_TO_ID, SET_NAME
     upgrade_levels = upgrade_levels or {}
     gear_modifiers = gear_stat_modifiers(progress_flags or [])
     affixes = gear_affixes(progress_flags or [])
