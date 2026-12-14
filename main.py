@@ -59,11 +59,11 @@ ARTWORK_DIR = Path(__file__).resolve().parent / "webapp" / "assets" / "game_asse
 TELEGRAM_ARTWORK = (
     # Locations and world scenes
     (("башня пепла", "башня бездны", "башня", "испытание · этаж"), "locations/abyss_tower.png"),
-    (("пепельная деревня", "сгоревшая деревня", "пепельные руины"), "locations/burning_ruins.png"),
+    (("пепельная деревня", "сгоревшая деревня", "пепельные руины", "пепельная равнина", "выжженные плато"), "locations/burning_ruins.png"),
     (("разрушенный замок", "руины замка", "королевский замок"), "locations/ruined_castle.png"),
-    (("собор", "древний храм", "часовня"), "locations/cathedral.png"),
-    (("кристальная пещера", "пещера кристаллов"), "locations/crystal_cavern.png"),
-    (("подземная тюрьма", "темница"), "locations/underground_prison.png"),
+    (("собор", "древний храм", "часовня", "поля забытых святынь", "земли старых святынь"), "locations/cathedral.png"),
+    (("кристальная пещера", "пещера кристаллов", "разбитое нагорье"), "locations/crystal_cavern.png"),
+    (("подземная тюрьма", "темница", "корневые топи"), "locations/underground_prison.png"),
     # Enemies and bosses with a clear visual match
     (("рыцарь инея", "ледяной призрак", "ледяной дух"), "enemies/ice_wraith.png"),
     (("солнечный автоматон", "каменный голем", "голем"), "enemies/stone_golem.png"),
@@ -271,10 +271,15 @@ async def visual_answer(message: Message, text: str, reply_markup=None):
         await message.answer(text, reply_markup=reply_markup)
         return
     try:
-        # Telegram does not accept SVG as a photo. Rasterize the curated game
-        # illustration locally and upload PNG bytes through the Bot API.
-        png_bytes = cairosvg.svg2png(url=str(artwork_path), output_width=900)
-        photo = BufferedInputFile(png_bytes, filename="nexus-illustration.png")
+        # The curated assets are now PNG files. Keep SVG support for any
+        # remaining vector artwork, but upload raster assets directly.
+        if artwork_path.suffix.lower() == ".svg":
+            image_bytes = cairosvg.svg2png(url=str(artwork_path), output_width=900)
+            filename = "nexus-illustration.png"
+        else:
+            image_bytes = artwork_path.read_bytes()
+            filename = artwork_path.name
+        photo = BufferedInputFile(image_bytes, filename=filename)
         if len(text) <= 1024:
             await message.answer_photo(photo, caption=text, reply_markup=reply_markup)
         else:
@@ -841,7 +846,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
                 await callback.answer("Это уже не твоё текущее местоположение.", show_alert=True)
                 return
             await callback.answer()
-        await callback.message.answer(tile_text(x, y, flags), reply_markup=tile_keyboard(x, y, flags))
+        await visual_answer(callback.message, tile_text(x, y, flags), reply_markup=tile_keyboard(x, y, flags))
         return
 
     if len(action) == 4 and action[1] == "search_at":
@@ -877,7 +882,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
                     f"+{earned['credits']} кредитов · +{earned['xp']} XP"
                 )
         await callback.answer("Находка записана.")
-        await callback.message.answer(
+        await visual_answer(callback.message,
             discovery_text,
             reply_markup=tile_keyboard(x, y, flags),
         )
@@ -907,7 +912,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             flags.append(pending)
             save_flags()
         await callback.answer()
-        await callback.message.answer(
+        await visual_answer(callback.message,
             format_world_event(event[0]),
             reply_markup=coordinate_event_keyboard(x, y, event_index, event[1]),
         )
@@ -966,7 +971,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
     if len(action) == 3 and action[1] in {"loc", "travel"} and action[2] in WORLD_LOCATIONS:
         location_id = action[2]
         await callback.answer("Ты прибыл в новую область." if action[1] == "travel" else "")
-        await callback.message.answer(
+        await visual_answer(callback.message,
             world_text(location_id, flags),
             reply_markup=location_keyboard(location_id, f"world_looted_{location_id}" in flags, flags),
         )
@@ -1000,7 +1005,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             reward_text = "Ты нашёл следы прежних обитателей, но взять с собой ничего не удалось."
 
         await callback.answer("Место исследовано.")
-        await callback.message.answer(
+        await visual_answer(callback.message,
             location["search_text"] + "\n\n" + reward_text,
             reply_markup=location_keyboard(location_id, success, flags),
         )
@@ -1017,7 +1022,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             flags.append(f"world_event_pending_{location_id}_{encounter_id}")
             save_flags()
         await callback.answer()
-        await callback.message.answer(
+        await visual_answer(callback.message,
             encounter_text(location_id, encounter_id),
             reply_markup=encounter_keyboard(location_id, encounter_id),
         )
