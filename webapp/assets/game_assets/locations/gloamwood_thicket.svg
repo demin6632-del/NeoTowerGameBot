@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101c25"/><stop offset=".55" stop-color="#263b38"/><stop offset="1" stop-color="#71806a"/></linearGradient>
+ <linearGradient id="path" x2="0" y2="1"><stop stop-color="#65705a"/><stop offset="1" stop-color="#1b2926"/></linearGradient>
+ <radialGradient id="mist"><stop stop-color="#b9c9a0" stop-opacity=".55"/><stop offset="1" stop-color="#b9c9a0" stop-opacity="0"/></radialGradient>
+ <linearGradient id="trunk" x2="1" y2="0"><stop stop-color="#0b1718"/><stop offset=".5" stop-color="#39463b"/><stop offset="1" stop-color="#111e1c"/></linearGradient>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="650" cy="370" r="290" fill="url(#mist)"/>
+<!-- distant layered woodland -->
+<path d="M0 390 90 220 170 390 260 190 350 390 450 210 540 400 650 180 760 395 850 205 960 400 1060 185 1160 395 1240 220 1280 300V570H0Z" fill="#20332f"/>
+<path d="M0 465 130 300 235 480 350 280 470 480 610 265 745 485 875 295 990 480 1120 270 1230 480 1280 400V600H0Z" fill="#172a27" opacity=".92"/>
+<!-- distant opening and ancient stone marker -->
+<path d="M480 480Q560 330 655 330Q760 330 830 480Z" fill="#8a9b79" opacity=".16"/>
+<g fill="#4a584a" stroke="#172522" stroke-width="9">
+ <path d="M600 475V355L655 310 710 355V475Z"/>
+ <path d="M585 355 655 295 725 355Z"/>
+ <path d="M630 475V385Q655 350 680 385V475Z" fill="#172923"/>
+</g>
+<!-- massive foreground trunks -->
+<g fill="none" stroke="url(#trunk)" stroke-linecap="round">
+ <path d="M-20 720Q55 520 30 310Q15 150 100 -30" stroke-width="100"/>
+ <path d="M35 380Q-15 290 -5 210M55 310Q145 235 170 120" stroke-width="34"/>
+ <path d="M1290 720Q1200 510 1245 300Q1270 145 1190 -20" stroke-width="112"/>
+ <path d="M1230 360Q1135 270 1120 145M1225 310Q1280 250 1295 170" stroke-width="38"/>
+ <path d="M300 720Q350 545 320 410" stroke-width="42"/>
+ <path d="M970 720Q930 535 970 400" stroke-width="45"/>
+</g>
+<!-- arching canopy branches -->
+<g fill="none" stroke="#101d1b" stroke-width="38" stroke-linecap="round">
+ <path d="M35 170Q260 -30 470 90T800 100Q1010 20 1230 160"/>
+ <path d="M-10 245Q190 80 350 140M1280 230Q1090 70 920 145"/>
+</g>
+<g fill="#304b37">
+ <path d="M0 180Q70 70 190 115Q280 20 385 105Q470 40 540 155Q440 240 320 205Q170 275 0 180Z"/>
+ <path d="M420 105Q510 5 625 85Q725 5 825 115Q910 70 980 175Q830 240 700 190Q560 245 420 105Z"/>
+ <path d="M850 155Q930 35 1050 105Q1150 20 1280 145V260Q1140 235 1040 270Q920 245 850 155Z"/>
+</g>
+<g fill="#526a43" opacity=".8">
+ <circle cx="120" cy="140" r="45"/><circle cx="240" cy="95" r="58"/><circle cx="395" cy="145" r="48"/>
+ <circle cx="575" cy="95" r="50"/><circle cx="760" cy="120" r="58"/><circle cx="930" cy="125" r="48"/>
+ <circle cx="1090" cy="110" r="62"/><circle cx="1220" cy="180" r="55"/>
+</g>
+<!-- winding forest path -->
+<path d="M555 720Q610 620 585 550Q560 485 620 440Q670 400 650 360Q760 420 725 500Q690 575 755 720Z" fill="url(#path)" opacity=".95"/>
+<g fill="none" stroke="#9eaa82" stroke-width="5" opacity=".35"><path d="M605 720Q650 620 620 550Q590 485 660 435M700 720Q660 610 700 535Q740 465 700 420"/></g>
+<!-- exposed roots -->
+<g fill="none" stroke="#101b18" stroke-linecap="round">
+ <path d="M30 650Q170 600 270 690M1250 620Q1100 585 1030 700M290 690Q340 630 420 650M960 690Q900 625 850 650" stroke-width="22"/>
+</g>
+<!-- luminous mushrooms and fireflies -->
+<g>
+ <ellipse cx="225" cy="610" rx="45" ry="25" fill="#a8d18b" opacity=".18"/><path d="M205 625V590" stroke="#b8d69b" stroke-width="8"/><path d="M175 590Q205 548 238 590Z" fill="#9dbb72" stroke="#d0dfaa" stroke-width="4"/>
+ <ellipse cx="1040" cy="590" rx="55" ry="25" fill="#a8d18b" opacity=".18"/><path d="M1025 610V570" stroke="#b8d69b" stroke-width="8"/><path d="M990 570Q1025 525 1060 570Z" fill="#9dbb72" stroke="#d0dfaa" stroke-width="4"/>
+ <circle cx="390" cy="425" r="5" fill="#e1e9ae"/><circle cx="450" cy="510" r="4" fill="#e1e9ae"/><circle cx="850" cy="380" r="5" fill="#e1e9ae"/><circle cx="920" cy="475" r="4" fill="#e1e9ae"/><circle cx="760" cy="300" r="4" fill="#e1e9ae"/>
+</g>
+<!-- drifting low fog -->
+<g fill="#bdc9a4" opacity=".16"><ellipse cx="250" cy="500" rx="230" ry="42"/><ellipse cx="930" cy="545" rx="270" ry="48"/><ellipse cx="650" cy="610" rx="350" ry="38"/></g>
+</svg>
