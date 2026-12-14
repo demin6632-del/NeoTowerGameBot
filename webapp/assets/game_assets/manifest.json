@@ -1,5 +1,5 @@
 {
-  "locations/abyss_tower.png": {
+  "locations/abyss_tower.svg": {
     "kind": "location",
     "source_box": [
       0,
@@ -8,7 +8,7 @@
       278
     ]
   },
-  "locations/ruined_castle.png": {
+  "locations/ruined_castle.svg": {
     "kind": "location",
     "source_box": [
       256,
@@ -17,7 +17,7 @@
       278
     ]
   },
-  "locations/burning_ruins.png": {
+  "locations/burning_ruins.svg": {
     "kind": "location",
     "source_box": [
       512,
@@ -26,7 +26,7 @@
       278
     ]
   },
-  "locations/crystal_cavern.png": {
+  "locations/crystal_cavern.svg": {
     "kind": "location",
     "source_box": [
       768,
@@ -35,7 +35,7 @@
       278
     ]
   },
-  "locations/cathedral.png": {
+  "locations/cathedral.svg": {
     "kind": "location",
     "source_box": [
       1024,
@@ -44,7 +44,7 @@
       278
     ]
   },
-  "locations/underground_prison.png": {
+  "locations/underground_prison.svg": {
     "kind": "location",
     "source_box": [
       1280,
@@ -53,7 +53,7 @@
       278
     ]
   },
-  "weapons/iron_sword.png": {
+  "weapons/iron_sword.svg": {
     "kind": "weapon",
     "source_box": [
       0,
@@ -62,7 +62,7 @@
       445
     ]
   },
-  "weapons/steel_sword.png": {
+  "weapons/steel_sword.svg": {
     "kind": "weapon",
     "source_box": [
       85,
@@ -71,7 +71,7 @@
       445
     ]
   },
-  "weapons/dark_sword.png": {
+  "weapons/dark_sword.svg": {
     "kind": "weapon",
     "source_box": [
       170,
@@ -80,7 +80,7 @@
       445
     ]
   },
-  "weapons/flame_sword.png": {
+  "weapons/flame_sword.svg": {
     "kind": "weapon",
     "source_box": [
       250,
@@ -89,7 +89,7 @@
       445
     ]
   },
-  "weapons/violet_sword.png": {
+  "weapons/violet_sword.svg": {
     "kind": "weapon",
     "source_box": [
       335,
@@ -98,7 +98,7 @@
       445
     ]
   },
-  "weapons/gold_sword.png": {
+  "weapons/gold_sword.svg": {
     "kind": "weapon",
     "source_box": [
       415,
@@ -107,7 +107,7 @@
       445
     ]
   },
-  "weapons/war_axe.png": {
+  "weapons/war_axe.svg": {
     "kind": "weapon",
     "source_box": [
       495,
@@ -116,7 +116,7 @@
       445
     ]
   },
-  "weapons/black_axe.png": {
+  "weapons/black_axe.svg": {
     "kind": "weapon",
     "source_box": [
       590,
@@ -125,7 +125,7 @@
       445
     ]
   },
-  "weapons/crystal_mace.png": {
+  "weapons/crystal_mace.svg": {
     "kind": "weapon",
     "source_box": [
       680,
@@ -134,7 +134,7 @@
       445
     ]
   },
-  "weapons/blue_staff.png": {
+  "weapons/blue_staff.svg": {
     "kind": "weapon",
     "source_box": [
       780,
@@ -143,7 +143,7 @@
       445
     ]
   },
-  "weapons/violet_staff.png": {
+  "weapons/violet_staff.svg": {
     "kind": "weapon",
     "source_box": [
       875,
@@ -152,7 +152,7 @@
       445
     ]
   },
-  "weapons/rune_staff.png": {
+  "weapons/rune_staff.svg": {
     "kind": "weapon",
     "source_box": [
       970,
@@ -161,7 +161,7 @@
       445
     ]
   },
-  "weapons/crossbow.png": {
+  "weapons/crossbow.svg": {
     "kind": "weapon",
     "source_box": [
       1080,
@@ -170,7 +170,7 @@
       445
     ]
   },
-  "weapons/ornate_bow.png": {
+  "weapons/ornate_bow.svg": {
     "kind": "weapon",
     "source_box": [
       1240,
@@ -179,7 +179,7 @@
       445
     ]
   },
-  "armor/iron_helmet.png": {
+  "armor/iron_helmet.svg": {
     "kind": "armor",
     "source_box": [
       0,
@@ -188,7 +188,7 @@
       565
     ]
   },
-  "armor/silver_helmet.png": {
+  "armor/silver_helmet.svg": {
     "kind": "armor",
     "source_box": [
       105,
@@ -197,7 +197,7 @@
       565
     ]
   },
-  "armor/gold_helmet.png": {
+  "armor/gold_helmet.svg": {
     "kind": "armor",
     "source_box": [
       220,
@@ -206,7 +206,7 @@
       565
     ]
   },
-  "armor/hood.png": {
+  "armor/hood.svg": {
     "kind": "armor",
     "source_box": [
       330,
@@ -215,7 +215,7 @@
       565
     ]
   },
-  "armor/blue_helmet.png": {
+  "armor/blue_helmet.svg": {
     "kind": "armor",
     "source_box": [
       445,
@@ -224,7 +224,7 @@
       565
     ]
   },
-  "armor/dark_helmet.png": {
+  "armor/dark_helmet.svg": {
     "kind": "armor",
     "source_box": [
       555,
@@ -233,7 +233,7 @@
       565
     ]
   },
-  "armor/iron_chestplate.png": {
+  "armor/iron_chestplate.svg": {
     "kind": "armor",
     "source_box": [
       670,
@@ -242,7 +242,7 @@
       565
     ]
   },
-  "armor/gold_chestplate.png": {
+  "armor/gold_chestplate.svg": {
     "kind": "armor",
     "source_box": [
       785,
@@ -251,7 +251,7 @@
       565
     ]
   },
-  "armor/blue_chestplate.png": {
+  "armor/blue_chestplate.svg": {
     "kind": "armor",
     "source_box": [
       900,
@@ -260,7 +260,7 @@
       565
     ]
   },
-  "armor/red_cloak.png": {
+  "armor/red_cloak.svg": {
     "kind": "armor",
     "source_box": [
       1015,
@@ -269,7 +269,7 @@
       565
     ]
   },
-  "armor/blue_cloak.png": {
+  "armor/blue_cloak.svg": {
     "kind": "armor",
     "source_box": [
       1125,
@@ -278,7 +278,7 @@
       565
     ]
   },
-  "armor/dark_cloak.png": {
+  "armor/dark_cloak.svg": {
     "kind": "armor",
     "source_box": [
       1235,
@@ -287,7 +287,7 @@
       565
     ]
   },
-  "armor/boots.png": {
+  "armor/boots.svg": {
     "kind": "armor",
     "source_box": [
       1350,
@@ -296,7 +296,7 @@
       565
     ]
   },
-  "armor/lion_shield.png": {
+  "armor/lion_shield.svg": {
     "kind": "armor",
     "source_box": [
       1430,
@@ -305,7 +305,7 @@
       565
     ]
   },
-  "consumables/health_potion_red.png": {
+  "consumables/health_potion_red.svg": {
     "kind": "consumable",
     "source_box": [
       0,
@@ -314,7 +314,7 @@
       670
     ]
   },
-  "consumables/mana_potion_blue.png": {
+  "consumables/mana_potion_blue.svg": {
     "kind": "consumable",
     "source_box": [
       70,
@@ -323,7 +323,7 @@
       670
     ]
   },
-  "consumables/forest_potion_green.png": {
+  "consumables/forest_potion_green.svg": {
     "kind": "consumable",
     "source_box": [
       140,
@@ -332,7 +332,7 @@
       670
     ]
   },
-  "consumables/void_potion_violet.png": {
+  "consumables/void_potion_violet.svg": {
     "kind": "consumable",
     "source_box": [
       210,
@@ -341,7 +341,7 @@
       670
     ]
   },
-  "consumables/elixir_orange.png": {
+  "consumables/elixir_orange.svg": {
     "kind": "consumable",
     "source_box": [
       280,
@@ -350,7 +350,7 @@
       670
     ]
   },
-  "consumables/crystal_blue.png": {
+  "consumables/crystal_blue.svg": {
     "kind": "consumable",
     "source_box": [
       900,
@@ -359,7 +359,7 @@
       670
     ]
   },
-  "consumables/crystal_violet.png": {
+  "consumables/crystal_violet.svg": {
     "kind": "consumable",
     "source_box": [
       970,
@@ -368,7 +368,7 @@
       670
     ]
   },
-  "consumables/ancient_tome.png": {
+  "consumables/ancient_tome.svg": {
     "kind": "consumable",
     "source_box": [
       1030,
@@ -377,7 +377,7 @@
       670
     ]
   },
-  "consumables/rune_book.png": {
+  "consumables/rune_book.svg": {
     "kind": "consumable",
     "source_box": [
       1100,
@@ -386,7 +386,7 @@
       670
     ]
   },
-  "consumables/gold_ring.png": {
+  "consumables/gold_ring.svg": {
     "kind": "consumable",
     "source_box": [
       0,
@@ -395,7 +395,7 @@
       770
     ]
   },
-  "consumables/sapphire_ring.png": {
+  "consumables/sapphire_ring.svg": {
     "kind": "consumable",
     "source_box": [
       80,
@@ -404,7 +404,7 @@
       770
     ]
   },
-  "consumables/ruby_ring.png": {
+  "consumables/ruby_ring.svg": {
     "kind": "consumable",
     "source_box": [
       160,
@@ -413,7 +413,7 @@
       770
     ]
   },
-  "enemies/shadow_wolf.png": {
+  "enemies/shadow_wolf.svg": {
     "kind": "enemy",
     "source_box": [
       0,
@@ -422,7 +422,7 @@
       920
     ]
   },
-  "enemies/abyss_spider.png": {
+  "enemies/abyss_spider.svg": {
     "kind": "enemy",
     "source_box": [
       150,
@@ -431,7 +431,7 @@
       920
     ]
   },
-  "enemies/skeleton_warrior.png": {
+  "enemies/skeleton_warrior.svg": {
     "kind": "enemy",
     "source_box": [
       290,
@@ -440,7 +440,7 @@
       920
     ]
   },
-  "enemies/orc_raider.png": {
+  "enemies/orc_raider.svg": {
     "kind": "enemy",
     "source_box": [
       420,
@@ -449,7 +449,7 @@
       920
     ]
   },
-  "enemies/stone_golem.png": {
+  "enemies/stone_golem.svg": {
     "kind": "enemy",
     "source_box": [
       545,
@@ -458,7 +458,7 @@
       920
     ]
   },
-  "enemies/fire_demon.png": {
+  "enemies/fire_demon.svg": {
     "kind": "enemy",
     "source_box": [
       680,
@@ -467,7 +467,7 @@
       920
     ]
   },
-  "enemies/ice_wraith.png": {
+  "enemies/ice_wraith.svg": {
     "kind": "enemy",
     "source_box": [
       820,
@@ -476,7 +476,7 @@
       920
     ]
   },
-  "enemies/dark_mage.png": {
+  "enemies/dark_mage.svg": {
     "kind": "enemy",
     "source_box": [
       960,
@@ -485,7 +485,7 @@
       920
     ]
   },
-  "enemies/winged_demon.png": {
+  "enemies/winged_demon.svg": {
     "kind": "enemy",
     "source_box": [
       1100,
@@ -494,7 +494,7 @@
       920
     ]
   },
-  "enemies/abyss_lord.png": {
+  "enemies/abyss_lord.svg": {
     "kind": "enemy",
     "source_box": [
       1260,
@@ -503,7 +503,7 @@
       920
     ]
   },
-  "props/gold_chest.png": {
+  "props/gold_chest.svg": {
     "kind": "prop",
     "source_box": [
       0,
@@ -512,7 +512,7 @@
       1024
     ]
   },
-  "props/iron_chest.png": {
+  "props/iron_chest.svg": {
     "kind": "prop",
     "source_box": [
       140,
@@ -521,7 +521,7 @@
       1024
     ]
   },
-  "props/wooden_barrel.png": {
+  "props/wooden_barrel.svg": {
     "kind": "prop",
     "source_box": [
       270,
@@ -530,7 +530,7 @@
       1024
     ]
   },
-  "props/supply_crate.png": {
+  "props/supply_crate.svg": {
     "kind": "prop",
     "source_box": [
       380,
@@ -539,7 +539,7 @@
       1024
     ]
   },
-  "props/campfire.png": {
+  "props/campfire.svg": {
     "kind": "prop",
     "source_box": [
       500,
@@ -548,7 +548,7 @@
       1024
     ]
   },
-  "props/blue_crystal.png": {
+  "props/blue_crystal.svg": {
     "kind": "prop",
     "source_box": [
       610,
@@ -557,7 +557,7 @@
       1024
     ]
   },
-  "props/magic_portal.png": {
+  "props/magic_portal.svg": {
     "kind": "prop",
     "source_box": [
       710,
@@ -566,7 +566,7 @@
       1024
     ]
   },
-  "props/ancient_gate.png": {
+  "props/ancient_gate.svg": {
     "kind": "prop",
     "source_box": [
       840,
@@ -575,7 +575,7 @@
       1024
     ]
   },
-  "props/stone_well.png": {
+  "props/stone_well.svg": {
     "kind": "prop",
     "source_box": [
       980,
@@ -584,7 +584,7 @@
       1024
     ]
   },
-  "props/merchant_stall.png": {
+  "props/merchant_stall.svg": {
     "kind": "prop",
     "source_box": [
       1115,
@@ -593,7 +593,7 @@
       1024
     ]
   },
-  "props/ritual_circle.png": {
+  "props/ritual_circle.svg": {
     "kind": "prop",
     "source_box": [
       1265,
@@ -602,7 +602,7 @@
       1024
     ]
   },
-  "props/treasure_pile.png": {
+  "props/treasure_pile.svg": {
     "kind": "prop",
     "source_box": [
       1400,
