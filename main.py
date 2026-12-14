@@ -799,6 +799,7 @@ async def explore_command(message: Message):
         return
     state = get_story_progress(uid)
     await visual_answer(
+        message,
         "🧭 СВОБОДНОЕ ИССЛЕДОВАНИЕ\n\n"
         "Мир не заканчивается за краем карты. Выбирай направление — новые земли будут открываться по мере путешествия. "
         "Основная история необязательна и никуда не исчезнет.\\n\\n"
