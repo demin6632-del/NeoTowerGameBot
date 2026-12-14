@@ -1344,7 +1344,12 @@ async def equipment_command(message: Message):
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
         return
     items = get_inventory(message.from_user.id)
-    await visual_answer(message, equipment_text(items, get_equipment(message.from_user.id)), equipment_keyboard(items))
+    progress = get_story_progress(message.from_user.id)
+    await visual_answer(
+        message,
+        equipment_text(items, get_equipment(message.from_user.id), progress["flags"]),
+        equipment_keyboard(items),
+    )
 
 
 def _forge_view(user_id):
