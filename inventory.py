@@ -45,6 +45,7 @@ ITEMS = {
     "ancient_key": {"name": "🗝️ Древний ключ", "type": "quest", "stackable": True, "rarity": "rare", "rarity_label": "РЕДКИЙ", "description": "Может открыть особые тайники."},
     "sealed_treasure_map": {"name": "🗺️ Запечатанная карта", "type": "quest", "stackable": True, "rarity": "rare", "rarity_label": "РЕДКИЙ", "description": "Указывает на место скрытого сокровища."},
     "guardian_trophy": {"name": "🏆 Трофей стража", "type": "material", "stackable": True, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ МАТЕРИАЛ", "description": "Редкий компонент доспехов и оружия стражей."},
+    "guardian_crown": {"name": "👑 Корона Первого Стража", "type": "artifact", "damage": 7, "armor": 10, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ", "unique": True, "description": "Уникальный трофей древнего Стража. Сохраняет часть его силы."},
     "blueprint_dragon_fang": {"name": "📜 Чертёж: Клык дракона", "type": "quest", "stackable": True, "rarity": "epic", "rarity_label": "РЕДКИЙ ЧЕРТЁЖ", "description": "Открывает рецепт клинка из драконьих трофеев."},
     "blueprint_void_reaper": {"name": "📜 Чертёж: Жнец Пустоты", "type": "quest", "stackable": True, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ ЧЕРТЁЖ", "description": "Открывает рецепт легендарного оружия."},
     "blueprint_void_aegis": {"name": "📜 Чертёж: Эгида Пустоты", "type": "quest", "stackable": True, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ ЧЕРТЁЖ", "description": "Открывает рецепт легендарной брони."},
