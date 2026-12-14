@@ -133,7 +133,7 @@ LOCATION_ARTWORK = {
     "пепельная равнина": "locations/burning_ruins.png",
     "шёпотная чаща": "locations/whispering_grove.svg",
     "шепотная чаща": "locations/whispering_grove.svg",
-    "поля забытых святынь": "locations/cathedral.png",
+    "поля забытых святынь": "locations/forgotten_shrines_fields.svg",
     "корневые топи": "locations/rootbound_marsh.svg",
     "кипящие трясины": "locations/boiling_mire.svg",
     "острова мёртвого лотоса": "locations/dead_lotus_islands.svg",
