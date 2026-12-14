@@ -136,7 +136,7 @@ LOCATION_ARTWORK = {
     "выжженные плато": "locations/burning_ruins.png",
     "поля сломанных машин": "locations/broken_machinery_fields.svg",
     "пески расколотого света": "locations/shattered_light_sands.svg",
-    "ине́йные пустоши": None,
+    "ине́йные пустоши": "locations/frostbitten_wastes.svg",
     "инейные пустоши": "locations/crystal_cavern.png",
     "ледяные карнизы": "locations/crystal_cavern.png",
     "ночи синего пламени": None,
