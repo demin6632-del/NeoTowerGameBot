@@ -121,7 +121,7 @@ LOCATION_ARTWORK = {
     "топи забвения": "locations/swamps.svg",
     "рубеж расколотого солнца": "locations/split_sun_frontier.svg",
     "северные пустоши": "locations/northern_wastes.svg",
-    "затонувшее побережье": None,
+    "затонувшее побережье": "locations/sunken_coast.svg",
     "пепельная равнина": "locations/burning_ruins.png",
     "шёпотная чаща": None,
     "шепотная чаща": None,
