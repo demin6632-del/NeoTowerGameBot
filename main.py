@@ -120,7 +120,7 @@ LOCATION_ARTWORK = {
     "пепельные земли": "locations/ashlands.jpg",
     "топи забвения": "locations/swamps.svg",
     "рубеж расколотого солнца": "locations/split_sun_frontier.svg",
-    "северные пустоши": None,
+    "северные пустоши": "locations/northern_wastes.svg",
     "затонувшее побережье": None,
     "пепельная равнина": "locations/burning_ruins.png",
     "шёпотная чаща": None,
