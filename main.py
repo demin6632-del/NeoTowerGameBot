@@ -142,7 +142,7 @@ LOCATION_ARTWORK = {
     "кипящие трясины": "locations/boiling_mire.svg",
     "острова мёртвого лотоса": "locations/dead_lotus_islands.svg",
     "острова мертвого лотоса": "locations/dead_lotus_islands.svg",
-    "выжженные плато": "locations/burning_ruins.png",
+    "выжженные плато": "locations/scorched_plateaus.svg",
     "поля сломанных машин": "locations/broken_machinery_fields.svg",
     "пески расколотого света": "locations/shattered_light_sands.svg",
     "ине́йные пустоши": "locations/frostbitten_wastes.svg",
