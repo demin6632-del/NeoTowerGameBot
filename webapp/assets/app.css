@@ -2097,7 +2097,7 @@ footer { color: #7d8797; }
     line-height: 1.25;
     font-size: 10px;
   }
-  .item-row .item-action-button:not(.shop-actions .item-action-button) {
+  .item-row > .item-action-button {
     grid-column: 1 / -1;
     width: 100%;
     margin: 2px 0 0;
