@@ -373,15 +373,54 @@ async def help_command(message: Message):
 
 @dp.chat_member()
 async def alpha_tester_membership_updated(update: ChatMemberUpdated):
-    """Keep alpha reward eligibility synchronized with actual group membership."""
+    """Sync alpha eligibility and welcome users when they first join the alpha group."""
     group_id = get_alpha_group_id()
     if not group_id or update.chat.id != group_id:
         return
+
+    old_member = update.old_chat_member
     member = update.new_chat_member
+    was_active = old_member.status in {"creator", "administrator", "member"} or (
+        old_member.status == "restricted" and bool(getattr(old_member, "is_member", False))
+    )
     active = member.status in {"creator", "administrator", "member"} or (
         member.status == "restricted" and bool(getattr(member, "is_member", False))
     )
-    set_alpha_tester(update.new_chat_member.user.id, update.chat.id, active=active)
+    set_alpha_tester(member.user.id, update.chat.id, active=active)
+
+    # A group welcome is posted only for a real transition into membership.
+    # Telegram may retry updates, so existing members are not greeted again.
+    if not active or was_active or member.user.is_bot:
+        return
+
+    first_name = (member.user.first_name or "путешественник").strip()
+    welcome_text = (
+        f"🌑 Добро пожаловать в NEXUS, {first_name}!\n\n"
+        "Ты присоединился к открытому альфа-тестированию TOWER OF ABYSS.\n\n"
+        "🎮 Как начать:\n"
+        "1. Открой @NeoTowerGameBot и нажми /start.\n"
+        "2. Отправь /alpha_join, чтобы подтвердить участие.\n"
+        "3. Запусти игру командой /app и исследуй Башню.\n\n"
+        "🎁 Следи за наградами: /alpha_rewards\n"
+        "📩 Нашёл ошибку или есть идея? Напиши /feedback в личных сообщениях боту.\n\n"
+        "Удачи в Бездне! 🖤"
+    )
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(
+            text="🎮 Открыть бота",
+            url="https://t.me/NeoTowerGameBot",
+        )
+    ]])
+    try:
+        topic_id = get_alpha_topic_id()
+        await bot.send_message(
+            update.chat.id,
+            welcome_text,
+            message_thread_id=topic_id or None,
+            reply_markup=keyboard,
+        )
+    except Exception:
+        logger.exception("Could not send automatic alpha welcome message")
 
 
 @dp.message(Command("alpha_join"))
