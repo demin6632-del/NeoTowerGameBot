@@ -1,30 +1,53 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
 <defs>
- <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#160f25"/><stop offset=".48" stop-color="#713d42"/><stop offset="1" stop-color="#e08a4d"/></linearGradient>
- <radialGradient id="sun"><stop stop-color="#fff0b0"/><stop offset=".48" stop-color="#f8b65e"/><stop offset="1" stop-color="#e56d45" stop-opacity="0"/></radialGradient>
- <linearGradient id="plain" x2="0" y2="1"><stop stop-color="#684044"/><stop offset="1" stop-color="#211c2c"/></linearGradient>
- <linearGradient id="blade" x2="0" y2="1"><stop stop-color="#f4d18c"/><stop offset="1" stop-color="#8b4544"/></linearGradient>
- <filter id="blur"><feGaussianBlur stdDeviation="18"/></filter>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#160f25"/><stop offset=".48" stop-color="#743d3b"/><stop offset="1" stop-color="#e59a54"/></linearGradient>
+ <radialGradient id="sun"><stop stop-color="#fff0bd"/><stop offset=".42" stop-color="#ffbf69"/><stop offset="1" stop-color="#ed7547" stop-opacity="0"/></radialGradient>
+ <linearGradient id="earth" x2="0" y2="1"><stop stop-color="#805044"/><stop offset=".48" stop-color="#49303a"/><stop offset="1" stop-color="#191b29"/></linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ffe2a0"/><stop offset="1" stop-color="#b95e3c"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="15"/></filter>
 </defs>
 <rect width="1280" height="720" fill="url(#sky)"/>
-<circle cx="850" cy="260" r="205" fill="url(#sun)"/><circle cx="850" cy="260" r="92" fill="#ffd58a" opacity=".92"/>
-<path d="M0 400L120 330 230 375 350 280 475 370 600 300 730 380 870 290 1000 370 1130 300 1280 390V720H0Z" fill="#392b3a"/>
-<path d="M0 480L170 410 310 465 460 385 610 470 760 390 930 465 1090 380 1280 470V720H0Z" fill="url(#plain)"/>
-<!-- broken solar halo and its descending rays -->
-<path d="M850 145L880 210 944 177 905 245 970 280 895 286 900 365 850 310 800 365 805 286 730 280 795 245 756 177 820 210Z" fill="none" stroke="#f7bd70" stroke-width="8" opacity=".55"/>
-<path d="M850 356L850 610M830 380L700 650M870 380L1030 650" stroke="url(#blade)" stroke-width="5" opacity=".35"/>
-<!-- shattered fortress -->
-<g fill="#191a2b">
- <path d="M390 525V350L455 310 520 350V525Z"/><path d="M520 525V285L585 235 650 285V525Z"/>
- <path d="M650 525V355L710 315 770 355V525Z"/><path d="M355 355L455 280 555 355Z"/><path d="M485 290L585 205 685 290Z"/><path d="M615 360L710 290 805 360Z"/>
- <path d="M405 350V310H425V350M455 310V270H475V310M535 285V235H555V285M585 235V190H605V235M675 355V315H695V355"/>
- <path d="M565 525V430Q585 390 605 430V525Z" fill="#eaa45f" opacity=".65"/>
- <path d="M690 525V430Q710 390 730 430V525Z" fill="#eaa45f" opacity=".35"/>
+<circle cx="900" cy="235" r="250" fill="url(#sun)"/><circle cx="900" cy="235" r="108" fill="#ffd58d"/>
+<!-- torn clouds and solar fracture -->
+<path d="M0 120Q160 55 320 115T640 100T960 105T1280 65V230Q1100 200 930 225T600 205T300 230T0 210Z" fill="#291d31"/>
+<path d="M900 110L870 200 925 220 860 280 915 315 865 390 940 330 910 270 970 220Z" fill="#8f4b43" opacity=".8"/>
+<path d="M900 125L925 185 985 160 950 220 1015 255 945 265 955 340 900 290 850 345 855 270 785 255 850 220 815 160 875 185Z" fill="none" stroke="#ffe0a0" stroke-width="9" opacity=".65"/>
+<!-- far scorched ridges -->
+<path d="M0 390L115 315 230 365 345 280 475 375 600 305 720 380 845 300 970 370 1090 285 1280 390V720H0Z" fill="#382936"/>
+<path d="M0 455L160 385 300 445 460 365 620 455 780 370 940 450 1100 360 1280 445V720H0Z" fill="url(#earth)"/>
+<!-- fortress wall stretching across the eastern frontier -->
+<g fill="#25202c" stroke="#171a27" stroke-width="8">
+ <path d="M260 505V350L315 305 370 350V505Z"/><path d="M370 505V390L420 350 470 390V505Z"/>
+ <path d="M470 505V325L530 270 590 325V505Z"/><path d="M590 505V385L645 340 700 385V505Z"/>
+ <path d="M700 505V340L760 285 820 340V505Z"/>
+ <path d="M230 355L315 285 400 355Z"/><path d="M445 330L530 250 615 330Z"/><path d="M675 345L760 265 845 345Z"/>
+ <path d="M300 305V260H326V305M515 270V220H545V270M745 285V235H775V285"/>
 </g>
-<path d="M0 575L210 530 350 565 490 525 650 575 820 530 980 575 1130 525 1280 570V720H0Z" fill="#171923"/>
-<!-- fractured luminous road -->
-<path d="M630 720L720 565 680 565 770 480 735 480 850 390 815 505 855 505 775 590 815 590 740 720Z" fill="#e7a65f" opacity=".6" filter="url(#blur)"/>
-<path d="M630 720L720 565 680 565 770 480 735 480 850 390 815 505 855 505 775 590 815 590 740 720Z" fill="#f3bd75" opacity=".65"/>
-<g fill="#d7a06b" opacity=".8"><path d="M160 580l18-45 18 45z"/><path d="M245 610l15-36 15 36z"/><path d="M1080 590l20-50 20 50z"/></g>
-<g stroke="#e9b879" stroke-width="2" opacity=".3"><path d="M0 640L1280 600M0 680L1280 655M80 520L180 505M1000 510L1200 490"/></g>
+<!-- shattered gate and burning signal -->
+<path d="M500 505V420Q530 350 560 420V505Z" fill="#d58a52" opacity=".55"/>
+<path d="M500 420L530 380 560 420" fill="none" stroke="#ffc77b" stroke-width="7"/>
+<path d="M530 270L530 175" stroke="#24202b" stroke-width="12"/>
+<path d="M530 180Q565 145 540 115Q515 145 530 180Z" fill="#ffca78"/>
+<path d="M530 180Q565 145 540 115Q515 145 530 180Z" fill="#ffca78" filter="url(#glow)"/>
+<!-- burned watchtowers on distant ridges -->
+<g fill="#201d2a" stroke="#171a25" stroke-width="7">
+ <path d="M80 420V310L125 270 170 310V420Z"/><path d="M65 312L125 260 185 312Z"/>
+ <path d="M1030 420V295L1080 250 1130 295V420Z"/><path d="M1010 298L1080 235 1150 298Z"/>
+ <path d="M1160 430V345L1200 310 1240 345V430Z"/>
+</g>
+<g fill="#f2b66d"><rect x="117" y="310" width="16" height="24"/><rect x="1072" y="300" width="17" height="25"/></g>
+<!-- military road, cracked and glowing -->
+<path d="M550 720L610 620 570 620 650 540 615 540 710 455 680 565 720 565 660 640 695 640 655 720Z" fill="#ffb965" opacity=".7" filter="url(#glow)"/>
+<path d="M550 720L610 620 570 620 650 540 615 540 710 455 680 565 720 565 660 640 695 640 655 720Z" fill="url(#gold)" opacity=".8"/>
+<path d="M0 560L170 520 300 555 430 520 560 560 710 520 870 555 1020 510 1180 555 1280 530V720H0Z" fill="#171923" opacity=".85"/>
+<!-- ruined siege engines and broken standards -->
+<g stroke="#211d28" stroke-width="13" stroke-linecap="round" fill="none">
+ <path d="M190 570L210 465 260 570M210 465L165 425M210 465L275 420"/>
+ <path d="M940 565L960 455 1010 565M960 455L920 410M960 455L1020 405"/>
+</g>
+<path d="M165 425L225 438 165 470Z" fill="#b85d45"/><path d="M920 410L985 425 920 460Z" fill="#b85d45"/>
+<!-- scorched earth, embers, long shadows -->
+<g fill="#f4a35b"><circle cx="145" cy="620" r="5"/><circle cx="320" cy="650" r="4"/><circle cx="870" cy="625" r="6"/><circle cx="1100" cy="590" r="4"/><circle cx="760" cy="680" r="5"/></g>
+<g stroke="#d58b58" stroke-width="3" opacity=".28"><path d="M0 625L1280 580M0 680L1280 640M120 520L360 500M850 500L1190 475"/></g>
+<path d="M0 700L100 660 170 700 250 670 330 710 420 675 510 715 600 680 700 720H0Z" fill="#111923"/>
 </svg>
