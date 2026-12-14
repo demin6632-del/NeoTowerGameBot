@@ -141,7 +141,6 @@ LOCATION_ARTWORK = {
     "ледяные карнизы": "locations/crystal_cavern.png",
     "ночи синего пламени": "locations/blue_flame_nights.svg",
     "приливные руины": "locations/tidal_ruins.svg",
-    "кладбище кораблей": None,
     "берег чёрных раковин": "locations/black_shell_shore.svg",
     "берег черных раковин": "locations/black_shell_shore.svg",
 }
