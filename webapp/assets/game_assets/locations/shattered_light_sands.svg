@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#211c38"/><stop offset=".48" stop-color="#8d4c55"/><stop offset="1" stop-color="#e6a05d"/></linearGradient>
+ <linearGradient id="sand" x2="0" y2="1"><stop stop-color="#e7ad69"/><stop offset=".5" stop-color="#a86649"/><stop offset="1" stop-color="#513746"/></linearGradient>
+ <linearGradient id="crystal" x2="1" y2="1"><stop stop-color="#fff0b0"/><stop offset=".35" stop-color="#f7c66e"/><stop offset=".7" stop-color="#9b75b8"/><stop offset="1" stop-color="#3d547b"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#fff0bd" stop-opacity=".9"/><stop offset="1" stop-color="#ffc16b" stop-opacity="0"/></radialGradient>
+ <filter id="soft"><feGaussianBlur stdDeviation="22"/></filter>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="640" cy="275" r="220" fill="url(#glow)"/>
+<circle cx="640" cy="275" r="82" fill="#ffe1a1" opacity=".8"/>
+<!-- fractured halo in the sky -->
+<g fill="none" stroke="#ffe0a0" stroke-width="10" opacity=".85">
+ <path d="M520 175L570 120 615 145 640 75 670 145 725 112 760 180"/>
+ <path d="M520 175L475 225 515 260M760 180L810 225 775 265"/>
+ <path d="M640 75L620 20M670 145L720 65M570 120L545 55"/>
+</g>
+<g stroke="#f8d59a" stroke-width="4" opacity=".7">
+ <path d="M640 275L365 0M640 275L180 95M640 275L0 300M640 275L1100 20M640 275L1280 260M640 275L980 0"/>
+</g>
+<!-- distant mesas -->
+<path d="M0 430L110 330 210 365 305 270 395 350 505 300 600 385 700 315 805 370 900 275 1000 355 1100 290 1280 390V560H0Z" fill="#543c49"/>
+<path d="M0 445L110 330 160 360 210 365 305 270 355 325 395 350 505 300 555 350 600 385 700 315 755 350 805 370 900 275 955 330 1000 355 1100 290 1170 350 1280 390" fill="none" stroke="#d18a61" stroke-width="7" opacity=".7"/>
+<!-- shattered floating rock slabs -->
+<g fill="#4a3a4b" stroke="#c27c59" stroke-width="6">
+ <path d="M160 280l70-80 65 35-25 55-75 22Z"/>
+ <path d="M1010 235l75-65 55 42-22 60-80 10Z"/>
+ <path d="M850 340l40-55 45 18-15 45-50 15Z"/>
+</g>
+<!-- dunes -->
+<path d="M0 485Q160 415 315 475T625 480T930 450T1280 470V720H0Z" fill="url(#sand)"/>
+<path d="M0 565Q190 480 380 540T740 535T1040 515T1280 540" fill="none" stroke="#f0c080" stroke-width="8" opacity=".55"/>
+<path d="M0 650Q210 560 390 620T780 610T1110 590T1280 615" fill="none" stroke="#e9b579" stroke-width="5" opacity=".4"/>
+<!-- immense crystal shards -->
+<g stroke="#ffe7b0" stroke-width="5" stroke-linejoin="round">
+ <path d="M235 565L270 345 315 255 355 365 385 570Z" fill="url(#crystal)"/>
+ <path d="M270 345L315 255 300 425Z" fill="#fff1c0" opacity=".8"/>
+ <path d="M355 365L315 255 385 570Z" fill="#a88cc4" opacity=".7"/>
+ <path d="M890 565L930 315 985 220 1025 355 1060 585Z" fill="url(#crystal)"/>
+ <path d="M930 315L985 220 970 410Z" fill="#fff0bd" opacity=".85"/>
+ <path d="M1025 355L985 220 1060 585Z" fill="#9276b6" opacity=".75"/>
+ <path d="M720 535L745 410 780 355 805 430 830 550Z" fill="url(#crystal)"/>
+ <path d="M745 410L780 355 770 470Z" fill="#fff0c1"/>
+</g>
+<!-- smaller shards -->
+<g fill="#d9b6d8" stroke="#ffe7b0" stroke-width="3">
+ <path d="M115 600l25-95 30 95Z"/><path d="M405 610l30-130 40 130Z"/>
+ <path d="M565 590l20-90 30 90Z"/><path d="M1100 620l25-110 35 110Z"/>
+ <path d="M1180 590l20-75 25 75Z"/>
+</g>
+<!-- ancient broken monolith -->
+<g>
+ <path d="M555 500L580 330 635 290 680 340 695 520Z" fill="#383747" stroke="#d59a6c" stroke-width="8"/>
+ <path d="M580 330L635 290 620 405 555 500Z" fill="#5a4655"/>
+ <path d="M635 290L680 340 695 520 620 405Z" fill="#282d42"/>
+ <path d="M610 380l25-25 20 30-22 55Z" fill="#ffe1a0" opacity=".9"/>
+</g>
+<!-- light fractures in the dunes -->
+<g fill="none" stroke="#ffe4a0" stroke-width="5" opacity=".9">
+ <path d="M280 610l45-20 35 18 42-22m-122 60l40-15 30 18"/>
+ <path d="M770 625l40-20 35 18 45-22m-105 55l30-15 28 14"/>
+ <path d="M1010 665l35-18 25 12 35-20"/>
+</g>
+<!-- windblown sparkling sand -->
+<g fill="#fff0c1">
+ <circle cx="170" cy="455" r="4"/><circle cx="195" cy="430" r="3"/><circle cx="420" cy="390" r="3"/>
+ <circle cx="820" cy="300" r="4"/><circle cx="1080" cy="420" r="3"/><circle cx="1140" cy="470" r="4"/>
+ <circle cx="500" cy="560" r="3"/><circle cx="690" cy="600" r="4"/><circle cx="930" cy="620" r="3"/>
+</g>
+<path d="M0 690Q240 650 430 690T850 690T1280 675V720H0Z" fill="#241f30" opacity=".75"/>
+<rect width="1280" height="720" fill="none" stroke="#191725" stroke-width="22"/>
+</svg>
