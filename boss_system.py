@@ -39,6 +39,21 @@ def apply_boss_profile(enemy, floor):
     return enemy
 
 def boss_loot_for_floor(floor):
-    """Return one catalogued, floor-themed reward item for the boss victory."""
+    """Return the guaranteed unique trophy material for a Tower boss."""
     profile = BOSS_PROFILES.get(max(1, min(int(floor), 10)), BOSS_PROFILES[10])
     return profile["loot"]
+
+
+BOSS_RECIPE_UNLOCKS = {
+    1: "recipe_unlocked:ash_maw_helm",
+    3: "recipe_unlocked:bone_king_robe",
+    4: "recipe_unlocked:golemheart_shield",
+    6: "recipe_unlocked:mistwalker_boots",
+    9: "recipe_unlocked:dragonheart_ring",
+}
+
+
+def boss_recipe_unlocks_for_floor(floor):
+    """Return forge unlocks earned by defeating the matching named boss."""
+    flag = BOSS_RECIPE_UNLOCKS.get(int(floor))
+    return [flag] if flag else []
