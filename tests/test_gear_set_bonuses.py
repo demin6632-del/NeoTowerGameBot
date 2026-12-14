@@ -22,7 +22,8 @@ class GearSetBonusTests(unittest.TestCase):
 
     def equip_parts(self, count=5):
         for item_id in SET_ITEMS[:count]:
-            self.assertTrue(database.add_item(771199, item_id))
+            if item_id not in database.get_inventory(771199):
+                self.assertTrue(database.add_item(771199, item_id))
             self.assertTrue(database.equip_item(771199, item_id))
         return database.get_player(771199)
 
@@ -78,6 +79,7 @@ class GearSetBonusTests(unittest.TestCase):
         }
         with patch("battle.get_equipment_bonus", return_value=0), \
              patch("battle.get_equipment_armor_bonus", return_value=0), \
+             patch("battle.enemy_attack", return_value=40), \
              patch("battle.player_attack", return_value=10):
             battle_turn(player, state, "attack")
             self.assertEqual(state["player_hp"], 72)
