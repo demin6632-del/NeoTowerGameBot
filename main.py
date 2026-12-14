@@ -108,7 +108,7 @@ TELEGRAM_ARTWORK = (
 LOCATION_ARTWORK = {
     "пепельная деревня": "locations/burning_ruins.png",
     "шепчущий лес": None,
-    "затонувший архив": None,
+    "затонувший архив": "locations/sunken_archive.svg",
     "чёрное болото": None,
     "черное болото": None,
     "кладбище безымянных": "locations/cathedral.png",
