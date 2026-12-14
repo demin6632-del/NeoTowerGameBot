@@ -560,6 +560,21 @@
       equippedPanel.append(slot);
     });
 
+    const regaliaPieces = state.inventory.filter((item) =>
+      item.set_id === "tower_regalia" && item.equipped && !item.broken
+    ).length;
+    const setPanel = element("div", "equipment-overview");
+    setPanel.append(element("div", "equipment-overview-title", "🏅 ПЯТЬ РЕГАЛИЙ БАШНИ · " + regaliaPieces + "/5"));
+    [
+      [2, "Закалка трофеями · +3 к урону"],
+      [3, "Непоколебимая защита · +5 к защите"],
+      [5, "Эгида пяти регалий · первый удар в бою слабее на 30%"]
+    ].forEach(([threshold, label]) => {
+      setPanel.append(element("div", "equipment-slot",
+        (regaliaPieces >= threshold ? "✓ " : "🔒 ") + threshold + " части · " + label
+      ));
+    });
+
     const visibleItems = state.inventoryFilter === "all"
       ? state.inventory
       : state.inventory.filter((item) => item.type === state.inventoryFilter);
@@ -602,7 +617,7 @@
     const unequip = element("button", "item-action-button", "СНЯТЬ ВСЁ СНАРЯЖЕНИЕ");
     unequip.type = "button";
     unequip.addEventListener("click", () => changeEquipment("unequip", null, unequip));
-    container.append(toolbar, equippedPanel, summary, unequip, list);
+    container.append(toolbar, equippedPanel, setPanel, summary, unequip, list);
   }
 
 
