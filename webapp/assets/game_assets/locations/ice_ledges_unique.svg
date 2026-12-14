@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#081b36"/><stop offset=".6" stop-color="#315d7c"/><stop offset="1" stop-color="#a8d1df"/></linearGradient><linearGradient id="cliff" x2="0" y2="1"><stop stop-color="#a6d9e8"/><stop offset=".45" stop-color="#477c9a"/><stop offset="1" stop-color="#142f50"/></linearGradient><linearGradient id="ice" x2="0" y2="1"><stop stop-color="#e7fbff"/><stop offset="1" stop-color="#75b9d1"/></linearGradient><filter id="g"><feGaussianBlur stdDeviation="16"/></filter></defs>
+<rect width="1280" height="720" fill="url(#sky)"/><circle cx="640" cy="170" r="115" fill="#9ce7f3" opacity=".18" filter="url(#g)"/>
+<path d="M0 360 125 205 210 310 330 105 430 285 545 145 660 310 790 95 900 280 1030 125 1150 300 1280 175V720H0Z" fill="#1a3b59"/>
+<path d="m210 310 120-205 100 180-75-45-55 65ZM545 145l115 165-105-55-45 38ZM790 95l110 185-95-55-50 45ZM1030 125l120 175-100-55-55 45Z" fill="#d8f3fa"/>
+<!-- sheer cliff faces -->
+<path d="M0 380 230 330 340 390 420 300 520 390 660 345 770 400 890 310 1000 390 1130 330 1280 380V720H0Z" fill="url(#cliff)"/>
+<path d="M230 330 270 490 215 610 300 720H0V380Z" fill="#244e70"/><path d="m890 310 30 180-65 115 100 115h325V380l-150-50-130 60Z" fill="#285777"/>
+<!-- narrow ledges -->
+<path d="M0 500 180 470 320 495 450 465 560 495 690 460 830 495 970 455 1110 490 1280 460" fill="none" stroke="#d6f5fb" stroke-width="26"/>
+<path d="M0 515 180 485 320 510 450 480 560 510 690 475 830 510 970 470 1110 505 1280 475" fill="none" stroke="#6fa9c2" stroke-width="9"/>
+<!-- hanging ice blades -->
+<g fill="url(#ice)" stroke="#dffaff" stroke-width="5"><path d="m120 360 35 130-65-5Z"/><path d="m390 340 42 150-78-8Z"/><path d="m740 365 38 160-75-12Z"/><path d="m1090 350 45 150-80-8Z"/></g>
+<!-- dangerous narrow bridge -->
+<path d="M390 550 515 505 650 530 780 480 900 505" fill="none" stroke="#b6dce7" stroke-width="22"/><path d="M390 550 515 505 650 530 780 480 900 505" fill="none" stroke="#315b73" stroke-width="7" stroke-dasharray="18 15"/>
+<g stroke="#d7f5fa" stroke-width="8"><path d="m425 535-5-55m105 35-5-55m135 45-5-55m135 10-5-55m135 30-5-55"/></g>
+<!-- glowing fissures in ice -->
+<g fill="none" stroke="#70e6f4" stroke-width="7" opacity=".8"><path d="m245 575 45 40-25 55 60 50M980 535l-50 45 25 65-45 65M600 600l-35 45 30 40"/></g>
+<!-- distant suspended snow -->
+<g fill="#e9fbff" opacity=".8"><circle cx="160" cy="150" r="4"/><circle cx="470" cy="210" r="3"/><circle cx="860" cy="175" r="4"/><circle cx="1110" cy="220" r="3"/><circle cx="700" cy="350" r="3"/></g>
+<path d="M0 660Q190 625 370 665T740 650T1080 665T1280 645V720H0Z" fill="#c6e7ee" opacity=".4"/>
+</svg>
