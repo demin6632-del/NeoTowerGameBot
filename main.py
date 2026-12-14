@@ -106,6 +106,7 @@ TELEGRAM_ARTWORK = (
 # Location art is selected only from an exact location heading. Never scan
 # the whole narrative: descriptions often mention unrelated places or objects.
 LOCATION_ARTWORK = {
+    "земли старых святынь": "locations/old_shrines_lands.svg",
     "мёртвые поля": "locations/dead_fields.svg",
     "мертвые поля": "locations/dead_fields.svg",
     "разбитое нагорье": "locations/broken_highlands.svg",
