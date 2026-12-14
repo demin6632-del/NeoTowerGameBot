@@ -1,5 +1,6 @@
 """Transactional crafting and equipment upgrades for the NEXUS forge."""
 from collections import Counter
+import hashlib
 import json
 
 from database import connect, get_story_progress
@@ -52,6 +53,151 @@ RECIPES = {
         "unlock_flag": "recipe_unlocked:guardian_armor",
     },
 }
+
+AFFIXES = {
+    "keen": {"name": "Меткий", "damage": 3, "armor": 0, "label": "⚔️ Меткий"},
+    "sturdy": {"name": "Крепкий", "damage": 0, "armor": 3, "label": "🛡 Крепкий"},
+}
+ENCHANTMENTS = {
+    "flame": {"name": "Пламенное", "damage": 4, "armor": 0,
+              "materials": {"arcane_dust": 3, "soul_shard": 1}},
+    "ward": {"name": "Защитное", "damage": 0, "armor": 4,
+             "materials": {"arcane_dust": 2, "soul_shard": 2}},
+}
+
+
+def gear_affixes(flags):
+    result = {}
+    for flag in flags or []:
+        if not isinstance(flag, str) or not flag.startswith("gear_affix:"):
+            continue
+        parts = flag.split(":")
+        if len(parts) == 3 and parts[1] in ITEMS and parts[2] in AFFIXES:
+            result[parts[1]] = parts[2]
+    return result
+
+
+def gear_enchantments(flags):
+    result = {}
+    for flag in flags or []:
+        if not isinstance(flag, str) or not flag.startswith("gear_enchant:"):
+            continue
+        parts = flag.split(":")
+        if len(parts) == 3 and parts[1] in ITEMS and parts[2] in ENCHANTMENTS:
+            result[parts[1]] = parts[2]
+    return result
+
+
+def gear_stat_modifiers(flags):
+    """Return additive combat stats for permanently modified equipment."""
+    result = {}
+    for item_id, affix_id in gear_affixes(flags).items():
+        affix = AFFIXES[affix_id]
+        result.setdefault(item_id, {"damage": 0, "armor": 0})
+        result[item_id]["damage"] += affix["damage"]
+        result[item_id]["armor"] += affix["armor"]
+    for item_id, enchant_id in gear_enchantments(flags).items():
+        enchant = ENCHANTMENTS[enchant_id]
+        result.setdefault(item_id, {"damage": 0, "armor": 0})
+        result[item_id]["damage"] += enchant["damage"]
+        result[item_id]["armor"] += enchant["armor"]
+    return result
+
+
+def _crafted_affix(user_id, item_id):
+    item = ITEMS[item_id]
+    rarity = item.get("rarity", "common")
+    if rarity == "common":
+        return None
+    stats = [key for key in ("damage", "armor") if item.get(key, 0)]
+    if not stats:
+        return None
+    if len(stats) == 1:
+        return "keen" if stats[0] == "damage" else "sturdy"
+    digest = hashlib.sha256(f"{user_id}:{item_id}".encode("utf-8")).digest()
+    return "keen" if digest[0] % 2 == 0 else "sturdy"
+
+
+def build_enchantment_catalog(items, flags):
+    counts = Counter(item for item in items if item in ITEMS)
+    enchanted = gear_enchantments(flags)
+    result = []
+    for item_id, quantity in counts.items():
+        item = ITEMS[item_id]
+        if quantity < 1 or item.get("type") not in {
+            "weapon", "armor", "helmet", "shield", "gloves", "boots",
+            "ring", "amulet", "artifact"
+        }:
+            continue
+        if item_id in enchanted:
+            continue
+        options = []
+        if item.get("damage", 0):
+            options.append("flame")
+        if item.get("armor", 0):
+            options.append("ward")
+        if options:
+            result.append({"id": item_id, "name": item["name"], "options": options})
+    return result
+
+
+def enchant_equipment(user_id, item_id, enchant_id):
+    enchant = ENCHANTMENTS.get(enchant_id)
+    if not enchant or item_id not in ITEMS:
+        return {"ok": False, "error": "unknown_enchantment"}
+    item = ITEMS[item_id]
+    if item.get("type") not in {
+        "weapon", "armor", "helmet", "shield", "gloves", "boots",
+        "ring", "amulet", "artifact"
+    }:
+        return {"ok": False, "error": "unknown_equipment"}
+    if (enchant["damage"] and not item.get("damage")) or (enchant["armor"] and not item.get("armor")):
+        return {"ok": False, "error": "incompatible_enchantment"}
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        lock = " FOR UPDATE" if __import__("database").DATABASE_URL else ""
+        db.execute(
+            "INSERT INTO story_progress(user_id, scene, flags, completed) VALUES(?,0,'[]',0) "
+            "ON CONFLICT(user_id) DO NOTHING", (user_id,)
+        )
+        progress = db.execute(
+            "SELECT flags FROM story_progress WHERE user_id=?" + lock, (user_id,)
+        ).fetchone()
+        try:
+            flags = json.loads(progress["flags"] or "[]") if progress else []
+        except (TypeError, ValueError):
+            flags = []
+        if not isinstance(flags, list):
+            flags = []
+        if item_id in gear_enchantments(flags):
+            db.rollback()
+            return {"ok": False, "error": "already_enchanted"}
+        player = db.execute("SELECT inventory FROM players WHERE id=?" + lock, (user_id,)).fetchone()
+        if not player:
+            db.rollback()
+            return {"ok": False, "error": "player_not_found"}
+        inventory = [value for value in (player["inventory"] or "").split(",") if value]
+        if item_id not in inventory:
+            db.rollback()
+            return {"ok": False, "error": "equipment_not_owned"}
+        if not _remove_materials(inventory, enchant["materials"]):
+            db.rollback()
+            return {"ok": False, "error": "materials_missing"}
+        flags.append(f"gear_enchant:{item_id}:{enchant_id}")
+        db.execute("UPDATE players SET inventory=? WHERE id=?", (",".join(inventory), user_id))
+        db.execute(
+            "UPDATE story_progress SET flags=? WHERE user_id=?",
+            (json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":")), user_id),
+        )
+        db.commit()
+        return {"ok": True, "item": item_id, "enchantment": enchant_id, "inventory": inventory}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
 
 MAX_UPGRADE_LEVEL = 3
 UPGRADE_RECIPES = {
@@ -201,9 +347,16 @@ def craft_item(user_id, item_id):
             db.rollback()
             return {"ok": False, "error": "materials_missing"}
         inventory.append(item_id)
+        affix_id = _crafted_affix(user_id, item_id)
+        if affix_id:
+            flags.append(f"gear_affix:{item_id}:{affix_id}")
+            db.execute(
+                "UPDATE story_progress SET flags=? WHERE user_id=?",
+                (json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":")), user_id),
+            )
         db.execute("UPDATE players SET inventory=? WHERE id=?", (",".join(inventory), user_id))
         db.commit()
-        return {"ok": True, "item": ITEMS[item_id], "inventory": inventory}
+        return {"ok": True, "item": ITEMS[item_id], "inventory": inventory, "affix": affix_id}
     except Exception:
         db.rollback()
         raise

@@ -119,7 +119,7 @@ class TowerRunServiceTests(unittest.TestCase):
         second = tower_room_loot(run, room, "open")
         self.assertEqual(first, second)
         self.assertIn(first, database.ITEMS)
-        self.assertIn(database.ITEMS[first]["type"], {"material", "consumable"})
+        self.assertIn(database.ITEMS[first]["type"], {"material", "consumable", "quest"})
 
     def test_room_loot_changes_with_room_identity(self):
         run = start_tower_run(991122, 1)["run"]

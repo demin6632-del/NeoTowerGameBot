@@ -3,7 +3,7 @@ import random
 from tower import TOWER
 from inventory import ITEMS
 from database import get_story_progress
-from crafting_service import equipment_upgrade_levels
+from crafting_service import equipment_upgrade_levels, gear_stat_modifiers
 
 
 def create_enemy(floor):
@@ -34,8 +34,11 @@ def _equipment_upgrade_flags(player, progress_flags=None):
 def get_equipment_bonus(player, upgrade_levels=None):
     equipment = player["equipment"] if "equipment" in player.keys() else ""
     levels = upgrade_levels if upgrade_levels is not None else _equipment_upgrade_flags(player)
+    modifiers = gear_stat_modifiers(_player_progress_flags(player))
     return sum(
-        ITEMS.get(item, {}).get("damage", 0) + (levels.get(item, 0) * 3 if ITEMS.get(item, {}).get("damage") else 0)
+        ITEMS.get(item, {}).get("damage", 0)
+        + (levels.get(item, 0) * 3 if ITEMS.get(item, {}).get("damage") else 0)
+        + modifiers.get(item, {}).get("damage", 0)
         for item in (equipment or "").split(",") if item in ITEMS
     )
 
@@ -43,8 +46,11 @@ def get_equipment_bonus(player, upgrade_levels=None):
 def get_equipment_armor_bonus(player, upgrade_levels=None):
     equipment = player["equipment"] if "equipment" in player.keys() else ""
     levels = upgrade_levels if upgrade_levels is not None else _equipment_upgrade_flags(player)
+    modifiers = gear_stat_modifiers(_player_progress_flags(player))
     return sum(
-        ITEMS.get(item, {}).get("armor", 0) + (levels.get(item, 0) * 3 if ITEMS.get(item, {}).get("armor") else 0)
+        ITEMS.get(item, {}).get("armor", 0)
+        + (levels.get(item, 0) * 3 if ITEMS.get(item, {}).get("armor") else 0)
+        + modifiers.get(item, {}).get("armor", 0)
         for item in (equipment or "").split(",") if item in ITEMS
     )
 

@@ -259,8 +259,12 @@ def serialize_player(player):
     }
 
 
-def serialize_inventory(items, equipment, upgrade_levels=None):
+def serialize_inventory(items, equipment, upgrade_levels=None, progress_flags=None):
+    from crafting_service import gear_stat_modifiers, gear_affixes, gear_enchantments
     upgrade_levels = upgrade_levels or {}
+    gear_modifiers = gear_stat_modifiers(progress_flags or [])
+    affixes = gear_affixes(progress_flags or [])
+    enchantments = gear_enchantments(progress_flags or [])
     equipped = {item for item in (equipment or "").split(",") if item in ITEMS}
     slot_types = {"weapon", "armor", "helmet", "shield", "gloves", "boots", "ring", "amulet", "artifact"}
     equipped_by_type = {ITEMS[item]["type"]: ITEMS[item] for item in equipped if ITEMS[item]["type"] in slot_types}
@@ -273,8 +277,8 @@ def serialize_inventory(items, equipment, upgrade_levels=None):
         current = equipped_by_type.get(slot_type)
         damage = item.get("damage")
         armor = item.get("armor")
-        if damage is not None: damage += level * 3
-        if armor is not None: armor += level * 3
+        if damage is not None: damage += level * 3 + gear_modifiers.get(item_id, {}).get("damage", 0)
+        if armor is not None: armor += level * 3 + gear_modifiers.get(item_id, {}).get("armor", 0)
         current_id = next((value for value in equipped if ITEMS[value]["type"] == slot_type), "")
         current_level = int(upgrade_levels.get(current_id, 0))
         current_damage = current.get("damage", 0) + current_level * 3 if current else 0
@@ -284,6 +288,7 @@ def serialize_inventory(items, equipment, upgrade_levels=None):
             "equipped": item_id in equipped, "damage": damage, "armor": armor, "heal": item.get("heal"),
             "rarity": item.get("rarity", "common"), "rarity_label": item.get("rarity_label", "ОБЫЧНЫЙ"),
             "upgrade_level": level, "upgrade_max_level": 3,
+            "affix": affixes.get(item_id), "enchantment": enchantments.get(item_id),
             "equipped_item_name": current["name"] if current else None,
             "damage_diff": (damage or 0) - current_damage if current and damage is not None else None,
             "armor_diff": (armor or 0) - current_armor if current and armor is not None else None,
@@ -338,7 +343,7 @@ async def inventory_handler(request):
         asyncio.to_thread(get_story_progress, user_id),
     )
     upgrades = equipment_upgrade_levels(progress["flags"])
-    return _json_ok({"items": serialize_inventory(items, equipment, upgrades)})
+    return _json_ok({"items": serialize_inventory(items, equipment, upgrades, progress["flags"])})
 
 
 async def world_handler(request):
