@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101b32"/><stop offset=".55" stop-color="#49657a"/><stop offset="1" stop-color="#b5d1d9"/></linearGradient>
+ <linearGradient id="snow" x2="0" y2="1"><stop stop-color="#eaf7f7"/><stop offset=".55" stop-color="#a8c8d1"/><stop offset="1" stop-color="#526d80"/></linearGradient>
+ <linearGradient id="ice" x2="1" y2="1"><stop stop-color="#d8fbff"/><stop offset=".4" stop-color="#7bc4dc"/><stop offset="1" stop-color="#315d86"/></linearGradient>
+ <radialGradient id="moon"><stop stop-color="#efffff" stop-opacity=".85"/><stop offset="1" stop-color="#9ad7ec" stop-opacity="0"/></radialGradient>
+ <filter id="fog"><feGaussianBlur stdDeviation="20"/></filter>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="970" cy="170" r="180" fill="url(#moon)"/>
+<circle cx="970" cy="170" r="56" fill="#d8f4f6" opacity=".8"/>
+<!-- distant jagged frozen peaks -->
+<path d="M0 400L95 260 155 320 260 145 335 280 430 185 525 330 625 210 730 320 825 165 920 305 1015 205 1120 325 1200 230 1280 320V530H0Z" fill="#263e55"/>
+<path d="M95 260l60 60 105-175 75 135 95-95 95 145 105-120 105 110 95-155 95 140 95-100 105 120" fill="none" stroke="#d7eff2" stroke-width="12" opacity=".8"/>
+<path d="M260 145l-35 95 90-35m110-20l-28 90 82-35m336-110l-32 100 95-35" fill="#e4f6f7" opacity=".85"/>
+<!-- blowing snow streaks -->
+<g stroke="#dff5f8" stroke-width="4" opacity=".35">
+ <path d="M0 190l260-35M80 230l310-40M720 120l300-30M930 260l300-35M20 340l250-25"/>
+</g>
+<!-- foreground glacier valley -->
+<path d="M0 440Q170 380 330 445T650 430T970 420T1280 450V720H0Z" fill="url(#snow)"/>
+<path d="M0 550Q220 470 390 535T760 515T1080 500T1280 530" fill="none" stroke="#e9fbfb" stroke-width="12" opacity=".65"/>
+<path d="M0 650Q180 560 390 625T800 600T1280 615" fill="none" stroke="#6e9db1" stroke-width="7" opacity=".45"/>
+<!-- frozen ridges -->
+<path d="M0 510L160 420 240 455 360 390 470 475 580 420 700 485 835 395 940 465 1080 390 1280 490V720H0Z" fill="#7397a8" opacity=".7"/>
+<path d="M0 510L160 420 240 455 360 390 470 475 580 420 700 485 835 395 940 465 1080 390 1280 490" fill="none" stroke="#d9f3f5" stroke-width="8"/>
+<!-- ice spires -->
+<g stroke="#d8fbff" stroke-width="5" stroke-linejoin="round">
+ <path d="M150 575L190 340 225 270 255 375 290 585Z" fill="url(#ice)"/>
+ <path d="M190 340L225 270 215 420Z" fill="#efffff" opacity=".75"/>
+ <path d="M920 565L965 300 1010 220 1040 345 1080 580Z" fill="url(#ice)"/>
+ <path d="M965 300L1010 220 995 410Z" fill="#f1ffff" opacity=".8"/>
+ <path d="M1090 600L1125 420 1155 355 1185 450 1210 610Z" fill="url(#ice)"/>
+</g>
+<!-- ancient frozen watchtower -->
+<g>
+ <path d="M500 500L520 275 600 215 680 275 700 520Z" fill="#263b4c" stroke="#b5d5df" stroke-width="9"/>
+ <path d="M520 275L600 215 590 365 500 500Z" fill="#405e70"/>
+ <path d="M600 215L680 275 700 520 590 365Z" fill="#1c2d40"/>
+ <path d="M535 275l65-95 80 95" fill="#1d2b3c" stroke="#d4edf0" stroke-width="8"/>
+ <path d="M565 390h70v85h-70Z" fill="#101c2a" stroke="#9fc9d5" stroke-width="6"/>
+ <path d="M600 390v85" stroke="#9fc9d5" stroke-width="5"/>
+ <path d="M500 500l-35 25h245l-10-25" fill="#1a2b3b" stroke="#9abac7" stroke-width="7"/>
+</g>
+<!-- frozen dead trees -->
+<g fill="none" stroke="#253d4d" stroke-width="18" stroke-linecap="round">
+ <path d="M90 570l20-180m-5 115l-65-65m70 20l65-85m-60 125l-65 35"/>
+ <path d="M1170 570l-5-190m0 115l-65-65m65 25l65-90m-65 130l55 35"/>
+</g>
+<g fill="none" stroke="#b8e3ea" stroke-width="5" opacity=".8">
+ <path d="M105 440l-55-45m55 45l45-70m1015 35l-50-45m50 45l50-70"/>
+</g>
+<!-- wind-carved crevasses -->
+<g fill="none" stroke="#315d78" stroke-width="7" opacity=".8">
+ <path d="M300 620l55-35 35 15 50-40m-115 90l40-20 30 10"/>
+ <path d="M760 650l50-40 45 12 55-42m-100 95l38-25 40 8"/>
+</g>
+<!-- snow particles -->
+<g fill="#f4ffff">
+ <circle cx="80" cy="300" r="4"/><circle cx="320" cy="225" r="3"/><circle cx="430" cy="350" r="4"/>
+ <circle cx="780" cy="260" r="3"/><circle cx="850" cy="390" r="4"/><circle cx="1120" cy="290" r="3"/>
+ <circle cx="240" cy="610" r="4"/><circle cx="690" cy="575" r="3"/><circle cx="1030" cy="635" r="4"/>
+</g>
+<path d="M0 690Q240 660 460 690T900 680T1280 690V720H0Z" fill="#17283a" opacity=".7"/>
+<rect width="1280" height="720" fill="none" stroke="#0c1726" stroke-width="22"/>
+</svg>
