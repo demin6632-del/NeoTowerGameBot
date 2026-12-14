@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#111b2b"/><stop offset=".58" stop-color="#43505a"/><stop offset="1" stop-color="#a18b78"/></linearGradient>
+ <linearGradient id="water" x2="0" y2="1"><stop stop-color="#274957"/><stop offset="1" stop-color="#081923"/></linearGradient>
+ <linearGradient id="hull" x2="0" y2="1"><stop stop-color="#594d43"/><stop offset="1" stop-color="#171e26"/></linearGradient>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="950" cy="145" r="90" fill="#d4c6a5" opacity=".18"/>
+<!-- distant sea horizon and jagged coast -->
+<path d="M0 355L120 300 210 345 330 275 445 355 560 295 680 350 810 285 925 345 1050 285 1170 350 1280 300V480H0Z" fill="#293642"/>
+<path d="M0 415Q200 390 390 415T780 410T1280 415V720H0Z" fill="url(#water)"/>
+<!-- distant wreck silhouettes -->
+<g fill="#202c35" stroke="#66747a" stroke-width="5" opacity=".9">
+ <path d="M70 400L270 390 240 440 115 445Z M170 395V210M170 220L95 360 170 345Z"/>
+ <path d="M960 405L1190 395 1150 445 995 448Z M1080 400V175M1080 190L1000 355 1080 330Z"/>
+</g>
+<!-- massive broken ship left -->
+<path d="M35 360L520 330 475 465Q300 530 95 465Z" fill="url(#hull)" stroke="#9b8269" stroke-width="9"/>
+<path d="M70 385L490 355M105 435Q275 490 460 435" fill="none" stroke="#b09a7d" stroke-width="7" opacity=".6"/>
+<path d="M230 350V80M365 340V130" stroke="#302a29" stroke-width="18"/>
+<path d="M230 95L90 300 230 280Z" fill="#6b5b4e" stroke="#a58d72" stroke-width="7" opacity=".8"/>
+<path d="M365 145L470 300 365 285Z" fill="#414b50" stroke="#879093" stroke-width="7" opacity=".75"/>
+<!-- snapped mast -->
+<path d="M365 140L470 60" stroke="#302a29" stroke-width="16"/>
+<!-- center wreck tilted -->
+<path d="M420 470L790 410 760 520Q620 570 470 530Z" fill="#2b3034" stroke="#82796b" stroke-width="8"/>
+<path d="M605 435L640 185" stroke="#302d2b" stroke-width="15"/>
+<path d="M635 205L760 375 650 365Z" fill="#655c54" stroke="#a99b87" stroke-width="6" opacity=".7"/>
+<path d="M635 205L500 370 620 355Z" fill="#4b5355" stroke="#92938a" stroke-width="6" opacity=".7"/>
+<!-- right ship hulk -->
+<path d="M790 390L1240 355 1190 495Q1010 550 840 490Z" fill="#3d3936" stroke="#94816b" stroke-width="9"/>
+<path d="M850 420L1190 390M875 475Q1030 520 1170 470" stroke="#a28d72" stroke-width="7" fill="none" opacity=".6"/>
+<path d="M1015 385V120" stroke="#2b2929" stroke-width="17"/>
+<path d="M1015 140L900 330 1015 310Z" fill="#756a5d" stroke="#b3a38b" stroke-width="6" opacity=".8"/>
+<!-- foreground ribs and broken planks -->
+<g stroke="#87745f" stroke-width="12" fill="none" opacity=".9">
+ <path d="M70 450L30 545M135 470L105 580M210 485L195 600M300 490L310 590M890 495L865 585M980 510L965 610M1090 505L1105 600M1170 485L1210 570"/>
+</g>
+<g fill="#594a3d" stroke="#a38a6c" stroke-width="4">
+ <path d="M0 575L250 550 280 565 25 600Z"/><path d="M950 610L1280 570 1280 590 970 635Z"/>
+ <path d="M430 600L570 580 585 595 445 620Z"/><path d="M700 635L840 610 855 625 715 650Z"/>
+</g>
+<!-- seaweed and barnacles -->
+<g fill="none" stroke="#526d60" stroke-width="9" stroke-linecap="round"><path d="M170 650Q140 590 175 555Q190 535 180 515M190 650Q225 595 210 560M1080 680Q1050 615 1085 570Q1105 545 1090 520M1110 680Q1145 620 1130 580"/></g>
+<g fill="#9a927b" opacity=".65"><circle cx="255" cy="500" r="8"/><circle cx="275" cy="505" r="6"/><circle cx="915" cy="520" r="7"/><circle cx="935" cy="525" r="5"/></g>
+<!-- water reflections -->
+<g fill="none" stroke="#a2b9b8" stroke-width="5" opacity=".35">
+ <path d="M0 535Q140 520 280 535T560 535M650 570Q800 550 950 570T1250 565"/>
+ <path d="M90 655Q230 635 370 655T650 650M720 680Q900 660 1080 680T1280 675"/>
+</g>
+<!-- mist and rain -->
+<g fill="none" stroke="#d3d5ce" stroke-width="22" opacity=".13"><path d="M0 435Q260 400 520 435T1040 430T1280 425"/><path d="M0 500Q250 470 500 500T1000 495T1280 490"/></g>
+<g stroke="#d7d9d4" stroke-width="3" opacity=".3"><path d="M120 70L95 145M330 40L305 115M580 90L555 165M820 45L795 120M1100 65L1075 140M1220 130L1195 205"/></g>
+</svg>
