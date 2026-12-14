@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#18202c"/><stop offset=".58" stop-color="#68505a"/><stop offset="1" stop-color="#d09a70"/></linearGradient>
+ <linearGradient id="field" x2="0" y2="1"><stop stop-color="#766044"/><stop offset="1" stop-color="#242523"/></linearGradient>
+ <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#9a8876"/><stop offset="1" stop-color="#38383a"/></linearGradient>
+ <radialGradient id="holy"><stop stop-color="#fff0b0" stop-opacity=".95"/><stop offset=".35" stop-color="#e7b86d" stop-opacity=".48"/><stop offset="1" stop-color="#e7b86d" stop-opacity="0"/></radialGradient>
+ <filter id="soft"><feGaussianBlur stdDeviation="10"/></filter>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="970" cy="170" r="118" fill="url(#holy)" filter="url(#soft)"/>
+<circle cx="970" cy="170" r="43" fill="#f3d49a" opacity=".8"/>
+<path d="M0 360L150 285 270 340 410 250 555 345 700 265 845 340 1000 260 1140 330 1280 275V500H0Z" fill="#38343a"/>
+<path d="M0 430L170 360 310 410 480 340 650 420 830 350 1010 415 1160 350 1280 390V570H0Z" fill="#51443d"/>
+<path d="M0 460Q210 405 420 455T850 450T1280 435V720H0Z" fill="url(#field)"/>
+<!-- ancient sacred avenue -->
+<path d="M555 720L660 445 710 445 850 720Z" fill="#a18b70" opacity=".55"/>
+<path d="M610 720L680 470 700 470 760 720Z" fill="#d0b18a" opacity=".24"/>
+<!-- ruined shrine on left -->
+<g transform="translate(285 325)">
+ <path d="M-112 118L-100-12 100-12 112 118Z" fill="url(#stone)" stroke="#292a2b" stroke-width="8"/>
+ <path d="M-132-15L0-95 132-15Z" fill="#62584f" stroke="#27292b" stroke-width="10"/>
+ <path d="M-125-18H125M-138 122H138" stroke="#c0a184" stroke-width="14"/>
+ <g fill="#4a4745" stroke="#25272a" stroke-width="6">
+  <path d="M-90 0H-55V115H-90Z"/><path d="M-18 0H18V115H-18Z"/><path d="M55 0H90V115H55Z"/>
+ </g>
+ <path d="M-48 115V52Q0-8 48 52V115Z" fill="#24252a"/>
+ <path d="M0-65V-20" stroke="#eac17a" stroke-width="6"/>
+</g>
+<!-- central broken altar -->
+<g transform="translate(720 390)">
+ <ellipse cy="95" rx="155" ry="38" fill="#191d20" opacity=".55"/>
+ <path d="M-125 50L-105-25 105-25 125 50Z" fill="#77695d" stroke="#302e2c" stroke-width="8"/>
+ <path d="M-150-25L-95-75 0-60 92-88 150-25Z" fill="#9c8b78" stroke="#393536" stroke-width="8"/>
+ <path d="M-28-70L0-150 27-72" fill="#514a47" stroke="#29292b" stroke-width="7"/>
+ <path d="M0-142V-205" stroke="#e9c27f" stroke-width="8"/>
+ <path d="M-38-182Q0-228 38-182Q0-145-38-182Z" fill="#f3d28d"/>
+ <circle cy="-180" r="72" fill="url(#holy)" opacity=".8"/>
+</g>
+<!-- scattered standing stones -->
+<g fill="#6f665d" stroke="#292a2b" stroke-width="7">
+ <path d="M90 540L105 435 145 405 178 540Z"/><path d="M1040 520L1065 400 1110 375 1145 520Z"/>
+ <path d="M910 585L925 495 965 468 990 585Z"/><path d="M390 590L405 505 440 480 465 590Z"/>
+</g>
+<!-- toppled columns and broken masonry -->
+<g fill="#897968" stroke="#383434" stroke-width="6">
+ <path d="M145 650L300 610 325 630 168 678Z"/><path d="M870 665L1010 615 1032 640 890 690Z"/>
+ <path d="M470 665L530 640 552 654 493 684Z"/><path d="M1080 650L1170 620 1188 642 1098 674Z"/>
+</g>
+<!-- old prayer flags and dry grasses -->
+<path d="M510 430V300l55 20-55 18m0-18l-44-13 44 31" fill="none" stroke="#2b292a" stroke-width="8"/>
+<path d="M510 300l52 20-52 18Z" fill="#9d6658" opacity=".8"/>
+<g stroke="#c0a071" stroke-width="5" opacity=".8" fill="none">
+ <path d="M35 690l-12-75m12 75l22-58m-22 58l-35-42M350 700l-8-72m8 72l24-54m-24 54l-28-38M1190 700l-10-85m10 85l28-58m-28 58l-32-43"/>
+</g>
+<!-- luminous votive bowls -->
+<g>
+ <ellipse cx="185" cy="575" rx="42" ry="14" fill="#2b2928"/><path d="M150 575l12-30h46l12 30Z" fill="#6f5c4d"/>
+ <ellipse cx="185" cy="535" rx="24" ry="13" fill="#f0c77e" opacity=".85"/><circle cx="185" cy="532" r="42" fill="url(#holy)"/>
+ <ellipse cx="1090" cy="570" rx="38" ry="13" fill="#2b2928"/><path d="M1058 570l10-27h44l12 27Z" fill="#6f5c4d"/>
+ <ellipse cx="1090" cy="535" rx="22" ry="12" fill="#f0c77e" opacity=".85"/><circle cx="1090" cy="532" r="40" fill="url(#holy)"/>
+</g>
+<!-- drifting dust -->
+<path d="M0 505Q200 465 390 505T780 495T1280 485V610Q1020 570 820 610T400 600T0 630Z" fill="#d4b28d" opacity=".16" filter="url(#soft)"/>
+<g fill="#f4d6a5" opacity=".6"><circle cx="430" cy="380" r="3"/><circle cx="585" cy="455" r="2"/><circle cx="820" cy="300" r="3"/><circle cx="1160" cy="440" r="2"/><circle cx="250" cy="470" r="3"/><circle cx="680" cy="240" r="2"/></g>
+<path d="M0 700Q280 665 520 700T960 690T1280 700V720H0Z" fill="#171a1b" opacity=".7"/>
+</svg>
