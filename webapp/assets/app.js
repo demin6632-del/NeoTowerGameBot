@@ -531,6 +531,13 @@
     return image;
   }
 
+  function displayItemName(name) {
+    return String(name || "")
+      .replace(/[\\p{Extended_Pictographic}\\uFE0F\\u200D]/gu, "")
+      .replace(/\\s{2,}/g, " ")
+      .trim();
+  }
+
   function itemAsset(item) {
     const id = String(item && item.id || "").toLowerCase();
     const type = String(item && item.type || "").toLowerCase();
@@ -666,7 +673,7 @@
       if (itemImage) row.append(gameImage(itemImage, "item-icon-image", item.name));
       else row.append(element("div", "item-icon", itemIcon(item.type)));
       const copy = element("div", "item-copy");
-      copy.append(element("strong", "", item.name));
+      copy.append(element("strong", "", displayItemName(item.name)));
       copy.append(element("span", "rarity-label rarity-label-" + (item.rarity || "common"), item.rarity_label || "ОБЫЧНЫЙ"));
       if (item.upgrade_level > 0) copy.append(element("span", "skill-status", "✦ УСИЛЕНИЕ " + item.upgrade_level + "/3"));
       const traits = [];
