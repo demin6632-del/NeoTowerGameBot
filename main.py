@@ -107,7 +107,7 @@ TELEGRAM_ARTWORK = (
 # the whole narrative: descriptions often mention unrelated places or objects.
 LOCATION_ARTWORK = {
     "пепельная деревня": "locations/burning_ruins.png",
-    "шепчущий лес": None,
+    "шепчущий лес": "locations/whispering_forest.svg",
     "затонувший архив": "locations/sunken_archive.svg",
     "чёрное болото": "locations/black_swamp.svg",
     "черное болото": "locations/black_swamp.svg",

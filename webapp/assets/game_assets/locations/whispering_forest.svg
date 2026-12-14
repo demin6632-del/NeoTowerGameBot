@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#081622"/><stop offset=".55" stop-color="#183b3a"/><stop offset="1" stop-color="#52644c"/></linearGradient>
+ <linearGradient id="path" x2="0" y2="1"><stop stop-color="#65715b"/><stop offset="1" stop-color="#1b2926"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#d8e6a1" stop-opacity=".85"/><stop offset="1" stop-color="#9acb74" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="650" cy="210" r="155" fill="#c6d6ad" opacity=".12"/>
+<circle cx="650" cy="210" r="105" fill="#d5dfbf" opacity=".16"/>
+<!-- far forest layers -->
+<g fill="#142d2c">
+ <path d="M0 460L80 175 155 460 220 130 300 460 380 205 455 460 540 115 620 460 700 190 780 460 875 120 960 460 1050 180 1130 460 1210 145 1280 460V720H0Z"/>
+</g>
+<g fill="#203f35" opacity=".95">
+ <path d="M0 500L55 280 115 500 190 230 265 500 330 270 400 500 490 210 565 500 650 260 730 500 820 225 900 500 985 265 1060 500 1140 220 1215 500 1280 300V720H0Z"/>
+</g>
+<!-- distant luminous clearing -->
+<ellipse cx="645" cy="455" rx="270" ry="115" fill="url(#glow)" opacity=".55"/>
+<!-- winding trail -->
+<path d="M535 720Q610 625 570 560Q535 505 625 465Q700 430 660 385L730 385Q785 455 700 505Q625 550 690 610Q735 660 710 720Z" fill="url(#path)" opacity=".95"/>
+<path d="M620 720Q650 650 620 595Q585 545 660 500Q725 460 685 410" fill="none" stroke="#a3a77b" stroke-width="5" opacity=".25"/>
+<!-- ancient trunks, left -->
+<g stroke-linejoin="round">
+ <path d="M0 720Q65 580 30 420Q8 270 90 60Q130 245 105 395Q92 560 175 720Z" fill="#111f20" stroke="#35503b" stroke-width="9"/>
+ <path d="M175 720Q220 570 190 425Q160 270 270 95Q300 270 275 420Q260 570 340 720Z" fill="#172522" stroke="#3d5a40" stroke-width="8"/>
+ <path d="M360 720Q405 575 380 430Q350 300 445 145Q475 310 450 445Q440 580 510 720Z" fill="#142221" stroke="#3a573e" stroke-width="8"/>
+ <!-- right trunks -->
+ <path d="M1280 720Q1205 565 1245 410Q1270 260 1175 45Q1145 250 1165 415Q1180 570 1100 720Z" fill="#111f20" stroke="#3c5840" stroke-width="9"/>
+ <path d="M1080 720Q1025 570 1055 425Q1080 270 980 110Q950 275 975 430Q990 580 915 720Z" fill="#172522" stroke="#3b5840" stroke-width="8"/>
+ <path d="M890 720Q850 580 875 435Q900 300 810 150Q780 310 805 445Q820 580 750 720Z" fill="#142221" stroke="#3c5941" stroke-width="8"/>
+</g>
+<!-- arching roots and branches -->
+<g fill="none" stroke="#1b3028" stroke-width="25" stroke-linecap="round">
+ <path d="M85 95Q270 0 450 135Q545 210 650 170"/>
+ <path d="M1190 90Q1030 0 900 125Q820 195 710 165"/>
+ <path d="M270 100Q360 45 420 55M980 120Q900 55 850 65"/>
+</g>
+<!-- canopy foliage -->
+<g fill="#294b37">
+ <ellipse cx="120" cy="95" rx="180" ry="90"/><ellipse cx="340" cy="75" rx="160" ry="80"/>
+ <ellipse cx="550" cy="105" rx="145" ry="70"/><ellipse cx="770" cy="100" rx="155" ry="75"/>
+ <ellipse cx="990" cy="75" rx="170" ry="85"/><ellipse cx="1190" cy="100" rx="175" ry="100"/>
+</g>
+<g fill="#547347" opacity=".65">
+ <ellipse cx="100" cy="115" rx="95" ry="40"/><ellipse cx="335" cy="90" rx="90" ry="35"/>
+ <ellipse cx="930" cy="105" rx="105" ry="40"/><ellipse cx="1160" cy="125" rx="100" ry="45"/>
+</g>
+<!-- hanging vines -->
+<g fill="none" stroke="#55704a" stroke-width="5" opacity=".8"><path d="M180 110Q150 210 205 280M315 80Q280 200 330 245M920 90Q965 205 920 280M1090 90Q1135 200 1080 255"/></g>
+<!-- strange pale eyes in bark-like darkness, subtle forest spirits -->
+<g fill="#d6e5a0" opacity=".7"><ellipse cx="242" cy="350" rx="8" ry="4"/><ellipse cx="266" cy="350" rx="8" ry="4"/><ellipse cx="1018" cy="335" rx="7" ry="4"/><ellipse cx="1040" cy="335" rx="7" ry="4"/></g>
+<!-- fireflies -->
+<g fill="#d9f3a0"><circle cx="390" cy="490" r="5"/><circle cx="455" cy="555" r="4"/><circle cx="820" cy="480" r="5"/><circle cx="900" cy="555" r="4"/><circle cx="745" cy="330" r="4"/><circle cx="540" cy="365" r="4"/><circle cx="330" cy="620" r="4"/></g>
+<g fill="#c5e69b" opacity=".25"><circle cx="390" cy="490" r="25"/><circle cx="820" cy="480" r="26"/><circle cx="745" cy="330" r="20"/></g>
+<!-- roots and stones -->
+<g fill="none" stroke="#53604a" stroke-width="15" stroke-linecap="round"><path d="M0 675Q100 630 190 680T360 690M1280 660Q1180 625 1100 680T930 690M250 720Q300 670 380 680M1000 720Q940 670 870 680"/></g>
+<g fill="#6c725b" opacity=".7"><ellipse cx="475" cy="640" rx="28" ry="12"/><ellipse cx="805" cy="620" rx="34" ry="14"/><ellipse cx="570" cy="460" rx="18" ry="8"/></g>
+<!-- low drifting mist -->
+<g fill="none" stroke="#a6b99a" stroke-width="24" opacity=".12"><path d="M0 520Q180 480 360 520T720 515T1080 520T1280 510"/><path d="M0 585Q210 550 420 585T840 580T1280 580"/></g>
+</svg>
