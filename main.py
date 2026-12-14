@@ -139,7 +139,7 @@ LOCATION_ARTWORK = {
     "ине́йные пустоши": "locations/frostbitten_wastes.svg",
     "инейные пустоши": "locations/frostbitten_wastes.svg",
     "ледяные карнизы": "locations/crystal_cavern.png",
-    "ночи синего пламени": None,
+    "ночи синего пламени": "locations/blue_flame_nights.svg",
     "приливные руины": None,
     "кладбище кораблей": None,
     "берег чёрных раковин": None,
