@@ -4,6 +4,7 @@ from tower import TOWER
 from inventory import ITEMS
 from database import get_story_progress
 from crafting_service import equipment_upgrade_levels, gear_stat_modifiers, durability_for_item
+from gear_sets import active_set_bonus
 
 
 def create_enemy(floor):
@@ -36,13 +37,14 @@ def get_equipment_bonus(player, upgrade_levels=None, progress_flags=None):
     flags = progress_flags if progress_flags is not None else _player_progress_flags(player)
     levels = upgrade_levels if upgrade_levels is not None else equipment_upgrade_levels(flags)
     modifiers = gear_stat_modifiers(flags)
-    return sum(
+    base = sum(
         ITEMS.get(item, {}).get("damage", 0)
         + (levels.get(item, 0) * 3 if ITEMS.get(item, {}).get("damage") else 0)
         + modifiers.get(item, {}).get("damage", 0)
         for item in (equipment or "").split(",")
         if item in ITEMS and durability_for_item(item, flags)["current"] > 0
     )
+    return base + active_set_bonus(equipment, flags)["damage"]
 
 
 def get_equipment_armor_bonus(player, upgrade_levels=None, progress_flags=None):
@@ -50,13 +52,14 @@ def get_equipment_armor_bonus(player, upgrade_levels=None, progress_flags=None):
     flags = progress_flags if progress_flags is not None else _player_progress_flags(player)
     levels = upgrade_levels if upgrade_levels is not None else equipment_upgrade_levels(flags)
     modifiers = gear_stat_modifiers(flags)
-    return sum(
+    base = sum(
         ITEMS.get(item, {}).get("armor", 0)
         + (levels.get(item, 0) * 3 if ITEMS.get(item, {}).get("armor") else 0)
         + modifiers.get(item, {}).get("armor", 0)
         for item in (equipment or "").split(",")
         if item in ITEMS and durability_for_item(item, flags)["current"] > 0
     )
+    return base + active_set_bonus(equipment, flags)["armor"]
 
 
 def player_attack(damage, bonus=0):
@@ -273,6 +276,17 @@ def battle_turn(player, state, action):
             log.append(f"🛡 Специализация смягчает ответный удар на {int(skill_guard_ratio * 100)}%. Получено {damage} урона")
         else:
             log.append(f"🤖 Враг нанёс {damage} урона")
+        set_effects = active_set_bonus(
+            player["equipment"] if "equipment" in player.keys() else "",
+            progress_flags,
+        )
+        reduction = float(set_effects.get("first_hit_reduction", 0))
+        if reduction > 0 and not state.get("tower_regalia_guard_used"):
+            prevented = int(damage * reduction)
+            if prevented > 0:
+                damage = max(1, damage - prevented)
+                state["tower_regalia_guard_used"] = True
+                log.append(f"🏅 Эгида пяти регалий поглощает {prevented} урона!")
         state["player_hp"] = max(0, state["player_hp"] - damage)
 
         if enemy.get("trait") == "drain" and damage > 0:

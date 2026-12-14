@@ -84,7 +84,7 @@ def inventory_text(items):
         result += f"• {data['name']}{suffix}\n"
     result += "\n📦 Всего предметов: " + str(sum(counts.values()))
     return result
-def equipment_text(items, equipped=""):
+def equipment_text(items, equipped="", progress_flags=None):
     equipped_set = {x for x in (equipped or "").split(",") if x}
     slots = {"weapon": "⚔️ Оружие", "armor": "🛡 Броня", "helmet": "⛑️ Шлем", "shield": "🛡 Щит", "gloves": "🧤 Перчатки", "boots": "🥾 Сапоги", "ring": "💍 Кольцо", "amulet": "📿 Амулет", "artifact": "🔮 Артефакт"}
     lines = []
@@ -99,4 +99,6 @@ def equipment_text(items, equipped=""):
             continue
         stat = " · ".join(part for part in (f"+{data.get('damage', 0)} урона" if data.get("damage") else "", f"+{data.get('armor', 0)} защиты" if data.get("armor") else "") if part)
         details.append(f"• {data['name']} — {stat} · {data.get('rarity_label', 'ОБЫЧНЫЙ')}")
-    return "🛡 СНАРЯЖЕНИЕ\n\n" + "\n".join(lines) + ("\n\n📊 ПРЕДМЕТЫ ДЛЯ СРАВНЕНИЯ\n" + "\n".join(details) if details else "") + "\n\nВыбери предмет для экипировки."
+    from gear_sets import equipment_set_text
+    set_text = equipment_set_text(equipped, progress_flags)
+    return "🛡 СНАРЯЖЕНИЕ\n\n" + "\n".join(lines) + "\n\n" + set_text + ("\n\n📊 ПРЕДМЕТЫ ДЛЯ СРАВНЕНИЯ\n" + "\n".join(details) if details else "") + "\n\nВыбери предмет для экипировки."
