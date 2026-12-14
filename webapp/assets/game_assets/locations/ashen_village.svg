@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#202b35"/><stop offset=".58" stop-color="#59616a"/><stop offset="1" stop-color="#a18b79"/></linearGradient>
+ <linearGradient id="street" x2="0" y2="1"><stop stop-color="#77716b"/><stop offset="1" stop-color="#292e32"/></linearGradient>
+ <linearGradient id="window" x2="0" y2="1"><stop stop-color="#d89a5c"/><stop offset="1" stop-color="#473b37"/></linearGradient>
+ <filter id="haze"><feGaussianBlur stdDeviation="20"/></filter>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<g fill="#c6b7a8" opacity=".2" filter="url(#haze)"><ellipse cx="260" cy="210" rx="300" ry="80"/><ellipse cx="820" cy="170" rx="400" ry="95"/><ellipse cx="1120" cy="300" rx="250" ry="75"/></g>
+<!-- distant village silhouette -->
+<path d="M0 400 130 330 260 390 390 300 520 390 680 315 820 390 960 300 1110 390 1280 320V540H0Z" fill="#343a3d"/>
+<!-- left burned cottage -->
+<g>
+ <path d="M65 425V270l125-105 145 105v155Z" fill="#51443d" stroke="#262b2e" stroke-width="12"/>
+ <path d="m45 275 145-130 165 130-24 26-141-104L69 300Z" fill="#25292b"/>
+ <path d="M110 330h72v95h-72Z" fill="#272b2d"/><path d="M225 310h75v90h-75Z" fill="url(#window)" stroke="#292a29" stroke-width="9"/>
+ <path d="M250 310v90m-25-45h75" stroke="#28292a" stroke-width="8"/>
+ <path d="M150 425V365h42v60" fill="#292b2d"/>
+ <path d="m105 185 40-68 30 55m-7-60 32-35 42 73" fill="none" stroke="#1b2226" stroke-width="15"/>
+</g>
+<!-- central inn, sign and collapsed roof -->
+<g>
+ <path d="M430 445V230l165-105 180 105v215Z" fill="#655044" stroke="#272b2d" stroke-width="14"/>
+ <path d="m400 245 190-145 208 145-24 32-184-122L425 278Z" fill="#252a2d"/>
+ <path d="M485 295h105v105H485Z" fill="url(#window)" stroke="#2b2b2b" stroke-width="12"/>
+ <path d="M538 295v105m-53-52h105" stroke="#2b2b2b" stroke-width="9"/>
+ <path d="M650 320h75v125h-75Z" fill="#292b2d" stroke="#3b3631" stroke-width="8"/>
+ <path d="M665 350h45" stroke="#a57b55" stroke-width="5"/>
+ <path d="M585 125 620 55l36 65" fill="none" stroke="#1d2529" stroke-width="16"/>
+ <path d="M470 175 510 80l50 72" fill="none" stroke="#20272b" stroke-width="13"/>
+ <!-- tavern sign -->
+ <path d="M755 265v-72m0 12h92v62h-92Z" fill="#45362f" stroke="#1d2428" stroke-width="7"/>
+ <path d="M770 220h62" stroke="#c69a6d" stroke-width="5"/>
+</g>
+<!-- right abandoned house -->
+<g>
+ <path d="M900 440V275l130-95 145 95v165Z" fill="#59483e" stroke="#252b2e" stroke-width="12"/>
+ <path d="m875 280 155-125 170 125-24 30-146-105-130 105Z" fill="#262b2d"/>
+ <path d="M945 330h75v110h-75Z" fill="#292c2e"/>
+ <path d="M1065 315h70v75h-70Z" fill="url(#window)" stroke="#292a2a" stroke-width="9"/>
+ <path d="M1100 315v75m-35-38h70" stroke="#292a2a" stroke-width="8"/>
+ <path d="m965 185 35-68 38 63" fill="none" stroke="#1d2428" stroke-width="14"/>
+</g>
+<!-- ash-covered village road -->
+<path d="M0 470Q260 425 480 475T900 460T1280 470V720H0Z" fill="url(#street)"/>
+<path d="M570 470 430 720h450L720 470Z" fill="#a69a8d" opacity=".13"/>
+<!-- old well, ash instead of water -->
+<ellipse cx="270" cy="545" rx="90" ry="30" fill="#252a2d"/><path d="M185 545v-70q85-55 170 0v70" fill="#4e4b47" stroke="#242a2d" stroke-width="13"/>
+<ellipse cx="270" cy="475" rx="85" ry="27" fill="#77716a" stroke="#242a2d" stroke-width="12"/>
+<ellipse cx="270" cy="477" rx="58" ry="14" fill="#b0a79b" opacity=".8"/>
+<path d="M205 465V410m130 55V410m-130 0 65-42 65 42" fill="none" stroke="#272b2d" stroke-width="13"/>
+<!-- scattered furniture and broken cart -->
+<path d="m820 570 115-28 55 38-120 35Z" fill="#463a32" stroke="#24292c" stroke-width="8"/>
+<path d="m850 590-10 75m90-95 22 70" stroke="#24292c" stroke-width="12"/>
+<circle cx="850" cy="665" r="28" fill="none" stroke="#24292c" stroke-width="10"/><circle cx="955" cy="660" r="28" fill="none" stroke="#24292c" stroke-width="10"/>
+<!-- charred beams and ash drifts -->
+<g stroke="#171e22" stroke-width="18" stroke-linecap="round"><path d="M60 640 130 510m-42 85-65-35m95-30 65-55"/><path d="M1120 650 1170 505m-25 85-65-55m75 5 70-65"/></g>
+<g fill="#d0c4b5" opacity=".65"><circle cx="105" cy="455" r="4"/><circle cx="370" cy="585" r="4"/><circle cx="690" cy="520" r="3"/><circle cx="1020" cy="480" r="4"/><circle cx="1190" cy="570" r="3"/><circle cx="530" cy="650" r="4"/><circle cx="760" cy="610" r="3"/></g>
+<!-- ominous warning scratched on inn wall -->
+<path d="M785 335h-18l-12 18 18 17-17 18" fill="none" stroke="#b48b6b" stroke-width="5" opacity=".8"/>
+<path d="M0 690Q240 650 440 685T850 680T1280 685V720H0Z" fill="#171e23" opacity=".35"/>
+</svg>
