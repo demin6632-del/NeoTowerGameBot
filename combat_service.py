@@ -18,6 +18,7 @@ from database import (
     record_alpha_test_activity,
     claim_battle_action_request,
     complete_battle_action_request,
+    apply_equipment_wear,
 )
 from tower import MAX_FLOOR
 from world import material_for_loot_tier
@@ -169,7 +170,7 @@ async def _execute_battle_action_once(user_id, action):
                 awarded = await asyncio.to_thread(
                     grant_reward_once, user_id, reward_key, xp_reward, reward,
                     item=material,
-                    extra_items=["guardian_trophy"] if boss_victory else [],
+                    extra_items=["guardian_trophy", "guardian_crown"] if boss_victory else [],
                     extra_flags=boss_unlocks,
                 )
                 completed = await asyncio.to_thread(
@@ -186,6 +187,7 @@ async def _execute_battle_action_once(user_id, action):
                 await asyncio.to_thread(update_current_hp, user_id, state["player_hp"])
                 await asyncio.to_thread(delete_battle_session, user_id)
                 if awarded:
+                    await asyncio.to_thread(apply_equipment_wear, user_id, 3)
                     await asyncio.to_thread(record_alpha_test_activity, user_id, "battle")
                 return {
                     "ok": True, "outcome": "victory", "state": state,
@@ -219,6 +221,7 @@ async def _execute_battle_action_once(user_id, action):
                     remove_flags=[encounter.get("pending_flag", "")],
                     daily_contract=daily_contract)
                 if awarded:
+                    await asyncio.to_thread(apply_equipment_wear, user_id, 3)
                     await asyncio.to_thread(record_alpha_test_activity, user_id, "battle")
                 await asyncio.to_thread(delete_battle_session, user_id)
                 return {"ok": True, "outcome": "victory", "state": state,
@@ -239,6 +242,7 @@ async def _execute_battle_action_once(user_id, action):
                 state["player_hp"],
             )
             if awarded:
+                await asyncio.to_thread(apply_equipment_wear, user_id, 3)
                 await asyncio.to_thread(record_alpha_test_activity, user_id, "battle")
             return {
                 "ok": True, "outcome": "victory", "state": state,
@@ -248,6 +252,7 @@ async def _execute_battle_action_once(user_id, action):
             }
 
         if state["player_hp"] <= 0:
+            await asyncio.to_thread(apply_equipment_wear, user_id, 5)
             respawn_hp = max(1, int(player["hp"] * 0.25))
             if state.get("mode") == "world":
                 encounter = state.get("world_encounter", {})
