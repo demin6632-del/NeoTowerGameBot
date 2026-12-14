@@ -249,10 +249,10 @@ def battle_turn(player, state, action):
                     log.append(f"👻 Босс поглощает жизненную силу и восстанавливает {restored} HP.")
             elif ability == "burn":
                 state["boss_burn_pending"] = max(int(state.get("boss_burn_pending", 0)), max(3, int(enemy["damage"] * 0.12)))
-                log.append("🔥 Пламя Бездны оставляет ожог: дополнительный урон в конце следующего хода.")
+                log.append("🔥 Пламя Бездны оставляет ожог, который обжигает героя сразу после удара.")
             elif ability == "cataclysm":
                 state["boss_cataclysm_pending"] = max(4, int(enemy["damage"] * 0.2))
-                log.append("☄️ Катаклизм заряжен: следующий ход будет особенно опасен.")
+                log.append("☄️ Катаклизм усиливает удар дополнительной волной разрушения.")
         else:
             damage = enemy_attack(enemy["damage"], armor_to_apply)
             if enemy.get("boss") and state["enemy_turns"] % 3 == 2:
