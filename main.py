@@ -147,7 +147,6 @@ LOCATION_ARTWORK = {
     "пески расколотого света": "locations/shattered_light_sands.svg",
     "ине́йные пустоши": "locations/frostbitten_wastes.svg",
     "инейные пустоши": "locations/frostbitten_wastes.svg",
-    "ледяные карнизы": "locations/crystal_cavern.png",
     "ночи синего пламени": "locations/blue_flame_nights.svg",
     "приливные руины": "locations/tidal_ruins.svg",
     "берег чёрных раковин": "locations/black_shell_shore.svg",
