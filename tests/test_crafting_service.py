@@ -12,6 +12,10 @@ from crafting_service import (
     build_upgrade_catalog,
     equipment_upgrade_levels,
     craft_item,
+    gear_affixes,
+    gear_enchantments,
+    gear_stat_modifiers,
+    enchant_equipment,
 )
 from battle import get_equipment_bonus, get_equipment_armor_bonus
 
@@ -90,6 +94,47 @@ class CraftingCatalogTests(unittest.TestCase):
         player = {"equipment": "steel_sword,guardian_armor"}
         self.assertEqual(get_equipment_bonus(player, {"steel_sword": 2}), 24)
         self.assertEqual(get_equipment_armor_bonus(player, {"guardian_armor": 3}), 37)
+
+    def test_crafted_rare_equipment_receives_one_persistent_affix(self):
+        for item, amount in (("iron_ore", 2), ("monster_fang", 2), ("beast_hide", 1)):
+            for _ in range(amount):
+                database.add_item(882211, item)
+        result = craft_item(882211, "hunter_blade")
+        self.assertTrue(result["ok"])
+        self.assertIn(result["affix"], ("keen", "sturdy"))
+        flags = database.get_story_progress(882211)["flags"]
+        self.assertEqual(gear_affixes(flags)["hunter_blade"], result["affix"])
+        self.assertEqual(gear_stat_modifiers(flags)["hunter_blade"]["damage"], 3)
+
+    def test_enchantment_consumes_materials_and_changes_combat_stats(self):
+        database.add_item(882211, "iron_sword")
+        for _ in range(3):
+            database.add_item(882211, "arcane_dust")
+        database.add_item(882211, "soul_shard")
+        result = enchant_equipment(882211, "iron_sword", "flame")
+        self.assertTrue(result["ok"])
+        flags = database.get_story_progress(882211)["flags"]
+        self.assertEqual(gear_enchantments(flags)["iron_sword"], "flame")
+        self.assertEqual(gear_stat_modifiers(flags)["iron_sword"]["damage"], 4)
+        self.assertEqual(database.get_inventory(882211).count("arcane_dust"), 0)
+        self.assertEqual(database.get_inventory(882211).count("soul_shard"), 0)
+
+    def test_equipment_cannot_be_enchanted_twice(self):
+        database.add_item(882211, "iron_sword")
+        for _ in range(3):
+            database.add_item(882211, "arcane_dust")
+        database.add_item(882211, "soul_shard")
+        self.assertTrue(enchant_equipment(882211, "iron_sword", "flame")["ok"])
+        before = database.get_inventory(882211)
+        result = enchant_equipment(882211, "iron_sword", "flame")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "already_enchanted")
+        self.assertEqual(database.get_inventory(882211), before)
+
+    def test_enchantment_rejects_incompatible_equipment(self):
+        database.add_item(882211, "steel_armor")
+        self.assertEqual(enchant_equipment(882211, "steel_armor", "flame")["error"],
+                         "incompatible_enchantment")
 
 
 class CraftingTransactionTests(unittest.TestCase):
