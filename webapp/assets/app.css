@@ -2033,3 +2033,14 @@ footer { color: #7d8797; }
   border-radius: 14px;
   background: radial-gradient(circle, rgba(42,48,62,.78), rgba(13,16,24,.96));
 }
+
+
+.region-art {
+  width: 76px;
+  height: 64px;
+  flex: 0 0 76px;
+  object-fit: cover;
+  border: 1px solid rgba(208,177,124,.24);
+  border-radius: 10px;
+  background: #10131b;
+}
