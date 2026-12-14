@@ -130,7 +130,7 @@ LOCATION_ARTWORK = {
     "крепость расколотого солнца": "locations/sunfractured_keep.svg",
     "северный дозорный перевал": "locations/northern_watch_pass.svg",
     "затонувшая гавань": "locations/sunken_harbor.svg",
-    "пепельные земли": "locations/ashlands.jpg",
+    "пепельные земли": "locations/fallen_eydras_ashlands.svg",
     "топи забвения": "locations/swamps.svg",
     "рубеж расколотого солнца": "locations/split_sun_frontier.svg",
     "северные пустоши": "locations/northern_wastes.svg",
