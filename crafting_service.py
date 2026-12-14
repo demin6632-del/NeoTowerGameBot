@@ -53,6 +53,36 @@ RECIPES = {
         "materials": {"dark_wood": 2, "monster_fang": 1, "guardian_core": 1, "guardian_trophy": 1, "abyss_crystal": 2},
         "unlock_flag": "recipe_unlocked:guardian_armor",
     },
+    "ash_maw_helm": {
+        "name": "Шлем Пожирателя",
+        "description": "Редкий элемент Пепельного комплекта.",
+        "materials": {"iron_ore": 3, "trophy_ash_maw": 1, "arcane_dust": 2},
+        "unlock_flag": "recipe_unlocked:ash_maw_helm",
+    },
+    "bone_king_robe": {
+        "name": "Мантия Костяного короля",
+        "description": "Редкий элемент Некромантского комплекта.",
+        "materials": {"dark_wood": 3, "trophy_bone_king": 1, "soul_shard": 2},
+        "unlock_flag": "recipe_unlocked:bone_king_robe",
+    },
+    "golemheart_shield": {
+        "name": "Щит Сердца голема",
+        "description": "Редкий элемент Каменного комплекта.",
+        "materials": {"iron_ore": 4, "trophy_golem_heart": 1, "guardian_core": 1},
+        "unlock_flag": "recipe_unlocked:golemheart_shield",
+    },
+    "mistwalker_boots": {
+        "name": "Сапоги Туманного странника",
+        "description": "Редкий элемент Туманного комплекта.",
+        "materials": {"dark_wood": 3, "trophy_mist_horror": 1, "abyss_crystal": 3},
+        "unlock_flag": "recipe_unlocked:mistwalker_boots",
+    },
+    "dragonheart_ring": {
+        "name": "Кольцо Драконьего сердца",
+        "description": "Легендарный элемент Драконьего комплекта.",
+        "materials": {"trophy_ancient_dragon": 1, "soul_shard": 3, "abyss_crystal": 4},
+        "unlock_flag": "recipe_unlocked:dragonheart_ring",
+    },
 }
 
 AFFIXES = {
