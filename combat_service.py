@@ -23,7 +23,7 @@ from database import (
 from tower import MAX_FLOOR
 from world import material_for_loot_tier
 from tower_run_service import start_tower_room_battle, complete_tower_combat_room, get_tower_run, current_tower_room
-from boss_system import boss_loot_for_floor
+from boss_system import boss_loot_for_floor, boss_recipe_unlocks_for_floor
 
 battle_locks = {}
 
@@ -163,11 +163,12 @@ async def _execute_battle_action_once(user_id, action):
                 run_before = await asyncio.to_thread(get_tower_run, user_id)
                 room_before = current_tower_room(run_before)
                 boss_victory = bool(room_before and room_before.get("type") == "boss")
-                boss_unlocks = [
+                boss_unlocks = ([
                     "recipe_unlocked:guardian_armor",
                     "recipe_unlocked:guardian_shield",
                     "recipe_unlocked:titan_gauntlets",
-                ] if boss_victory else []
+                    *boss_recipe_unlocks_for_floor(floor),
+                ] if boss_victory else [])
                 awarded = await asyncio.to_thread(
                     grant_reward_once, user_id, reward_key, xp_reward, reward,
                     item=material,
