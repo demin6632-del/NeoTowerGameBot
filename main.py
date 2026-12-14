@@ -118,7 +118,7 @@ LOCATION_ARTWORK = {
     "северный дозорный перевал": "locations/crystal_cavern.png",
     "затонувшая гавань": None,
     "пепельные земли": "locations/ashlands.jpg",
-    "топи забвения": None,
+    "топи забвения": "locations/swamps.svg",
     "рубеж расколотого солнца": None,
     "северные пустоши": None,
     "затонувшее побережье": None,
