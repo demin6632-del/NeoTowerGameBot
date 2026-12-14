@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#170f2b"/><stop offset=".48" stop-color="#633044"/><stop offset="1" stop-color="#e17b3d"/></linearGradient>
+ <linearGradient id="sun" x2="1" y2="1"><stop stop-color="#fff3a0"/><stop offset=".55" stop-color="#f6ad4d"/><stop offset="1" stop-color="#b83d35"/></linearGradient>
+ <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#d6a45e"/><stop offset=".5" stop-color="#755044"/><stop offset="1" stop-color="#241f35"/></linearGradient>
+ <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#e0b56c"/><stop offset="1" stop-color="#563c43"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#ffd879" stop-opacity=".75"/><stop offset="1" stop-color="#f16b38" stop-opacity="0"/></radialGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="24"/></filter>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="850" cy="210" r="220" fill="url(#glow)" filter="url(#blur)"/>
+<circle cx="850" cy="205" r="112" fill="url(#sun)" opacity=".95"/>
+<path d="M850 92 L830 190 L862 204 L832 310 L880 226 L858 205 L884 111" fill="#43263a" stroke="#fff0a0" stroke-width="5"/>
+<path d="M0 410 L130 330 260 390 390 300 520 390 650 320 780 390 920 300 1080 390 1280 315 V720 H0Z" fill="#382b3b"/>
+<path d="M0 500 L170 420 300 470 440 400 580 480 740 390 890 470 1050 400 1280 470 V720 H0Z" fill="#211e31"/>
+<ellipse cx="650" cy="590" rx="520" ry="105" fill="#f3a24e" opacity=".18" filter="url(#blur)"/>
+<!-- fortress silhouette -->
+<path d="M250 570 V350 L310 315 V270 L365 270 V325 L430 350 V305 L495 270 V225 L550 225 V290 L615 320 L665 270 L720 270 V315 L785 345 V285 L850 250 V205 L910 205 V275 L975 315 V360 L1040 385 V570Z" fill="#312638" stroke="#d7a15d" stroke-width="9"/>
+<path d="M285 555 V370 L350 340 V292 H390 V350 L455 375 V330 L510 300 V255 H535 V320 L610 350 L670 300 H700 V345 L765 375 V320 L835 285 V235 H885 V305 L950 345 V385 L1010 410 V555Z" fill="url(#wall)" stroke="#f0c77b" stroke-width="5"/>
+<!-- battlements and towers -->
+<path d="M250 350 V300 H275 V280 H295 V300 H320 V330 M420 350 V305 H445 V285 H470 V305 H495 V350 M750 350 V300 H775 V280 H800 V300 H825 V350 M930 355 V290 H955 V270 H980 V290 H1005 V380" fill="#d6a45e" stroke="#302437" stroke-width="7"/>
+<!-- central gate and inner glow -->
+<path d="M555 555 V440 Q640 330 725 440 V555Z" fill="#1c1b2b" stroke="#e6b76b" stroke-width="12"/>
+<path d="M590 555 V450 Q640 385 690 450 V555Z" fill="#f29a4a" opacity=".45"/>
+<path d="M620 555 V465 Q640 430 660 465 V555Z" fill="#201b2a"/>
+<path d="M555 440 L640 395 L725 440" fill="none" stroke="#ffdc8a" stroke-width="7"/>
+<!-- fractured gold wall fissures -->
+<g fill="none" stroke="#ffd16d" stroke-width="7" stroke-linecap="round">
+ <path d="M350 350 L370 395 L355 430 L385 465 L372 520"/>
+ <path d="M485 330 L470 370 L495 405 L480 450"/>
+ <path d="M790 365 L770 405 L800 440 L785 480 L810 520"/>
+ <path d="M930 355 L910 395 L930 430 L910 470"/>
+</g>
+<g fill="none" stroke="#fff0a6" stroke-width="2" opacity=".8">
+ <path d="M370 395 L405 410 M355 430 L325 450 M495 405 L525 390 M800 440 L835 425 M930 430 L960 445"/>
+</g>
+<!-- foreground rubble and broken road -->
+<path d="M0 610 L190 565 350 600 480 565 640 605 800 565 950 600 1110 560 1280 605 V720 H0Z" fill="#171a29"/>
+<path d="M500 720 L580 600 L640 565 L700 600 L790 720" fill="#b66a43" opacity=".38"/>
+<g fill="#4a3540" stroke="#b87b52" stroke-width="4">
+ <path d="M80 650 L160 600 205 640 175 690 95 690Z"/>
+ <path d="M1000 640 L1080 590 1145 625 1120 690 1025 700Z"/>
+ <path d="M360 650 L420 610 465 650 440 700 370 700Z"/>
+</g>
+<!-- dark moving silhouettes in arrow slits -->
+<g fill="#171725">
+ <path d="M405 365 V330 Q420 310 435 330 V365Z"/>
+ <path d="M865 305 V270 Q880 250 895 270 V305Z"/>
+ <path d="M955 355 V320 Q970 300 985 320 V355Z"/>
+</g>
+<g fill="#ffcf72" opacity=".9"><circle cx="423" cy="339" r="4"/><circle cx="883" cy="279" r="4"/><circle cx="973" cy="329" r="4"/></g>
+<!-- drifting sparks -->
+<g fill="#ffcf76"><circle cx="170" cy="500" r="3"/><circle cx="240" cy="450" r="2"/><circle cx="1080" cy="500" r="3"/><circle cx="740" cy="520" r="2"/><circle cx="610" cy="290" r="3"/></g>
+<path d="M0 705 Q250 675 480 700 T960 690 T1280 700" fill="none" stroke="#d27a4d" stroke-width="5" opacity=".5"/>
+</svg>
