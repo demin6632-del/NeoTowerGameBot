@@ -699,6 +699,10 @@
   }
 
 
+  function cleanShopItemName(value) {
+    return String(value || "").replace(/^[\\p{Extended_Pictographic}\\uFE0F\\u200D\\s]+/u, "").trim();
+  }
+
   function renderShop(container) {
     const intro = element("p", "battle-meta", "Лавка Бездны · Покупка и продажа используют общий баланс Telegram-игры.");
     container.append(intro);
@@ -707,12 +711,12 @@
     container.append(balance);
     const list = element("div", "item-list");
     state.shop.forEach((item) => {
-      const row = element("div", "item-row");
+      const row = element("div", "item-row shop-item-row");
       const itemImage = itemAsset(item);
       if (itemImage) row.append(gameImage(itemImage, "item-icon-image", item.name));
       else row.append(element("div", "item-icon", itemIcon(item.type)));
       const copy = element("div", "item-copy");
-      copy.append(element("strong", "", item.name));
+      copy.append(element("strong", "", cleanShopItemName(item.name)));
       const traits = [];
       if (item.damage !== null) traits.push("Урон +" + item.damage);
       if (item.armor !== null) traits.push("Защита +" + item.armor);
@@ -720,7 +724,7 @@
       traits.push("В наличии: " + item.owned);
       copy.append(element("small", "", traits.join(" · ")));
       row.append(copy);
-      const actions = element("div", "shop-actions");
+      const actions = element("div", "shop-actions shop-item-actions");
       const alreadyOwned = item.owned > 0 && item.id !== "health_potion";
       const buy = element(
         "button",
