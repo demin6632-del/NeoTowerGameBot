@@ -1298,6 +1298,8 @@ def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
         reward_items = ([item] if item else []) + extra_items
         for reward_item in reward_items:
             # Equipment remains unique; materials and quest blueprints can stack.
+            if reward_item in inventory and ITEMS[reward_item].get("unique"):
+                continue
             if (reward_item in inventory and reward_item != "health_potion"
                     and not ITEMS[reward_item].get("stackable")
                     and ITEMS[reward_item].get("type") != "material"):
@@ -1329,6 +1331,76 @@ def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
         raise
     finally:
         db.close()
+
+
+def apply_equipment_wear(user_id, amount=3):
+    """Reduce durability of currently equipped gear once after a completed fight."""
+    if isinstance(amount, bool) or not isinstance(amount, int) or amount < 1:
+        return {}
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        lock = " FOR UPDATE" if DATABASE_URL else ""
+        db.execute(
+            "INSERT INTO story_progress(user_id, scene, flags, completed) "
+            "VALUES(?,0,'[]',0) ON CONFLICT(user_id) DO NOTHING", (user_id,)
+        )
+        progress = db.execute(
+            "SELECT flags FROM story_progress WHERE user_id=?" + lock, (user_id,)
+        ).fetchone()
+        player = db.execute(
+            "SELECT equipment FROM players WHERE id=?" + lock, (user_id,)
+        ).fetchone()
+        if not progress or not player:
+            db.rollback()
+            return {}
+        try:
+            flags = json.loads(progress["flags"] or "[]")
+        except (TypeError, ValueError):
+            flags = []
+        if not isinstance(flags, list):
+            flags = []
+        equipped = [item for item in (player["equipment"] or "").split(",")
+                    if item in ITEMS and ITEMS[item].get("type") in {
+                        "weapon", "armor", "helmet", "shield", "gloves",
+                        "boots", "ring", "amulet", "artifact"
+                    }]
+        changed = {}
+        for item_id in equipped:
+            prefix = "gear_durability:" + item_id + ":"
+            existing = next((value for value in flags if isinstance(value, str)
+                             and value.startswith(prefix)), None)
+            rarity = ITEMS[item_id].get("rarity", "common")
+            maximum = {"common": 100, "uncommon": 120, "rare": 140,
+                       "epic": 160, "legendary": 180}.get(rarity, 100)
+            current = maximum
+            if existing:
+                parts = existing.split(":")
+                if len(parts) == 4:
+                    try:
+                        current = max(0, min(int(parts[2]), maximum))
+                        maximum = max(1, min(int(parts[3]), 300))
+                    except (TypeError, ValueError):
+                        current = maximum
+            updated = max(0, current - amount)
+            flags = [value for value in flags if not (
+                isinstance(value, str) and value.startswith(prefix)
+            )]
+            flags.append(f"gear_durability:{item_id}:{updated}:{maximum}")
+            changed[item_id] = {"current": updated, "maximum": maximum}
+        if changed:
+            db.execute(
+                "UPDATE story_progress SET flags=? WHERE user_id=?",
+                (json.dumps(sorted(set(flags)), ensure_ascii=False, separators=(",", ":")), user_id),
+            )
+        db.commit()
+        return changed
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
 
 def resolve_world_event_once(user_id, reward_flag, credits_loss=0, remove_flags=None, hp_damage=0):
     """Atomically consume one pending world event and apply a capped credit loss."""
