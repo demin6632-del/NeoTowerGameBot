@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#211c24"/><stop offset=".58" stop-color="#594238"/><stop offset="1" stop-color="#b17a43"/></linearGradient>
+ <linearGradient id="mire" x2="0" y2="1"><stop stop-color="#69513a"/><stop offset=".45" stop-color="#3c3928"/><stop offset="1" stop-color="#171f1b"/></linearGradient>
+ <radialGradient id="heat"><stop stop-color="#ffe6a0" stop-opacity=".95"/><stop offset=".35" stop-color="#f0a344" stop-opacity=".55"/><stop offset="1" stop-color="#e66b25" stop-opacity="0"/></radialGradient>
+ <linearGradient id="rock" x2="0" y2="1"><stop stop-color="#64503b"/><stop offset="1" stop-color="#211f1b"/></linearGradient>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="640" cy="275" r="240" fill="url(#heat)"/>
+<path d="M0 390 120 315 240 370 350 280 475 365 590 300 730 365 850 275 980 360 1100 300 1280 370V520H0Z" fill="#302b28"/>
+<path d="M0 450Q160 405 320 450T640 445T960 440T1280 430V720H0Z" fill="url(#mire)"/>
+<!-- distant volcanic vents -->
+<g fill="url(#rock)" stroke="#211f1b" stroke-width="9">
+ <path d="M80 470 135 335 190 470Z"/><path d="M250 465 325 300 400 465Z"/><path d="M870 460 945 315 1020 460Z"/><path d="M1080 465 1150 350 1220 465Z"/>
+</g>
+<g fill="none" stroke="#f49a3d" stroke-width="7" opacity=".85">
+ <path d="M130 380q20 -28 40 0M305 365q20 -28 40 0M925 375q20 -28 40 0M1130 405q20 -28 40 0"/>
+</g>
+<!-- bubbling orange pools -->
+<g>
+ <ellipse cx="225" cy="570" rx="150" ry="62" fill="#171c19" stroke="#9d6735" stroke-width="12"/>
+ <ellipse cx="225" cy="565" rx="112" ry="39" fill="#d8792d"/>
+ <ellipse cx="225" cy="560" rx="78" ry="25" fill="#f3b34d"/>
+ <ellipse cx="650" cy="615" rx="205" ry="70" fill="#171c19" stroke="#9d6735" stroke-width="13"/>
+ <ellipse cx="650" cy="608" rx="158" ry="45" fill="#d86e29"/>
+ <ellipse cx="650" cy="600" rx="105" ry="28" fill="#ffc15b"/>
+ <ellipse cx="1060" cy="555" rx="155" ry="60" fill="#171c19" stroke="#9d6735" stroke-width="12"/>
+ <ellipse cx="1060" cy="550" rx="115" ry="38" fill="#d9782d"/>
+ <ellipse cx="1060" cy="545" rx="74" ry="22" fill="#f3b34d"/>
+</g>
+<!-- geyser plumes -->
+<g fill="#d5b58a" opacity=".5">
+ <path d="M190 510Q135 430 185 360Q225 310 200 245Q290 330 250 405Q230 460 270 510Z"/>
+ <path d="M600 540Q540 460 610 380Q665 315 630 230Q735 325 690 420Q660 480 720 545Z"/>
+ <path d="M1020 500Q970 430 1020 365Q1070 305 1040 250Q1125 325 1090 410Q1065 455 1110 510Z"/>
+</g>
+<g fill="url(#heat)">
+ <circle cx="210" cy="390" r="70"/><circle cx="650" cy="410" r="90"/><circle cx="1050" cy="405" r="65"/>
+</g>
+<!-- cracked black basalt plates -->
+<g fill="#171e1c" stroke="#776044" stroke-width="5">
+ <path d="M0 650 90 600 170 650 145 720H0Z"/><path d="M350 720 420 635 520 660 550 720Z"/><path d="M770 720 825 640 925 655 970 720Z"/><path d="M1120 720 1160 625 1280 650V720Z"/>
+</g>
+<g fill="none" stroke="#ef9a42" stroke-width="4" opacity=".8">
+ <path d="M35 665 90 630 130 665M390 690 435 655 490 685M825 690 860 660 915 690M1160 680 1200 650 1250 675"/>
+</g>
+<!-- dead trees scorched by heat -->
+<g fill="none" stroke="#171c19" stroke-linecap="round">
+ <path d="M70 485Q95 390 65 305M78 385Q25 350 20 300M76 365Q130 320 145 270" stroke-width="23"/>
+ <path d="M1190 470Q1160 375 1205 285M1180 370Q1125 330 1110 280M1180 355Q1235 320 1260 260" stroke-width="26"/>
+</g>
+<!-- bubbles -->
+<g fill="none" stroke="#ffd18a" stroke-width="5" opacity=".8">
+ <circle cx="155" cy="545" r="10"/><circle cx="275" cy="580" r="7"/><circle cx="590" cy="585" r="12"/><circle cx="700" cy="625" r="8"/><circle cx="1005" cy="535" r="9"/><circle cx="1105" cy="570" r="6"/>
+</g>
+<g fill="#ffca70"><circle cx="175" cy="525" r="4"/><circle cx="620" cy="560" r="5"/><circle cx="680" cy="540" r="3"/><circle cx="1080" cy="515" r="4"/><circle cx="930" cy="600" r="3"/></g>
+</svg>
