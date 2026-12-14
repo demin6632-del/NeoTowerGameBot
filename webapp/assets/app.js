@@ -533,13 +533,12 @@
 
   function itemAsset(item) {
     const id = String(item && item.id || "").toLowerCase();
-    const type = String(item && item.type || "").toLowerCase();
     const exact = {
       iron_sword: "weapons/iron_sword.png",
       steel_sword: "weapons/steel_sword.png",
       abyss_blade: "weapons/violet_sword.png",
       hunter_blade: "weapons/dark_sword.png",
-      runic_saber: "weapons/violet_sword.png",
+      runic_saber: "weapons/gold_sword.png",
       storm_halberd: "weapons/war_axe.png",
       dragon_fang: "weapons/flame_sword.png",
       void_reaper: "weapons/rune_staff.png",
@@ -547,35 +546,25 @@
       reinforced_armor: "armor/gold_chestplate.png",
       guardian_armor: "armor/blue_chestplate.png",
       scout_armor: "armor/hood.png",
-      rune_plate: "armor/blue_chestplate.png",
-      storm_guard: "armor/gold_chestplate.png",
-      dragon_scale: "armor/dark_helmet.png",
-      void_aegis: "armor/blue_chestplate.png",
+      rune_plate: "armor/dark_cloak.png",
+      storm_guard: "armor/red_cloak.png",
+      dragon_scale: "armor/blue_cloak.png",
+      void_aegis: "armor/blue_helmet.png",
       iron_helm: "armor/iron_helmet.png",
       abyss_helm: "armor/dark_helmet.png",
       tower_shield: "armor/lion_shield.png",
-      guardian_shield: "armor/lion_shield.png",
       swift_boots: "armor/boots.png",
-      void_boots: "armor/boots.png",
-      scout_gloves: "armor/iron_chestplate.png",
-      titan_gauntlets: "armor/gold_chestplate.png",
       warrior_ring: "consumables/gold_ring.png",
       abyss_ring: "consumables/ruby_ring.png",
       old_amulet: "consumables/sapphire_ring.png",
-      heart_amulet: "consumables/gold_ring.png",
+      heart_amulet: "consumables/ancient_tome.png",
       abyss_artifact: "consumables/crystal_violet.png",
       health_potion: "consumables/health_potion_red.png",
-      abyss_crystal: "consumables/crystal_violet.png",
-      beast_hide: "props/wooden_barrel.png",
-      scrap_metal: "props/supply_crate.png"
+      abyss_crystal: "consumables/crystal_blue.png",
+      beast_hide: "props/treasure_pile.png",
+      scrap_metal: "props/iron_chest.png"
     };
-    if (exact[id]) return exact[id];
-    if (type === "weapon") return "weapons/iron_sword.png";
-    if (["armor", "helmet", "shield", "boots", "gloves"].includes(type)) return "armor/iron_chestplate.png";
-    if (type === "consumable") return "consumables/health_potion_red.png";
-    if (type === "material") return "consumables/crystal_blue.png";
-    if (type === "ring" || type === "amulet" || type === "artifact") return "consumables/gold_ring.png";
-    return null;
+    return exact[id] || null;
   }
 
   function locationAsset(location) {
@@ -664,7 +653,7 @@
       const row = element("div", "item-row rarity-row rarity-" + (item.rarity || "common"));
       const itemImage = itemAsset(item);
       if (itemImage) row.append(gameImage(itemImage, "item-icon-image", item.name));
-      else row.append(element("div", "item-icon", itemIcon(item.type)));
+      else row.append(element("div", "item-icon-placeholder", ""));
       const copy = element("div", "item-copy");
       copy.append(element("strong", "", item.name));
       copy.append(element("span", "rarity-label rarity-label-" + (item.rarity || "common"), item.rarity_label || "ОБЫЧНЫЙ"));
