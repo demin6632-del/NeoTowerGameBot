@@ -163,7 +163,7 @@ class CraftingTransactionTests(unittest.TestCase):
             database.add_item(882211, "scrap_metal")
         for _ in range(2):
             database.add_item(882211, "beast_hide")
-        database.set_story_progress(882211, flags=["gear_durability:iron_sword:0:100"])
+        database.set_story_progress(882211, 0, ["gear_durability:iron_sword:0:100"])
         result = repair_equipment(882211, "iron_sword")
         self.assertTrue(result["ok"])
         self.assertEqual(result["durability"], 100)
@@ -175,7 +175,7 @@ class CraftingTransactionTests(unittest.TestCase):
     def test_repair_with_insufficient_materials_is_atomic(self):
         database.add_item(882211, "iron_sword")
         database.add_item(882211, "scrap_metal")
-        database.set_story_progress(882211, flags=["gear_durability:iron_sword:0:100"])
+        database.set_story_progress(882211, 0, ["gear_durability:iron_sword:0:100"])
         before = database.get_inventory(882211)
         result = repair_equipment(882211, "iron_sword")
         self.assertFalse(result["ok"])
@@ -188,7 +188,7 @@ class CraftingTransactionTests(unittest.TestCase):
 
     def test_broken_equipment_has_no_combat_bonus(self):
         player = {"id": 882211, "equipment": "iron_sword"}
-        database.set_story_progress(882211, flags=["gear_durability:iron_sword:0:100"])
+        database.set_story_progress(882211, 0, ["gear_durability:iron_sword:0:100"])
         self.assertEqual(get_equipment_bonus(player), 0)
 
     def test_unique_boss_artifact_is_not_duplicated_by_later_boss_rewards(self):
