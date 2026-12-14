@@ -260,7 +260,7 @@ def serialize_player(player):
 
 
 def serialize_inventory(items, equipment, upgrade_levels=None, progress_flags=None):
-    from crafting_service import gear_stat_modifiers, gear_affixes, gear_enchantments
+    from crafting_service import gear_stat_modifiers, gear_affixes, gear_enchantments, durability_for_item
     upgrade_levels = upgrade_levels or {}
     gear_modifiers = gear_stat_modifiers(progress_flags or [])
     affixes = gear_affixes(progress_flags or [])
@@ -287,8 +287,11 @@ def serialize_inventory(items, equipment, upgrade_levels=None, progress_flags=No
             "id": item_id, "name": item["name"], "type": slot_type, "quantity": quantity,
             "equipped": item_id in equipped, "damage": damage, "armor": armor, "heal": item.get("heal"),
             "rarity": item.get("rarity", "common"), "rarity_label": item.get("rarity_label", "ОБЫЧНЫЙ"),
-            "upgrade_level": level, "upgrade_max_level": 3,
+            "upgrade_level": level, "upgrade_max_level": 5,
             "affix": affixes.get(item_id), "enchantment": enchantments.get(item_id),
+            "durability": durability_for_item(item_id, progress_flags or [])["current"],
+            "max_durability": durability_for_item(item_id, progress_flags or [])["maximum"],
+            "broken": durability_for_item(item_id, progress_flags or [])["current"] <= 0,
             "equipped_item_name": current["name"] if current else None,
             "damage_diff": (damage or 0) - current_damage if current and damage is not None else None,
             "armor_diff": (armor or 0) - current_armor if current and armor is not None else None,
