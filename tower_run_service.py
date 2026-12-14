@@ -9,6 +9,7 @@ import uuid
 from database import connect, DATABASE_URL, get_player, save_battle_session
 from tower import MAX_FLOOR
 from battle import start_battle
+from boss_system import apply_boss_profile
 
 ROOM_TEMPLATES = {
     "battle": ("⚔️ Столкновение", "В проходе обнаружен противник."),
@@ -345,6 +346,8 @@ def start_tower_room_battle(user_id):
         enemy["boss"] = True
         enemy["special"] = enemy.get("special") or "Удар Стража"
         enemy["special_multiplier"] = max(1.5, float(enemy.get("special_multiplier", 1.5)))
+        apply_boss_profile(enemy, int(run["floor"]))
+        state["boss_phase"] = 1
     state["enemy_hp"] = enemy["hp"]
     state["floor"] = int(run["floor"])
     state["mode"] = "tower_room"

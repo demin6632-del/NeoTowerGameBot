@@ -87,6 +87,10 @@ def _deal_damage_to_enemy(state, damage, log):
         return 0
     mitigation = int(enemy.get("enemy_armor", 0))
     dealt = max(int(damage) - mitigation, 1)
+    if enemy.get("boss_shield"):
+        dealt = max(1, int(dealt * 0.65))
+        enemy["boss_shield"] = False
+        log.append("🛡 Каменный панцирь поглощает часть урона.")
     state["enemy_hp"] = max(0, state["enemy_hp"] - dealt)
     return dealt
 
@@ -183,9 +187,23 @@ def battle_turn(player, state, action):
     if state["enemy_hp"] > 0:
         state["enemy_turns"] = int(state.get("enemy_turns", 0)) + 1
 
-        # Bosses with a phase trait become more dangerous once their health
-        # crosses the configured threshold. The flag is persisted in battle state.
-        if enemy.get("trait") == "phase" and not state.get("enemy_phase_two", False):
+        # New Tower bosses have three persistent phases. Legacy phase-trait
+        # encounters keep their original one-transition behavior.
+        thresholds = enemy.get("phase_thresholds")
+        if enemy.get("boss") and isinstance(thresholds, list):
+            phase = max(1, min(3, int(state.get("boss_phase", 1))))
+            next_phase = phase + 1
+            if next_phase <= 3 and state["enemy_hp"] <= int(enemy["hp"] * float(thresholds[next_phase - 2])):
+                state["boss_phase"] = next_phase
+                damage_bonuses = enemy.get("phase_damage_bonuses", [0, 0])
+                armor_bonuses = enemy.get("phase_armor_bonuses", [0, 0])
+                enemy["damage"] += int(damage_bonuses[next_phase - 2])
+                enemy["enemy_armor"] = int(enemy.get("enemy_armor", 0)) + int(armor_bonuses[next_phase - 2])
+                labels = enemy.get("boss_phase_labels", [])
+                label = labels[next_phase - 2] if len(labels) >= next_phase - 1 else f"Фаза {next_phase}"
+                log.append(f"🔥 {enemy['name']} переходит в фазу {next_phase}: {label}!")
+            state["enemy_phase_two"] = int(state.get("boss_phase", 1)) >= 2
+        elif enemy.get("trait") == "phase" and not state.get("enemy_phase_two", False):
             threshold = float(enemy.get("phase_threshold", 0.5))
             if state["enemy_hp"] <= int(enemy["hp"] * threshold):
                 state["enemy_phase_two"] = True
@@ -195,15 +213,51 @@ def battle_turn(player, state, action):
                 log.append(f"🔥 {enemy['name']} переходит во вторую фазу: {phase_label}!")
 
         is_boss_special = bool(enemy.get("boss")) and state["enemy_turns"] % 3 == 0
+        ability = enemy.get("boss_ability", "")
         armor_pierce = int(enemy.get("phase_armor_pierce", 0)) if state.get("enemy_phase_two") else 0
+        if is_boss_special and ability == "pierce":
+            armor_pierce = max(armor_pierce, int(effective_armor * 0.5))
         armor_to_apply = max(0, effective_armor - armor_pierce)
         if is_boss_special:
-            phase_multiplier = float(enemy.get("phase_special_multiplier", 1.0)) if state.get("enemy_phase_two") else 1.0
+            phase_multiplier = 1.0 + max(0, int(state.get("boss_phase", 1)) - 1) * 0.12
             raw_damage = int(enemy["damage"] * float(enemy.get("special_multiplier", 1.5)) * phase_multiplier)
+            if ability in {"crushing", "cataclysm"}:
+                raw_damage = int(raw_damage * (1.35 if ability == "crushing" else 1.55))
+            elif ability == "summon":
+                raw_damage = int(raw_damage * 1.2)
+            elif ability == "frenzy" and int(state.get("boss_phase", 1)) >= 3:
+                raw_damage = int(raw_damage * 1.35)
             damage = max(raw_damage - armor_to_apply, 1)
-            log.append(f"💥 БОСС: {enemy.get('special', 'Особая атака')}!")
+            special_name = enemy.get("boss_special_name") or enemy.get("special", "Особая атака")
+            log.append(f"💥 БОСС: {special_name}!")
+            if ability == "shield":
+                enemy["boss_shield"] = True
+                enemy["enemy_armor"] = int(enemy.get("enemy_armor", 0)) + max(3, int(enemy.get("hp", 1) * 0.015))
+                log.append("🛡 Каменный панцирь: следующая атака по боссу будет ослаблена.")
+            elif ability == "evasion":
+                enemy["evasion_chance"] = max(float(enemy.get("evasion_chance", 0)), 0.35)
+                enemy["trait"] = "evasion"
+                log.append("🌫 Босс растворяется в тумане и готовится уклониться.")
+            elif ability == "curse":
+                enemy["trait"] = "curse"
+                enemy["healing_reduction"] = max(float(enemy.get("healing_reduction", 0)), 0.75)
+                log.append("🕯 Проклятие ослабляет следующее лечение героя.")
+            elif ability == "drain":
+                restored = min(int(enemy["hp"]) - int(state["enemy_hp"]), max(1, int(damage * 0.2)))
+                state["enemy_hp"] += restored
+                if restored:
+                    log.append(f"👻 Босс поглощает жизненную силу и восстанавливает {restored} HP.")
+            elif ability == "burn":
+                state["boss_burn_pending"] = max(int(state.get("boss_burn_pending", 0)), max(3, int(enemy["damage"] * 0.12)))
+                log.append("🔥 Пламя Бездны оставляет ожог, который обжигает героя сразу после удара.")
+            elif ability == "cataclysm":
+                state["boss_cataclysm_pending"] = max(4, int(enemy["damage"] * 0.2))
+                log.append("☄️ Катаклизм усиливает удар дополнительной волной разрушения.")
         else:
             damage = enemy_attack(enemy["damage"], armor_to_apply)
+            if enemy.get("boss") and state["enemy_turns"] % 3 == 2:
+                warning = enemy.get("boss_special_name") or enemy.get("special", "особая атака")
+                log.append(f"⚠️ Босс готовит приём «{warning}»! Следующий удар будет усилен.")
 
         if enemy.get("trait") == "frenzy":
             every = max(1, int(enemy.get("frenzy_every", 3)))
@@ -253,6 +307,14 @@ def battle_turn(player, state, action):
             if burn > 0:
                 state["player_hp"] = max(0, state["player_hp"] - burn)
                 log.append(f"🔥 Пламя Бездны обжигает ещё на {burn} урона!")
+        pending_burn = max(0, int(state.pop("boss_burn_pending", 0)))
+        if pending_burn and state["player_hp"] > 0:
+            state["player_hp"] = max(0, state["player_hp"] - pending_burn)
+            log.append(f"🔥 Ожог босса наносит ещё {pending_burn} урона.")
+        pending_cataclysm = max(0, int(state.pop("boss_cataclysm_pending", 0)))
+        if pending_cataclysm and state["player_hp"] > 0:
+            state["player_hp"] = max(0, state["player_hp"] - pending_cataclysm)
+            log.append(f"☄️ Заряженный катаклизм обрушивается ещё на {pending_cataclysm} урона!")
 
     if action != "skill" and int(state.get("skill_cooldown", 0)) > 0:
         state["skill_cooldown"] -= 1

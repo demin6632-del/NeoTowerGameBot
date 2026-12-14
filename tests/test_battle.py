@@ -272,5 +272,57 @@ class BattleTurnTests(unittest.TestCase):
         self.assertTrue(any("обжигает ещё" in line for line in state["log"]))
 
 
+    def test_tower_boss_progresses_through_three_phases(self):
+        from boss_system import apply_boss_profile
+        player = player_record(hp=500)
+        state = start_battle(player, 3)
+        apply_boss_profile(state["enemy"], 3)
+        state["boss_phase"] = 1
+        state["enemy_hp"] = int(state["enemy"]["hp"] * 0.68)
+        with patch("battle.player_attack", return_value=1), patch("battle.enemy_attack", return_value=1):
+            battle_turn(player, state, "attack")
+        self.assertEqual(state["boss_phase"], 2)
+        self.assertTrue(any("переходит в фазу 2" in line for line in state["log"]))
+        state["enemy_hp"] = int(state["enemy"]["hp"] * 0.30)
+        with patch("battle.player_attack", return_value=1), patch("battle.enemy_attack", return_value=1):
+            battle_turn(player, state, "attack")
+        self.assertEqual(state["boss_phase"], 3)
+        self.assertTrue(any("переходит в фазу 3" in line for line in state["log"]))
+
+    def test_boss_telegraphs_special_attack_one_turn_ahead(self):
+        from boss_system import apply_boss_profile
+        player = player_record(hp=500)
+        state = start_battle(player, 3)
+        apply_boss_profile(state["enemy"], 3)
+        state["enemy_turns"] = 1
+        with patch("battle.player_attack", return_value=1), patch("battle.enemy_attack", return_value=1):
+            battle_turn(player, state, "attack")
+        self.assertTrue(any("готовит приём" in line for line in state["log"]))
+        self.assertTrue(any("Призыв костяных стражей" in line for line in state["log"]))
+
+    def test_boss_shield_reduces_the_next_player_hit(self):
+        from boss_system import apply_boss_profile
+        player = player_record(hp=500)
+        state = start_battle(player, 4)
+        apply_boss_profile(state["enemy"], 4)
+        state["enemy_turns"] = 2
+        with patch("battle.player_attack", return_value=1), patch("battle.enemy_attack", return_value=1):
+            battle_turn(player, state, "attack")
+        self.assertTrue(state["enemy"].get("boss_shield"))
+        before = state["enemy_hp"]
+        with patch("battle.player_attack", return_value=20), patch("battle.enemy_attack", return_value=1):
+            battle_turn(player, state, "attack")
+        self.assertFalse(state["enemy"].get("boss_shield"))
+        self.assertGreater(state["enemy_hp"] - (before - 20), 0)
+
+    def test_every_tower_boss_has_catalogued_floor_trophy(self):
+        from boss_system import BOSS_PROFILES, boss_loot_for_floor
+        from inventory import ITEMS
+        self.assertEqual(set(BOSS_PROFILES), set(range(1, 11)))
+        self.assertTrue(all(boss_loot_for_floor(floor) in ITEMS for floor in range(1, 11)))
+        self.assertEqual(BOSS_PROFILES[9]["ability"], "burn")
+        self.assertEqual(BOSS_PROFILES[10]["ability"], "cataclysm")
+
+
 if __name__ == "__main__":
     unittest.main()
