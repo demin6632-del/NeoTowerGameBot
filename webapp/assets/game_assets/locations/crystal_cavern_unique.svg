@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="rock" x2="0" y2="1"><stop stop-color="#293b50"/><stop offset="1" stop-color="#090f20"/></linearGradient>
+ <linearGradient id="floor" x2="0" y2="1"><stop stop-color="#263d58"/><stop offset="1" stop-color="#080e1b"/></linearGradient>
+ <linearGradient id="crystal" x2="0" y2="1"><stop stop-color="#f0fbff"/><stop offset=".35" stop-color="#75d9f4"/><stop offset="1" stop-color="#3159b8"/></linearGradient>
+ <radialGradient id="core"><stop stop-color="#a8f4ff" stop-opacity=".65"/><stop offset="1" stop-color="#4e8dff" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1280" height="720" fill="#080f1c"/>
+<!-- cavern vault -->
+<path d="M0 0H1280V350Q1110 280 1000 355Q850 220 700 335Q520 205 390 340Q190 245 0 370Z" fill="url(#rock)"/>
+<path d="M0 0L150 0 95 160 175 225 65 320 0 360ZM1280 0H1135L1195 160 1105 245 1220 330 1280 360Z" fill="#111e30"/>
+<path d="M260 0L320 0 280 175 345 255 290 300 225 220Z M930 0L1000 0 960 150 1025 220 970 300 905 225Z" fill="#34485d" opacity=".55"/>
+<!-- distant crystal chamber -->
+<ellipse cx="640" cy="405" rx="340" ry="210" fill="url(#core)"/>
+<path d="M0 420Q180 360 340 430T650 410T970 425T1280 390V720H0Z" fill="url(#floor)"/>
+<!-- giant crystal formations left -->
+<g stroke="#b7f4ff" stroke-width="5" stroke-linejoin="round">
+ <path d="M80 560L135 230 190 560Z" fill="url(#crystal)"/>
+ <path d="M155 590L235 330 300 590Z" fill="#3c75cb"/>
+ <path d="M0 610L65 390 112 610Z" fill="#4a8fda"/>
+ <path d="M285 580L345 270 405 580Z" fill="#5bbbe7"/>
+ <path d="M370 620L425 420 480 620Z" fill="#315caa"/>
+</g>
+<g fill="none" stroke="#e0fbff" stroke-width="6" opacity=".75"><path d="M135 230L140 510M235 330L238 555M345 270L350 545M65 390L70 575"/></g>
+<!-- giant crystal formations right -->
+<g stroke="#b8dfff" stroke-width="5" stroke-linejoin="round">
+ <path d="M880 590L945 250 1010 590Z" fill="#447ed0"/>
+ <path d="M1000 610L1080 330 1150 610Z" fill="#5ab5df"/>
+ <path d="M1130 600L1190 210 1255 600Z" fill="url(#crystal)"/>
+ <path d="M800 620L850 420 900 620Z" fill="#315cae"/>
+</g>
+<g fill="none" stroke="#e5faff" stroke-width="6" opacity=".7"><path d="M945 250L950 560M1080 330L1085 580M1190 210L1195 570"/></g>
+<!-- central crystal pillars -->
+<g stroke="#d3f7ff" stroke-width="5" stroke-linejoin="round">
+ <path d="M520 560L565 305 605 560Z" fill="#72d8ed"/>
+ <path d="M595 590L650 180 705 590Z" fill="#8de8f7"/>
+ <path d="M700 560L750 285 800 560Z" fill="#4f9bdc"/>
+</g>
+<g fill="none" stroke="#f0ffff" stroke-width="5" opacity=".8"><path d="M650 180L653 545M565 305L570 535M750 285L755 540"/></g>
+<!-- stalactites -->
+<g fill="#3c526b" stroke="#7595b1" stroke-width="3">
+ <path d="M430 0L455 125 480 0Z M570 0L600 180 630 0Z M760 0L785 140 810 0Z M1040 0L1070 160 1095 0Z"/>
+ <path d="M180 0L205 100 230 0Z M900 0L920 95 945 0Z"/>
+</g>
+<!-- underground reflective pool -->
+<path d="M250 620Q440 570 640 625Q850 570 1030 625L1130 720H150Z" fill="#102b4b" opacity=".8"/>
+<g fill="none" stroke="#8beaff" stroke-width="5" opacity=".5"><path d="M320 650Q470 630 600 650T900 650M430 690Q600 670 770 690T1040 685M540 615Q650 600 760 615"/></g>
+<!-- crystal shards on ground -->
+<g fill="#63cde8" stroke="#b9f4ff" stroke-width="3"><path d="M450 640L465 590 482 640Z M820 655L842 590 862 655Z M1080 650L1095 610 1115 650Z M185 675L200 625 215 675Z"/></g>
+<!-- glowing mineral veins -->
+<g fill="none" stroke="#7eeaff" stroke-width="7" opacity=".45"><path d="M0 490L120 470 180 500 260 465M1280 470L1160 490 1100 460 1040 500M350 570L420 550 470 575M810 560L880 540 940 570"/></g>
+<!-- drifting luminous motes -->
+<g fill="#d7fbff"><circle cx="310" cy="350" r="4"/><circle cx="470" cy="240" r="5"/><circle cx="830" cy="330" r="4"/><circle cx="920" cy="190" r="4"/><circle cx="710" cy="420" r="5"/><circle cx="570" cy="490" r="3"/></g>
+<g fill="#8eeaff" opacity=".22"><circle cx="310" cy="350" r="24"/><circle cx="470" cy="240" r="28"/><circle cx="830" cy="330" r="22"/><circle cx="710" cy="420" r="25"/></g>
+</svg>
