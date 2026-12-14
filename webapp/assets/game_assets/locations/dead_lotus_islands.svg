@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#111c32"/><stop offset=".58" stop-color="#35485a"/><stop offset="1" stop-color="#8a8b7e"/></linearGradient>
+ <linearGradient id="water" x2="0" y2="1"><stop stop-color="#244b55"/><stop offset="1" stop-color="#081b25"/></linearGradient>
+ <linearGradient id="petal" x2="0" y2="1"><stop stop-color="#f0c5d8"/><stop offset=".55" stop-color="#bd789f"/><stop offset="1" stop-color="#603c70"/></linearGradient>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="975" cy="145" r="95" fill="#d9d4c7" opacity=".22"/>
+<!-- distant island ridges -->
+<path d="M0 390L130 310 250 355 390 260 520 360 650 280 780 355 920 255 1060 350 1170 290 1280 355V500H0Z" fill="#253a40"/>
+<path d="M0 440L160 385 300 420 450 345 590 420 740 365 900 420 1040 355 1180 410 1280 370V530H0Z" fill="#334d4a"/>
+<path d="M0 470Q230 440 450 470T900 465T1280 470V720H0Z" fill="url(#water)"/>
+<!-- island silhouettes -->
+<path d="M0 485Q120 430 245 465L315 510 0 550Z" fill="#263c35"/>
+<path d="M930 480Q1050 420 1160 460L1280 500V560L920 540Z" fill="#263b35"/>
+<!-- twisted lotus trees -->
+<g fill="none" stroke="#1b2928" stroke-width="24" stroke-linecap="round">
+ <path d="M160 500Q185 410 150 330Q110 250 165 170M155 335Q85 300 65 245M160 300Q240 270 265 205"/>
+ <path d="M1080 500Q1040 400 1080 325Q1120 245 1070 160M1070 340Q990 300 975 235M1080 310Q1160 270 1195 210"/>
+ <path d="M390 475Q420 390 395 320Q370 255 415 205M405 335Q335 300 320 245"/>
+</g>
+<g fill="#283d35">
+ <path d="M70 230Q80 170 150 175Q200 105 250 180Q300 190 290 250Q230 285 165 250Q105 285 70 230Z"/>
+ <path d="M960 220Q980 150 1055 160Q1110 95 1160 175Q1230 170 1230 235Q1170 285 1090 250Q1010 285 960 220Z"/>
+ <path d="M320 250Q340 190 400 195Q445 145 485 210Q530 220 510 270Q450 295 405 265Q350 295 320 250Z"/>
+</g>
+<!-- small ruined shrine on central island -->
+<path d="M560 460V330H710V460Z" fill="#555b58" stroke="#a1a393" stroke-width="7"/>
+<path d="M545 330L635 260 725 330Z" fill="#384746" stroke="#a1a393" stroke-width="7"/>
+<path d="M605 460V375Q635 330 665 375V460Z" fill="#182a30"/>
+<path d="M580 350H690M590 380H680" stroke="#c1bba4" stroke-width="5" opacity=".5"/>
+<!-- waterlogged stepping stones -->
+<g fill="#58635b" stroke="#8c9481" stroke-width="4">
+ <ellipse cx="440" cy="520" rx="50" ry="15"/><ellipse cx="520" cy="550" rx="38" ry="13"/>
+ <ellipse cx="755" cy="535" rx="48" ry="14"/><ellipse cx="835" cy="505" rx="36" ry="12"/>
+</g>
+<!-- giant lotus flowers -->
+<g transform="translate(330 510)">
+ <ellipse cy="0" rx="72" ry="22" fill="#294e4c"/>
+ <g fill="url(#petal)" stroke="#f1c6dc" stroke-width="3">
+  <ellipse cy="-28" rx="19" ry="48" transform="rotate(-55)"/>
+  <ellipse cy="-28" rx="19" ry="48" transform="rotate(-25)"/>
+  <ellipse cy="-30" rx="19" ry="48" transform="rotate(10)"/>
+  <ellipse cy="-28" rx="19" ry="48" transform="rotate(42)"/>
+  <ellipse cy="-20" rx="17" ry="43" transform="rotate(75)"/>
+ </g><circle cy="-12" r="14" fill="#e9c879"/>
+</g>
+<g transform="translate(890 540) scale(1.25)">
+ <ellipse cy="0" rx="72" ry="22" fill="#294e4c"/>
+ <g fill="url(#petal)" stroke="#f1c6dc" stroke-width="3">
+  <ellipse cy="-28" rx="19" ry="48" transform="rotate(-55)"/>
+  <ellipse cy="-28" rx="19" ry="48" transform="rotate(-25)"/>
+  <ellipse cy="-30" rx="19" ry="48" transform="rotate(10)"/>
+  <ellipse cy="-28" rx="19" ry="48" transform="rotate(42)"/>
+  <ellipse cy="-20" rx="17" ry="43" transform="rotate(75)"/>
+ </g><circle cy="-12" r="14" fill="#e9c879"/>
+</g>
+<g transform="translate(700 470) scale(.7)">
+ <g fill="url(#petal)" stroke="#f1c6dc" stroke-width="4"><ellipse cy="-25" rx="18" ry="48" transform="rotate(-50)"/><ellipse cy="-25" rx="18" ry="48" transform="rotate(-10)"/><ellipse cy="-25" rx="18" ry="48" transform="rotate(30)"/><ellipse cy="-25" rx="18" ry="48" transform="rotate(70)"/></g><circle cy="-10" r="14" fill="#e9c879"/>
+</g>
+<!-- reeds and lotus leaves -->
+<g fill="none" stroke="#719078" stroke-width="8" stroke-linecap="round">
+ <path d="M80 610Q60 550 95 505M100 620Q135 560 125 515M1160 610Q1135 555 1165 505M1190 625Q1225 555 1210 520"/>
+</g>
+<g fill="#416c5b" stroke="#86a38a" stroke-width="3">
+ <ellipse cx="230" cy="610" rx="70" ry="18" transform="rotate(-12 230 610)"/>
+ <ellipse cx="1010" cy="640" rx="85" ry="20" transform="rotate(8 1010 640)"/>
+ <ellipse cx="600" cy="625" rx="68" ry="16" transform="rotate(-5 600 625)"/>
+</g>
+<!-- pale drifting spores and lantern-like fireflies -->
+<g fill="#d7e8bf"><circle cx="250" cy="350" r="5"/><circle cx="470" cy="400" r="4"/><circle cx="800" cy="310" r="5"/><circle cx="960" cy="390" r="4"/><circle cx="610" cy="220" r="4"/></g>
+<g fill="#c6e7c1" opacity=".22"><circle cx="250" cy="350" r="26"/><circle cx="800" cy="310" r="25"/><circle cx="610" cy="220" r="22"/></g>
+<!-- mist over water -->
+<g fill="none" stroke="#b7c8bb" stroke-width="24" opacity=".16"><path d="M0 490Q220 460 440 490T880 490T1280 485"/><path d="M0 570Q200 540 400 570T800 565T1280 570"/></g>
+<g fill="none" stroke="#a6c3b9" stroke-width="5" opacity=".4"><path d="M60 660Q190 645 320 660T580 660M740 680Q880 660 1020 680T1250 675"/></g>
+</svg>
