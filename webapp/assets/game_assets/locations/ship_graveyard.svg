@@ -1,54 +1,58 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
 <defs>
- <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#111b2b"/><stop offset=".58" stop-color="#43505a"/><stop offset="1" stop-color="#a18b78"/></linearGradient>
- <linearGradient id="water" x2="0" y2="1"><stop stop-color="#274957"/><stop offset="1" stop-color="#081923"/></linearGradient>
- <linearGradient id="hull" x2="0" y2="1"><stop stop-color="#594d43"/><stop offset="1" stop-color="#171e26"/></linearGradient>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101b2b"/><stop offset=".48" stop-color="#354958"/><stop offset="1" stop-color="#b17c5c"/></linearGradient>
+ <radialGradient id="stormGlow"><stop stop-color="#f0bd83" stop-opacity=".75"/><stop offset="1" stop-color="#e6a879" stop-opacity="0"/></radialGradient>
+ <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#365b66"/><stop offset=".5" stop-color="#183440"/><stop offset="1" stop-color="#091a25"/></linearGradient>
+ <linearGradient id="wood" x2="0" y2="1"><stop stop-color="#80634b"/><stop offset="1" stop-color="#211f25"/></linearGradient>
+ <linearGradient id="sail" x2="1" y2="1"><stop stop-color="#8f8170"/><stop offset="1" stop-color="#333a40"/></linearGradient>
+ <linearGradient id="metal" x2="1" y2="0"><stop stop-color="#4e6267"/><stop offset=".5" stop-color="#a1a39a"/><stop offset="1" stop-color="#39484f"/></linearGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="22"/></filter>
 </defs>
 <rect width="1280" height="720" fill="url(#sky)"/>
-<circle cx="950" cy="145" r="90" fill="#d4c6a5" opacity=".18"/>
-<!-- distant sea horizon and jagged coast -->
-<path d="M0 355L120 300 210 345 330 275 445 355 560 295 680 350 810 285 925 345 1050 285 1170 350 1280 300V480H0Z" fill="#293642"/>
-<path d="M0 415Q200 390 390 415T780 410T1280 415V720H0Z" fill="url(#water)"/>
-<!-- distant wreck silhouettes -->
-<g fill="#202c35" stroke="#66747a" stroke-width="5" opacity=".9">
- <path d="M70 400L270 390 240 440 115 445Z M170 395V210M170 220L95 360 170 345Z"/>
- <path d="M960 405L1190 395 1150 445 995 448Z M1080 400V175M1080 190L1000 355 1080 330Z"/>
+<ellipse cx="920" cy="275" rx="300" ry="180" fill="url(#stormGlow)" filter="url(#blur)"/>
+<circle cx="930" cy="270" r="72" fill="#f3c28f" opacity=".72"/>
+<path d="M0 235Q160 145 315 215T620 190T920 185T1280 150V360H0Z" fill="#1b2b39" opacity=".88"/>
+<path d="M0 310Q210 245 390 300T760 270T1080 290T1280 250V390H0Z" fill="#283a45"/>
+<!-- distant jagged coast and stranded wreck silhouettes -->
+<path d="M0 370L130 330 225 355 330 300 440 365 560 320 675 370 790 300 920 360 1050 305 1165 355 1280 300V455H0Z" fill="#182a35"/>
+<path d="M0 420Q220 390 420 420T820 410T1280 400V720H0Z" fill="url(#sea)"/>
+<g opacity=".8" fill="#111e28" stroke="#718086" stroke-width="5">
+ <path d="M65 395L245 380 220 425 95 435Z"/><path d="M155 390V230M155 240L90 370 155 350Z"/>
+ <path d="M1010 395L1210 375 1170 430 1040 440Z"/><path d="M1110 390V205M1110 215L1030 370 1110 345Z"/>
 </g>
-<!-- massive broken ship left -->
-<path d="M35 360L520 330 475 465Q300 530 95 465Z" fill="url(#hull)" stroke="#9b8269" stroke-width="9"/>
-<path d="M70 385L490 355M105 435Q275 490 460 435" fill="none" stroke="#b09a7d" stroke-width="7" opacity=".6"/>
-<path d="M230 350V80M365 340V130" stroke="#302a29" stroke-width="18"/>
-<path d="M230 95L90 300 230 280Z" fill="#6b5b4e" stroke="#a58d72" stroke-width="7" opacity=".8"/>
-<path d="M365 145L470 300 365 285Z" fill="#414b50" stroke="#879093" stroke-width="7" opacity=".75"/>
-<!-- snapped mast -->
-<path d="M365 140L470 60" stroke="#302a29" stroke-width="16"/>
-<!-- center wreck tilted -->
-<path d="M420 470L790 410 760 520Q620 570 470 530Z" fill="#2b3034" stroke="#82796b" stroke-width="8"/>
-<path d="M605 435L640 185" stroke="#302d2b" stroke-width="15"/>
-<path d="M635 205L760 375 650 365Z" fill="#655c54" stroke="#a99b87" stroke-width="6" opacity=".7"/>
-<path d="M635 205L500 370 620 355Z" fill="#4b5355" stroke="#92938a" stroke-width="6" opacity=".7"/>
-<!-- right ship hulk -->
-<path d="M790 390L1240 355 1190 495Q1010 550 840 490Z" fill="#3d3936" stroke="#94816b" stroke-width="9"/>
-<path d="M850 420L1190 390M875 475Q1030 520 1170 470" stroke="#a28d72" stroke-width="7" fill="none" opacity=".6"/>
-<path d="M1015 385V120" stroke="#2b2929" stroke-width="17"/>
-<path d="M1015 140L900 330 1015 310Z" fill="#756a5d" stroke="#b3a38b" stroke-width="6" opacity=".8"/>
-<!-- foreground ribs and broken planks -->
-<g stroke="#87745f" stroke-width="12" fill="none" opacity=".9">
- <path d="M70 450L30 545M135 470L105 580M210 485L195 600M300 490L310 590M890 495L865 585M980 510L965 610M1090 505L1105 600M1170 485L1210 570"/>
+<!-- enormous flagship hull, broken open -->
+<path d="M65 360L650 325L595 500Q370 590 120 490Z" fill="url(#wood)" stroke="#b18c68" stroke-width="11"/>
+<path d="M105 390L615 360M130 435Q360 530 580 445M170 475Q360 555 550 470" fill="none" stroke="#d0a47a" stroke-width="8" opacity=".55"/>
+<path d="M115 405L190 490 245 505 200 390M320 380L390 495 450 485 405 370M520 365L555 460 600 440 590 360" fill="none" stroke="#241f22" stroke-width="13"/>
+<!-- broken masts and torn sails -->
+<path d="M260 355L280 65M470 345L520 120M280 85L190 250M520 140L610 275" stroke="#241f22" stroke-width="20" fill="none"/>
+<path d="M280 105L105 310 270 285Z" fill="url(#sail)" stroke="#b6a58e" stroke-width="7"/>
+<path d="M280 105L410 285 290 270Z" fill="#4a5558" stroke="#8f9389" stroke-width="6"/>
+<path d="M520 145L650 290 530 275Z" fill="#5c605c" stroke="#a69a84" stroke-width="6"/>
+<path d="M520 145L415 300 510 278Z" fill="#303d45" stroke="#8b8d84" stroke-width="6"/>
+<path d="M190 250L235 225 210 285 265 250 245 310" fill="none" stroke="#252b30" stroke-width="7"/>
+<!-- second wreck, tilted and half submerged -->
+<g transform="rotate(-8 850 455)">
+ <path d="M620 420L1190 380L1140 525Q900 600 675 530Z" fill="#332f2d" stroke="#9d8064" stroke-width="10"/>
+ <path d="M665 455L1150 420M710 500Q920 565 1120 485" fill="none" stroke="#a98b6b" stroke-width="8" opacity=".55"/>
+ <path d="M860 420L900 105M1040 405L1085 180" stroke="#292629" stroke-width="18"/>
+ <path d="M900 125L760 350 895 325Z" fill="#77766e" stroke="#b2a28b" stroke-width="6"/>
+ <path d="M1085 195L1190 350 1090 330Z" fill="#4d585a" stroke="#a4a18f" stroke-width="6"/>
 </g>
-<g fill="#594a3d" stroke="#a38a6c" stroke-width="4">
- <path d="M0 575L250 550 280 565 25 600Z"/><path d="M950 610L1280 570 1280 590 970 635Z"/>
- <path d="M430 600L570 580 585 595 445 620Z"/><path d="M700 635L840 610 855 625 715 650Z"/>
+<!-- exposed ribs of a third wreck at right -->
+<path d="M890 535Q1000 480 1260 505L1280 610Q1110 655 930 610Z" fill="#292c2d" stroke="#7d705e" stroke-width="9"/>
+<g fill="none" stroke="#9c8062" stroke-width="12"><path d="M940 535L920 655M1000 520L990 670M1070 515L1080 675M1140 515L1170 660M1210 520L1250 640"/></g>
+<!-- foreground debris and broken ship's wheel -->
+<g fill="#4c4037" stroke="#b18d68" stroke-width="5">
+ <path d="M0 570L270 545 310 565 25 610Z"/><path d="M380 625L620 590 650 610 405 650Z"/>
+ <path d="M690 580L850 560 885 580 710 610Z"/><path d="M1030 685L1280 640 1280 670 1050 710Z"/>
 </g>
-<!-- seaweed and barnacles -->
-<g fill="none" stroke="#526d60" stroke-width="9" stroke-linecap="round"><path d="M170 650Q140 590 175 555Q190 535 180 515M190 650Q225 595 210 560M1080 680Q1050 615 1085 570Q1105 545 1090 520M1110 680Q1145 620 1130 580"/></g>
-<g fill="#9a927b" opacity=".65"><circle cx="255" cy="500" r="8"/><circle cx="275" cy="505" r="6"/><circle cx="915" cy="520" r="7"/><circle cx="935" cy="525" r="5"/></g>
-<!-- water reflections -->
-<g fill="none" stroke="#a2b9b8" stroke-width="5" opacity=".35">
- <path d="M0 535Q140 520 280 535T560 535M650 570Q800 550 950 570T1250 565"/>
- <path d="M90 655Q230 635 370 655T650 650M720 680Q900 660 1080 680T1280 675"/>
-</g>
-<!-- mist and rain -->
-<g fill="none" stroke="#d3d5ce" stroke-width="22" opacity=".13"><path d="M0 435Q260 400 520 435T1040 430T1280 425"/><path d="M0 500Q250 470 500 500T1000 495T1280 490"/></g>
-<g stroke="#d7d9d4" stroke-width="3" opacity=".3"><path d="M120 70L95 145M330 40L305 115M580 90L555 165M820 45L795 120M1100 65L1075 140M1220 130L1195 205"/></g>
+<g transform="translate(740 575)" stroke="#b49b79" stroke-width="8" fill="none"><circle r="42"/><circle r="9" fill="#b49b79"/><path d="M0 -42V-72M0 42V72M-42 0H-72M42 0H72M-30 -30L-52 -52M30 30L52 52M30 -30L52 -52M-30 30L-52 52"/></g>
+<!-- seaweed, ropes, floating planks -->
+<g fill="none" stroke="#52736c" stroke-width="10" stroke-linecap="round"><path d="M160 710Q125 640 165 590Q190 565 175 535M195 710Q240 640 220 600M1080 710Q1040 645 1080 590Q1110 555 1090 530M1120 710Q1160 650 1140 600"/></g>
+<g fill="none" stroke="#b39a79" stroke-width="5" opacity=".65"><path d="M35 500Q110 530 150 485T260 500M850 470Q930 515 1010 475T1160 480M300 565Q380 590 440 555"/></g>
+<!-- reflections, foam and drifting mist -->
+<g fill="none" stroke="#b3c2bd" stroke-width="5" opacity=".32"><path d="M0 520Q130 500 260 520T520 515M570 550Q720 525 860 550T1120 540M80 660Q230 640 380 660T680 650M780 690Q930 665 1080 690T1280 680"/></g>
+<g fill="none" stroke="#d0d0c4" stroke-width="22" opacity=".12"><path d="M0 435Q260 400 520 435T1040 430T1280 425M0 490Q260 460 520 490T1040 485T1280 480"/></g>
+<g stroke="#d8d9d2" stroke-width="3" opacity=".26"><path d="M80 75L60 145M390 35L370 110M720 80L700 155M1040 45L1020 120M1200 140L1180 215"/></g>
 </svg>
