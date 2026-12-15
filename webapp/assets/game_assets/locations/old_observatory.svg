@@ -1,1 +1,61 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#090f24"/><stop offset=".58" stop-color="#202d4c"/><stop offset="1" stop-color="#6b7180"/></linearGradient><radialGradient id="neb"><stop stop-color="#a7b9e8" stop-opacity=".35"/><stop offset="1" stop-color="#a7b9e8" stop-opacity="0"/></radialGradient><linearGradient id="stone" x2="1" y2="0"><stop stop-color="#343c50"/><stop offset=".5" stop-color="#8790a0"/><stop offset="1" stop-color="#30384a"/></linearGradient><linearGradient id="dome" x2="0" y2="1"><stop stop-color="#65718b"/><stop offset="1" stop-color="#252e46"/></linearGradient></defs><rect width="1280" height="720" fill="url(#sky)"/><circle cx="900" cy="210" r="220" fill="url(#neb)"/><circle cx="900" cy="210" r="70" fill="#d2d9ed" opacity=".8"/><g fill="#e4e9ff" opacity=".8"><circle cx="120" cy="95" r="2"/><circle cx="250" cy="180" r="2"/><circle cx="390" cy="80" r="3"/><circle cx="560" cy="145" r="2"/><circle cx="740" cy="70" r="2"/><circle cx="1080" cy="95" r="2"/><circle cx="1170" cy="260" r="3"/><circle cx="1010" cy="330" r="2"/><circle cx="190" cy="310" r="2"/></g><!-- mountain ridge --> <path d="M0 430L170 300 290 390 470 250 640 405 820 280 1010 410 1160 295 1280 390V720H0Z" fill="#1b253b"/><path d="M0 485L210 385 370 460 570 350 760 470 950 365 1130 460 1280 400V720H0Z" fill="#2b3449"/><!-- observatory building --> <g stroke="#1b2338" stroke-width="8"><path d="M365 520V350L640 250 915 350V520Z" fill="url(#stone)"/><path d="M335 355L640 240 945 355L915 380 640 275 365 380Z" fill="#59647a"/><path d="M425 520V390H855V520" fill="#343d51"/><path d="M465 520V405H525V520M755 520V405H815V520" fill="#151e33"/></g><!-- great dome --> <path d="M505 350Q505 160 640 120Q775 160 775 350Z" fill="url(#dome)" stroke="#141d33" stroke-width="10"/><path d="M530 330Q530 185 640 155Q750 185 750 330" fill="none" stroke="#aab5cb" stroke-width="5" opacity=".5"/><path d="M640 120V55" stroke="#b9c5df" stroke-width="9"/><circle cx="640" cy="50" r="12" fill="#d5ddf0"/><!-- broken roof ribs --> <g stroke="#8793ad" stroke-width="5" opacity=".55" fill="none"><path d="M640 125L570 335M640 125L710 335M640 125V345M520 260L760 260"/></g><!-- giant open telescope --> <g transform="translate(640 335) rotate(-24)"><path d="M-25 -150H25L45 80H-45Z" fill="#8995ad" stroke="#202a40" stroke-width="10"/><path d="M-42 -145H42L55 -110H-55Z" fill="#c0c8d8"/><ellipse cy="-145" rx="43" ry="15" fill="#d4dced"/><path d="M-45 75L-110 170M45 75L110 170M0 75V190" stroke="#7d8aa4" stroke-width="13" fill="none"/></g><!-- foreground broken columns --> <g fill="url(#stone)" stroke="#20283b" stroke-width="6"><path d="M105 650V455H165V650Z"/><path d="M85 455H185V435H85Z"/><path d="M1080 650V480H1140V650Z"/><path d="M1060 480H1160V460H1060Z"/></g><path d="M0 590Q250 550 470 595T900 585T1280 565V720H0Z" fill="#141d30"/><path d="M0 665Q260 625 520 665T1040 650T1280 640" fill="none" stroke="#9ba8c0" stroke-width="4" opacity=".2"/><!-- scattered star-chart stones --> <g stroke="#aab6d1" stroke-width="3" opacity=".4" fill="none"><circle cx="250" cy="590" r="55"/><path d="M195 590H305M250 535V645M210 550L290 630M290 550L210 630"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#070d24"/><stop offset=".48" stop-color="#1b2850"/><stop offset="1" stop-color="#765b72"/></linearGradient>
+ <radialGradient id="rift"><stop stop-color="#e6dcff" stop-opacity=".85"/><stop offset=".25" stop-color="#9b9be8" stop-opacity=".35"/><stop offset="1" stop-color="#7c83d9" stop-opacity="0"/></radialGradient>
+ <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#7b849b"/><stop offset=".5" stop-color="#414c69"/><stop offset="1" stop-color="#1c2742"/></linearGradient>
+ <linearGradient id="copper" x2="1" y2="1"><stop stop-color="#f0c58a"/><stop offset=".5" stop-color="#926c52"/><stop offset="1" stop-color="#34384c"/></linearGradient>
+ <linearGradient id="glass" x2="1" y2="1"><stop stop-color="#d9e8ff" stop-opacity=".85"/><stop offset=".5" stop-color="#718ed0" stop-opacity=".4"/><stop offset="1" stop-color="#273b75" stop-opacity=".8"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="18"/></filter>
+</defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<!-- immense celestial fracture -->
+<ellipse cx="900" cy="170" rx="270" ry="250" fill="url(#rift)"/>
+<path d="M910 -30L865 80 930 128 865 190 940 235 905 335" fill="none" stroke="#d7d9ff" stroke-width="7" opacity=".8"/>
+<path d="M910 -30L865 80 930 128 865 190 940 235 905 335" fill="none" stroke="#9c9de9" stroke-width="30" opacity=".25" filter="url(#glow)"/>
+<circle cx="900" cy="170" r="85" fill="none" stroke="#d5d9ff" stroke-width="3" opacity=".45"/>
+<circle cx="900" cy="170" r="112" fill="none" stroke="#b3bce9" stroke-width="2" opacity=".3"/>
+<g fill="#e9e9ff"><circle cx="100" cy="90" r="2"/><circle cx="230" cy="190" r="3"/><circle cx="360" cy="70" r="2"/><circle cx="520" cy="145" r="2"/><circle cx="700" cy="65" r="3"/><circle cx="1110" cy="80" r="2"/><circle cx="1190" cy="280" r="3"/><circle cx="1050" cy="365" r="2"/><circle cx="160" cy="330" r="2"/><circle cx="440" cy="270" r="2"/></g>
+<!-- serrated mountain amphitheatre -->
+<path d="M0 470L125 330 225 410 365 250 500 415 630 285 755 425 895 300 1035 420 1165 285 1280 390V720H0Z" fill="#121d39"/>
+<path d="M0 515L180 400 320 470 480 355 640 485 810 365 970 485 1120 390 1280 470V720H0Z" fill="#26324e"/>
+<path d="M0 560L180 490 340 540 500 455 680 555 850 455 1020 550 1170 470 1280 520V720H0Z" fill="#303b55"/>
+<!-- ruined observatory platform and broad stairs -->
+<path d="M205 560L640 420 1075 560 1075 720H205Z" fill="#202a43" stroke="#69758f" stroke-width="8"/>
+<path d="M430 540L640 470 850 540 850 720H430Z" fill="#3b465f" stroke="#77829a" stroke-width="7"/>
+<path d="M480 590L640 535 800 590M480 635L640 580 800 635M480 680L640 625 800 680" fill="none" stroke="#929bb0" stroke-width="7" opacity=".55"/>
+<!-- monumental circular observatory tower -->
+<path d="M365 515V330L445 270H835L915 330V515Z" fill="url(#stone)" stroke="#141e36" stroke-width="11"/>
+<path d="M340 340L445 260H835L940 340L900 365H380Z" fill="#77829a" stroke="#1a2540" stroke-width="9"/>
+<path d="M395 365H885V405H395Z" fill="#202c49"/>
+<g fill="#111a31" stroke="#8792a8" stroke-width="6"><path d="M425 420H490V515H425Z"/><path d="M815 420H880V515H815Z"/><path d="M600 395H680V515H600Z"/></g>
+<!-- shattered dome, exposed ribs -->
+<path d="M470 285Q470 105 640 80Q810 105 810 285Z" fill="#273553" stroke="#111a30" stroke-width="13"/>
+<path d="M470 285Q480 135 640 80L585 270Z" fill="#586b91" opacity=".75"/>
+<path d="M640 80Q800 105 810 285H700Z" fill="#394b70" opacity=".8"/>
+<path d="M470 285L530 145 640 80 750 145 810 285" fill="none" stroke="#aab5d0" stroke-width="9"/>
+<path d="M530 145L560 285M640 80V285M750 145L720 285" stroke="#9ba8c5" stroke-width="7" fill="none"/>
+<path d="M640 80L670 20 650 5" stroke="#c7cce5" stroke-width="8" fill="none"/>
+<!-- great armillary sphere in open roof -->
+<g transform="translate(640 320)">
+ <circle r="116" fill="none" stroke="url(#copper)" stroke-width="12"/>
+ <ellipse rx="55" ry="116" fill="none" stroke="#d2ad7b" stroke-width="8" transform="rotate(35)"/>
+ <ellipse rx="55" ry="116" fill="none" stroke="#a9b5d5" stroke-width="7" transform="rotate(-35)"/>
+ <ellipse rx="116" ry="48" fill="none" stroke="#c9a477" stroke-width="8" transform="rotate(-18)"/>
+ <circle r="30" fill="url(#glass)" stroke="#e0d1b3" stroke-width="6"/>
+ <path d="M0 -150V-120M0 120V150M-150 0H-120M120 0H150" stroke="#d4b183" stroke-width="9"/>
+</g>
+<!-- broken telescope on the right terrace -->
+<g transform="translate(930 425) rotate(-32)">
+ <path d="M-25 -145H25L42 95H-42Z" fill="url(#copper)" stroke="#1b243a" stroke-width="10"/>
+ <path d="M-42 -145H42L52 -112H-52Z" fill="#d7c8a9" stroke="#34384b" stroke-width="6"/>
+ <ellipse cy="-145" rx="43" ry="14" fill="url(#glass)" stroke="#d8d6ca" stroke-width="6"/>
+ <path d="M-40 90L-100 175M40 90L105 175M0 90V185" stroke="#9ba4b7" stroke-width="13" fill="none"/>
+</g>
+<!-- fallen columns and astronomical stone dial -->
+<g fill="url(#stone)" stroke="#111b32" stroke-width="7"><path d="M85 690V485H145V690Z"/><path d="M65 485H165V465H65Z"/><path d="M1090 700V510H1150V700Z"/><path d="M1070 510H1170V490H1070Z"/></g>
+<g transform="translate(260 610)" stroke="#d0b38b" stroke-width="4" fill="none" opacity=".75"><circle r="65"/><circle r="42"/><path d="M-65 0H65M0 -65V65M-46 -46L46 46M46 -46L-46 46"/><path d="M0 -82L12 -58 0 -48 -12 -58Z" fill="#d0b38b"/></g>
+<!-- scattered star-map fragments and violet light on stone -->
+<path d="M180 680L330 630M930 650L1080 600" stroke="#9ba9d9" stroke-width="5" opacity=".35"/>
+<g fill="#aab8f0" opacity=".8"><circle cx="360" cy="600" r="4"/><circle cx="390" cy="615" r="3"/><circle cx="900" cy="590" r="4"/><circle cx="875" cy="620" r="3"/></g>
+<path d="M0 710Q250 660 480 700T960 690T1280 680" fill="none" stroke="#9ba9c4" stroke-width="5" opacity=".25"/>
+</svg>
