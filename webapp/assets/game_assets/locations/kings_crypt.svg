@@ -1,46 +1,60 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
 <defs>
- <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#111526"/><stop offset="1" stop-color="#392d3b"/></linearGradient>
- <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#77717a"/><stop offset="1" stop-color="#292936"/></linearGradient>
- <linearGradient id="ground" x2="0" y2="1"><stop stop-color="#39313a"/><stop offset="1" stop-color="#11151d"/></linearGradient>
- <radialGradient id="glow"><stop stop-color="#e6bd77" stop-opacity=".8"/><stop offset="1" stop-color="#e6bd77" stop-opacity="0"/></radialGradient>
+ <linearGradient id="vault" x2="0" y2="1"><stop stop-color="#111521"/><stop offset=".58" stop-color="#34313b"/><stop offset="1" stop-color="#171922"/></linearGradient>
+ <linearGradient id="floor" x2="0" y2="1"><stop stop-color="#51434a"/><stop offset="1" stop-color="#10151d"/></linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#f5d99a"/><stop offset=".5" stop-color="#a9783f"/><stop offset="1" stop-color="#493027"/></linearGradient>
+ <radialGradient id="heart"><stop stop-color="#e7bb72" stop-opacity=".8"/><stop offset="1" stop-color="#e7bb72" stop-opacity="0"/></radialGradient>
+ <linearGradient id="light" x2="0" y2="1"><stop stop-color="#f5d59a" stop-opacity=".4"/><stop offset="1" stop-color="#f5d59a" stop-opacity="0"/></linearGradient>
 </defs>
-<rect width="1280" height="720" fill="url(#sky)"/>
-<circle cx="1000" cy="145" r="115" fill="#b9a2a0" opacity=".16"/>
-<path d="M0 430L160 350 280 410 430 330 570 420 720 345 880 420 1040 340 1280 415V720H0Z" fill="#242431"/>
-<path d="M0 535Q230 470 420 540T820 520T1280 535V720H0Z" fill="url(#ground)"/>
-<!-- distant royal mausoleum -->
-<path d="M390 460V270L470 205 550 270V460Z" fill="#343340" stroke="#827783" stroke-width="8"/>
-<path d="M430 270Q470 130 510 270Z" fill="#4a4350" stroke="#93818b" stroke-width="7"/>
-<path d="M450 460V340Q470 300 490 340V460Z" fill="#10131d"/>
-<path d="M355 310H585M380 280H560" stroke="#8c7c84" stroke-width="8" opacity=".65"/>
-<!-- foreground crypt entrance -->
-<path d="M680 650V410Q680 285 820 285Q960 285 960 410V650Z" fill="url(#stone)" stroke="#aaa0a0" stroke-width="10"/>
-<path d="M735 650V420Q735 340 820 340Q905 340 905 420V650Z" fill="#11131d" stroke="#766b76" stroke-width="9"/>
-<path d="M760 650V425Q760 370 820 370Q880 370 880 425V650Z" fill="#050912"/>
-<path d="M820 370V650M760 470H880" stroke="#4d4654" stroke-width="5" opacity=".8"/>
-<!-- crown crest -->
-<path d="M785 255L800 210 820 240 840 210 855 255Z" fill="#c1a06b" stroke="#ead19a" stroke-width="5"/>
-<circle cx="820" cy="225" r="10" fill="#e8d5a5"/>
-<!-- broken columns -->
-<path d="M615 650V390H650V650M600 390H665L650 365H615Z" fill="#615b68" stroke="#9a8d91" stroke-width="5"/>
-<path d="M995 650V430H1028V650M985 430H1038L1028 408H995Z" fill="#514b59" stroke="#8c8089" stroke-width="5"/>
-<!-- sarcophagi -->
-<path d="M110 620L155 570 310 570 350 620 330 665H130Z" fill="#55515e" stroke="#99909a" stroke-width="7"/>
-<path d="M165 570L180 540H285L310 570Z" fill="#77717c" stroke="#a49aa0" stroke-width="5"/>
-<path d="M1030 625L1070 585H1190L1230 625 1210 665H1050Z" fill="#454653" stroke="#8e8994" stroke-width="7"/>
-<path d="M1100 585L1115 560H1170L1190 585Z" fill="#686573" stroke="#a49aa0" stroke-width="5"/>
-<!-- stone stairs and cracked path -->
-<path d="M0 690L480 620 680 620 680 720H0Z" fill="#252631"/>
-<path d="M470 720L720 620 960 620 1280 720Z" fill="#34303a"/>
-<path d="M500 700L700 635M570 720L750 640M940 650L1080 700" stroke="#8a7b83" stroke-width="4" opacity=".45"/>
-<!-- ghostly candle lights -->
-<circle cx="245" cy="520" r="75" fill="url(#glow)"/>
-<path d="M245 520Q215 485 245 455Q275 490 245 520Z" fill="#eacb91"/>
-<circle cx="1080" cy="500" r="65" fill="url(#glow)"/>
-<path d="M1080 500Q1055 470 1080 445Q1105 470 1080 500Z" fill="#eacb91"/>
-<!-- scattered bones and mist -->
-<g fill="none" stroke="#b9b0a5" stroke-width="7" opacity=".55"><path d="M80 675l50 -20m-35 -5l20 30M1120 680l55 -22m-40 -8l20 30"/></g>
-<g fill="none" stroke="#b7a9b5" stroke-width="18" opacity=".12"><path d="M0 520Q200 470 390 520T760 515T1280 500"/><path d="M0 580Q230 540 440 580T900 570T1280 560"/></g>
-<g fill="#c7b5a2" opacity=".35"><circle cx="180" cy="270" r="3"/><circle cx="290" cy="210" r="4"/><circle cx="610" cy="160" r="3"/><circle cx="1120" cy="300" r="4"/><circle cx="980" cy="230" r="3"/></g>
+<rect width="1280" height="720" fill="url(#vault)"/>
+<!-- immense underground vaulted chamber -->
+<path d="M0 390V180Q160 -30 320 180Q480 -45 640 180Q800 -45 960 180Q1120 -30 1280 180V390Z" fill="#222431" stroke="#62535a" stroke-width="12"/>
+<path d="M0 350Q160 95 320 350Q480 80 640 350Q800 80 960 350Q1120 95 1280 350" fill="none" stroke="#88717a" stroke-width="9" opacity=".65"/>
+<path d="M320 180V590M640 180V610M960 180V590" stroke="#6d5d65" stroke-width="20"/>
+<path d="M295 180H345M615 180H665M935 180H985" stroke="#b09a83" stroke-width="13"/>
+<!-- distant royal stained glass -->
+<path d="M535 115Q640 35 745 115V300H535Z" fill="#171c2a" stroke="#9d805b" stroke-width="8"/>
+<path d="M640 55V300M550 205H730M570 130L710 270M710 130L570 270" stroke="#b18c5a" stroke-width="5"/>
+<path d="M640 90L675 160 640 205 605 160Z" fill="#d1a96a" opacity=".8"/>
+<path d="M0 490L180 405 360 480 520 405 640 455 800 405 960 480 1110 405 1280 485V720H0Z" fill="url(#floor)"/>
+<!-- royal dais and throne -->
+<ellipse cx="640" cy="555" rx="300" ry="92" fill="#a77c49" opacity=".12"/>
+<path d="M455 530L500 445H780L825 530L790 575H490Z" fill="#3a3038" stroke="#9a7958" stroke-width="9"/>
+<path d="M525 445V300Q640 215 755 300V445Z" fill="#27242f" stroke="#b18a57" stroke-width="12"/>
+<path d="M560 430V320L640 270 720 320V430Z" fill="#111722" stroke="#806044" stroke-width="7"/>
+<path d="M585 355L605 300 640 335 675 300 695 355Z" fill="url(#gold)" stroke="#f0d39a" stroke-width="6"/>
+<path d="M640 355V425" stroke="#d4ae70" stroke-width="6"/>
+<!-- sarcophagi rows -->
+<g stroke="#a18b79" stroke-width="6">
+ <path d="M70 570L115 505H275L320 570 295 635H95Z" fill="#51454b"/>
+ <path d="M105 505L130 470H260L285 505Z" fill="#76635b"/>
+ <path d="M965 570L1010 505H1170L1215 570 1190 635H990Z" fill="#51454b"/>
+ <path d="M995 505L1020 470H1150L1175 505Z" fill="#76635b"/>
+ <path d="M350 625L380 580H500L530 625 510 670H370Z" fill="#45434c"/>
+ <path d="M750 625L780 580H900L930 625 910 670H770Z" fill="#45434c"/>
+</g>
+<g fill="none" stroke="#d2ae72" stroke-width="5" opacity=".8">
+ <path d="M175 525L195 555 215 525 235 555 255 525M1070 525L1090 555 1110 525 1130 555 1150 525"/>
+ <circle cx="440" cy="620" r="20"/><circle cx="840" cy="620" r="20"/>
+</g>
+<!-- monumental guardian statues -->
+<g fill="#4a414b" stroke="#9a8066" stroke-width="7">
+ <path d="M350 460V285L390 225 430 285V460Z"/><path d="M850 460V285L890 225 930 285V460Z"/>
+ <path d="M365 300L390 260 415 300 405 355H375Z"/><path d="M865 300L890 260 915 300 905 355H875Z"/>
+ <path d="M340 460H440L455 485H325Z"/><path d="M840 460H940L955 485H825Z"/>
+</g>
+<path d="M390 365L390 430M890 365L890 430" stroke="#d6b77c" stroke-width="8" opacity=".8"/>
+<!-- hanging chains and dust-lit shafts -->
+<g stroke="#9c876f" stroke-width="4" fill="none" opacity=".7">
+ <path d="M180 0V230Q180 260 205 260M1100 0V230Q1100 260 1075 260M640 0V90"/>
+</g>
+<path d="M510 0L610 0 710 455 600 455Z" fill="url(#light)" opacity=".55"/>
+<path d="M870 0L920 0 820 440 760 440Z" fill="url(#light)" opacity=".25"/>
+<ellipse cx="640" cy="470" rx="230" ry="170" fill="url(#heart)"/>
+<!-- floor inlay: royal crown and concentric tomb rings -->
+<ellipse cx="640" cy="620" rx="250" ry="65" fill="none" stroke="#a98250" stroke-width="6" opacity=".6"/>
+<ellipse cx="640" cy="620" rx="190" ry="43" fill="none" stroke="#806346" stroke-width="4" opacity=".7"/>
+<path d="M600 620L615 585 640 610 665 585 680 620Z" fill="url(#gold)" stroke="#e6c58d" stroke-width="4"/>
+<g fill="#e6c58d" opacity=".8"><circle cx="145" cy="400" r="5"/><circle cx="1115" cy="390" r="5"/><circle cx="530" cy="180" r="4"/><circle cx="750" cy="205" r="4"/><circle cx="270" cy="300" r="4"/><circle cx="1010" cy="280" r="4"/></g>
+<path d="M0 680Q240 650 430 685T850 680T1280 675V720H0Z" fill="#090e16" opacity=".75"/>
 </svg>
