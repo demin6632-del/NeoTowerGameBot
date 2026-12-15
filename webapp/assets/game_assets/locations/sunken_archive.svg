@@ -1,37 +1,55 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
 <defs>
- <linearGradient id="water" x2="0" y2="1"><stop stop-color="#061d35"/><stop offset=".48" stop-color="#07516a"/><stop offset="1" stop-color="#031827"/></linearGradient>
- <radialGradient id="shaft"><stop stop-color="#9ce8df" stop-opacity=".42"/><stop offset="1" stop-color="#9ce8df" stop-opacity="0"/></radialGradient>
- <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#648d91"/><stop offset="1" stop-color="#183b4b"/></linearGradient>
- <filter id="blur"><feGaussianBlur stdDeviation="18"/></filter>
+ <linearGradient id="deep" x2="0" y2="1"><stop stop-color="#031629"/><stop offset=".48" stop-color="#07506a"/><stop offset="1" stop-color="#03111f"/></linearGradient>
+ <radialGradient id="light"><stop stop-color="#b9fff0" stop-opacity=".55"/><stop offset="1" stop-color="#7ad9e2" stop-opacity="0"/></radialGradient>
+ <linearGradient id="rock" x2="0" y2="1"><stop stop-color="#527e87"/><stop offset="1" stop-color="#142d40"/></linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#f6d991"/><stop offset="1" stop-color="#986d45"/></linearGradient>
+ <filter id="soft"><feGaussianBlur stdDeviation="17"/></filter>
 </defs>
-<rect width="1280" height="720" fill="url(#water)"/>
-<path d="M170 0L420 0 610 550 390 550Z" fill="url(#shaft)"/><path d="M690 0L910 0 1050 510 850 510Z" fill="url(#shaft)"/>
-<!-- surface shimmer -->
-<path d="M0 70Q180 40 360 70T720 65T1080 70T1280 55" fill="none" stroke="#a3e6df" stroke-width="8" opacity=".25"/>
-<g fill="#a2e8e0" opacity=".55"><path d="M120 45l120-10-60 12zM480 65l180-14-90 17zM950 35l150-9-75 13z"/></g>
-<!-- monumental submerged archive -->
-<g fill="url(#stone)" stroke="#9ac2b8" stroke-opacity=".22" stroke-width="5">
- <path d="M300 590V260L640 105 980 260V590Z"/>
- <path d="M250 280L640 75 1030 280L980 310 640 125 300 310Z"/>
- <path d="M350 590V350Q350 300 410 300Q470 300 470 350V590Z"/>
- <path d="M520 590V330Q520 265 590 265Q660 265 660 330V590Z"/>
- <path d="M710 590V330Q710 265 780 265Q850 265 850 330V590Z"/>
- <path d="M890 590V350Q890 300 940 300Q990 300 990 350V590Z"/>
- <path d="M590 210V155L640 115 690 155V210Z"/>
+<rect width="1280" height="720" fill="url(#deep)"/>
+<!-- broken vaulted ceiling and shafts from the surface -->
+<path d="M0 0H1280V105L1120 155 980 80 850 145 700 60 550 145 390 70 220 155 0 95Z" fill="#102c3c"/>
+<path d="M150 0L300 0 520 580 410 580Z M760 0L900 0 1080 580 970 580Z" fill="#9ce9e5" opacity=".08"/>
+<ellipse cx="430" cy="250" rx="300" ry="260" fill="url(#light)"/><ellipse cx="940" cy="250" rx="260" ry="240" fill="url(#light)"/>
+<!-- enormous collapsed archive hall -->
+<path d="M120 600V275Q120 90 640 75Q1160 90 1160 275V600Z" fill="#0b2637" stroke="#31576a" stroke-width="18"/>
+<path d="M180 590V285Q180 140 640 125Q1100 140 1100 285V590" fill="none" stroke="#527c88" stroke-width="20"/>
+<!-- ribs of the vaulted roof -->
+<g fill="none" stroke="#6b9294" stroke-width="15" opacity=".7">
+ <path d="M180 285Q250 65 640 125Q1030 65 1100 285"/>
+ <path d="M300 245Q360 90 640 125Q920 90 980 245"/>
+ <path d="M430 190Q500 105 640 125Q780 105 850 190"/>
 </g>
-<!-- shelves and glowing books visible through arches -->
-<g stroke="#b6d8c8" stroke-width="8" opacity=".45"><path d="M370 405H450M370 465H450M540 390H630M540 455H630M730 390H820M730 455H820M905 410H975"/></g>
-<g fill="#d3bd83"><rect x="380" y="370" width="12" height="34"/><rect x="399" y="360" width="14" height="44"/><rect x="420" y="374" width="12" height="30"/><rect x="550" y="350" width="14" height="40"/><rect x="575" y="338" width="15" height="52"/><rect x="600" y="355" width="12" height="35"/><rect x="740" y="350" width="14" height="40"/><rect x="765" y="338" width="15" height="52"/><rect x="790" y="355" width="12" height="35"/></g>
-<!-- broken columns -->
-<g fill="#294e5b"><path d="M170 600V350L200 325 230 350V600Z"/><path d="M150 350L200 300 250 350Z"/><path d="M1050 600V360L1080 330 1110 360V600Z"/><path d="M1030 360L1080 310 1130 360Z"/></g>
-<!-- seabed, fallen books and ruins -->
-<path d="M0 610Q170 565 340 615T680 610T1020 610T1280 580V720H0Z" fill="#102f3a"/>
-<path d="M0 675Q240 630 460 675T900 665T1280 650V720H0Z" fill="#071d2b"/>
-<g fill="#b9d1b3" opacity=".55"><path d="M250 640l100-20 35 18-100 22zM800 655l120-18 25 15-115 20zM1010 625l70-14 25 15-75 15z"/></g>
-<!-- drifting silt and luminous sea life -->
-<g fill="#8de8d7" opacity=".65"><circle cx="180" cy="260" r="5"/><circle cx="240" cy="440" r="4"/><circle cx="1030" cy="220" r="5"/><circle cx="900" cy="500" r="4"/><circle cx="670" cy="560" r="6"/><circle cx="500" cy="190" r="4"/></g>
-<g fill="none" stroke="#7ad7c6" stroke-width="5" opacity=".55"><path d="M90 690Q120 620 145 690M1100 700Q1130 625 1160 700M1160 700Q1190 650 1210 700"/></g>
-<!-- rays -->
-<path d="M200 0L360 0 510 590 420 590Z M760 0L900 0 1010 590 930 590Z" fill="#9ce8df" opacity=".06"/>
+<!-- monumental shelves full of submerged books -->
+<g fill="url(#rock)" stroke="#71989a" stroke-width="6">
+ <path d="M205 330H430V575H205Z"/><path d="M850 330H1075V575H850Z"/>
+ <path d="M470 295H810V570H470Z"/>
+</g>
+<g stroke="#9fc6b6" stroke-width="7" opacity=".6"><path d="M220 390H415M220 460H415M220 530H415M865 390H1060M865 460H1060M865 530H1060M485 370H795M485 445H795M485 520H795"/></g>
+<g fill="#d8bd82">
+ <path d="M235 345h18v42h-18zM263 335h21v52h-21zM295 350h16v37h-16zM330 330h22v57h-22zM365 345h18v42h-18z"/>
+ <path d="M880 345h18v42h-18zM910 330h22v57h-22zM945 350h16v37h-16zM980 335h21v52h-21zM1020 345h18v42h-18z"/>
+ <path d="M500 320h22v45h-22zM535 310h18v55h-18zM565 325h22v40h-22zM605 305h20v60h-20zM645 320h22v45h-22zM685 310h18v55h-18zM720 325h22v40h-22zM760 315h20v50h-20z"/>
+</g>
+<!-- fallen pillars and shattered balcony -->
+<g fill="#274b5b" stroke="#71959a" stroke-width="8">
+ <path d="M65 590V360L105 320 145 360V590Z"/><path d="M45 360L105 300 165 360Z"/>
+ <path d="M1135 590V360L1175 320 1215 360V590Z"/><path d="M1115 360L1175 300 1235 360Z"/>
+ <path d="M365 265L470 240 510 260 405 292Z"/><path d="M770 245L890 220 930 245 810 275Z"/>
+</g>
+<!-- central chained reliquary book on a broken dais -->
+<path d="M490 585L535 520 745 520 790 585Z" fill="#18384b" stroke="#658c92" stroke-width="8"/>
+<path d="M535 500Q585 455 640 485Q695 455 745 500L730 550Q680 525 640 550Q600 525 550 550Z" fill="#b18c59" stroke="#e1c98b" stroke-width="8"/>
+<path d="M640 485V550M560 510L620 525M720 510L660 525" stroke="#453b36" stroke-width="6"/>
+<g stroke="#c4a66f" stroke-width="7" fill="none"><path d="M560 500L520 420 545 395M720 500L760 420 735 395"/></g>
+<circle cx="640" cy="515" r="13" fill="#baffed"/>
+<!-- flooded floor and broken steps -->
+<path d="M0 590Q190 555 360 595T700 590T1020 590T1280 560V720H0Z" fill="#061a2b"/>
+<path d="M0 655Q210 610 420 650T840 645T1280 615" fill="none" stroke="#57b9c3" stroke-width="7" opacity=".4"/>
+<path d="M430 720L500 620 780 620 850 720Z" fill="#18394a" opacity=".9"/>
+<g fill="#6e9a98" opacity=".5"><path d="M80 635l90-20 45 15-85 22zM970 660l110-22 40 14-110 25zM300 690l65-15 30 12-65 17z"/></g>
+<!-- drifting luminous plankton and air bubbles -->
+<g fill="#a8fff0"><circle cx="165" cy="250" r="5"/><circle cx="250" cy="470" r="4"/><circle cx="420" cy="390" r="5"/><circle cx="860" cy="300" r="4"/><circle cx="1040" cy="455" r="6"/><circle cx="1120" cy="220" r="4"/><circle cx="700" cy="190" r="4"/></g>
+<g fill="none" stroke="#8ce5dc" stroke-width="4" opacity=".45"><circle cx="320" cy="205" r="9"/><circle cx="335" cy="165" r="5"/><circle cx="930" cy="190" r="8"/><circle cx="945" cy="150" r="4"/></g>
+<path d="M0 120Q160 90 320 120T640 115T960 115T1280 95" fill="none" stroke="#a3e9e1" stroke-width="7" opacity=".2"/>
 </svg>
