@@ -570,23 +570,82 @@
     return exact[id] || null;
   }
 
-  function locationAsset(location) {
+  function locationAsset(location, region) {
     const id = String(location && location.id || "").toLowerCase();
-    const regionAssets = {
-      ashen_reach: "locations/ruined_castle.svg",
-      forgotten_mires: "locations/underground_prison.svg",
-      sunfractured_frontier: "locations/burning_ruins.svg",
-      northern_wastes: "locations/crystal_cavern.svg",
-      drowned_coast: "locations/cathedral.svg"
+    const name = String(location && location.name || "").trim().toLowerCase();
+    const locationAssets = {
+      ashen_village: "locations/ashen_village.svg",
+      whispering_forest: "locations/whispering_forest.svg",
+      sunken_archive: "locations/sunken_archive.svg",
+      black_marsh: "locations/black_swamp.svg",
+      forgotten_cemetery: "locations/nameless_graveyard.svg",
+      old_observatory: "locations/old_observatory.svg",
+      king_sarcophagus: "locations/kings_crypt.svg",
+      sunfractured_keep: "locations/sunfractured_keep.svg",
+      northwatch_pass: "locations/northern_watch_pass.svg",
+      drowned_harbor: "locations/sunken_harbor.svg"
     };
-    if (regionAssets[id]) return regionAssets[id];
-    if (id.includes("forest") || id.includes("village") || id.includes("marsh")) return "locations/ruined_castle.svg";
-    if (id.includes("archive") || id.includes("cathedral")) return "locations/cathedral.svg";
-    if (id.includes("cemetery") || id.includes("sarcophagus") || id.includes("prison")) return "locations/underground_prison.svg";
-    if (id.includes("observatory") || id.includes("tower")) return "locations/abyss_tower.svg";
-    if (id.includes("fire") || id.includes("burn")) return "locations/burning_ruins.svg";
-    if (id.includes("crystal") || id.includes("waste")) return "locations/crystal_cavern.svg";
-    return "locations/ruined_castle.svg";
+    const nameAssets = {
+      "пепельная деревня": "locations/ashen_village.svg",
+      "шепчущий лес": "locations/whispering_forest.svg",
+      "затонувший архив": "locations/sunken_archive.svg",
+      "чёрное болото": "locations/black_swamp.svg",
+      "черное болото": "locations/black_swamp.svg",
+      "кладбище безымянных": "locations/nameless_graveyard.svg",
+      "старая обсерватория": "locations/old_observatory.svg",
+      "склеп королей": "locations/kings_crypt.svg",
+      "крепость расколотого солнца": "locations/sunfractured_keep.svg",
+      "северный дозорный перевал": "locations/northern_watch_pass.svg",
+      "затонувшая гавань": "locations/sunken_harbor.svg",
+      "пепельные земли": "locations/fallen_eydras_ashlands.svg",
+      "топи забвения": "locations/swamps.svg",
+      "рубеж расколотого солнца": "locations/split_sun_frontier.svg",
+      "северные пустоши": "locations/northern_wastes.svg",
+      "затонувшее побережье": "locations/sunken_coast.svg",
+      "выжженные плато": "locations/scorched_plateaus.svg",
+      "ледяные карнизы": "locations/ice_ledges_unique.svg",
+      "холодные рубежи": "locations/cold_frontiers.svg",
+      "затопленные низины": "locations/flooded_lowlands.svg",
+      "земли старых святынь": "locations/old_shrines_lands.svg",
+      "мёртвые поля": "locations/dead_fields.svg",
+      "мертвые поля": "locations/dead_fields.svg",
+      "разбитое нагорье": "locations/broken_highlands.svg",
+      "пепельная деревня": "locations/ashen_village.svg",
+      "серая пустошь": "locations/grey_ash_wastes.svg",
+      "сумрачная чаща": "locations/gloamwood_thicket.svg",
+      "кристальная пещера": "locations/crystal_cavern_unique.svg",
+      "пещера кристаллов": "locations/crystal_cavern_unique.svg",
+      "шепчущий лес": "locations/whispering_forest.svg",
+      "шёпотная чаща": "locations/whispering_grove.svg",
+      "шепотная чаща": "locations/whispering_grove.svg",
+      "поля забытых святынь": "locations/forgotten_shrines_fields.svg",
+      "корневые топи": "locations/rootbound_marsh.svg",
+      "кипящие трясины": "locations/boiling_mire.svg",
+      "острова мёртвого лотоса": "locations/dead_lotus_islands.svg",
+      "острова мертвого лотоса": "locations/dead_lotus_islands.svg",
+      "поля сломанных машин": "locations/broken_machinery_fields.svg",
+      "пески расколотого света": "locations/shattered_light_sands.svg",
+      "ине́йные пустоши": "locations/frostbitten_wastes.svg",
+      "инейные пустоши": "locations/frostbitten_wastes.svg",
+      "ночи синего пламени": "locations/blue_flame_nights.svg",
+      "приливные руины": "locations/tidal_ruins.svg",
+      "берег чёрных раковин": "locations/black_shell_shore.svg",
+      "берег черных раковин": "locations/black_shell_shore.svg",
+      "кладбище кораблей": "locations/ship_graveyard.svg",
+      "затонувшая гавань": "locations/sunken_harbor.svg",
+      "пепельные земли": "locations/fallen_eydras_ashlands.svg",
+      "топи забвения": "locations/swamps.svg"
+    };
+    const regionAssets = {
+      ashen_reach: "locations/fallen_eydras_ashlands.svg",
+      forgotten_mires: "locations/rootbound_marsh.svg",
+      sunfractured_frontier: "locations/split_sun_frontier.svg",
+      northern_wastes: "locations/northern_wastes.svg",
+      drowned_coast: "locations/sunken_coast.svg"
+    };
+    return locationAssets[id] || nameAssets[name] ||
+      regionAssets[String(region && region.id || id).toLowerCase()] ||
+      regionAssets[id] || "locations/ashen_plain.svg";
   }
 
   function enemyAsset(enemy) {
@@ -740,7 +799,7 @@
   function renderWorld(container) {
     const world = state.world;
     const card = element("div", "location-card");
-    card.append(gameImage(locationAsset(world.region || world.location), "location-art", world.location.name));
+    card.append(gameImage(locationAsset(world.location, world.region), "location-art", world.location.name));
     card.append(element("h3", "", world.location.name));
     card.append(element("p", "", world.location.description));
     card.append(element("div", "coordinates", "КООРДИНАТЫ  " + world.position.x + " : " + world.position.y));
