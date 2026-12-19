@@ -76,7 +76,10 @@ async def perform_world_action(user_id, action, choice=None):
                 bonus = territory_effect["loot_bonus_percent"]
                 reward["xp"] += reward["xp"] * bonus // 100
                 reward["credits"] += reward["credits"] * bonus // 100
-            extra_flags = ["world_looted_sunken_archive"] if (x, y) == (0, 1) else []
+            extra_flags = (
+                ["world_looted_sunken_archive", "story_archive_echo_seen"]
+                if (x, y) == (0, 1) else []
+            )
             granted = await asyncio.to_thread(
                 grant_reward_once, user_id, reward_flag, reward["xp"],
                 reward["credits"], item=reward["material"], extra_flags=extra_flags
@@ -85,8 +88,31 @@ async def perform_world_action(user_id, action, choice=None):
                 return {"ok": True, "status": "already_searched",
                         "message": "Эта находка уже была получена."}
             await asyncio.to_thread(record_alpha_test_activity, user_id, "search")
+            if (x, y) == (0, 1):
+                discovery_message = (
+                    "🌊 ЗАТОНУВШИЙ АРХИВ\n\n"
+                    "Под слоем ила ты находишь запечатанный ящик хранителей. "
+                    "Печать трескается, когда ты подносишь к ней ладонь со шрамом. "
+                    "Внутри лежит обгоревшая страница — та самая, которую Марта "
+                    "считала спрятанной в воде.\n\n"
+                    "На странице перечислены три сигнальных поста. Напротив первого "
+                    "стоит отметка: «Погашен изнутри». Напротив второго — "
+                    "«Эвакуация завершена». Третья строка выскоблена, но под ней "
+                    "проявляется надпись твоим почерком: «Не впускать того, кто "
+                    "вернётся вместо меня».\n\n"
+                    "Из глубины архива отвечает голос Элиана: «Теперь они знают, "
+                    "что ты нашёл страницу. Не отдавай её первому, кто назовёт "
+                    "тебя наследником».\n\n"
+                    "Ты забираешь страницу. Отнеси её Марте и продолжай собирать "
+                    "свидетельства трёх огней."
+                )
+            else:
+                discovery_message = (
+                    "Ты обнаружил тайник. Качество находок: "
+                    + reward["loot_tier_label"].lower() + "."
+                )
             return {"ok": True, "status": "searched",
-                    "message": "Ты обнаружил тайник. Качество находок: " + reward["loot_tier_label"].lower() + ".",
+                    "message": discovery_message,
                     "xp": reward["xp"], "credits": reward["credits"],
                     "loot_tier": reward["loot_tier"],
                     "loot_tier_label": reward["loot_tier_label"],
