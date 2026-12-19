@@ -271,7 +271,7 @@ def choose_dialogue(user_id, npc_id, topic_id):
                 "ok": True, "repeat": False, "npc": npc["name"],
                 "message": (
                     f"{npc['name']}: «{branch_text[route]}»"
-                    "\\n\\nПолучено: 60 XP и 50 кредитов. В журнале появился новый след."
+                    "\n\nПолучено: 60 XP и 50 кредитов. В журнале появился новый след."
                 ),
                 "xp": 60, "credits": 50,
             }
