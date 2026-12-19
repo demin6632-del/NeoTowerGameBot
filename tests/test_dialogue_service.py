@@ -137,5 +137,33 @@ class NpcDialogueTests(unittest.TestCase):
         self.assertIn("npc_memory:marta", get_story_progress(user_id)["flags"])
 
 
+    def test_elian_echo_unlocks_after_fragment_and_persists_one_irreversible_choice(self):
+        user_id = 12354
+        set_story_progress(user_id, 0, ["world_pos_0_1"])
+        self.assertIsNone(dialogue_for_location(0, 1, ["world_pos_0_1"]))
+
+        set_story_progress(user_id, 0, [
+            "world_pos_0_1", "story_standard_memory_fragment",
+        ])
+        npc = dialogue_for_location(0, 1, get_story_progress(user_id)["flags"])
+        self.assertEqual(npc["id"], "elian_echo")
+        self.assertEqual(
+            {choice["id"] for choice in npc["choices"]},
+            {"give_fragment", "keep_fragment", "break_fragment"},
+        )
+
+        chosen = choose_dialogue(user_id, "elian_echo", "keep_fragment")
+        self.assertTrue(chosen["ok"])
+        self.assertIn("Башни", chosen["message"])
+        flags = get_story_progress(user_id)["flags"]
+        self.assertIn("story_elian_choice:keep_fragment", flags)
+        self.assertIsNone(dialogue_for_location(0, 1, flags))
+
+        rejected = choose_dialogue(user_id, "elian_echo", "give_fragment")
+        self.assertFalse(rejected["ok"])
+        self.assertEqual(rejected["error"], "story_choice_already_made")
+        self.assertNotIn("story_elian_choice:give_fragment", get_story_progress(user_id)["flags"])
+
+
 if __name__ == "__main__":
     unittest.main()
