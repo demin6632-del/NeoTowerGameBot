@@ -51,7 +51,7 @@ class StoryChapterTests(unittest.TestCase):
         archive = story_text(5, ["archive"])
         tracks = story_text(5, ["tracks"])
         self.assertIn("журнал караула", archive)
-        self.assertIn("человеком с твоим лицом", tracks)
+        self.assertIn("человек с твоим лицом", tracks)
         self.assertNotEqual(archive, tracks)
         self.assertIn("затонувшем архиве", story_text(6, ["archive"]))
         self.assertIn("затонувшем архиве", story_text(6, ["tracks"]))
