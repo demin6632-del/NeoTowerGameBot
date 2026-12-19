@@ -322,6 +322,34 @@ async def perform_world_action(user_id, action, choice=None):
                                     "message": site_data["message"],
                                     "choice_label": "Выбери, как исследовать место:",
                                     "choices": site_data["choices"]}
+                # A completed branch landmark can reveal one deeper chamber.
+                depth_sites = {
+                    "elian": {"position": (1, 1), "title": "ЗАЛ ПОСЛЕДНЕГО СВИДЕТЕЛЯ",
+                        "message": "ЗА ЗАПЕЧАТАННОЙ СТЕНОЙ\n\nЗа нишей хранилища обнаруживается узкий зал. На полу лежит королевская маска, а на стене — три отпечатка одной ладони: до Исчезновения, во время него и после. Из темноты доносится голос: «Свидетель видел не того, кто вышел. Он видел того, кто вернулся». Можно снять слепок с отпечатка или оставить метку Элиану.",
+                        "choices": [{"id": "copy_handprint", "label": "Снять слепок с отпечатка"}, {"id": "mark_for_elian", "label": "Оставить метку Элиану"}]},
+                    "solo": {"position": (0, 2), "title": "НИЖНЯЯ КАРТА БАШНИ",
+                        "message": "НИЖНЯЯ КАРТА БАШНИ\n\nПод галереей открывается карта не этажей, а пустот между ними. Один маршрут ведёт к сердцу первого яруса, другой обрывается у комнаты, которой нет на плане. Ты можешь закрепить безопасный путь или исследовать неизвестный участок.",
+                        "choices": [{"id": "secure_route", "label": "Закрепить безопасный маршрут"}, {"id": "trace_unknown", "label": "Исследовать неизвестный участок"}]},
+                    "hunted": {"position": (-1, 1), "title": "ГНЕЗДО ОХОТНИКА",
+                        "message": "ГНЕЗДО ОХОТНИКА\n\nЗа зеркальными плитами скрыта камера наблюдения. На стенах десятки отражений, но ни одно не повторяет тебя полностью. В центре — след недавней борьбы: двойник тоже пытался уничтожить это место. Можно разрушить линзу слежения или изучить оставленный им знак.",
+                        "choices": [{"id": "shatter_lens", "label": "Разрушить линзу слежения"}, {"id": "study_mark", "label": "Изучить знак двойника"}]},
+                }
+                depth_pending = next((flag for flag in flags if flag.startswith("story_route_depth_pending:")), None)
+                if depth_pending:
+                    depth_route = depth_pending.split(":", 1)[1]
+                    depth_data = depth_sites.get(depth_route)
+                    if depth_data and (x, y) == depth_data["position"]:
+                        return {"ok": True, "status": "event", "message": depth_data["message"],
+                                "choice_label": "Реши, что сделать с открытием:", "choices": depth_data["choices"]}
+                for depth_route, depth_data in depth_sites.items():
+                    site_done = any(flag.startswith(f"story_route_site_done:{depth_route}:") for flag in flags)
+                    depth_done = f"story_route_depth_done:{depth_route}"
+                    if site_done and depth_done not in flags and (x, y) == depth_data["position"]:
+                        pending_flag = f"story_route_depth_pending:{depth_route}"
+                        flags.append(pending_flag)
+                        await asyncio.to_thread(set_story_progress, user_id, progress["scene"], flags, progress["completed"])
+                        return {"ok": True, "status": "event", "message": depth_data["message"],
+                                "choice_label": "Реши, что сделать с открытием:", "choices": depth_data["choices"]}
                 route_events = {
                     "elian": {
                         "message": "АРХИВ ХРАНИТЕЛЕЙ\n\nУ затонувшей двери проступает знак Элиана. За ней слышен голос: «Запись о Свидетеле здесь. Но печать хранит не текст — она хранит воспоминание того, кто последним вышел из Башни».",
@@ -458,6 +486,34 @@ async def perform_world_action(user_id, action, choice=None):
                     return {"ok": True, "status": "event_resolved",
                             "message": f"{choice_label}. {consequence}",
                             "xp": 90, "credits": 75}
+            depth_pending = next((flag for flag in flags if flag.startswith("story_route_depth_pending:")), None)
+            if depth_pending:
+                depth_route = depth_pending.split(":", 1)[1]
+                depth_choices = {
+                    "elian": {
+                        "copy_handprint": ("Слепок отпечатка", "Слепок показывает, что королевская печать была снята изнутри. На нём проступает дата, которой нет в летописях: день возвращения второго наследника.", "story_route_depth_clue:elian:handprint"),
+                        "mark_for_elian": ("Метка для Элиана", "Ты оставляешь Элиану точную копию знака. Он сможет сопоставить её с архивом, но просит не произносить имя, которое проступило на стене.", "story_route_depth_clue:elian:elian"),
+                    },
+                    "solo": {
+                        "secure_route": ("Безопасный маршрут", "Ты закрепляешь на карте обход ловушки и отмечаешь вход в нижнюю галерею. Теперь путь можно пройти без повторного риска.", "story_route_depth_clue:solo:safe_route"),
+                        "trace_unknown": ("Неизвестный участок", "За картой обнаруживается схема комнаты под первым ярусом. В центре схемы нарисован трон, обращённый не к Башне, а к внешнему миру.", "story_route_depth_clue:solo:unknown_room"),
+                    },
+                    "hunted": {
+                        "shatter_lens": ("Линза разрушена", "Линза гаснет. Преследователь больше не сможет следить за тобой через зеркальные поверхности этой области.", "story_route_depth_clue:hunted:blind_spot"),
+                        "study_mark": ("Знак изучен", "Знак двойника оказывается перевёрнутой короной. Рядом выцарапано предупреждение: «Он ищет не тело. Он ищет место, которое ты оставил пустым».", "story_route_depth_clue:hunted:inverted_crown"),
+                    },
+                }
+                selected = depth_choices.get(depth_route, {}).get(choice)
+                if selected is None:
+                    return {"ok": False, "error": "invalid_event_choice"}
+                choice_label, consequence, clue_flag = selected
+                done_flag = f"story_route_depth_done:{depth_route}"
+                granted = await asyncio.to_thread(grant_reward_once, user_id, done_flag, 110, 90,
+                    extra_flags=[clue_flag], remove_flags=[depth_pending])
+                if not granted:
+                    return {"ok": False, "error": "event_already_rewarded"}
+                return {"ok": True, "status": "event_resolved",
+                        "message": f"{choice_label}. {consequence}", "xp": 110, "credits": 90}
             third_pending = next(
                 (flag for flag in flags if flag.startswith("story_route_third_pending:")),
                 None,
