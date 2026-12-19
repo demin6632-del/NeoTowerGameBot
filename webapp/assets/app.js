@@ -890,7 +890,8 @@
     }] : []);
     npcs.forEach((npc) => {
       if (npc.kind === "dialogue") {
-        actions.append(element("div", "quick-actions-heading", npc.icon + " " + npc.name));
+        actions.append(gameImage(locationAsset(world.location, world.region), "location-art npc-scene-art", npc.name));
+        actions.append(element("div", "quick-actions-heading", npc.name));
         if (npc.relationship) {
           actions.append(element("p", "battle-meta", "ОТНОШЕНИЕ · " + npc.relationship.label));
         }
@@ -917,6 +918,7 @@
     if (state.questOffer) {
       const offer = element("div", "story-panel world-event-panel");
       offer.append(element("div", "eyebrow", "РЕШЕНИЕ ПО ЗАДАНИЮ"));
+      offer.append(gameImage(locationAsset(world.location, world.region), "location-art", world.location.name));
       offer.append(element("p", "story-narrative", state.questOffer.message));
       const choices = element("div", "story-choices");
       state.questOffer.choices.forEach((choice) => {
@@ -935,6 +937,13 @@
       eventPanel.append(element("div", "eyebrow", pendingEvent.enemy_name
         ? "РЕГИОНАЛЬНЫЙ ПРОТИВНИК · " + (pendingEvent.region_name || "").toUpperCase()
         : "СОБЫТИЕ · " + (pendingEvent.region_name || "ЭЙДРАС").toUpperCase()));
+      eventPanel.append(gameImage(
+        pendingEvent.enemy_name
+          ? enemyAsset({ name: pendingEvent.enemy_name, boss: Boolean(pendingEvent.boss || pendingEvent.enemy_is_boss) })
+          : locationAsset(world.location, world.region),
+        pendingEvent.enemy_name ? "battle-enemy-art" : "location-art",
+        pendingEvent.enemy_name || world.location.name
+      ));
       eventPanel.append(element("p", "story-narrative", pendingEvent.message));
       if (pendingEvent.loot_tier) {
         const tiers = { common: "Обычная добыча", uncommon: "Улучшенная добыча", rare: "Редкая добыча" };
