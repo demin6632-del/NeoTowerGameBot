@@ -135,9 +135,17 @@ async def _execute_battle_action_once(user_id, action):
                 encounter = state.get("world_encounter", {})
                 await asyncio.to_thread(update_current_hp, user_id, state["player_hp"])
                 material_drop = material_for_loot_tier(encounter.get("loot_tier", "common"))
+                extra_flags = []
+                if encounter.get("pending_flag") == "story_route_depth_pending:hunted":
+                    extra_flags = [
+                        "story_route_depth_done:hunted",
+                        "story_route_guardian_done:hunted",
+                        "story_route_depth_clue:hunted:guardian",
+                    ]
                 awarded = await asyncio.to_thread(grant_reward_once, user_id,
                     encounter.get("reward_flag", ""), int(encounter.get("xp_reward", 0)),
                     int(encounter.get("credit_reward", 0)), item=material_drop,
+                    extra_flags=extra_flags,
                     remove_flags=[encounter.get("pending_flag", "")])
                 if awarded:
                     await asyncio.to_thread(record_alpha_test_activity, user_id, "battle")
