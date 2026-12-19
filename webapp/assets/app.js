@@ -565,7 +565,15 @@
       old_amulet: "consumables/sapphire_ring.svg",
       abyss_artifact: "consumables/ancient_tome.svg",
       health_potion: "consumables/health_potion_red.svg",
-      abyss_crystal: "consumables/crystal_violet.svg"
+      abyss_crystal: "consumables/crystal_violet.svg",
+      tower_shield: "armor/tower_shield.svg",
+      guardian_shield: "armor/guardian_shield.svg",
+      scout_gloves: "armor/scout_gloves.svg",
+      titan_gauntlets: "armor/titan_gauntlets.svg",
+      void_boots: "armor/void_boots.svg",
+      heart_amulet: "consumables/heart_amulet.svg",
+      scrap_metal: "materials/scrap_metal.svg",
+      beast_hide: "materials/beast_hide.svg"
     };
     return exact[id] || null;
   }
