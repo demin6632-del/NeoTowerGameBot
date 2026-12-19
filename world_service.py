@@ -489,6 +489,9 @@ async def perform_world_action(user_id, action, choice=None):
             depth_pending = next((flag for flag in flags if flag.startswith("story_route_depth_pending:")), None)
             if depth_pending:
                 depth_route = depth_pending.split(":", 1)[1]
+                depth_positions = {"elian": (1, 1), "solo": (0, 2), "hunted": (-1, 1)}
+                if (x, y) != depth_positions.get(depth_route):
+                    return {"ok": False, "error": "event_not_here"}
                 depth_choices = {
                     "elian": {
                         "copy_handprint": ("Слепок отпечатка", "Слепок показывает, что королевская печать была снята изнутри. На нём проступает дата, которой нет в летописях: день возвращения второго наследника.", "story_route_depth_clue:elian:handprint"),
