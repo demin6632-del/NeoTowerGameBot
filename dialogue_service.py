@@ -56,6 +56,12 @@ DIALOGUES = {
             "answer": ("Ответить на голос Башни", "Башня отвечает не словами, а воспоминанием, которое невозможно спутать с чужим. Ты видишь собственную руку у Чёрных врат и слышишь приказ, произнесённый твоим голосом."),
         },
     },
+    "archive_witness": {
+        "name": "Свидетель из глубины", "location": (0, 1),
+        "topics": {
+            "record": ("Выслушать Свидетеля", "Свидетель не показывает лица. «Я видел, как ты оставил три разных пути, потому что знал: один из них приведёт сюда не тебя. Твой выбор уже изменил следы в Башне. Но за каждым следом есть продолжение — и теперь оно принадлежит тебе»."),
+        },
+    },
 }
 
 RELATIONSHIP_GAINS = {
@@ -100,7 +106,15 @@ def dialogue_for_location(x, y, flags=None):
             not any(flag.startswith("story_elian_choice:") for flag in flags)
             or "story_tower_echo_answered" in flags
         ):
-            return None
+            continue
+        if npc_id == "archive_witness" and (
+            not any(
+                flag.startswith("story_route_event_done:")
+                for flag in flags
+            )
+            or "story_route_witness_done" in flags
+        ):
+            continue
         relation = _relationship(flags, npc_id)
         choices = [
             {"id": topic_id, "label": topic[0]}
@@ -170,6 +184,15 @@ def choose_dialogue(user_id, npc_id, topic_id):
         ):
             db.rollback()
             return {"ok": False, "error": "dialogue_unavailable"}
+        if npc_id == "archive_witness" and (
+            not any(
+                flag.startswith("story_route_event_done:")
+                for flag in flags
+            )
+            or "story_route_witness_done" in flags
+        ):
+            db.rollback()
+            return {"ok": False, "error": "dialogue_unavailable"}
         if npc_id == "marta" and topic_id == "aftermath" and (
             not any(flag.startswith("story_memory_route:") for flag in flags)
             or "story_tower_echo_answered" not in flags
@@ -211,6 +234,46 @@ def choose_dialogue(user_id, npc_id, topic_id):
                 "ok": True, "repeat": True, "npc": npc["name"],
                 "relationship": {"score": relation, "label": RELATIONSHIP_LABELS[relation]},
                 "message": f"{npc['name']} больше нечего добавить об этой теме.\n\n«{topic_text}»",
+            }
+
+        if npc_id == "archive_witness":
+            route = next(
+                (
+                    flag.split(":", 1)[1]
+                    for flag in flags
+                    if flag.startswith("story_memory_route:")
+                ),
+                None,
+            )
+            if route not in {"elian", "solo", "hunted"}:
+                db.rollback()
+                return {"ok": False, "error": "dialogue_unavailable"}
+            branch_text = {
+                "elian": "«Элиан должен искать не имя, а запись о последнем выходе. Я оставлю ему знак на двери архива. Когда он найдёт страницу Свидетеля, ты узнаешь, кто покинул Башню первым».",
+                "solo": "«Твоя карта неполна намеренно. Под первой лестницей есть развилка: левая ступень ведёт к залу без дверей. Там оставлена метка, которую увидит только тот, кто сам выбрал путь».",
+                "hunted": "«Охотник уже проверял деревню. Ты сбил его след, но он вернётся к тому, чьё лицо носит. Я оставлю на стенах три ложные метки. Если услышишь своё имя из-за спины — не оборачивайся, ищи знак на камне».",
+            }
+            db.rollback()
+            db.close()
+            granted = grant_reward_once(
+                user_id, "story_route_witness_done", 60, 50,
+                extra_flags=[
+                    marker,
+                    f"story_route_followup_unlocked:{route}",
+                ],
+            )
+            if not granted:
+                return {
+                    "ok": True, "repeat": True, "npc": npc["name"],
+                    "message": "Свидетель уже оставил тебе свою отметку. Следующий путь открыт.",
+                }
+            return {
+                "ok": True, "repeat": False, "npc": npc["name"],
+                "message": (
+                    f"{npc['name']}: «{branch_text[route]}»"
+                    "\\n\\nПолучено: 60 XP и 50 кредитов. В журнале появился новый след."
+                ),
+                "xp": 60, "credits": 50,
             }
 
         if npc_id == "last_standard":
