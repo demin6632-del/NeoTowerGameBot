@@ -375,6 +375,7 @@ async def world_handler(request):
     npcs = [
         {
             "id": npc_id, "name": name, "icon": icon,
+            "portrait": f"/app/assets/game_assets/npc/{npc_id}.svg",
             "status": "completed" if done_flag in flags else ("active" if started_flag in flags else "available"),
             "kind": "quest",
         }
@@ -390,6 +391,7 @@ async def world_handler(request):
     dialogue = dialogue_for_location(x, y, flags)
     if dialogue:
         npcs.append({"id": dialogue["id"], "name": dialogue["name"], "icon": "💬",
+                     "portrait": f"/app/assets/game_assets/npc/{dialogue['id']}.svg",
                      "kind": "dialogue", "choices": dialogue["choices"],
                      "relationship": dialogue.get("relationship", {"score": 0, "label": "Незнакомец"})})
     return _json_ok({
