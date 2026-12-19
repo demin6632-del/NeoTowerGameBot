@@ -296,7 +296,7 @@ async def perform_world_action(user_id, action, choice=None):
                     None,
                 )
                 if site_pending:
-                    _, _, site_route, site_choice = site_pending.split(":", 3)
+                    _, site_route, site_choice = site_pending.split(":", 2)
                     site_data = route_sites.get(site_route, {}).get(site_choice)
                     if site_data and (x, y) == site_data["position"]:
                         return {"ok": True, "status": "event",
@@ -402,7 +402,7 @@ async def perform_world_action(user_id, action, choice=None):
                 None,
             )
             if site_pending:
-                _, _, site_route, site_choice = site_pending.split(":", 3)
+                _, site_route, site_choice = site_pending.split(":", 2)
                 site_choices = {
                     "elian": {
                         "seal_record": {
