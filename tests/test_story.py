@@ -45,6 +45,17 @@ class StoryChapterTests(unittest.TestCase):
         self.assertIn("Башню Пепла", touched)
         self.assertIn("Башню Пепла", bypassed)
 
+    def test_post_battle_story_has_real_investigation_branches(self):
+        self.assertEqual(callback_data(story_keyboard(4)), {"story:aftermath"})
+        self.assertEqual(callback_data(story_keyboard(5)), {"story:archive", "story:tracks"})
+        archive = story_text(5, ["archive"])
+        tracks = story_text(5, ["tracks"])
+        self.assertIn("журнал караула", archive)
+        self.assertIn("человеком с твоим лицом", tracks)
+        self.assertNotEqual(archive, tracks)
+        self.assertIn("затонувшем архиве", story_text(6, ["archive"]))
+        self.assertIn("затонувшем архиве", story_text(6, ["tracks"]))
+
     def test_existing_final_scene_callbacks_are_preserved(self):
         self.assertEqual(
             callback_data(story_keyboard(3)),
