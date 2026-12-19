@@ -187,6 +187,54 @@ async def perform_world_action(user_id, action, choice=None):
                             "message": followup_data["message"],
                             "choice_label": "Выбери, как поступить:",
                             "choices": followup_data["choices"]}
+                third_stage_pending = f"story_route_third_pending:{route}" if route else None
+                third_stage_done = f"story_route_third_done:{route}" if route else None
+                third_stage = {
+                    "elian": {
+                        "message": "КОМНАТА СВИДЕТЕЛЯ\n\nПустая запись начинает проявляться, когда рядом оказываются две печати: твоя и Элиана. На странице проступает момент выхода из Башни, но лицо свидетеля закрыто короной. Элиан предлагает сохранить запись у себя или позволить ему прочесть её первым.",
+                        "choices": [
+                            {"id": "seal_record", "label": "Запечатать запись и сохранить тайну"},
+                            {"id": "let_elian_read", "label": "Позволить Элиану прочесть запись"},
+                        ],
+                    },
+                    "solo": {
+                        "message": "ПЛОЩАДКА ПЕРВОГО ЯРУСА\n\nТайный маршрут выводит к каменной площадке над пропастью. На стене два прохода: один отмечен твоим знаком, второй — знаком, которого нет ни в одном журнале. Можно открыть личный путь или изучить неизвестную отметку.",
+                        "choices": [
+                            {"id": "open_personal_gate", "label": "Открыть проход по своему знаку"},
+                            {"id": "study_unknown_mark", "label": "Изучить неизвестную отметку"},
+                        ],
+                    },
+                    "hunted": {
+                        "message": "ОТРАЖЕНИЕ ОХОТНИКА\n\nНа площадке появляется силуэт двойника. Он не нападает: между вами остаётся защитный круг из пепла. Ты замечаешь, что силуэт повторяет движения с задержкой. Можно подготовить безопасную засаду или разорвать контакт и скрыть маршрут.",
+                        "choices": [
+                            {"id": "prepare_ambush", "label": "Подготовить засаду и изучить его движения"},
+                            {"id": "break_contact", "label": "Разорвать контакт и скрыть след"},
+                        ],
+                    },
+                }
+                if third_stage_pending and third_stage_pending in flags:
+                    third_data = third_stage.get(route)
+                    if third_data:
+                        return {"ok": True, "status": "event",
+                                "message": third_data["message"],
+                                "choice_label": "Выбери, как поступить:",
+                                "choices": third_data["choices"]}
+                if (
+                    route in third_stage
+                    and (x, y) == (0, 1)
+                    and followup_done in flags
+                    and third_stage_done not in flags
+                ):
+                    flags.append(third_stage_pending)
+                    await asyncio.to_thread(
+                        set_story_progress, user_id, progress["scene"], flags,
+                        progress["completed"]
+                    )
+                    third_data = third_stage[route]
+                    return {"ok": True, "status": "event",
+                            "message": third_data["message"],
+                            "choice_label": "Выбери, как поступить:",
+                            "choices": third_data["choices"]}
                 route_events = {
                     "elian": {
                         "message": "АРХИВ ХРАНИТЕЛЕЙ\n\nУ затонувшей двери проступает знак Элиана. За ней слышен голос: «Запись о Свидетеле здесь. Но печать хранит не текст — она хранит воспоминание того, кто последним вышел из Башни».",
@@ -262,6 +310,40 @@ async def perform_world_action(user_id, action, choice=None):
                 return {"ok": True, "status": "event",
                         "message": event[0], "choice_label": event[1],
                         "choices": [{"id": item[0], "label": item[1]} for item in COORDINATE_EVENT_CHOICES.get(event_index, [])]}
+            third_pending = next(
+                (flag for flag in flags if flag.startswith("story_route_third_pending:")),
+                None,
+            )
+            if third_pending:
+                route = third_pending.split(":", 1)[1]
+                third_choices = {
+                    "elian": {
+                        "seal_record": ("Запечатать запись", "Ты закрываешь страницу своей печатью. Запись останется доступна только тебе и Элиану, а на карте появляется отметка закрытого хранилища Свидетеля.", "story_route_third_outcome:elian:seal_record"),
+                        "let_elian_read": ("Доверить запись Элиану", "Элиан читает запись и узнаёт голос того, кто вышел из Башни. Он не называет имя, но подтверждает: вернулся не тот, кто входил. В журнале открывается новая зацепка о подмене.", "story_route_third_outcome:elian:let_elian_read"),
+                    },
+                    "solo": {
+                        "open_personal_gate": ("Открыть личный проход", "Твой знак открывает боковой проход на первый ярус. Он становится постоянным личным маршрутом, недоступным по обычной карте.", "story_route_third_outcome:solo:open_personal_gate"),
+                        "study_unknown_mark": ("Изучить неизвестную отметку", "Ты копируешь неизвестный знак. Он совпадает с меткой на обгоревшей странице, но нанесён с обратной стороны стены. В журнал добавлена улика о скрытом строителе Башни.", "story_route_third_outcome:solo:study_unknown_mark"),
+                    },
+                    "hunted": {
+                        "prepare_ambush": ("Подготовить безопасную засаду", "Ты отмечаешь задержку движений двойника и готовишь ловушку-предупреждение. Охотник отступает, но теперь его появление можно заранее распознать по трём коротким вспышкам.", "story_route_third_outcome:hunted:prepare_ambush"),
+                        "break_contact": ("Скрыть след и отступить", "Ты разрываешь зрительный контакт и закрываешь маршрут. Двойник теряет прямой след; в журнале появляется предупреждение о трёх вспышках перед его следующим появлением.", "story_route_third_outcome:hunted:break_contact"),
+                    },
+                }
+                selected = third_choices.get(route, {}).get(choice)
+                if selected is None:
+                    return {"ok": False, "error": "invalid_event_choice"}
+                choice_label, consequence, outcome_flag = selected
+                done_flag = f"story_route_third_done:{route}"
+                granted = await asyncio.to_thread(
+                    grant_reward_once, user_id, done_flag, 70, 60,
+                    extra_flags=[outcome_flag], remove_flags=[third_pending]
+                )
+                if not granted:
+                    return {"ok": False, "error": "event_already_rewarded"}
+                return {"ok": True, "status": "event_resolved",
+                        "message": f"Твой выбор: {choice_label}. {consequence}",
+                        "xp": 70, "credits": 60}
             followup_pending = next(
                 (flag for flag in flags if flag.startswith("story_route_followup_pending:")),
                 None,
