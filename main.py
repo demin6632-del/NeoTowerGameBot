@@ -346,13 +346,25 @@ setup_error_handler(dp)
 async def send_story_scene(message: Message, scene: int, flags: list[str]):
     text = story_text(scene, flags)
     keyboard = story_keyboard(scene)
-    image_url = story_image_url(scene)
+    image_url = story_image_url(scene, flags)
     if image_url:
         try:
-            await message.answer_photo(image_url, caption=text, reply_markup=keyboard)
-            return
+            # Story images are local game assets, not public URLs. Upload them
+            # directly to Telegram; convert SVG artwork to PNG first because
+            # Telegram photo uploads do not accept SVG files.
+            relative_path = image_url.removeprefix("/app/assets/game_assets/")
+            artwork_path = ARTWORK_DIR / relative_path
+            if artwork_path.is_file():
+                if artwork_path.suffix.lower() == ".svg":
+                    image_data = cairosvg.svg2png(url=str(artwork_path), output_width=1200)
+                    photo = BufferedInputFile(image_data, filename="nexus-story.png")
+                else:
+                    photo = BufferedInputFile(artwork_path.read_bytes(), filename=artwork_path.name)
+                await message.answer_photo(photo, caption=text, reply_markup=keyboard)
+                return
+            logger.warning("Story illustration file missing for scene %s: %s", scene, artwork_path)
         except Exception:
-            logger.warning("Story illustration unavailable for scene %s; using text", scene)
+            logger.exception("Story illustration unavailable for scene %s; using text", scene)
     await message.answer(text, reply_markup=keyboard)
 
 
