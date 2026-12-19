@@ -1002,6 +1002,15 @@
     const panel = element("div", "story-panel");
     panel.append(element("div", "eyebrow", "ХРОНИКИ БЕЗДНЫ"));
     panel.append(element("h3", "", story.title));
+    if (typeof story.image === "string" && story.image.trim()) {
+      const illustration = element("img", "story-illustration");
+      illustration.src = story.image;
+      illustration.alt = story.title || "Иллюстрация к главе Хроник Бездны";
+      illustration.loading = "lazy";
+      illustration.decoding = "async";
+      illustration.addEventListener("error", () => illustration.remove(), { once: true });
+      panel.append(illustration);
+    }
     const narrative = element("div", "story-narrative");
     narrative.textContent = story.text;
     panel.append(narrative);
