@@ -35,11 +35,11 @@ DIALOGUES = {
     },
     "crypt_scribe": {
         "name": "Безымянный писарь", "location": (-4, 0),
-        "topics": {"inscription": ("О надписи без имени", "Писарь проводит пальцем по крышке саркофага. Под пылью проступают слова: «Имя не было уничтожено. Его отдали тому, кто хранит последний штандарт». Ниже проступает другая строка: «Не верь лицу, которое носит твою память. Оно помнит всё, кроме причины, по которой ты отказался открыть врата». На полях появляется знак расколотого солнца.")},
+        "topics": {"inscription": ("О надписи без имени", "Писарь проводит пальцем по крышке саркофага. Под пылью проступают слова: «Имя не было уничтожено. Его отдали тому, кто хранит последний штандарт». Ниже проступает другая строка: «Ищи знамя там, где ветер движется без ветра. Четвёртый сигнал не должен получить ответа». На полях появляется знак расколотого солнца. «Когда принесёшь знак, хранитель штандарта узнает тебя — если ты уже собрал свидетельства трёх огней».")},
     },
     "last_standard": {
         "name": "Последний знаменосец", "location": (4, 0),
-        "topics": {"answer": ("Предъявить знак из склепа", "Знаменосец узнаёт знак и опускает оружие. «Значит, имя всё ещё существует. Я не назову его — не потому, что боюсь. Когда-то ты сам приказал стереть его, чтобы Бездна не смогла произнести его твоим голосом. Забери этот осколок памяти. Но помни: тот, кто вернёт тебе имя, может вернуть и чужую волю вместе с ним».")},
+        "topics": {"answer": ("Предъявить знак и обрывок знамени", "Знаменосец узнаёт ткань и знак на твоей ладони. Он опускает оружие. «Четвёртый огонь был ложью. Я поддерживал его, чтобы двойник шёл за моим знаменем, а не за настоящим проходом. Но приказ подменили — дозор открыл путь не приманке, а тому, кто носит твоё лицо». Он отдаёт тебе осколок памяти. «Имя не было уничтожено. Ты сам приказал спрятать его, чтобы Бездна не смогла произнести его твоим голосом. Но тот, кто вернёт тебе имя, может вернуть и чужую волю вместе с ним».")},
     },
 }
 
@@ -71,7 +71,9 @@ def dialogue_for_location(x, y, flags=None):
         if tuple(npc["location"]) != (int(x), int(y)):
             continue
         if npc_id == "last_standard" and (
-            "quest_silent_name_started" not in flags or "quest_silent_name_done" in flags
+            "quest_silent_name_started" not in flags
+            or "story_last_bearer_revealed" not in flags
+            or "quest_silent_name_done" in flags
         ):
             return None
         relation = _relationship(flags, npc_id)
@@ -114,7 +116,10 @@ def choose_dialogue(user_id, npc_id, topic_id):
         if position_from_flags(flags) != tuple(npc["location"]):
             db.rollback()
             return {"ok": False, "error": "npc_not_here"}
-        if npc_id == "last_standard" and "quest_silent_name_started" not in flags:
+        if npc_id == "last_standard" and (
+            "quest_silent_name_started" not in flags
+            or "story_last_bearer_revealed" not in flags
+        ):
             db.rollback()
             return {"ok": False, "error": "dialogue_unavailable"}
 
@@ -136,7 +141,8 @@ def choose_dialogue(user_id, npc_id, topic_id):
             db.rollback()
             db.close()
             granted = grant_reward_once(
-                user_id, "quest_silent_name_done", 140, 110, extra_flags=[marker],
+                user_id, "quest_silent_name_done", 140, 110,
+                extra_flags=[marker, "story_standard_memory_fragment"],
             )
             if not granted:
                 return {
