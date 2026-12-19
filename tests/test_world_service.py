@@ -21,6 +21,21 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(result["xp"], 0)
         self.assertEqual(reward.call_args.args[1], "world_found_0_0")
 
+    async def test_sunken_archive_search_reveals_story_clue_and_sets_story_marker(self):
+        progress = {**PLAYER_PROGRESS, "flags": ["world_pos_0_1"]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.grant_reward_once", return_value=True
+        ) as reward:
+            result = await perform_world_action(42, "search")
+        self.assertEqual(result["status"], "searched")
+        self.assertIn("ЗАТОНУВШИЙ АРХИВ", result["message"])
+        self.assertIn("Погашен изнутри", result["message"])
+        self.assertIn("Не впускать того", result["message"])
+        self.assertEqual(
+            reward.call_args.kwargs["extra_flags"],
+            ["world_looted_sunken_archive", "story_archive_echo_seen"],
+        )
+
     async def test_search_does_not_repeat_existing_reward(self):
         progress = {**PLAYER_PROGRESS, "flags": ["world_found_0_0"]}
         with patch("world_service.get_story_progress", return_value=progress), patch(
