@@ -253,5 +253,34 @@ asyncio.run(run())
         self.assertEqual(player["xp"], result["xp_reward"])
 
 
+    async def test_hunted_guardian_victory_unlocks_story_clue_and_consumes_pending_flag(self):
+        from combat_service import start_world_encounter
+        pending = "story_route_depth_pending:hunted"
+        database.set_story_progress(87654, 0, [pending], False)
+        started = await start_world_encounter(
+            87654, pending, "story_route_guardian_done:hunted", 130, 100,
+            enemy_config={
+                "name": "Охотник-отражение", "hp_multiplier": 0.9,
+                "damage_multiplier": 0.35, "armor": 3, "boss": True,
+                "loot_tier": "rare",
+            },
+        )
+        self.assertTrue(started["ok"])
+
+        def lethal_turn(player, state, action):
+            state["enemy_hp"] = 0
+            return state
+
+        with patch("combat_service.battle_turn", side_effect=lethal_turn):
+            result = await execute_battle_action(87654, "attack")
+
+        self.assertEqual(result["outcome"], "victory")
+        progress = database.get_story_progress(87654)
+        self.assertIn("story_route_depth_done:hunted", progress["flags"])
+        self.assertIn("story_route_guardian_done:hunted", progress["flags"])
+        self.assertIn("story_route_depth_clue:hunted:guardian", progress["flags"])
+        self.assertNotIn(pending, progress["flags"])
+
+
 if __name__ == "__main__":
     unittest.main()
