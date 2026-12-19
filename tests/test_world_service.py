@@ -557,5 +557,71 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(repeated["status"], "quest_done")
 
 
+    async def test_memory_routes_trigger_distinct_one_time_world_events(self):
+        routes = {
+            "elian": ("open_seal", "АРХИВ ХРАНИТЕЛЕЙ"),
+            "solo": ("descend", "ТАЙНЫЙ ПРОХОД"),
+            "hunted": ("hide_villagers", "СЛЕД ОХОТНИКА"),
+        }
+        for index, (route, (choice, title)) in enumerate(routes.items(), start=80):
+            with self.subTest(route=route):
+                flags = [
+                    "world_pos_0_1", f"story_memory_route:{route}",
+                    "dialogue:marta:aftermath",
+                ]
+                progress = {**PLAYER_PROGRESS, "flags": flags}
+                with patch("world_service.get_story_progress", return_value=progress), patch(
+                    "world_service.set_story_progress"
+                ) as save:
+                    event = await perform_world_action(index, "event")
+                self.assertEqual(event["status"], "event")
+                self.assertIn(title, event["message"])
+                self.assertEqual(event["choices"][0]["id"], choice)
+                self.assertIn(f"story_route_pending:{route}", save.call_args.args[2])
+
+                pending = {**progress, "flags": flags + [f"story_route_pending:{route}"]}
+                with patch("world_service.get_story_progress", return_value=pending), patch(
+                    "world_service.grant_reward_once", return_value=True
+                ) as reward:
+                    resolved = await perform_world_action(index, "resolve_event", choice=choice)
+                self.assertEqual(resolved["status"], "event_resolved")
+                self.assertEqual((resolved["xp"], resolved["credits"]), (45, 35))
+                self.assertEqual(
+                    reward.call_args.args[1], f"story_route_event_done:{route}"
+                )
+                self.assertIn(
+                    f"story_route_outcome:{route}:{choice}",
+                    reward.call_args.kwargs["extra_flags"],
+                )
+                self.assertEqual(
+                    reward.call_args.kwargs["remove_flags"],
+                    [f"story_route_pending:{route}"],
+                )
+
+    async def test_memory_route_event_rejects_invalid_choice_without_reward(self):
+        progress = {**PLAYER_PROGRESS, "flags": [
+            "world_pos_0_1", "story_memory_route:hunted",
+            "dialogue:marta:aftermath", "story_route_pending:hunted",
+        ]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.grant_reward_once"
+        ) as reward:
+            result = await perform_world_action(91, "resolve_event", choice="fight")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "invalid_event_choice")
+        reward.assert_not_called()
+
+    async def test_memory_route_event_is_not_repeated_after_completion(self):
+        progress = {**PLAYER_PROGRESS, "flags": [
+            "world_pos_0_1", "story_memory_route:solo",
+            "dialogue:marta:aftermath", "story_route_event_done:solo",
+        ]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.random.randrange", return_value=99
+        ), patch("world_service.random.choice", return_value=0):
+            result = await perform_world_action(92, "event")
+        self.assertNotEqual(result.get("message", ""), "ТАЙНЫЙ ПРОХОД")
+        self.assertNotIn("story_route_pending:solo", progress["flags"])
+
 if __name__ == "__main__":
     unittest.main()
