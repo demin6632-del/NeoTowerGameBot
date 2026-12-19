@@ -132,6 +132,58 @@ async def perform_world_action(user_id, action, choice=None):
                         return {"ok": True, "status": "event",
                                 "message": event[0], "choice_label": event[1],
                                 "choices": [{"id": item[0], "label": item[1]} for item in COORDINATE_EVENT_CHOICES.get(event_index, [])]}
+                route = next(
+                    (flag.split(":", 1)[1] for flag in flags if flag.startswith("story_memory_route:")),
+                    None,
+                )
+                route_pending = f"story_route_pending:{route}" if route else None
+                route_done = f"story_route_event_done:{route}" if route else None
+                route_events = {
+                    "elian": {
+                        "message": "АРХИВ ХРАНИТЕЛЕЙ\n\nУ затонувшей двери проступает знак Элиана. За ней слышен голос: «Запись о Свидетеле здесь. Но печать хранит не текст — она хранит воспоминание того, кто последним вышел из Башни».",
+                        "choices": [
+                            {"id": "open_seal", "label": "Попросить Элиана открыть печать"},
+                            {"id": "copy_record", "label": "Скопировать запись, не трогая печать"},
+                        ],
+                    },
+                    "solo": {
+                        "message": "ТАЙНЫЙ ПРОХОД\n\nОтметка Марты совпадает с трещиной под архивом. За ней начинается лестница, которой нет на картах хранителей. На первой ступени вырезано: «Этот путь оставлен для того, кто не доверит память чужим рукам».",
+                        "choices": [
+                            {"id": "descend", "label": "Спуститься по тайной лестнице"},
+                            {"id": "map_route", "label": "Нанести проход на собственную карту"},
+                        ],
+                    },
+                    "hunted": {
+                        "message": "СЛЕД ОХОТНИКА\n\nНа мокром камне появляется свежий отпечаток твоей ладони — хотя ты сюда не прикасался. Из темноты доносится твой собственный голос: «Я уже близко». Это предупреждение, а не нападение: у тебя есть время подготовиться.",
+                        "choices": [
+                            {"id": "hide_villagers", "label": "Спрятать следы и предупредить жителей"},
+                            {"id": "set_decoy", "label": "Оставить ложный след для двойника"},
+                        ],
+                    },
+                }
+                if route_pending and route_pending in flags:
+                    event_data = route_events.get(route)
+                    if event_data:
+                        return {"ok": True, "status": "event",
+                                "message": event_data["message"],
+                                "choice_label": "Выбери, как поступить:",
+                                "choices": event_data["choices"]}
+                if (
+                    route in route_events
+                    and (x, y) == (0, 1)
+                    and "dialogue:marta:aftermath" in flags
+                    and route_done not in flags
+                ):
+                    flags.append(route_pending)
+                    await asyncio.to_thread(
+                        set_story_progress, user_id, progress["scene"], flags,
+                        progress["completed"]
+                    )
+                    event_data = route_events[route]
+                    return {"ok": True, "status": "event",
+                            "message": event_data["message"],
+                            "choice_label": "Выбери, как поступить:",
+                            "choices": event_data["choices"]}
                 region = region_for_coordinates(x, y)
                 threat = region["threat"]
                 hazard_chance = {1: 15, 2: 25, 3: 35}.get(threat, 15)
@@ -161,6 +213,40 @@ async def perform_world_action(user_id, action, choice=None):
                 return {"ok": True, "status": "event",
                         "message": event[0], "choice_label": event[1],
                         "choices": [{"id": item[0], "label": item[1]} for item in COORDINATE_EVENT_CHOICES.get(event_index, [])]}
+            route_pending = next(
+                (flag for flag in flags if flag.startswith("story_route_pending:")),
+                None,
+            )
+            if route_pending:
+                route = route_pending.split(":", 1)[1]
+                route_choices = {
+                    "elian": {
+                        "open_seal": ("Открыть печать вместе с Элианом", "Элиан удерживает печать, пока ты касаешься знака. За дверью обнаруживается пустая страница с отпечатком королевской короны. Теперь Элиан знает: Свидетель оставил запись внутри Башни.", "story_route_outcome:elian:open_seal"),
+                        "copy_record": ("Скопировать запись", "Ты переносишь символы на отдельный лист. Печать остаётся закрытой, но у тебя появляется независимая копия маршрута к комнате Свидетеля.", "story_route_outcome:elian:copy_record"),
+                    },
+                    "solo": {
+                        "descend": ("Спуститься по тайной лестнице", "Ты спускаешься один. Лестница выводит к скрытой площадке первого яруса — проход теперь отмечен только в твоей памяти.", "story_route_outcome:solo:descend"),
+                        "map_route": ("Нанести проход на карту", "Ты фиксируешь повороты и знаки на своей карте. Теперь тайный маршрут можно найти повторно, не полагаясь на чужие указания.", "story_route_outcome:solo:map_route"),
+                    },
+                    "hunted": {
+                        "hide_villagers": ("Спрятать жителей", "Ты стираешь следы и передаёшь Марте условный знак. Жители успевают укрыться; охотник теряет возможность использовать их как приманку.", "story_route_outcome:hunted:hide_villagers"),
+                        "set_decoy": ("Оставить ложный след", "Ты оставляешь отпечаток, ведущий к пустому дозорному посту. Двойник принимает приманку и уходит по ложному маршруту. Засада не застала тебя врасплох.", "story_route_outcome:hunted:set_decoy"),
+                    },
+                }
+                selected = route_choices.get(route, {}).get(choice)
+                if selected is None:
+                    return {"ok": False, "error": "invalid_event_choice"}
+                choice_label, consequence, outcome_flag = selected
+                done_flag = f"story_route_event_done:{route}"
+                granted = await asyncio.to_thread(
+                    grant_reward_once, user_id, done_flag, 45, 35,
+                    extra_flags=[outcome_flag], remove_flags=[route_pending]
+                )
+                if not granted:
+                    return {"ok": False, "error": "event_already_rewarded"}
+                return {"ok": True, "status": "event_resolved",
+                        "message": f"Твой выбор: {choice_label}. {consequence}",
+                        "xp": 45, "credits": 35}
             pending = next((flag for flag in flags if flag.startswith(pending_prefix)), None)
             if not pending:
                 return {"ok": False, "error": "event_unavailable"}
