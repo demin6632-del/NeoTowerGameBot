@@ -873,5 +873,26 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         reward.assert_not_called()
 
 
+    async def test_hunted_depth_chamber_starts_a_boss_battle(self):
+        progress = {**PLAYER_PROGRESS, "flags": [
+            "world_pos_-1_1", "story_memory_route:hunted",
+            "story_route_site_done:hunted:prepare_ambush",
+            "story_route_depth_pending:hunted",
+        ]}
+        started = {"ok": True, "state": {"enemy": {"name": "Охотник-отражение"}}}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "combat_service.start_world_encounter", new=AsyncMock(return_value=started)
+        ) as battle:
+            result = await perform_world_action(172, "resolve_event", choice="challenge_echo")
+        self.assertEqual(result["status"], "world_battle")
+        self.assertEqual(result["battle_state"]["enemy"]["name"], "Охотник-отражение")
+        args = battle.await_args
+        self.assertEqual(args.args[1], "story_route_depth_pending:hunted")
+        self.assertEqual(args.args[2], "story_route_guardian_done:hunted")
+        self.assertEqual(args.args[3:5], (130, 100))
+        self.assertTrue(args.kwargs["enemy_config"]["boss"])
+        self.assertEqual(args.kwargs["enemy_config"]["loot_tier"], "rare")
+
+
 if __name__ == "__main__":
     unittest.main()
