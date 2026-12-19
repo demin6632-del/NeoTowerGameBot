@@ -858,5 +858,20 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         reward.assert_not_called()
 
 
+    async def test_deeper_chamber_pending_choice_cannot_be_resolved_from_another_location(self):
+        progress = {**PLAYER_PROGRESS, "flags": [
+            "world_pos_0_0", "story_memory_route:solo",
+            "story_route_site_done:solo:open_personal_gate",
+            "story_route_depth_pending:solo",
+        ]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.grant_reward_once"
+        ) as reward:
+            result = await perform_world_action(171, "resolve_event", choice="secure_route")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "event_not_here")
+        reward.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
