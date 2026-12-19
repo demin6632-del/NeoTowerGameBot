@@ -9,15 +9,33 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
 
 STORY_IMAGES = {
-    0: "https://images.openai.com/static-rsc-4/-NedgSS3T9XEJX4Y4BJ0b-VJ-mFDq1du9Kr4GC4c23cPbdRqzJuojhTQ0oRSOOB9nbvknl6S1-7NDJpnUgWwNIX5Vp1RgOO4zETT29FGkUj0zwcrrNufIHnFBX68PGsr9d-oasAGQLGQ0mDcz5T1E2Nj-5JgiDLcjylMhm_mX9k?purpose=inline",
-    1: "https://images.openai.com/static-rsc-4/TMpEtRcdmEIX6qkM4Wphjl3R92weR6ZtaVTqVYqeMEXl81YYfCzbIgekygVthg4HEAe-qOaXvW2O5u8RlUo0TEsjrs8VIc5F2BX_JYLI8_g1UlHOJYyBUKWsfMvSubbezVV5BFXPLGyNypSwuoMzmrZMKhTvV_YSubq0Reqd2pk?purpose=inline",
-    2: "https://images.openai.com/static-rsc-4/TMpEtRcdmEIX6qkM4Wphjl3R92weR6ZtaVTqVYqeMEXl81YYfCzbIgekygVthg4HEAe-qOaXvW2O5u8RlUo0TEsjrs8VIc5F2BX_JYLI8_g1UlHOJYyBUKWsfMvSubbezVV5BFXPLGyNypSwuoMzmrZMKhTvV_YSubq0Reqd2pk?purpose=inline",
-    3: "https://images.openai.com/static-rsc-4/0_6oWTQJqWpPd7pCyxHrCGVl-B7HtYcfwFd0oJWXnM86_JcD0BaJu8kRdXv9UAy5kzGP3xND0YglX6kZvDFV7I5bBNqTy_Lbn9V0zaRZFLOGdRXuD6n16mCcLKbihuU6KeHXrlCi93x5TG_a3zUp89cdaNVwbDFN4SA4D6OWt5E?purpose=inline",
+    # Use the game's existing, locally hosted artwork; no new image generation or external hotlinks.
+    0: "/app/assets/game_assets/locations/fallen_eydras_ashlands.svg",
+    1: {
+        "forest": "/app/assets/game_assets/locations/whispering_forest.svg",
+        "road": "/app/assets/game_assets/locations/ruined_castle.png",
+    },
+    2: "/app/assets/game_assets/locations/cathedral.png",
+    3: "/app/assets/game_assets/locations/abyss_tower.png",
+    4: "/app/assets/game_assets/locations/burning_ruins.png",
+    5: {
+        "archive": "/app/assets/game_assets/locations/sunken_archive.svg",
+        "tracks": "/app/assets/game_assets/locations/old_observatory.svg",
+    },
+    6: "/app/assets/game_assets/locations/sunken_archive.svg",
 }
 
 
-def story_image_url(scene: int) -> str | None:
-    return STORY_IMAGES.get(scene)
+def story_image_url(scene: int, flags: list[str] | None = None) -> str | None:
+    image = STORY_IMAGES.get(scene)
+    if isinstance(image, dict):
+        flags = flags or []
+        if scene == 1:
+            return image["forest"] if "forest" in flags else image["road"]
+        if scene == 5:
+            return image["archive"] if "archive" in flags else image["tracks"]
+        return next(iter(image.values()))
+    return image
 
 
 def story_keyboard(scene: int) -> InlineKeyboardMarkup:
