@@ -334,7 +334,34 @@ async def perform_world_action(user_id, action, choice=None):
                         "message": "ГНЕЗДО ОХОТНИКА\n\nЗа зеркальными плитами скрыта камера наблюдения. На стенах десятки отражений, но ни одно не повторяет тебя полностью. В центре — след недавней борьбы: двойник тоже пытался уничтожить это место. Можно разрушить линзу слежения или изучить оставленный им знак.",
                         "choices": [{"id": "shatter_lens", "label": "Разрушить линзу слежения"}, {"id": "study_mark", "label": "Изучить знак двойника"}, {"id": "challenge_echo", "label": "Вызвать Охотника на бой"}]},
                 }
-                depth_pending = next((flag for flag in flags if flag.startswith("story_route_depth_pending:")), None)
+                guardian_pending = "story_guardian_aftermath_pending:hunted"
+            if guardian_pending in flags:
+                if (x, y) != (-1, 1):
+                    return {"ok": False, "error": "event_not_here"}
+                outcomes = {
+                    "read_mask_memory": (
+                        "Ты читаешь память маски. Перед Исчезновением герой сам отделил от себя страх и волю к выживанию. Из этой части и возник Охотник. Он не был первым двойником — он был первым, кто отказался исчезнуть.",
+                        "story_guardian_aftermath_clue:hunted:memory",
+                    ),
+                    "destroy_mask": (
+                        "Маска рассыпается в пепел. На миг ты слышишь собственный голос: «Теперь он не сможет вернуться этим путём». Но последнее воспоминание исчезает вместе с ней.",
+                        "story_guardian_aftermath_clue:hunted:destroyed",
+                    ),
+                }
+                selected = outcomes.get(choice)
+                if selected is None:
+                    return {"ok": False, "error": "invalid_event_choice"}
+                consequence, clue_flag = selected
+                granted = await asyncio.to_thread(
+                    grant_reward_once, user_id, "story_guardian_aftermath_done:hunted",
+                    80, 70, extra_flags=[clue_flag, "story_first_floor_route_unlocked:hunted"],
+                    remove_flags=[guardian_pending],
+                )
+                if not granted:
+                    return {"ok": False, "error": "event_already_rewarded"}
+                return {"ok": True, "status": "event_resolved", "message": consequence,
+                        "xp": 80, "credits": 70}
+            depth_pending = next((flag for flag in flags if flag.startswith("story_route_depth_pending:")), None)
                 if depth_pending:
                     depth_route = depth_pending.split(":", 1)[1]
                     depth_data = depth_sites.get(depth_route)
@@ -350,6 +377,27 @@ async def perform_world_action(user_id, action, choice=None):
                         await asyncio.to_thread(set_story_progress, user_id, progress["scene"], flags, progress["completed"])
                         return {"ok": True, "status": "event", "message": depth_data["message"],
                                 "choice_label": "Реши, что сделать с открытием:", "choices": depth_data["choices"]}
+                guardian_aftermath_pending = "story_guardian_aftermath_pending:hunted"
+                if (
+                    (x, y) == (-1, 1)
+                    and "story_route_guardian_done:hunted" in flags
+                    and "story_guardian_aftermath_done:hunted" not in flags
+                ):
+                    if guardian_aftermath_pending not in flags:
+                        flags.append(guardian_aftermath_pending)
+                        await asyncio.to_thread(
+                            set_story_progress, user_id, progress["scene"], flags,
+                            progress["completed"]
+                        )
+                    return {
+                        "ok": True, "status": "event",
+                        "message": "ПОСЛЕДНЯЯ МАСКА ОХОТНИКА\\n\\nКогда Охотник-отражение падает, его маска не разбивается. Под ней оказывается твоё лицо — но без коронного шрама. На внутренней стороне выгравировано: «Я был создан не вместо тебя. Я был создан, чтобы занять место, которое ты освободил». Маска хранит последнее воспоминание двойника. Ты можешь прочесть его или уничтожить, не позволяя ему вернуться.",
+                        "choice_label": "Что сделать с последней памятью?",
+                        "choices": [
+                            {"id": "read_mask_memory", "label": "Прочесть память маски"},
+                            {"id": "destroy_mask", "label": "Уничтожить маску"},
+                        ],
+                    }
                 route_events = {
                     "elian": {
                         "message": "АРХИВ ХРАНИТЕЛЕЙ\n\nУ затонувшей двери проступает знак Элиана. За ней слышен голос: «Запись о Свидетеле здесь. Но печать хранит не текст — она хранит воспоминание того, кто последним вышел из Башни».",
