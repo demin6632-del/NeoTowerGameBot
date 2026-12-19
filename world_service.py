@@ -403,6 +403,14 @@ async def perform_world_action(user_id, action, choice=None):
             )
             if site_pending:
                 _, site_route, site_choice = site_pending.split(":", 2)
+                site_positions = {
+                    ("elian", "seal_record"): (1, 1),
+                    ("elian", "let_elian_read"): (1, 1),
+                    ("solo", "open_personal_gate"): (0, 2),
+                    ("solo", "study_unknown_mark"): (0, 2),
+                    ("hunted", "prepare_ambush"): (-1, 1),
+                    ("hunted", "break_contact"): (-1, 1),
+                }
                 site_choices = {
                     "elian": {
                         "seal_record": {
@@ -416,7 +424,7 @@ async def perform_world_action(user_id, action, choice=None):
                     },
                     "solo": {
                         "open_personal_gate": {
-                            "claim_compass": ("Забрать компас", "Компас не указывает север — его стрелка поворачивается к ближайшему незапертому проходу Башни. Найден редкий навигационный артефакт.", "story_route_site_clue:solo:compass"),
+                            "claim_compass": ("Забрать компас", "Компас не указывает север — его стрелка поворачивается к ближайшему незапертому проходу Башни. Ты отмечаешь его на своей карте как навигационный ориентир.", "story_route_site_clue:solo:compass"),
                             "copy_route": ("Скопировать схему", "Ты переносишь на карту обходной путь, который позволяет избегать одного опасного участка первого яруса.", "story_route_site_clue:solo:route"),
                         },
                         "study_unknown_mark": {
@@ -435,20 +443,21 @@ async def perform_world_action(user_id, action, choice=None):
                         },
                     },
                 }
-                selected = site_choices.get(site_route, {}).get(site_choice, {}).get(choice)
-                if selected is None:
-                    return {"ok": False, "error": "invalid_event_choice"}
-                choice_label, consequence, clue_flag = selected
-                done_flag = f"story_route_site_done:{site_route}:{site_choice}"
-                granted = await asyncio.to_thread(
-                    grant_reward_once, user_id, done_flag, 90, 75,
-                    extra_flags=[clue_flag], remove_flags=[site_pending]
-                )
-                if not granted:
-                    return {"ok": False, "error": "event_already_rewarded"}
-                return {"ok": True, "status": "event_resolved",
-                        "message": f"{choice_label}. {consequence}",
-                        "xp": 90, "credits": 75}
+                if (x, y) == site_positions.get((site_route, site_choice)):
+                    selected = site_choices.get(site_route, {}).get(site_choice, {}).get(choice)
+                    if selected is None:
+                        return {"ok": False, "error": "invalid_event_choice"}
+                    choice_label, consequence, clue_flag = selected
+                    done_flag = f"story_route_site_done:{site_route}:{site_choice}"
+                    granted = await asyncio.to_thread(
+                        grant_reward_once, user_id, done_flag, 90, 75,
+                        extra_flags=[clue_flag], remove_flags=[site_pending]
+                    )
+                    if not granted:
+                        return {"ok": False, "error": "event_already_rewarded"}
+                    return {"ok": True, "status": "event_resolved",
+                            "message": f"{choice_label}. {consequence}",
+                            "xp": 90, "credits": 75}
             third_pending = next(
                 (flag for flag in flags if flag.startswith("story_route_third_pending:")),
                 None,
