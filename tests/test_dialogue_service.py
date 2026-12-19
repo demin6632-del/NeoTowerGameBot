@@ -157,7 +157,15 @@ class NpcDialogueTests(unittest.TestCase):
         self.assertIn("Башни", chosen["message"])
         flags = get_story_progress(user_id)["flags"]
         self.assertIn("story_elian_choice:keep_fragment", flags)
-        self.assertIsNone(dialogue_for_location(0, 1, flags))
+        tower = dialogue_for_location(0, 1, flags)
+        self.assertEqual(tower["id"], "tower_echo")
+        self.assertEqual({choice["id"] for choice in tower["choices"]}, {"answer"})
+
+        tower_response = choose_dialogue(user_id, "tower_echo", "answer")
+        self.assertTrue(tower_response["ok"])
+        self.assertIn("карту первого яруса", tower_response["message"])
+        self.assertIn("story_tower_echo_answered", get_story_progress(user_id)["flags"])
+        self.assertIsNone(dialogue_for_location(0, 1, get_story_progress(user_id)["flags"]))
 
         rejected = choose_dialogue(user_id, "elian_echo", "give_fragment")
         self.assertFalse(rejected["ok"])
