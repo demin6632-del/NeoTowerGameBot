@@ -285,6 +285,19 @@ async def perform_world_action(user_id, action, choice=None):
         if quest["done"] in flags:
             if action == "marta":
                 if "quest_watchfire_chain_done" in flags:
+                    if "story_last_bearer_revealed" not in flags:
+                        flags.append("story_last_bearer_revealed")
+                        await asyncio.to_thread(
+                            set_story_progress, user_id, progress["scene"], flags,
+                            progress["completed"]
+                        )
+                        return {"ok": True, "status": "story_revealed",
+                                "message": (
+                                    "🕯 ЧЕТВЁРТЫЙ ОГОНЬ — ПОСЛЕДНИЙ ЗНАМЕНОСЕЦ\\n\\n"
+                                    "Марта изучает пустую точку на схеме. «Это не четвёртый пост. Это место, откуда подавали ложный сигнал, когда три настоящих огня уже были погашены. Кто-то продолжал звать дозорных по старому коду, чтобы они открыли проход».\\n\\n"
+                                    "На обороте страницы проступает фигура с разорванным знаменем. Подпись почти стёрта: «Последний знаменосец». Его задача — принять знак короны и увести двойника от настоящего прохода. Но в последней записи сказано, что приказ подменили: вместо приманки дозор должен был впустить того, кого запрещено впускать.\\n\\n"
+                                    "Марта передаёт тебе обрывок ткани с тем же знаком, что на твоём шраме. «Найди место, где ветер развевает знамя, хотя там нет ветра. Если Последний знаменосец ещё существует, он узнает этот знак. И не отвечай на четвёртый сигнал». Новая улика сохранена."
+                                )}
                     return {"ok": True, "status": "quest_done",
                             "message": "Марта хранит твой отчёт рядом со страницей Эйдраса. «Три огня снова связаны. Теперь дозор знает, где ждать беды»."}
                 required_reports = {
@@ -297,7 +310,8 @@ async def perform_world_action(user_id, action, choice=None):
                     return {"ok": True, "status": "quest_waiting",
                             "message": "Марта раскладывает записи на столе. «Чтобы восстановить цепь сигнальных огней, нужны все три свидетельства: " + ", ".join(missing) + ". Вернись, когда соберёшь их»."}
                 granted = await asyncio.to_thread(
-                    grant_reward_once, user_id, "quest_watchfire_chain_done", 90, 80
+                    grant_reward_once, user_id, "quest_watchfire_chain_done", 90, 80,
+                    extra_flags=["story_fourth_watchfire_unlocked"]
                 )
                 if not granted:
                     return {"ok": True, "status": "quest_done",
