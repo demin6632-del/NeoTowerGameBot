@@ -235,6 +235,93 @@ async def perform_world_action(user_id, action, choice=None):
                             "message": third_data["message"],
                             "choice_label": "Выбери, как поступить:",
                             "choices": third_data["choices"]}
+                route_sites = {
+                    "elian": {
+                        "seal_record": {
+                            "position": (1, 1),
+                            "message": "ХРАНИЛИЩЕ СВИДЕТЕЛЯ\\n\\nЗапечатанная дверь открывается только на ширину ладони. За ней — ниша с королевской печатью и пустая маска свидетеля. Ты можешь войти и проверить нишу или оставить печать нетронутой, забрав только оттиск.",
+                            "choices": [
+                                {"id": "enter_vault", "label": "Войти в хранилище"},
+                                {"id": "take_imprint", "label": "Снять оттиск и не тревожить печать"},
+                            ],
+                        },
+                        "let_elian_read": {
+                            "position": (1, 1),
+                            "message": "ХРАНИЛИЩЕ СВИДЕТЕЛЯ\\n\\nЭлиан узнаёт символ на двери и просит позволить ему открыть нишу. Внутри лежит голосовая пластина с последними словами свидетеля. Можно прослушать её вместе или передать пластину Элиану для расшифровки.",
+                            "choices": [
+                                {"id": "listen_together", "label": "Прослушать пластину вместе"},
+                                {"id": "give_plate_elian", "label": "Передать пластину Элиану"},
+                            ],
+                        },
+                    },
+                    "solo": {
+                        "open_personal_gate": {
+                            "position": (0, 2),
+                            "message": "ГАЛЕРЕЯ БЕЗ ИМЁН\\n\\nЛичный проход приводит в зал, где на стенах высечены десятки маршрутов. Твой знак открывает одну из каменных ниш. Внутри лежит компас без стрелки и схема обхода первого яруса.",
+                            "choices": [
+                                {"id": "claim_compass", "label": "Забрать компас без стрелки"},
+                                {"id": "copy_route", "label": "Скопировать схему и оставить компас"},
+                            ],
+                        },
+                        "study_unknown_mark": {
+                            "position": (0, 2),
+                            "message": "ГАЛЕРЕЯ БЕЗ ИМЁН\\n\\nНеизвестная отметка совпадает с кладкой под полом. Ты находишь скрытую надпись строителя: «Башня строилась не вверх, а вокруг того, что должно было остаться внутри». Каменная панель предлагает два способа сохранить открытие.",
+                            "choices": [
+                                {"id": "take_rubbing", "label": "Снять копию надписи"},
+                                {"id": "open_panel", "label": "Открыть скрытую панель"},
+                            ],
+                        },
+                    },
+                    "hunted": {
+                        "prepare_ambush": {
+                            "position": (-1, 1),
+                            "message": "ЗЕРКАЛЬНАЯ ЛОВУШКА\\n\\nТри плиты повторяют твои движения с разной задержкой. Подготовленная ловушка срабатывает не на тебя, а на отражение двойника. Теперь можно изучить оставшийся след или отключить механизм, чтобы не привлечь других охотников.",
+                            "choices": [
+                                {"id": "study_hunter_trace", "label": "Изучить след двойника"},
+                                {"id": "disable_mirror", "label": "Отключить зеркальный механизм"},
+                            ],
+                        },
+                        "break_contact": {
+                            "position": (-1, 1),
+                            "message": "ЗЕРКАЛЬНАЯ ЛОВУШКА\\n\\nТы добираешься до зеркальных плит обходным путём. Они показывают пустой коридор, хотя за стеклом кто-то стоит. Можно стереть свой след с поверхности или оставить ложный сигнал для следующего преследования.",
+                            "choices": [
+                                {"id": "erase_reflection", "label": "Стереть своё отражение"},
+                                {"id": "leave_false_signal", "label": "Оставить ложный сигнал"},
+                            ],
+                        },
+                    },
+                }
+                site_pending = next(
+                    (flag for flag in flags if flag.startswith("story_route_site_pending:")),
+                    None,
+                )
+                if site_pending:
+                    _, _, site_route, site_choice = site_pending.split(":", 3)
+                    site_data = route_sites.get(site_route, {}).get(site_choice)
+                    if site_data and (x, y) == site_data["position"]:
+                        return {"ok": True, "status": "event",
+                                "message": site_data["message"],
+                                "choice_label": "Выбери, как исследовать место:",
+                                "choices": site_data["choices"]}
+                for site_route, branches in route_sites.items():
+                    for branch_choice, site_data in branches.items():
+                        pending_flag = f"story_route_site_pending:{site_route}:{branch_choice}"
+                        done_flag = f"story_route_site_done:{site_route}:{branch_choice}"
+                        outcome_flag = f"story_route_third_outcome:{site_route}:{branch_choice}"
+                        if (
+                            outcome_flag in flags
+                            and (x, y) == site_data["position"]
+                            and done_flag not in flags
+                        ):
+                            flags.append(pending_flag)
+                            await asyncio.to_thread(
+                                set_story_progress, user_id, progress["scene"], flags,
+                                progress["completed"]
+                            )
+                            return {"ok": True, "status": "event",
+                                    "message": site_data["message"],
+                                    "choice_label": "Выбери, как исследовать место:",
+                                    "choices": site_data["choices"]}
                 route_events = {
                     "elian": {
                         "message": "АРХИВ ХРАНИТЕЛЕЙ\n\nУ затонувшей двери проступает знак Элиана. За ней слышен голос: «Запись о Свидетеле здесь. Но печать хранит не текст — она хранит воспоминание того, кто последним вышел из Башни».",
@@ -310,6 +397,58 @@ async def perform_world_action(user_id, action, choice=None):
                 return {"ok": True, "status": "event",
                         "message": event[0], "choice_label": event[1],
                         "choices": [{"id": item[0], "label": item[1]} for item in COORDINATE_EVENT_CHOICES.get(event_index, [])]}
+            site_pending = next(
+                (flag for flag in flags if flag.startswith("story_route_site_pending:")),
+                None,
+            )
+            if site_pending:
+                _, _, site_route, site_choice = site_pending.split(":", 3)
+                site_choices = {
+                    "elian": {
+                        "seal_record": {
+                            "enter_vault": ("Enter the vault", "Ты входишь в нишу и находишь табличку с именем, которое исчезает при чтении. В журнале появляется улика: свидетель видел не выход героя, а его возвращение.", "story_route_site_clue:elian:vault"),
+                            "take_imprint": ("Снять оттиск", "Ты переносишь печать на лист. Оттиск показывает вторую корону, скрытую под первой. Элиан сможет сопоставить её с королевскими журналами.", "story_route_site_clue:elian:imprint"),
+                        },
+                        "let_elian_read": {
+                            "listen_together": ("Прослушать вместе", "Пластина произносит: «Тот, кто вышел, не отбрасывал тени». Элиан подтверждает, что голос принадлежит королю, но слова произнесены голосом героя.", "story_route_site_clue:elian:voice"),
+                            "give_plate_elian": ("Передать пластину Элиану", "Элиан забирает пластину для расшифровки. Он обещает найти имя свидетеля и отмечает на карте закрытый архивный ярус.", "story_route_site_clue:elian:plate"),
+                        },
+                    },
+                    "solo": {
+                        "open_personal_gate": {
+                            "claim_compass": ("Забрать компас", "Компас не указывает север — его стрелка поворачивается к ближайшему незапертому проходу Башни. Найден редкий навигационный артефакт.", "story_route_site_clue:solo:compass"),
+                            "copy_route": ("Скопировать схему", "Ты переносишь на карту обходной путь, который позволяет избегать одного опасного участка первого яруса.", "story_route_site_clue:solo:route"),
+                        },
+                        "study_unknown_mark": {
+                            "take_rubbing": ("Снять копию надписи", "На копии проступает подпись строителя: «Арден II». Король лично проектировал скрытые залы, но один из них построен уже после его смерти.", "story_route_site_clue:solo:builder"),
+                            "open_panel": ("Открыть панель", "За панелью обнаруживается пустое гнездо для ключа без зубцов. Оно ведёт глубже, но пока не открывается.", "story_route_site_clue:solo:socket"),
+                        },
+                    },
+                    "hunted": {
+                        "prepare_ambush": {
+                            "study_hunter_trace": ("Изучить след", "В пепле остаётся отпечаток, повторяющий твой шаг с задержкой. Ты узнаёшь признак приближения двойника: три короткие вспышки на гладком камне.", "story_route_site_clue:hunted:trace"),
+                            "disable_mirror": ("Отключить механизм", "Зеркала гаснут, а ловушка перестаёт привлекать охотника. На внутренней стороне плиты остаётся схема его маршрута.", "story_route_site_clue:hunted:mechanism"),
+                        },
+                        "break_contact": {
+                            "erase_reflection": ("Стереть отражение", "Ты стираешь своё отражение с поверхности. Двойник теряет возможность следить за тобой через зеркальные плиты.", "story_route_site_clue:hunted:erase"),
+                            "leave_false_signal": ("Оставить ложный сигнал", "Ложный сигнал уводит охотника к пустому коридору. Ты выигрываешь время, но теперь он знает, что его обманули.", "story_route_site_clue:hunted:decoy"),
+                        },
+                    },
+                }
+                selected = site_choices.get(site_route, {}).get(site_choice, {}).get(choice)
+                if selected is None:
+                    return {"ok": False, "error": "invalid_event_choice"}
+                choice_label, consequence, clue_flag = selected
+                done_flag = f"story_route_site_done:{site_route}:{site_choice}"
+                granted = await asyncio.to_thread(
+                    grant_reward_once, user_id, done_flag, 90, 75,
+                    extra_flags=[clue_flag], remove_flags=[site_pending]
+                )
+                if not granted:
+                    return {"ok": False, "error": "event_already_rewarded"}
+                return {"ok": True, "status": "event_resolved",
+                        "message": f"{choice_label}. {consequence}",
+                        "xp": 90, "credits": 75}
             third_pending = next(
                 (flag for flag in flags if flag.startswith("story_route_third_pending:")),
                 None,
