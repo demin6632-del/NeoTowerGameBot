@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 800">
+<defs>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#283a50"/><stop offset="1" stop-color="#10131d"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#d8bd8a" stop-opacity=".42"/><stop offset="1" stop-color="#d8bd8a" stop-opacity="0"/></radialGradient>
+ <linearGradient id="cloth" x2="1" y2="1"><stop stop-color="#637b91"/><stop offset="1" stop-color="#171923"/></linearGradient>
+ <linearGradient id="skin" x2="0" y2="1"><stop stop-color="#f0c9a1"/><stop offset="1" stop-color="#bd8f6c"/></linearGradient>
+</defs>
+<rect width="640" height="800" fill="url(#bg)"/>
+<circle cx="320" cy="290" r="270" fill="url(#halo)"/>
+<path d="M58 800 Q72 590 190 520 Q245 490 320 490 Q395 490 450 520 Q568 590 582 800Z" fill="url(#cloth)" stroke="#c6a36c" stroke-opacity=".55" stroke-width="5"/>
+<path d="M210 530 L320 650 430 530 465 800 175 800Z" fill="#637b91" opacity=".72"/>
+<path d="M220 520 Q190 420 205 270 Q220 100 320 92 Q420 100 435 270 Q450 420 420 520 Q370 575 320 575 Q270 575 220 520Z" fill="url(#skin)" stroke="#241e25" stroke-width="10"/>
+<path d="M198 300 Q165 115 320 74 Q475 115 442 300 L414 235 Q375 165 320 170 Q265 165 226 235Z" fill="#24232c" stroke="#b99562" stroke-width="8"/>
+<path d="M210 330 Q235 270 285 285 M355 285 Q405 270 430 330" fill="none" stroke="#382a2a" stroke-width="13" stroke-linecap="round"/>
+<path d="M255 355 Q278 340 298 355 M342 355 Q362 340 385 355" fill="none" stroke="#29252a" stroke-width="12" stroke-linecap="round"/>
+<path d="M320 360 L304 420 328 426" fill="none" stroke="#986e5b" stroke-width="9" stroke-linecap="round"/>
+<path d="M278 465 Q320 490 362 465" fill="none" stroke="#6c3e3d" stroke-width="10" stroke-linecap="round"/>
+<path d="M245 510 Q320 555 395 510" fill="none" stroke="#e2c08a" stroke-opacity=".65" stroke-width="6"/>
+<path d="M160 650 L320 740 480 650" fill="none" stroke="#d4b276" stroke-opacity=".6" stroke-width="5"/>
+<path d="M70 760 L170 590 M570 760 L470 590" stroke="#d4b276" stroke-opacity=".24" stroke-width="4"/>
+<rect x="18" y="18" width="604" height="764" rx="26" fill="none" stroke="#c8a56e" stroke-opacity=".65" stroke-width="4"/>
+<text x="320" y="755" text-anchor="middle" fill="#ead7b7" font-family="serif" font-size="24" letter-spacing="5">ДОЗОРНЫЙ ОРРЕН</text>
+</svg>
