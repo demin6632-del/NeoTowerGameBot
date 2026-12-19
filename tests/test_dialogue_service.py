@@ -211,5 +211,34 @@ class NpcDialogueTests(unittest.TestCase):
                 self.assertIn(route_flag, flags)
 
 
+    def test_archive_witness_unlocks_after_route_event_and_opens_followup(self):
+        user_id = 12361
+        flags = [
+            "world_pos_0_1", "story_tower_echo_answered",
+            "story_memory_route:solo", "story_route_event_done:solo",
+        ]
+        set_story_progress(user_id, 0, flags)
+        npc = dialogue_for_location(0, 1, flags)
+        self.assertEqual(npc["id"], "archive_witness")
+        self.assertEqual({choice["id"] for choice in npc["choices"]}, {"record"})
+
+        with patch("dialogue_service.grant_reward_once", return_value=True) as reward:
+            result = choose_dialogue(user_id, "archive_witness", "record")
+        self.assertTrue(result["ok"])
+        self.assertIn("Под первой лестницей", result["message"])
+        self.assertEqual((result["xp"], result["credits"]), (60, 50))
+        self.assertEqual(reward.call_args.args[1], "story_route_witness_done")
+        self.assertIn(
+            "story_route_followup_unlocked:solo",
+            reward.call_args.kwargs["extra_flags"],
+        )
+
+    def test_archive_witness_is_hidden_until_route_event_is_completed(self):
+        flags = [
+            "world_pos_0_1", "story_tower_echo_answered",
+            "story_memory_route:elian",
+        ]
+        self.assertIsNone(dialogue_for_location(0, 1, flags))
+
 if __name__ == "__main__":
     unittest.main()
