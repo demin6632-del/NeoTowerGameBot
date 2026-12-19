@@ -583,7 +583,7 @@ def serialize_story(scene, flags, completed):
             3: "Когда просыпается прошлое",
         }.get(scene, "Хроники Бездны"),
         "text": story_text(scene, flags),
-        "image": story_image_url(scene),
+        "image": story_image_url(scene, flags),
         "choices": choices,
     }
 
