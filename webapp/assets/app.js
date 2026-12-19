@@ -661,15 +661,18 @@
 
   function enemyAsset(enemy) {
     const name = String(enemy && (enemy.name || enemy.id) || "").toLowerCase();
-    if (name.includes("wolf") || name.includes("волк")) return "enemies/shadow_wolf.svg";
-    if (name.includes("spider") || name.includes("паук")) return "enemies/abyss_spider.svg";
-    if (name.includes("skeleton") || name.includes("скелет")) return "enemies/skeleton_warrior.svg";
-    if (name.includes("orc") || name.includes("орк")) return "enemies/orc_raider.svg";
-    if (name.includes("golem") || name.includes("голем")) return "enemies/stone_golem.svg";
-    if (name.includes("ice") || name.includes("лед")) return "enemies/ice_wraith.svg";
-    if (name.includes("mage") || name.includes("маг")) return "enemies/dark_mage.svg";
-    if (name.includes("demon") || name.includes("демон")) return "enemies/fire_demon.svg";
-    return enemy && enemy.boss ? "enemies/abyss_lord.svg" : "enemies/dark_mage.svg";
+    // Use the full illustrated PNG artwork, not the lightweight SVG placeholders.
+    if (name.includes("wolf") || name.includes("волк")) return "enemies/shadow_wolf.png";
+    if (name.includes("spider") || name.includes("паук")) return "enemies/abyss_spider.png";
+    if (name.includes("skeleton") || name.includes("скелет") || name.includes("умертв") || name.includes("костян")) return "enemies/skeleton_warrior.png";
+    if (name.includes("orc") || name.includes("орк")) return "enemies/orc_raider.png";
+    if (name.includes("golem") || name.includes("голем") || name.includes("болотн") || name.includes("страж")) return "enemies/stone_golem.png";
+    if (name.includes("ice") || name.includes("лед") || name.includes("туман") || name.includes("душ")) return "enemies/ice_wraith.png";
+    if (name.includes("mage") || name.includes("маг") || name.includes("жрец") || name.includes("пепл")) return "enemies/dark_mage.png";
+    if (name.includes("dragon") || name.includes("дракон") || name.includes("winged")) return "enemies/winged_demon.png";
+    if (name.includes("demon") || name.includes("демон")) return "enemies/fire_demon.png";
+    if (name.includes("executioner") || name.includes("палач") || name.includes("king") || name.includes("король") || name.includes("abyss") || name.includes("безд")) return "enemies/abyss_lord.png";
+    return enemy && enemy.boss ? "enemies/abyss_lord.png" : "enemies/dark_mage.png";
   }
 
   function itemIcon(type) {
