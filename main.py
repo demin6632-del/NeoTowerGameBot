@@ -360,7 +360,10 @@ async def send_story_scene(message: Message, scene: int, flags: list[str]):
                     photo = BufferedInputFile(image_data, filename="nexus-story.png")
                 else:
                     photo = BufferedInputFile(artwork_path.read_bytes(), filename=artwork_path.name)
-                await message.answer_photo(photo, caption=text, reply_markup=keyboard)
+                # Telegram photo captions are limited to 1024 characters.
+                # Send the artwork separately so long story chapters are never lost.
+                await message.answer_photo(photo)
+                await message.answer(text, reply_markup=keyboard)
                 return
             logger.warning("Story illustration file missing for scene %s: %s", scene, artwork_path)
         except Exception:
