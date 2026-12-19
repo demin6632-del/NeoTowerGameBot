@@ -361,7 +361,7 @@ async def perform_world_action(user_id, action, choice=None):
                     return {"ok": False, "error": "event_already_rewarded"}
                 return {"ok": True, "status": "event_resolved", "message": consequence,
                         "xp": 80, "credits": 70}
-            depth_pending = next((flag for flag in flags if flag.startswith("story_route_depth_pending:")), None)
+                depth_pending = next((flag for flag in flags if flag.startswith("story_route_depth_pending:")), None)
                 if depth_pending:
                     depth_route = depth_pending.split(":", 1)[1]
                     depth_data = depth_sites.get(depth_route)
