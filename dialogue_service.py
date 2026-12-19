@@ -49,6 +49,12 @@ DIALOGUES = {
             "break_fragment": ("Разбить осколок памяти", "Ты ударяешь осколок о камень. Он не рассыпается — из него вырывается чужой голос, произносящий твоё имя чужими губами. Эхо Элиана заслоняет тебя собой: «Ты уничтожил не память, а приманку. Теперь тот, кто искал её, знает, что ты здесь». На ладони остаётся холодный след, похожий на незамкнутую корону."),
         },
     },
+    "tower_echo": {
+        "name": "Голос Башни", "location": (0, 1),
+        "topics": {
+            "answer": ("Ответить на голос Башни", "Башня отвечает не словами, а воспоминанием, которое невозможно спутать с чужим. Ты видишь собственную руку у Чёрных врат и слышишь приказ, произнесённый твоим голосом."),
+        },
+    },
 }
 
 RELATIONSHIP_GAINS = {
@@ -84,9 +90,14 @@ def dialogue_for_location(x, y, flags=None):
             or "quest_silent_name_done" in flags
         ):
             return None
-        if npc_id == "elian_echo" and (
-            "story_standard_memory_fragment" not in flags
-            or any(flag.startswith("story_elian_choice:") for flag in flags)
+        if npc_id == "elian_echo":
+            if "story_standard_memory_fragment" not in flags or any(
+                flag.startswith("story_elian_choice:") for flag in flags
+            ):
+                continue
+        if npc_id == "tower_echo" and (
+            not any(flag.startswith("story_elian_choice:") for flag in flags)
+            or "story_tower_echo_answered" in flags
         ):
             return None
         relation = _relationship(flags, npc_id)
@@ -143,9 +154,26 @@ def choose_dialogue(user_id, npc_id, topic_id):
         ):
             db.rollback()
             return {"ok": False, "error": "story_choice_already_made"}
+        if npc_id == "tower_echo" and (
+            not any(flag.startswith("story_elian_choice:") for flag in flags)
+            or "story_tower_echo_answered" in flags
+        ):
+            db.rollback()
+            return {"ok": False, "error": "dialogue_unavailable"}
 
         marker = f"dialogue:{npc_id}:{topic_id}"
         topic_name, topic_text = npc["topics"][topic_id]
+        if npc_id == "tower_echo":
+            branch = next(
+                (flag.split(":", 1)[1] for flag in flags if flag.startswith("story_elian_choice:")),
+                None,
+            )
+            branch_text = {
+                "give_fragment": "Ты видишь, как Элиан касается печати хранителей. На миг две памяти совпадают: твоя и его. Башня показывает закрытую дверь с надписью «Свидетель». Голос Элиана шепчет: «Теперь я знаю, какую запись искать. Но дверь откроется только изнутри».",
+                "keep_fragment": "Осколок нагревается в твоей ладони и проецирует карту первого яруса. На ней отмечен путь, которого нет на карте хранителей. Башня признаёт твоё решение: «Сохранивший память сам выберет, что считать правдой».",
+                "break_fragment": "Из трещины поднимается силуэт твоего двойника. Он произносит: «Я услышал». Башня запечатывает проход за ним, но на стене остаётся чёрная метка охоты. Теперь двойник знает, что ты отказался от приманки.",
+            }
+            topic_text = branch_text.get(branch, topic_text)
         if topic_id == BONUS_TOPICS.get(npc_id) and _relationship(flags, npc_id) < 2:
             db.rollback()
             return {"ok": False, "error": "relationship_too_low"}
@@ -181,6 +209,8 @@ def choose_dialogue(user_id, npc_id, topic_id):
             flags.append("quest_silent_name_started")
         if npc_id == "elian_echo":
             flags.append(f"story_elian_choice:{topic_id}")
+        if npc_id == "tower_echo":
+            flags.append("story_tower_echo_answered")
         gain = RELATIONSHIP_GAINS.get((npc_id, topic_id), 0)
         if gain:
             updated = min(3, _relationship(flags, npc_id) + gain)
