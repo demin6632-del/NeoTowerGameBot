@@ -91,12 +91,6 @@ def dialogue_for_location(x, y, flags=None):
             or "quest_silent_name_done" in flags
         ):
             return None
-        if npc_id == "marta" and any(
-            flag.startswith("story_memory_route:") for flag in flags
-        ) and "dialogue:marta:aftermath" not in flags:
-            npc["topics"]["aftermath"] = DIALOGUES["marta"]["topics"]["aftermath"]
-        elif npc_id == "marta":
-            npc["topics"].pop("aftermath", None)
         if npc_id == "elian_echo":
             if "story_standard_memory_fragment" not in flags or any(
                 flag.startswith("story_elian_choice:") for flag in flags
@@ -113,6 +107,15 @@ def dialogue_for_location(x, y, flags=None):
             for topic_id, topic in npc["topics"].items()
             if topic_id != BONUS_TOPICS.get(npc_id) or relation >= 2
         ]
+        if (
+            npc_id == "marta"
+            and any(flag.startswith("story_memory_route:") for flag in flags)
+            and "dialogue:marta:aftermath" not in flags
+        ):
+            choices.append({
+                "id": "aftermath",
+                "label": DIALOGUES["marta"]["topics"]["aftermath"][0],
+            })
         return {
             "id": npc_id, "name": npc["name"],
             "relationship": {"score": relation, "label": RELATIONSHIP_LABELS[relation]},
