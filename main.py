@@ -307,6 +307,7 @@ async def on_startup(app: web.Application):
         secret_token=WEBHOOK_SECRET,
         drop_pending_updates=False,
         allowed_updates=allowed_updates,
+        max_connections=5,
     )
     info = await bot.get_webhook_info()
     me = await bot.get_me()
