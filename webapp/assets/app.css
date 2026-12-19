@@ -2127,3 +2127,25 @@ footer { color: #7d8797; }
   border-radius: 10px;
   background: linear-gradient(145deg, rgba(42,48,62,.42), rgba(13,16,24,.72));
 }
+
+
+/* Character portraits for named world NPCs */
+.npc-portrait {
+  display: block;
+  width: min(100%, 340px);
+  aspect-ratio: 4 / 5;
+  margin: 12px auto 14px;
+  object-fit: cover;
+  object-position: center;
+  border: 1px solid rgba(213,177,116,.55);
+  border-radius: 14px;
+  background: #10141d;
+  box-shadow: 0 12px 30px rgba(0,0,0,.32);
+}
+.npc-quest-portrait {
+  width: 104px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  object-position: center 28%;
+  margin: 10px auto 8px;
+}
