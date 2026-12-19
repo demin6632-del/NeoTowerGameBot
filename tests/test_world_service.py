@@ -617,8 +617,8 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
             "dialogue:marta:aftermath", "story_route_event_done:solo",
         ]}
         with patch("world_service.get_story_progress", return_value=progress), patch(
-            "world_service.random.randrange", return_value=99
-        ), patch("world_service.random.choice", return_value=0):
+            "world_service.random.randrange", side_effect=[99, 0]
+        ):
             result = await perform_world_action(92, "event")
         self.assertNotEqual(result.get("message", ""), "ТАЙНЫЙ ПРОХОД")
         self.assertNotIn("story_route_pending:solo", progress["flags"])
