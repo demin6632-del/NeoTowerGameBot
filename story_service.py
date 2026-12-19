@@ -17,7 +17,7 @@ def _restart_flags(flags):
 
 async def choose_story(user_id, choice):
     """Validate and persist one existing chapter choice for an existing player."""
-    if choice not in {"forest", "road", "help", "leave", "rune", "bypass", "battle", "restart"}:
+    if choice not in {"forest", "road", "help", "leave", "rune", "bypass", "battle", "restart", "aftermath", "archive", "tracks"}:
         return {"ok": False, "error": "invalid_choice"}
 
     lock = story_locks.setdefault(user_id, asyncio.Lock())
@@ -41,11 +41,26 @@ async def choose_story(user_id, choice):
             await asyncio.to_thread(set_story_progress, user_id, 3, flags, True)
             return {"ok": True, "scene": 3, "flags": flags, "completed": True, "battle": True}
 
+        if choice == "aftermath":
+            if scene != 4 or "story_battle_won" not in flags:
+                return {"ok": False, "error": "choice_unavailable"}
+            scene = 5
+        elif choice in {"archive", "tracks"}:
+            if scene != 5:
+                return {"ok": False, "error": "choice_unavailable"}
+            flags = [flag for flag in flags if flag not in {"archive", "tracks"}]
+            flags.append(choice)
+            scene = 6
+
         valid_choices = {
             0: {"forest", "road"},
             1: {"help", "leave"},
             2: {"rune", "bypass"},
         }
+        if choice in {"aftermath", "archive", "tracks"}:
+            await asyncio.to_thread(set_story_progress, user_id, scene, flags, True)
+            return {"ok": True, "scene": scene, "flags": flags, "completed": True, "battle": False}
+
         if choice not in valid_choices.get(scene, set()):
             return {"ok": False, "error": "choice_unavailable"}
 
