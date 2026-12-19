@@ -13,6 +13,7 @@ DIALOGUES = {
             "watchfire": ("О старых сигнальных огнях", "«Три огня связывали дозорные посты. Первый предупреждал живых, второй — тех, кто уже умер, а третий не должен был зажигаться никогда. Когда один погас, остальные горели ещё семь ночей. На восьмую все дозорные прислали один и тот же отчёт: “Король вернулся, но тень идёт впереди него”. Потом исчезли люди, которые умели читать сигналы»."),
             "heir": ("О шраме в форме короны", "Марта долго молчит. «Я видела этот знак на печати, которую принесли из королевского склепа. Печать была холодной, пока её не положили рядом с твоей рукой. Тогда камень покрылся инеем изнутри. На обратной стороне было вырезано имя, но оно исчезло, когда я попыталась прочесть его вслух. Некоторые имена опасно произносить»."),
             "memory": ("Вспомнить прошлое вместе", "Марта достаёт обгоревшую страницу. На полях — рисунок трёх огней, короны и человека без лица. «Я берегла это для того, кто однажды вернётся. На обороте почерк королевского летописца: “Если носитель шрама спросит, кем он был, не отвечайте. Спросите, кем он хочет стать”. Я думала, это пророчество. Теперь боюсь, что это инструкция»."),
+            "aftermath": ("Рассказать о голосе Башни", "Марта внимательно слушает рассказ о том, что произошло у затонувшего архива. «Значит, Башня услышала твой выбор. Тогда и нам придётся выбирать, кому доверить следующую улику»."),
         },
     },
     "watcher": {
@@ -90,6 +91,12 @@ def dialogue_for_location(x, y, flags=None):
             or "quest_silent_name_done" in flags
         ):
             return None
+        if npc_id == "marta" and any(
+            flag.startswith("story_memory_route:") for flag in flags
+        ) and "dialogue:marta:aftermath" not in flags:
+            npc["topics"]["aftermath"] = DIALOGUES["marta"]["topics"]["aftermath"]
+        elif npc_id == "marta":
+            npc["topics"].pop("aftermath", None)
         if npc_id == "elian_echo":
             if "story_standard_memory_fragment" not in flags or any(
                 flag.startswith("story_elian_choice:") for flag in flags
@@ -160,9 +167,26 @@ def choose_dialogue(user_id, npc_id, topic_id):
         ):
             db.rollback()
             return {"ok": False, "error": "dialogue_unavailable"}
+        if npc_id == "marta" and topic_id == "aftermath" and (
+            not any(flag.startswith("story_memory_route:") for flag in flags)
+            or "story_tower_echo_answered" not in flags
+        ):
+            db.rollback()
+            return {"ok": False, "error": "dialogue_unavailable"}
 
         marker = f"dialogue:{npc_id}:{topic_id}"
         topic_name, topic_text = npc["topics"][topic_id]
+        if npc_id == "marta" and topic_id == "aftermath":
+            route = next(
+                (flag.split(":", 1)[1] for flag in flags if flag.startswith("story_memory_route:")),
+                None,
+            )
+            route_text = {
+                "elian": "«Элиан знает, какую запись искать. Я подготовлю для него копии журналов дозора. Но если он скрывает часть правды, мы узнаем об этом первыми». Марта отмечает на карте путь к архиву хранителей.",
+                "solo": "«Ты сохранил осколок и не позволил никому распоряжаться твоей памятью. Я отмечу путь, которого нет на картах хранителей. Идти придётся одному — зато след будет только твоим». Марта передаёт тебе тайную отметку на карте.",
+                "hunted": "«Если двойник услышал тебя, он начнёт искать не осколок, а свидетелей. Я спрячу жителей и подготовлю ложный след». Марта ставит на карте знак опасности: теперь охотник может появиться в исследовании.",
+            }
+            topic_text = route_text.get(route, topic_text)
         if npc_id == "tower_echo":
             branch = next(
                 (flag.split(":", 1)[1] for flag in flags if flag.startswith("story_elian_choice:")),
@@ -211,6 +235,17 @@ def choose_dialogue(user_id, npc_id, topic_id):
             flags.append(f"story_elian_choice:{topic_id}")
         if npc_id == "tower_echo":
             flags.append("story_tower_echo_answered")
+            branch = next(
+                (flag.split(":", 1)[1] for flag in flags if flag.startswith("story_elian_choice:")),
+                None,
+            )
+            route = {
+                "give_fragment": "elian",
+                "keep_fragment": "solo",
+                "break_fragment": "hunted",
+            }.get(branch)
+            if route:
+                flags.append(f"story_memory_route:{route}")
         gain = RELATIONSHIP_GAINS.get((npc_id, topic_id), 0)
         if gain:
             updated = min(3, _relationship(flags, npc_id) + gain)
