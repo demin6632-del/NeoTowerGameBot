@@ -292,6 +292,12 @@ async def on_startup(app: web.Application):
         allowed_updates=allowed_updates,
     )
     info = await bot.get_webhook_info()
+    me = await bot.get_me()
+    expected_webhook_url = base_url + WEBHOOK_PATH
+    logger.info(
+        "Telegram identity: username=@%s id=%s webhook_matches_expected=%s",
+        me.username, me.id, info.url == expected_webhook_url
+    )
     logger.info(
         "Webhook initialized: configured=%s pending=%s last_error=%s allowed_updates=%s",
         bool(info.url), info.pending_update_count, info.last_error_message, allowed_updates
