@@ -169,6 +169,11 @@ class NpcDialogueTests(unittest.TestCase):
         self.assertIn("story_memory_route:solo", tower_flags)
         self.assertIsNone(dialogue_for_location(0, 1, tower_flags))
 
+        rejected = choose_dialogue(user_id, "elian_echo", "give_fragment")
+        self.assertFalse(rejected["ok"])
+        self.assertEqual(rejected["error"], "story_choice_already_made")
+        self.assertNotIn("story_elian_choice:give_fragment", get_story_progress(user_id)["flags"])
+
         village_flags = [
             flag for flag in tower_flags if not flag.startswith("world_pos_")
         ] + ["world_pos_0_0"]
@@ -185,10 +190,6 @@ class NpcDialogueTests(unittest.TestCase):
             )["choices"]},
         )
 
-        rejected = choose_dialogue(user_id, "elian_echo", "give_fragment")
-        self.assertFalse(rejected["ok"])
-        self.assertEqual(rejected["error"], "story_choice_already_made")
-        self.assertNotIn("story_elian_choice:give_fragment", get_story_progress(user_id)["flags"])
 
 
     def test_each_memory_choice_sets_a_distinct_open_world_route(self):
