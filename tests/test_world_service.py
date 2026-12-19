@@ -743,5 +743,70 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         reward.assert_not_called()
 
 
+    async def test_branch_outcome_unlocks_its_own_explorable_first_floor_site(self):
+        branches = {
+            "elian": ("seal_record", (1, 1), "ХРАНИЛИЩЕ СВИДЕТЕЛЯ", "enter_vault"),
+            "solo": ("open_personal_gate", (0, 2), "ГАЛЕРЕЯ БЕЗ ИМЁН", "claim_compass"),
+            "hunted": ("prepare_ambush", (-1, 1), "ЗЕРКАЛЬНАЯ ЛОВУШКА", "study_hunter_trace"),
+        }
+        from world import generate_tile
+        for index, (route, (branch_choice, position, title, site_choice)) in enumerate(branches.items(), start=140):
+            with self.subTest(route=route):
+                x, y = position
+                flags = [
+                    f"world_pos_{x}_{y}",
+                    f"story_memory_route:{route}",
+                    f"story_route_third_done:{route}",
+                    f"story_route_third_outcome:{route}:{branch_choice}",
+                ]
+                tile = generate_tile(x, y)
+                self.assertTrue(tile["landmark"])
+                self.assertIn(title.title(), tile["name"].title())
+
+                progress = {**PLAYER_PROGRESS, "flags": flags}
+                with patch("world_service.get_story_progress", return_value=progress), patch(
+                    "world_service.set_story_progress"
+                ) as save:
+                    event = await perform_world_action(index, "event")
+                self.assertEqual(event["status"], "event")
+                self.assertIn(title, event["message"])
+                self.assertEqual(event["choices"][0]["id"], site_choice)
+                pending_flag = f"story_route_site_pending:{route}:{branch_choice}"
+                self.assertIn(pending_flag, save.call_args.args[2])
+
+                pending = {**progress, "flags": flags + [pending_flag]}
+                with patch("world_service.get_story_progress", return_value=pending), patch(
+                    "world_service.grant_reward_once", return_value=True
+                ) as reward:
+                    resolved = await perform_world_action(index, "resolve_event", choice=site_choice)
+                self.assertEqual(resolved["status"], "event_resolved")
+                self.assertEqual((resolved["xp"], resolved["credits"]), (90, 75))
+                self.assertEqual(
+                    reward.call_args.args[1],
+                    f"story_route_site_done:{route}:{branch_choice}",
+                )
+                self.assertEqual(
+                    reward.call_args.kwargs["remove_flags"], [pending_flag]
+                )
+                self.assertTrue(
+                    reward.call_args.kwargs["extra_flags"][0].startswith(
+                        f"story_route_site_clue:{route}:"
+                    )
+                )
+
+    async def test_branch_site_rejects_invalid_choice_without_reward(self):
+        pending_flag = "story_route_site_pending:hunted:break_contact"
+        progress = {**PLAYER_PROGRESS, "flags": [
+            "world_pos_-1_1", "story_memory_route:hunted", pending_flag,
+        ]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.grant_reward_once"
+        ) as reward:
+            result = await perform_world_action(150, "resolve_event", choice="attack_without_warning")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "invalid_event_choice")
+        reward.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
