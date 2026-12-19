@@ -894,5 +894,39 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(args.kwargs["enemy_config"]["loot_tier"], "rare")
 
 
+    async def test_hunted_guardian_victory_unlocks_final_memory_choice(self):
+        flags = [
+            "world_pos_-1_1", "story_memory_route:hunted",
+            "story_route_site_done:hunted:prepare_ambush",
+            "story_route_depth_done:hunted", "story_route_guardian_done:hunted",
+        ]
+        progress = {**PLAYER_PROGRESS, "flags": flags}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.set_story_progress"
+        ) as save:
+            event = await perform_world_action(173, "event")
+        self.assertEqual(event["status"], "event")
+        self.assertIn("ПОСЛЕДНЯЯ МАСКА ОХОТНИКА", event["message"])
+        self.assertEqual(
+            [choice["id"] for choice in event["choices"]],
+            ["read_mask_memory", "destroy_mask"],
+        )
+        pending = "story_guardian_aftermath_pending:hunted"
+        self.assertIn(pending, save.call_args.args[2])
+
+        pending_progress = {**progress, "flags": flags + [pending]}
+        with patch("world_service.get_story_progress", return_value=pending_progress), patch(
+            "world_service.grant_reward_once", return_value=True
+        ) as reward:
+            resolved = await perform_world_action(173, "resolve_event", choice="read_mask_memory")
+        self.assertEqual(resolved["status"], "event_resolved")
+        self.assertEqual((resolved["xp"], resolved["credits"]), (80, 70))
+        self.assertEqual(reward.call_args.args[1:4], (
+            "story_guardian_aftermath_done:hunted", 80, 70
+        ))
+        self.assertIn("story_first_floor_route_unlocked:hunted", reward.call_args.kwargs["extra_flags"])
+        self.assertEqual(reward.call_args.kwargs["remove_flags"], [pending])
+
+
 if __name__ == "__main__":
     unittest.main()
