@@ -41,6 +41,14 @@ DIALOGUES = {
         "name": "Последний знаменосец", "location": (4, 0),
         "topics": {"answer": ("Предъявить знак и обрывок знамени", "Знаменосец узнаёт ткань и знак на твоей ладони. Он опускает оружие. «Четвёртый огонь был ложью. Я поддерживал его, чтобы двойник шёл за моим знаменем, а не за настоящим проходом. Но приказ подменили — дозор открыл путь не приманке, а тому, кто носит твоё лицо». Он отдаёт тебе осколок памяти. «Имя не было уничтожено. Ты сам приказал спрятать его, чтобы Бездна не смогла произнести его твоим голосом. Но тот, кто вернёт тебе имя, может вернуть и чужую волю вместе с ним».")},
     },
+    "elian_echo": {
+        "name": "Эхо Элиана", "location": (0, 1),
+        "topics": {
+            "give_fragment": ("Доверить Элиану осколок памяти", "Голос Элиана становится яснее. «Я узнаю эту память. Ты отдал её мне не для хранения — ты попросил проверить, не подменили ли в ней последнюю часть твоего имени. Я не стану возвращать тебе имя. Пока нет. Сначала мы найдём запись о том, кто вышел из Башни вместо тебя». Эхо принимает осколок, но не забирает его из твоих рук: теперь он связан с печатью хранителей."),
+            "keep_fragment": ("Оставить осколок при себе", "Ты сжимаешь осколок. Эхо Элиана отступает, и голос звучит уже из самой Башни: «Тогда слушай его только через собственную память. Не позволяй никому прочесть надпись вместо тебя». На поверхности осколка проступает часть схемы первого яруса. Элиан не одобряет решение, но признаёт твоё право."),
+            "break_fragment": ("Разбить осколок памяти", "Ты ударяешь осколок о камень. Он не рассыпается — из него вырывается чужой голос, произносящий твоё имя чужими губами. Эхо Элиана заслоняет тебя собой: «Ты уничтожил не память, а приманку. Теперь тот, кто искал её, знает, что ты здесь». На ладони остаётся холодный след, похожий на незамкнутую корону."),
+        },
+    },
 }
 
 RELATIONSHIP_GAINS = {
@@ -74,6 +82,11 @@ def dialogue_for_location(x, y, flags=None):
             "quest_silent_name_started" not in flags
             or "story_last_bearer_revealed" not in flags
             or "quest_silent_name_done" in flags
+        ):
+            return None
+        if npc_id == "elian_echo" and (
+            "story_standard_memory_fragment" not in flags
+            or any(flag.startswith("story_elian_choice:") for flag in flags)
         ):
             return None
         relation = _relationship(flags, npc_id)
@@ -122,6 +135,14 @@ def choose_dialogue(user_id, npc_id, topic_id):
         ):
             db.rollback()
             return {"ok": False, "error": "dialogue_unavailable"}
+        if npc_id == "elian_echo" and "story_standard_memory_fragment" not in flags:
+            db.rollback()
+            return {"ok": False, "error": "dialogue_unavailable"}
+        if npc_id == "elian_echo" and any(
+            flag.startswith("story_elian_choice:") for flag in flags
+        ):
+            db.rollback()
+            return {"ok": False, "error": "story_choice_already_made"}
 
         marker = f"dialogue:{npc_id}:{topic_id}"
         topic_name, topic_text = npc["topics"][topic_id]
@@ -158,6 +179,8 @@ def choose_dialogue(user_id, npc_id, topic_id):
         flags.append(marker)
         if npc_id == "crypt_scribe":
             flags.append("quest_silent_name_started")
+        if npc_id == "elian_echo":
+            flags.append(f"story_elian_choice:{topic_id}")
         gain = RELATIONSHIP_GAINS.get((npc_id, topic_id), 0)
         if gain:
             updated = min(3, _relationship(flags, npc_id) + gain)
