@@ -164,13 +164,50 @@ class NpcDialogueTests(unittest.TestCase):
         tower_response = choose_dialogue(user_id, "tower_echo", "answer")
         self.assertTrue(tower_response["ok"])
         self.assertIn("карту первого яруса", tower_response["message"])
-        self.assertIn("story_tower_echo_answered", get_story_progress(user_id)["flags"])
-        self.assertIsNone(dialogue_for_location(0, 1, get_story_progress(user_id)["flags"]))
+        tower_flags = get_story_progress(user_id)["flags"]
+        self.assertIn("story_tower_echo_answered", tower_flags)
+        self.assertIn("story_memory_route:solo", tower_flags)
+        self.assertIsNone(dialogue_for_location(0, 1, tower_flags))
+
+        village_flags = [
+            flag for flag in tower_flags if not flag.startswith("world_pos_")
+        ] + ["world_pos_0_0"]
+        set_story_progress(user_id, 0, village_flags)
+        marta = dialogue_for_location(0, 0, village_flags)
+        self.assertIn("aftermath", {choice["id"] for choice in marta["choices"]})
+        aftermath = choose_dialogue(user_id, "marta", "aftermath")
+        self.assertTrue(aftermath["ok"])
+        self.assertIn("путь, которого нет на картах", aftermath["message"])
+        self.assertNotIn(
+            "aftermath",
+            {choice["id"] for choice in dialogue_for_location(
+                0, 0, get_story_progress(user_id)["flags"]
+            )["choices"]},
+        )
 
         rejected = choose_dialogue(user_id, "elian_echo", "give_fragment")
         self.assertFalse(rejected["ok"])
         self.assertEqual(rejected["error"], "story_choice_already_made")
         self.assertNotIn("story_elian_choice:give_fragment", get_story_progress(user_id)["flags"])
+
+
+    def test_each_memory_choice_sets_a_distinct_open_world_route(self):
+        expected = {
+            "give_fragment": "story_memory_route:elian",
+            "keep_fragment": "story_memory_route:solo",
+            "break_fragment": "story_memory_route:hunted",
+        }
+        for index, (choice, route_flag) in enumerate(expected.items(), start=12355):
+            with self.subTest(choice=choice):
+                set_story_progress(index, 0, [
+                    "world_pos_0_1", "story_standard_memory_fragment",
+                ])
+                selected = choose_dialogue(index, "elian_echo", choice)
+                self.assertTrue(selected["ok"])
+                tower = choose_dialogue(index, "tower_echo", "answer")
+                self.assertTrue(tower["ok"])
+                flags = get_story_progress(index)["flags"]
+                self.assertIn(route_flag, flags)
 
 
 if __name__ == "__main__":
