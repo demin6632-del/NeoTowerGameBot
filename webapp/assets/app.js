@@ -890,7 +890,7 @@
     }] : []);
     npcs.forEach((npc) => {
       if (npc.kind === "dialogue") {
-        actions.append(gameImage(locationAsset(world.location, world.region), "location-art npc-scene-art", npc.name));
+        actions.append(gameImage(npc.portrait || locationAsset(world.location, world.region), "npc-portrait", npc.name));
         actions.append(element("div", "quick-actions-heading", npc.name));
         if (npc.relationship) {
           actions.append(element("p", "battle-meta", "ОТНОШЕНИЕ · " + npc.relationship.label));
@@ -908,8 +908,11 @@
         active: "ВЕРНУТЬСЯ",
         completed: "ЗАДАНИЕ ВЫПОЛНЕНО"
       };
+      if (npc.portrait) {
+        actions.append(gameImage(npc.portrait, "npc-portrait npc-quest-portrait", npc.name));
+      }
       const button = element("button", "item-action-button secondary",
-        npc.icon + " " + labels[npc.status] + " · " + npc.name);
+        labels[npc.status] + " · " + npc.name);
       button.type = "button";
       button.addEventListener("click", () => worldAction(npc.id, button, "offer"));
       actions.append(button);
