@@ -524,5 +524,38 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         save.assert_not_called()
 
 
+    async def test_three_watchfires_unlock_the_hidden_fourth_signal_once(self):
+        ready = {**PLAYER_PROGRESS, "flags": [
+            "world_pos_0_0", "quest_archive_done", "quest_scout_done", "quest_mire_done"
+        ]}
+        with patch("world_service.get_story_progress", return_value=ready), patch(
+            "world_service.grant_reward_once", return_value=True
+        ) as reward:
+            completed = await perform_world_action(42, "marta")
+        self.assertEqual(completed["status"], "quest_completed")
+        self.assertEqual(
+            reward.call_args.kwargs["extra_flags"],
+            ["story_fourth_watchfire_unlocked"],
+        )
+
+        chain_done = {**PLAYER_PROGRESS, "flags": ready["flags"] + [
+            "quest_watchfire_chain_done", "story_fourth_watchfire_unlocked"
+        ]}
+        with patch("world_service.get_story_progress", return_value=chain_done), patch(
+            "world_service.set_story_progress"
+        ) as save:
+            reveal = await perform_world_action(42, "marta")
+        self.assertEqual(reveal["status"], "story_revealed")
+        self.assertIn("ПОСЛЕДНИЙ ЗНАМЕНОСЕЦ", reveal["message"])
+        self.assertIn("четвёртый сигнал", reveal["message"])
+        self.assertIn("story_last_bearer_revealed", save.call_args.args[2])
+
+        with patch("world_service.get_story_progress", return_value={
+            **chain_done, "flags": chain_done["flags"] + ["story_last_bearer_revealed"]
+        }):
+            repeated = await perform_world_action(42, "marta")
+        self.assertEqual(repeated["status"], "quest_done")
+
+
 if __name__ == "__main__":
     unittest.main()
