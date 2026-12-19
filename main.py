@@ -2052,6 +2052,13 @@ async def _process_battle_action_unlocked(uid, message, action, request_id):
 
     if outcome == "victory":
         await visual_answer(message, format_battle_victory(result, MAX_FLOOR), main_keyboard())
+        if not result.get("world_encounter"):
+            story_state = await asyncio.to_thread(get_story_progress, uid)
+            story_flags = list(story_state["flags"])
+            if story_state["scene"] == 3 and "story_battle_won" not in story_flags:
+                story_flags.append("story_battle_won")
+                await asyncio.to_thread(set_story_progress, uid, 4, story_flags, True)
+                await send_story_scene(message, 4, story_flags)
         return
 
     if outcome == "defeat":
