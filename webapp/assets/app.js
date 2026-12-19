@@ -83,33 +83,36 @@
   }
 
   async function loadAvatars() {
+    // The founder profile uses its dedicated avatar URL; loading every
+    // approved player avatar here only wastes mobile memory and bandwidth.
+    if (state.me && state.me.founder && state.me.founder.is_founder) return;
     const result = await api("/api/v1/avatars");
     state.avatars = result.avatars || [];
-    const images = {};
-    await Promise.all(state.avatars.filter((avatar) => avatar.status === "approved").map(async (avatar) => {
-      try {
-        const response = await fetch("/api/v1/avatars/" + avatar.id + "/image", {
-          headers: { "Authorization": "tma " + tg.initData },
-          credentials: "same-origin",
-          cache: "no-store"
-        });
-        if (!response.ok) return;
-        const blob = await response.blob();
-        if (!blob.size || !["image/jpeg", "image/png", "image/webp"].includes(String(blob.type).toLowerCase())) return;
-        const dataUrl = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
-          reader.onerror = () => reject(new Error("avatar_image_read_failed"));
-          reader.readAsDataURL(blob);
-        });
-        if (dataUrl) images[avatar.id] = dataUrl;
-      } catch (_) {
-        // Keep the rest of the profile usable if one avatar cannot be loaded.
-      }
-    }));
-    state.avatarImages = images;
+    const active = state.avatars.find((avatar) => avatar.status === "approved" && avatar.is_active);
+    if (!active) {
+      state.avatarImages = {};
+      return;
+    }
+    try {
+      const response = await fetch("/api/v1/avatars/" + active.id + "/image", {
+        headers: { "Authorization": "tma " + tg.initData },
+        credentials: "same-origin",
+        cache: "no-store"
+      });
+      if (!response.ok) return;
+      const blob = await response.blob();
+      if (!blob.size || !["image/jpeg", "image/png", "image/webp"].includes(String(blob.type).toLowerCase())) return;
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+        reader.onerror = () => reject(new Error("avatar_image_read_failed"));
+        reader.readAsDataURL(blob);
+      });
+      state.avatarImages = dataUrl ? { [active.id]: dataUrl } : {};
+    } catch (_) {
+      // Avatar decoration is optional; never affect the playable interface.
+    }
   }
-
   function renderAvatarManager(container) {
     const panel = element("section", "avatar-manager");
     const heading = element("div", "avatar-manager-heading");
