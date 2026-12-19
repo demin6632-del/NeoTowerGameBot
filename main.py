@@ -192,11 +192,28 @@ async def health_handler(request: web.Request):
 
 
 async def diagnostics_handler(request: web.Request):
-    """Public liveness response only; detailed operational diagnostics stay private."""
-    return web.json_response({
-        "service": "NeoTowerGameBot",
-        "status": "alive",
-    })
+    """Expose sanitized Telegram delivery diagnostics without revealing credentials or webhook URL."""
+    try:
+        info = await bot.get_webhook_info()
+        me = await bot.get_me()
+        return web.json_response({
+            "service": "NeoTowerGameBot",
+            "status": "alive",
+            "telegram_bot": me.username,
+            "webhook_configured": bool(info.url),
+            "pending_updates": info.pending_update_count,
+            "last_error_date": info.last_error_date.isoformat() if info.last_error_date else None,
+            "last_error_message": info.last_error_message,
+            "max_connections": info.max_connections,
+            "allowed_updates": info.allowed_updates,
+        })
+    except Exception as exc:
+        logger.exception("Sanitized webhook diagnostics failed")
+        return web.json_response({
+            "service": "NeoTowerGameBot",
+            "status": "alive",
+            "diagnostics_error": type(exc).__name__,
+        }, status=503)
 
 
 async def telegram_webhook(request: web.Request):
