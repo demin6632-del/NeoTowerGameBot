@@ -138,6 +138,55 @@ async def perform_world_action(user_id, action, choice=None):
                 )
                 route_pending = f"story_route_pending:{route}" if route else None
                 route_done = f"story_route_event_done:{route}" if route else None
+                followup_pending = f"story_route_followup_pending:{route}" if route else None
+                followup_done = f"story_route_followup_done:{route}" if route else None
+                followup_unlocked = f"story_route_followup_unlocked:{route}" if route else None
+                route_followups = {
+                    "elian": {
+                        "message": "ЗАПИСЬ СВИДЕТЕЛЯ\\n\\nЗнак Элиана приводит к запечатанной двери архива. За ней слышны два голоса, произносящие одну и ту же фразу разными голосами. Один принадлежит Элиану. Второй — тебе, но старше на много лет. Дверь можно открыть вместе с Элианом или сначала проверить следы.",
+                        "choices": [
+                            {"id": "open_with_elian", "label": "Открыть дверь вместе с Элианом"},
+                            {"id": "inspect_traces", "label": "Сначала изучить следы"},
+                        ],
+                    },
+                    "solo": {
+                        "message": "ЗАЛ БЕЗ ДВЕРЕЙ\\n\\nПод лестницей ты находишь круглую комнату без выхода. На полу — карта, нарисованная твоим почерком, но с маршрутом, которого ты ещё не проходил. В центре лежит ключ без зубцов. Можно забрать его или оставить на месте и запомнить схему.",
+                        "choices": [
+                            {"id": "take_key", "label": "Забрать ключ без зубцов"},
+                            {"id": "memorize_map", "label": "Запомнить карту и оставить ключ"},
+                        ],
+                    },
+                    "hunted": {
+                        "message": "ТРИ ЛОЖНЫЕ МЕТКИ\\n\\nНа стенах появляются три одинаковых знака. Один ведёт к охотнику, второй — к пустому посту, третий — обратно к деревне. Это проверка: двойник ждёт, что ты выберешь самый громкий след. У тебя есть время проверить знаки или заманить его на ложный маршрут.",
+                        "choices": [
+                            {"id": "verify_marks", "label": "Проверить все три метки"},
+                            {"id": "bait_hunter", "label": "Заманить охотника на ложный след"},
+                        ],
+                    },
+                }
+                if followup_pending and followup_pending in flags:
+                    followup_data = route_followups.get(route)
+                    if followup_data:
+                        return {"ok": True, "status": "event",
+                                "message": followup_data["message"],
+                                "choice_label": "Выбери, как поступить:",
+                                "choices": followup_data["choices"]}
+                if (
+                    route in route_followups
+                    and (x, y) == (0, 1)
+                    and followup_unlocked in flags
+                    and followup_done not in flags
+                ):
+                    flags.append(followup_pending)
+                    await asyncio.to_thread(
+                        set_story_progress, user_id, progress["scene"], flags,
+                        progress["completed"]
+                    )
+                    followup_data = route_followups[route]
+                    return {"ok": True, "status": "event",
+                            "message": followup_data["message"],
+                            "choice_label": "Выбери, как поступить:",
+                            "choices": followup_data["choices"]}
                 route_events = {
                     "elian": {
                         "message": "АРХИВ ХРАНИТЕЛЕЙ\n\nУ затонувшей двери проступает знак Элиана. За ней слышен голос: «Запись о Свидетеле здесь. Но печать хранит не текст — она хранит воспоминание того, кто последним вышел из Башни».",
@@ -213,6 +262,40 @@ async def perform_world_action(user_id, action, choice=None):
                 return {"ok": True, "status": "event",
                         "message": event[0], "choice_label": event[1],
                         "choices": [{"id": item[0], "label": item[1]} for item in COORDINATE_EVENT_CHOICES.get(event_index, [])]}
+            followup_pending = next(
+                (flag for flag in flags if flag.startswith("story_route_followup_pending:")),
+                None,
+            )
+            if followup_pending:
+                route = followup_pending.split(":", 1)[1]
+                followup_choices = {
+                    "elian": {
+                        "open_with_elian": ("Открыть дверь вместе с Элианом", "Элиан прикладывает ладонь к печати. За дверью обнаруживается пустой постамент и запись: «Свидетель не хранит имя. Он хранит момент, когда имя было отдано». Элиан обещает расшифровать её, но просит не торопиться с возвращением памяти.", "story_route_followup_outcome:elian:open_with_elian"),
+                        "inspect_traces": ("Изучить следы", "Ты находишь два отпечатка: один уходит внутрь Башни, другой выходит из неё. Оба оставлены одной рукой. Элиан отмечает координаты следующего следа в журнале.", "story_route_followup_outcome:elian:inspect_traces"),
+                    },
+                    "solo": {
+                        "take_key": ("Забрать ключ без зубцов", "Ключ растворяется в ладони и оставляет на коже схему скрытого замка. На карте появляется новая отметка — путь к запертой площадке первого яруса.", "story_route_followup_outcome:solo:take_key"),
+                        "memorize_map": ("Запомнить карту", "Ты запоминаешь схему и оставляешь ключ. Комната исчезает за спиной, но маршрут остаётся в журнале как личная отметка, которую не сможет прочесть никто другой.", "story_route_followup_outcome:solo:memorize_map"),
+                    },
+                    "hunted": {
+                        "verify_marks": ("Проверить метки", "Ты находишь настоящую метку по отсутствию пепла вокруг неё. Охотник прошёл рядом, но не заметил наблюдателя. Теперь ты знаешь, как распознавать его ложные следы.", "story_route_followup_outcome:hunted:verify_marks"),
+                        "bait_hunter": ("Заманить охотника", "Ты оставляешь отпечаток у пустого поста и уходишь до появления двойника. Из темноты доносится его голос: «На этот раз ты выбрал правильно». Засада сорвана, а не начата.", "story_route_followup_outcome:hunted:bait_hunter"),
+                    },
+                }
+                selected = followup_choices.get(route, {}).get(choice)
+                if selected is None:
+                    return {"ok": False, "error": "invalid_event_choice"}
+                choice_label, consequence, outcome_flag = selected
+                done_flag = f"story_route_followup_done:{route}"
+                granted = await asyncio.to_thread(
+                    grant_reward_once, user_id, done_flag, 55, 45,
+                    extra_flags=[outcome_flag], remove_flags=[followup_pending]
+                )
+                if not granted:
+                    return {"ok": False, "error": "event_already_rewarded"}
+                return {"ok": True, "status": "event_resolved",
+                        "message": f"Твой выбор: {choice_label}. {consequence}",
+                        "xp": 55, "credits": 45}
             route_pending = next(
                 (flag for flag in flags if flag.startswith("story_route_pending:")),
                 None,
