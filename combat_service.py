@@ -18,6 +18,8 @@ from database import (
     record_alpha_test_activity,
     claim_battle_action_request,
     complete_battle_action_request,
+    get_story_progress,
+    set_story_progress,
 )
 from tower import MAX_FLOOR
 from world import material_for_loot_tier
@@ -159,6 +161,15 @@ async def _execute_battle_action_once(user_id, action):
             )
             if awarded:
                 await asyncio.to_thread(record_alpha_test_activity, user_id, "battle")
+                # Story unlock is part of the shared combat service so Telegram
+                # and Mini App victories advance the same persistent chapter.
+                story = await asyncio.to_thread(get_story_progress, user_id)
+                story_flags = list(story["flags"])
+                if story["scene"] == 3 and "story_battle_won" not in story_flags:
+                    story_flags.append("story_battle_won")
+                    await asyncio.to_thread(
+                        set_story_progress, user_id, 4, story_flags, True
+                    )
             return {
                 "ok": True, "outcome": "victory", "state": state,
                 "awarded": bool(awarded), "reward": reward if awarded else 0,
