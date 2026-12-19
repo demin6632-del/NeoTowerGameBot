@@ -332,7 +332,7 @@ async def perform_world_action(user_id, action, choice=None):
                         "choices": [{"id": "secure_route", "label": "Закрепить безопасный маршрут"}, {"id": "trace_unknown", "label": "Исследовать неизвестный участок"}]},
                     "hunted": {"position": (-1, 1), "title": "ГНЕЗДО ОХОТНИКА",
                         "message": "ГНЕЗДО ОХОТНИКА\n\nЗа зеркальными плитами скрыта камера наблюдения. На стенах десятки отражений, но ни одно не повторяет тебя полностью. В центре — след недавней борьбы: двойник тоже пытался уничтожить это место. Можно разрушить линзу слежения или изучить оставленный им знак.",
-                        "choices": [{"id": "shatter_lens", "label": "Разрушить линзу слежения"}, {"id": "study_mark", "label": "Изучить знак двойника"}]},
+                        "choices": [{"id": "shatter_lens", "label": "Разрушить линзу слежения"}, {"id": "study_mark", "label": "Изучить знак двойника"}, {"id": "challenge_echo", "label": "Вызвать Охотника на бой"}]},
                 }
                 depth_pending = next((flag for flag in flags if flag.startswith("story_route_depth_pending:")), None)
                 if depth_pending:
@@ -506,6 +506,28 @@ async def perform_world_action(user_id, action, choice=None):
                         "study_mark": ("Знак изучен", "Знак двойника оказывается перевёрнутой короной. Рядом выцарапано предупреждение: «Он ищет не тело. Он ищет место, которое ты оставил пустым».", "story_route_depth_clue:hunted:inverted_crown"),
                     },
                 }
+                if depth_route == "hunted" and choice == "challenge_echo":
+                    from combat_service import start_world_encounter
+                    started = await start_world_encounter(
+                        user_id, depth_pending, "story_route_guardian_done:hunted",
+                        130, 100,
+                        enemy_config={
+                            "name": "Охотник-отражение",
+                            "hp_multiplier": 0.9,
+                            "damage_multiplier": 0.35,
+                            "armor": 3,
+                            "boss": True,
+                            "loot_tier": "rare",
+                        },
+                    )
+                    if not started["ok"]:
+                        return started
+                    return {
+                        "ok": True, "status": "world_battle",
+                        "message": "Из зеркальной камеры выходит Охотник-отражение. Он повторяет твою стойку, но защитный круг даёт тебе время подготовиться. Победи его, чтобы навсегда закрыть этот след.",
+                        "battle_state": started["state"],
+                        "loot_tier": "rare",
+                    }
                 selected = depth_choices.get(depth_route, {}).get(choice)
                 if selected is None:
                     return {"ok": False, "error": "invalid_event_choice"}
