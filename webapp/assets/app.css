@@ -2025,8 +2025,7 @@ footer { color: #7d8797; }
   border-radius: 10px;
   padding: 0;
   background: transparent;
-  /* The source atlas has slightly overlapping crop boxes; trim neighboring sprites. */
-  clip-path: inset(0 9% 10% 9% round 8px);
+  /* Standalone item artwork already has its own bounds; preserve the full illustration. */
 }
 .location-art {
   display: block;
