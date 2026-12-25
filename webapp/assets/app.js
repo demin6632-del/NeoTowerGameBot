@@ -710,50 +710,45 @@
 
   function renderInventory(container) {
     const filters = [
-      ["all", "ВСЁ"],
-      ["material", "МАТЕРИАЛЫ"],
-      ["weapon", "ОРУЖИЕ"],
-      ["armor", "БРОНЯ"],
-      ["consumable", "РАСХОДНИКИ"]
+      ["all", "ВСЁ"], ["material", "МАТЕРИАЛЫ"], ["weapon", "ОРУЖИЕ"],
+      ["armor", "БРОНЯ"], ["consumable", "РАСХОДНИКИ"]
     ];
     const toolbar = element("div", "inventory-filters");
     filters.forEach(([key, label]) => {
       const button = element("button", "inventory-filter-button" + (state.inventoryFilter === key ? " active" : ""), label);
       button.type = "button";
-      button.addEventListener("click", () => {
-        state.inventoryFilter = key;
-        renderTab("inventory");
-      });
+      button.addEventListener("click", () => { state.inventoryFilter = key; renderTab("inventory"); });
       toolbar.append(button);
     });
 
     const equippedPanel = element("div", "equipment-overview");
     equippedPanel.append(element("div", "equipment-overview-title", "АКТИВНОЕ СНАРЯЖЕНИЕ"));
-    [["weapon", "⚔ ОРУЖИЕ"], ["armor", "⛨ БРОНЯ"]].forEach(([type, label]) => {
+    const slots = [
+      ["weapon", "⚔ ОРУЖИЕ"], ["armor", "⛨ БРОНЯ"], ["helmet", "⛑ ШЛЕМ"],
+      ["shield", "🛡 ЩИТ"], ["gloves", "🧤 ПЕРЧАТКИ"], ["boots", "🥾 САПОГИ"],
+      ["ring", "💍 КОЛЬЦО"], ["amulet", "📿 АМУЛЕТ"], ["artifact", "🔮 АРТЕФАКТ"]
+    ];
+    slots.forEach(([type, label]) => {
       const current = state.inventory.find((item) => item.type === type && item.equipped);
       const slot = element("div", "equipment-slot");
       const details = element("div", "equipment-slot-copy");
       details.append(element("span", "", label));
-      details.append(element("strong", "", current ? current.name : "Пусто"));
+      details.append(element("strong", "", current ? displayItemName(current.name) : "Пусто"));
       if (current) {
-        const stat = type === "weapon" ? "Урон +" + current.damage : "Защита +" + current.armor;
-        details.append(element("small", "", current.rarity_label + " · " + stat + (current.upgrade_level ? " · УС. " + current.upgrade_level : "")));
-      } else {
-        details.append(element("small", "", "Выбери предмет ниже"));
-      }
+        const stats = [];
+        if (current.damage) stats.push("Урон +" + current.damage);
+        if (current.armor) stats.push("Защита +" + current.armor);
+        details.append(element("small", "", (stats.join(" · ") || current.rarity_label) + (current.upgrade_level ? " · УС. " + current.upgrade_level : "")));
+      } else details.append(element("small", "", "Слот свободен"));
       slot.append(details, element("span", "equipment-slot-mark", current ? "✓" : "—"));
       equippedPanel.append(slot);
     });
 
-    const visibleItems = state.inventoryFilter === "all"
-      ? state.inventory
-      : state.inventory.filter((item) => item.type === state.inventoryFilter);
+    const visibleItems = state.inventoryFilter === "all" ? state.inventory : state.inventory.filter((item) => item.type === state.inventoryFilter);
     const totalQuantity = visibleItems.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
     const summary = element("div", "inventory-summary", "ПРЕДМЕТОВ: " + totalQuantity);
     const list = element("div", "item-list");
-    if (!visibleItems.length) {
-      list.append(element("div", "battle-empty", state.inventory.length ? "В этой категории пока нет предметов." : "Инвентарь пока пуст."));
-    }
+    if (!visibleItems.length) list.append(element("div", "battle-empty", state.inventory.length ? "В этой категории пока нет предметов." : "Инвентарь пока пуст."));
     visibleItems.forEach((item) => {
       const row = element("div", "item-row rarity-row rarity-" + (item.rarity || "common"));
       const itemImage = itemAsset(item);
@@ -767,31 +762,56 @@
       if (item.damage !== null) traits.push("Урон +" + item.damage);
       if (item.armor !== null) traits.push("Защита +" + item.armor);
       if (item.heal !== null) traits.push("Лечение " + item.heal + " HP");
-      if (!item.equipped && item.damage_diff !== null && item.damage_diff !== undefined) {
-        traits.push("К текущему: " + (item.damage_diff >= 0 ? "+" : "") + item.damage_diff + " урона");
-      }
-      if (!item.equipped && item.armor_diff !== null && item.armor_diff !== undefined) {
-        traits.push("К текущему: " + (item.armor_diff >= 0 ? "+" : "") + item.armor_diff + " защиты");
-      }
-      copy.append(element("small", "", traits.join(" · ") || item.type));
+      copy.append(element("small", "", traits.join(" · ") || (item.type === "material" ? "Материал для крафта и улучшений" : item.type)));
       row.append(copy);
-      if (item.equipped) row.append(element("span", "pill", "НАДЕТО"));
       row.append(element("span", "item-qty", "×" + item.quantity));
-      if (item.type === "weapon" || item.type === "armor") {
+
+      if (item.type === "consumable" && item.id === "health_potion") {
+        const action = element("button", "item-action-button", "ИСПОЛЬЗОВАТЬ");
+        action.type = "button";
+        action.addEventListener("click", () => useInventoryItem(item.id, action));
+        row.append(action);
+      } else if (slots.some(([type]) => type === item.type)) {
         const action = element("button", "item-action-button", item.equipped ? "НАДЕТО" : "ЭКИПИРОВАТЬ");
         action.type = "button";
-        action.disabled = item.equipped;
-        action.addEventListener("click", () => changeEquipment("equip", item.id, action));
+        action.disabled = !!item.equipped;
+        if (!item.equipped) action.addEventListener("click", () => changeEquipment("equip", item.id, action));
+        row.append(action);
+      } else if (item.type === "material") {
+        const action = element("button", "item-action-button secondary", "К МАСТЕРСКОЙ");
+        action.type = "button";
+        action.addEventListener("click", () => { state.tab = "crafting"; renderTab("crafting"); });
         row.append(action);
       }
       list.append(row);
     });
-    const unequip = element("button", "item-action-button", "СНЯТЬ ВСЁ СНАРЯЖЕНИЕ");
+    const unequip = element("button", "item-action-button secondary", "СНЯТЬ ВСЁ СНАРЯЖЕНИЕ");
     unequip.type = "button";
     unequip.addEventListener("click", () => changeEquipment("unequip", null, unequip));
     container.append(toolbar, equippedPanel, summary, unequip, list);
   }
 
+  async function useInventoryItem(item, button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const result = await api("/api/v1/inventory/use", { method: "POST", body: { item } });
+      state.inventory = result.items;
+      if (result.player) state.me.player = result.player;
+      const notice = element("p", "battle-meta", "💊 Зелье использовано. Восстановлено " + result.healed + " HP.");
+      renderTab("inventory");
+      $("section-content").prepend(notice);
+    } catch (error) {
+      const messages = {
+        full_hp: "Здоровье уже полное — зелье не потрачено.",
+        no_potion: "В рюкзаке больше нет этого зелья.",
+        in_battle: "Во время боя используй боевую кнопку «Зелье»."
+      };
+      const notice = element("p", "battle-meta", messages[error.message] || "Не удалось использовать предмет. Обнови рюкзак и попробуй снова.");
+      $("section-content").prepend(notice);
+      button.disabled = false;
+    }
+  }
 
   function renderShop(container) {
     const intro = element("p", "battle-meta", "Лавка Бездны · Покупка и продажа используют общий баланс Telegram-игры.");
