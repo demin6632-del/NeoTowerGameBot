@@ -40,10 +40,11 @@ class MaterialRewardTests(unittest.IsolatedAsyncioTestCase):
         result = await perform_world_action(987651, "search")
         self.assertTrue(result["ok"])
         self.assertEqual(result["material"], "scrap_metal")
-        self.assertEqual(database.get_inventory(987651).count("scrap_metal"), 1)
+        self.assertEqual(result["material_quantity"], reward["material_quantity"])
+        self.assertEqual(database.get_inventory(987651).count("scrap_metal"), reward["material_quantity"])
         repeated = await perform_world_action(987651, "search")
         self.assertEqual(repeated["status"], "already_searched")
-        self.assertEqual(database.get_inventory(987651).count("scrap_metal"), 1)
+        self.assertEqual(database.get_inventory(987651).count("scrap_metal"), reward["material_quantity"])
 
     async def test_world_battle_grants_region_tier_material_once(self):
         await start_world_encounter(
