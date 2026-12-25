@@ -156,7 +156,9 @@ def format_world_discovery(reward):
         lines.append(f"💠 Качество находки: {tier}")
     material = reward.get("material")
     if material:
-        lines.append(f"🧱 Материал: {MATERIAL_NAMES.get(material, material)}")
+        quantity = max(1, int(reward.get("material_quantity", 1)))
+        suffix = f" ×{quantity}" if quantity > 1 else ""
+        lines.append(f"🧱 Материал: {MATERIAL_NAMES.get(material, material)}{suffix}")
     lines.extend([DIVIDER, "Исследование этой местности завершено."])
     return "\n".join(lines)
 
