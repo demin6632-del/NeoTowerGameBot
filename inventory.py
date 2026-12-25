@@ -46,7 +46,7 @@ def rarity_text(item):
     item = item or {}
     rarity = item.get("rarity", "common")
     marker = RARITY_MARKS.get(rarity, "⚪")
-    return f"{marker} {item.get('rarity_label', 'ОБЫЧНЫЙ')}"
+    return f"【{marker} {item.get('rarity_label', 'ОБЫЧНЫЙ')}】"
 
 def starter_inventory():
     return ["iron_sword"]
