@@ -1372,9 +1372,11 @@ def spend_credits(user_id, amount):
 
 
 
-def buy_item(user_id, item, price):
-    """Atomically charge credits and add one purchased item."""
-    if item not in ITEMS or price < 0:
+def buy_item(user_id, item, price, quantity=1):
+    """Atomically charge credits and add the requested number of items."""
+    if item not in ITEMS or price < 0 or not isinstance(quantity, int) or quantity < 1:
+        return False
+    if quantity > 1 and item != "health_potion":
         return False
 
     db = connect()
@@ -1397,7 +1399,7 @@ def buy_item(user_id, item, price):
             db.rollback()
             return False
 
-        items.append(item)
+        items.extend([item] * quantity)
         db.execute(
             "UPDATE players SET credits=credits-?, inventory=? WHERE id=?",
             (price, ",".join(items), user_id),
