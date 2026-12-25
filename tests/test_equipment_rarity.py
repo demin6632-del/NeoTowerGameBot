@@ -1,6 +1,8 @@
 import unittest
 
 from miniapp import serialize_inventory
+from inventory import ITEMS
+from shop_catalog import serialize_shop_catalog
 
 
 class EquipmentSerializationTests(unittest.TestCase):
@@ -17,6 +19,20 @@ class EquipmentSerializationTests(unittest.TestCase):
         self.assertEqual(by_id["steel_sword"]["equipped_item_name"], "⚔️ Железный меч")
         self.assertEqual(by_id["steel_sword"]["damage_diff"], 8)
         self.assertEqual(by_id["steel_armor"]["armor_diff"], 0)
+
+    def test_every_item_has_a_supported_rarity(self):
+        allowed = {"common", "uncommon", "rare", "epic", "legendary"}
+        self.assertTrue(ITEMS)
+        for item_id, item in ITEMS.items():
+            self.assertIn(item.get("rarity"), allowed, item_id)
+            self.assertTrue(item.get("rarity_label"), item_id)
+
+    def test_shop_catalog_exposes_item_rarity(self):
+        catalog = {item["id"]: item for item in serialize_shop_catalog([])}
+        for item_id, item in ITEMS.items():
+            if item_id in catalog:
+                self.assertEqual(catalog[item_id]["rarity"], item["rarity"])
+                self.assertEqual(catalog[item_id]["rarity_label"], item["rarity_label"])
 
     def test_unmatched_equipment_slot_has_no_comparison(self):
         items = serialize_inventory(["abyss_blade"], "")
