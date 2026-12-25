@@ -1603,24 +1603,41 @@ async def shop_command(message: Message):
 @dp.message(Command("buy"))
 async def buy_command(message: Message):
     p = require_player(message)
-    item = resolve_item_id(command_arg(message))
+    raw_arg = command_arg(message)
+    parts = raw_arg.rsplit(maxsplit=1)
+    quantity = 1
+    item_arg = raw_arg
+    if len(parts) == 2 and parts[1].isdigit():
+        quantity = int(parts[1])
+        item_arg = parts[0]
+    item = resolve_item_id(item_arg)
     if not p:
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
         return
     if item not in SHOP_PRICES:
-        await message.answer("❌ Предмет не найден. Посмотри каталог: /shop.")
+        await message.answer("❌ Предмет не найден. Укажи название как в каталоге /shop.\nПример: /buy зелье здоровья 5")
         return
-    price = SHOP_PRICES[item]
-    if not buy_item(message.from_user.id, item, price):
+    if quantity < 1 or quantity > 99:
+        await message.answer("❌ Количество должно быть от 1 до 99.")
+        return
+    if quantity > 1 and item != "health_potion":
+        await message.answer("❌ Количество можно указывать только для расходуемых зелий.")
+        return
+    unit_price = SHOP_PRICES[item]
+    total_price = unit_price * quantity
+    if not buy_item(message.from_user.id, item, total_price, quantity=quantity):
         current = get_player(message.from_user.id)
-        if current and current["credits"] < price:
-            await message.answer(f"💰 Недостаточно кредитов. Нужно {price}.")
+        if current and current["credits"] < total_price:
+            await message.answer(f"💰 Недостаточно кредитов. Нужно {total_price} за {quantity} шт.")
         elif item != "health_potion" and item in get_inventory(message.from_user.id):
             await message.answer("ℹ️ Этот предмет уже есть в рюкзаке.")
         else:
             await message.answer("❌ Не удалось завершить покупку. Попробуй ещё раз.")
         return
-    await message.answer(f"🛒 Куплено: {ITEMS[item]['name']} за {price} кредитов.", reply_markup=main_keyboard())
+    await message.answer(
+        f"🛒 Куплено: {ITEMS[item]['name']} ×{quantity} за {total_price} кредитов.",
+        reply_markup=main_keyboard(),
+    )
 
 
 @dp.message(Command("sell"))
