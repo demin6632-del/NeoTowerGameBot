@@ -2918,7 +2918,9 @@
       }
       const lootNotice = result.loot_tier_label ? " · Класс добычи: " + result.loot_tier_label.toLowerCase() : "";
       const materialNames = { scrap_metal: "металлолом", beast_hide: "шкура чудовища", abyss_crystal: "кристалл Бездны" };
-      const materialNotice = result.material ? " Получен материал: " + (materialNames[result.material] || result.material) + "." : "";
+      const materialQuantity = Math.max(1, Number(result.material_quantity) || 1);
+      const materialSuffix = materialQuantity > 1 ? " ×" + materialQuantity : "";
+      const materialNotice = result.material ? " Получен материал: " + (materialNames[result.material] || result.material) + materialSuffix + "." : "";
       state.worldNotice = result.message + (result.xp ? " Получено: " + result.xp + " XP и " + result.credits + " кредитов." : "") + lootNotice + materialNotice;
       await refreshWorldAction();
     } catch (error) {
