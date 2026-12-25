@@ -19,7 +19,7 @@ from aiohttp import web
 from aiogram import Bot
 from aiogram.types import BufferedInputFile
 
-from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, buy_item, sell_item, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, add_player_avatar, list_player_avatars, get_player_avatar_image, select_player_avatar, delete_pending_player_avatar, review_player_avatar, remove_player_avatar, create_promo_code, list_promo_codes, delete_promo_code, redeem_promo_code, consume_shared_rate_limit
+from database import get_battle_session, get_daily_claim, get_equipment, get_inventory, get_player, get_story_progress, move_world_position, equip_item, unequip_item, use_health_potion, buy_item, sell_item, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, add_player_avatar, list_player_avatars, get_player_avatar_image, select_player_avatar, delete_pending_player_avatar, review_player_avatar, remove_player_avatar, create_promo_code, list_promo_codes, delete_promo_code, redeem_promo_code, consume_shared_rate_limit
 from feedback_moderation import inspect_feedback_text
 from combat_service import execute_battle_action
 from inventory import ITEMS
@@ -339,6 +339,41 @@ async def inventory_handler(request):
     )
     upgrades = equipment_upgrade_levels(progress["flags"])
     return _json_ok({"items": serialize_inventory(items, equipment, upgrades)})
+
+
+async def inventory_use_handler(request):
+    authenticated, error = await _authenticated_player(request)
+    if error:
+        return error
+    if request.content_length is not None and request.content_length > 1024:
+        return _json_error("request_too_large", 413)
+    if request.content_type != "application/json":
+        return _json_error("json_required", 415)
+    try:
+        payload = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return _json_error("invalid_json", 400)
+    if not isinstance(payload, dict) or set(payload) != {"item"}:
+        return _json_error("invalid_item_use", 400)
+    item_id = payload.get("item")
+    if item_id != "health_potion":
+        return _json_error("item_not_usable", 400)
+    telegram_user, _player = authenticated
+    result = await asyncio.to_thread(use_health_potion, telegram_user["id"], 30)
+    if result.get("status") != "used":
+        statuses = {"full_hp": 409, "no_potion": 409, "no_player": 404}
+        return _json_error(result.get("status", "use_failed"), statuses.get(result.get("status"), 400))
+    player = await asyncio.to_thread(get_player, telegram_user["id"])
+    items, equipment, progress = await asyncio.gather(
+        asyncio.to_thread(get_inventory, telegram_user["id"]),
+        asyncio.to_thread(get_equipment, telegram_user["id"]),
+        asyncio.to_thread(get_story_progress, telegram_user["id"]),
+    )
+    return _json_ok({
+        "healed": result["healed"],
+        "player": serialize_player(player),
+        "items": serialize_inventory(items, equipment, equipment_upgrade_levels(progress["flags"])),
+    })
 
 
 async def world_handler(request):
@@ -1908,6 +1943,7 @@ def register_miniapp_routes(app, bot_token):
     app.router.add_post("/api/v1/avatars/select", avatar_select_handler)
     app.router.add_get("/api/v1/avatars/{avatar_id}/image", avatar_image_handler)
     app.router.add_get("/api/v1/inventory", inventory_handler)
+    app.router.add_post("/api/v1/inventory/use", inventory_use_handler)
     app.router.add_post("/api/v1/equipment", equipment_handler)
     app.router.add_get("/api/v1/shop", shop_handler)
     app.router.add_post("/api/v1/shop/action", shop_action_handler)
