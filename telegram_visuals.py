@@ -143,7 +143,7 @@ def format_world_event(event_text):
 def format_world_discovery(reward):
     """Show discovered loot and progression rewards in one consistent block."""
     lines = [
-        "🔎 ТАЙНИК ОБНАРУЖЕН",
+        "🔎 " + str(reward.get("container") or "ТАЙНИК").upper() + " ОБНАРУЖЕН",
         DIVIDER,
         str(reward.get("container") or "Ты исследовал местность и нашёл припасы."),
         str(reward.get("container_description") or ""),

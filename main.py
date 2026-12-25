@@ -984,6 +984,8 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             bonus_item, bonus_quantity = "health_potion", 1
         if bonus_item == reward["material"]:
             bonus_item, bonus_quantity = "health_potion", 1
+        reward["bonus_item"] = bonus_item
+        reward["bonus_quantity"] = bonus_quantity
         cache_bonus_flag = f"world_cache_bonus_{key}_{bonus_item}_{bonus_quantity}"
         extra_flags.append(cache_bonus_flag)
         if not grant_reward_once(
