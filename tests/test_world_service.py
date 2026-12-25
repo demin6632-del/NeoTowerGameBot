@@ -20,6 +20,10 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "searched")
         self.assertGreater(result["xp"], 0)
         self.assertEqual(reward.call_args.args[1], "world_found_0_0")
+        self.assertEqual(reward.call_args.kwargs["item"], result["material"])
+        self.assertEqual(reward.call_args.kwargs["item_quantity"], result["material_quantity"])
+        self.assertGreaterEqual(result["material_quantity"], 1)
+        self.assertLessEqual(result["material_quantity"], 3)
 
     async def test_sunken_archive_search_reveals_story_clue_and_sets_story_marker(self):
         progress = {**PLAYER_PROGRESS, "flags": ["world_pos_0_1"]}
