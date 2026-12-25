@@ -1526,8 +1526,8 @@ async def use_item_command(message: Message):
         await visual_answer(
             message,
             f"💊 Зелье использовано вне боя.\n\n❤️ Восстановлено {result['healed']} HP.\n"
-            f"Здоровье: {result['current_hp']}/{result['max_hp']}.",
-            inventory_text(get_inventory(message.from_user.id)),
+            f"Здоровье: {result['current_hp']}/{result['max_hp']}.\n\n"
+            + inventory_text(get_inventory(message.from_user.id)),
             _backpack_keyboard(get_inventory(message.from_user.id)),
         )
     else:
