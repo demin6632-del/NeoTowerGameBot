@@ -82,7 +82,8 @@ async def perform_world_action(user_id, action, choice=None):
             )
             granted = await asyncio.to_thread(
                 grant_reward_once, user_id, reward_flag, reward["xp"],
-                reward["credits"], item=reward["material"], extra_flags=extra_flags
+                reward["credits"], item=reward["material"],
+                item_quantity=reward["material_quantity"], extra_flags=extra_flags
             )
             if not granted:
                 return {"ok": True, "status": "already_searched",
@@ -116,7 +117,8 @@ async def perform_world_action(user_id, action, choice=None):
                     "xp": reward["xp"], "credits": reward["credits"],
                     "loot_tier": reward["loot_tier"],
                     "loot_tier_label": reward["loot_tier_label"],
-                    "material": reward["material"]}
+                    "material": reward["material"],
+                    "material_quantity": reward["material_quantity"]}
 
         if action in {"event", "resolve_event"}:
             pending_prefix = f"world_pending_{key}_"
