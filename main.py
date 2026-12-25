@@ -18,7 +18,7 @@ from quest_service import build_quest_log
 from telegram_visuals import format_battle_status, format_battle_victory, format_battle_defeat, format_quest_log, format_daily_reward, format_world_event, format_world_discovery, format_world_event_result
 from skill_service import build_skill_tree, learn_skill
 from dialogue_service import choose_dialogue
-from crafting_service import build_upgrade_catalog, upgrade_equipment
+from crafting_service import build_crafting_catalog, build_upgrade_catalog, craft_item, upgrade_equipment
 from world_service import perform_world_action
 
 from aiogram import Bot, Dispatcher
@@ -1612,38 +1612,64 @@ async def equipment_command(message: Message):
 def _forge_view(user_id):
     items = get_inventory(user_id)
     progress = get_story_progress(user_id)
+    recipes = build_crafting_catalog(items)
     upgrades = build_upgrade_catalog(items, progress["flags"])
-    if not upgrades:
-        return ("⚒ МАСТЕРСКАЯ БЕЗДНЫ\n\n"
-                "Пока нечего улучшать. Найди оружие или броню в Башне либо создай предмет в Mini App.\n"
-                "Материалы для закалки: металлолом, шкуры чудовищ и кристаллы Бездны."), None
+
     lines = ["⚒ МАСТЕРСКАЯ БЕЗДНЫ", "",
-             "Улучшения сохраняются в общем персонаже и усиливают экипировку в бою."]
+             "Создавай новое снаряжение из найденных материалов или усиливай уже имеющееся.",
+             "Каждое улучшение повышает характеристики предмета на +3 (до III уровня)."]
     rows = []
-    for item in upgrades:
-        lines.extend([
-            "",
-            f"✦ {item['name']}",
-            f"Уровень: {item['level']}/3",
-            f"{item['stat_name']}: {item['current_stat']}" +
-            (f" → {item['next_stat']}" if not item["maxed"] else " · максимум"),
-        ])
-        if item["materials"]:
+
+    craftable_count = 0
+    for recipe in recipes:
+        if recipe["owned"]:
+            continue
+        lines.extend(["", "🔨 " + recipe["name"], recipe["description"]])
+        if recipe["materials"]:
             lines.append("Материалы: " + ", ".join(
                 f"{material['name']} {material['owned']}/{material['required']}"
-                for material in item["materials"]
+                for material in recipe["materials"]
             ))
-        if item["can_upgrade"]:
+        if recipe["can_craft"]:
+            craftable_count += 1
             rows.append([InlineKeyboardButton(
-                text=f"✦ Усилить: {item['name']} → {item['next_level']}",
-                callback_data="forge:upgrade:" + item["id"],
+                text="🔨 Создать: " + recipe["name"],
+                callback_data="forge:craft:" + recipe["id"],
             )])
-        elif item["maxed"]:
-            lines.append("✓ Достигнут максимальный уровень.")
         else:
             lines.append("Не хватает материалов.")
-    return "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
 
+    if craftable_count == 0:
+        lines.extend(["", "📦 Пока нет доступных рецептов. Собирай металлолом, шкуры чудовищ и кристаллы Бездны."])
+
+    lines.extend(["", "━━━━━━━━━━━━", "⚒ УЛУЧШЕНИЕ ЭКИПИРОВКИ"])
+    if not upgrades:
+        lines.append("Пока нечего улучшать. Сначала создай или найди оружие и броню.")
+    else:
+        for item in upgrades:
+            lines.extend([
+                "",
+                f"✦ {item['name']}",
+                f"Уровень: {item['level']}/3",
+                f"{item['stat_name']}: {item['current_stat']}" +
+                (f" → {item['next_stat']}" if not item["maxed"] else " · максимум"),
+            ])
+            if item["materials"]:
+                lines.append("Материалы: " + ", ".join(
+                    f"{material['name']} {material['owned']}/{material['required']}"
+                    for material in item["materials"]
+                ))
+            if item["can_upgrade"]:
+                rows.append([InlineKeyboardButton(
+                    text=f"✦ Усилить: {item['name']} → {item['next_level']}",
+                    callback_data="forge:upgrade:" + item["id"],
+                )])
+            elif item["maxed"]:
+                lines.append("✓ Достигнут максимальный уровень.")
+            else:
+                lines.append("Не хватает материалов.")
+
+    return "\\n".join(lines), InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
 
 @dp.message(Command("forge"))
 async def forge_command(message: Message):
@@ -1653,6 +1679,27 @@ async def forge_command(message: Message):
         return
     text, keyboard = _forge_view(message.from_user.id)
     await message.answer(text, reply_markup=keyboard)
+
+
+@dp.callback_query(lambda c: c.data and c.data.startswith("forge:craft:"))
+async def forge_craft_callback(callback: CallbackQuery):
+    item_id = callback.data.split(":", 2)[2]
+    result = await asyncio.to_thread(craft_item, callback.from_user.id, item_id)
+    if not result["ok"]:
+        messages = {
+            "unknown_recipe": "Такого рецепта нет.",
+            "already_owned": "Этот предмет уже есть в рюкзаке.",
+            "materials_missing": "Не хватает материалов для создания предмета.",
+            "player_not_found": "Сначала создай героя через /start.",
+        }
+        await callback.answer(messages.get(result["error"], "Не удалось создать предмет."), show_alert=True)
+        return
+    await callback.answer("Создано: " + result["item"]["name"] + "!")
+    text, keyboard = _forge_view(callback.from_user.id)
+    await callback.message.answer(
+        "🔨 Предмет создан и добавлен в рюкзак.\\n\\n" + text,
+        reply_markup=keyboard,
+    )
 
 
 @dp.callback_query(lambda c: c.data and c.data.startswith("forge:upgrade:"))
