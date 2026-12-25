@@ -2150,9 +2150,13 @@ footer { color: #7d8797; }
   box-shadow: 0 12px 30px rgba(0,0,0,.32);
 }
 .npc-quest-portrait {
-  width: 104px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  object-position: center 28%;
+  width: 112px;
+  height: 140px;
+  aspect-ratio: 4 / 5;
+  object-fit: contain;
+  object-position: center;
+  border-radius: 12px;
   margin: 10px auto 8px;
+  background: linear-gradient(145deg, rgba(24,31,43,.96), rgba(9,13,21,.98));
+  box-shadow: 0 8px 20px rgba(0,0,0,.32);
 }
