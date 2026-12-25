@@ -33,6 +33,21 @@ ITEMS = {
     "beast_hide": {"name": "🐾 Шкура чудовища", "type": "material", "rarity": "uncommon", "rarity_label": "НЕОБЫЧНЫЙ"},
     "abyss_crystal": {"name": "💎 Кристалл Бездны", "type": "material", "rarity": "rare", "rarity_label": "РЕДКИЙ"},
 }
+RARITY_MARKS = {
+    "common": "⚪",
+    "uncommon": "🟢",
+    "rare": "🔵",
+    "epic": "🟣",
+    "legendary": "🟡",
+}
+
+def rarity_text(item):
+    """Return a Telegram-friendly colored rarity marker and its label."""
+    item = item or {}
+    rarity = item.get("rarity", "common")
+    marker = RARITY_MARKS.get(rarity, "⚪")
+    return f"{marker} {item.get('rarity_label', 'ОБЫЧНЫЙ')}"
+
 def starter_inventory():
     return ["iron_sword"]
 def get_item(item_id):
@@ -48,7 +63,7 @@ def inventory_text(items):
     for item, count in counts.items():
         data = ITEMS[item]
         suffix = f" ×{count}" if count > 1 else ""
-        result += f"• {data['name']} — {data.get('rarity_label', 'ОБЫЧНЫЙ')}{suffix}\n"
+        result += f"• {data['name']} — {rarity_text(data)}{suffix}\n"
     result += "\n📦 Всего предметов: " + str(sum(counts.values()))
     return result
 def equipment_text(items, equipped=""):
@@ -56,7 +71,7 @@ def equipment_text(items, equipped=""):
     slots = {"weapon": "⚔️ Оружие", "armor": "🛡 Броня", "helmet": "⛑️ Шлем", "shield": "🛡 Щит", "gloves": "🧤 Перчатки", "boots": "🥾 Сапоги", "ring": "💍 Кольцо", "amulet": "📿 Амулет", "artifact": "🔮 Артефакт"}
     lines = []
     for slot, title in slots.items():
-        current = next((f'{ITEMS[item]["name"]} [{ITEMS[item].get("rarity_label", "ОБЫЧНЫЙ")}]' for item in equipped_set
+        current = next((f'{ITEMS[item]["name"]} [{rarity_text(ITEMS[item])}]' for item in equipped_set
                         if item in items and ITEMS.get(item, {}).get("type") == slot), "нет")
         lines.append(f"{title}: {current}")
     details = []
@@ -65,5 +80,5 @@ def equipment_text(items, equipped=""):
         if not data or data.get("type") not in slots:
             continue
         stat = " · ".join(part for part in (f"+{data.get('damage', 0)} урона" if data.get("damage") else "", f"+{data.get('armor', 0)} защиты" if data.get("armor") else "") if part)
-        details.append(f"• {data['name']} — {stat} · {data.get('rarity_label', 'ОБЫЧНЫЙ')}")
+        details.append(f"• {data['name']} — {stat} · {rarity_text(data)}")
     return "🛡 СНАРЯЖЕНИЕ\n\n" + "\n".join(lines) + ("\n\n📊 ПРЕДМЕТЫ ДЛЯ СРАВНЕНИЯ\n" + "\n".join(details) if details else "") + "\n\nВыбери предмет для экипировки."
