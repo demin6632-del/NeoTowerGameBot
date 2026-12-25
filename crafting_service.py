@@ -84,7 +84,9 @@ def get_equipment_upgrade_level(user_id, item_id):
 def _material_rows(materials, counts):
     return [
         {"id": material, "name": ITEMS[material]["name"], "required": amount,
-         "owned": counts.get(material, 0)}
+         "owned": counts.get(material, 0),
+         "rarity": ITEMS[material].get("rarity", "common"),
+         "rarity_label": ITEMS[material].get("rarity_label", "ОБЫЧНЫЙ")}
         for material, amount in materials.items()
     ]
 
@@ -96,6 +98,8 @@ def build_crafting_catalog(items):
         result.append({
             "id": item_id,
             "name": recipe["name"],
+            "rarity": ITEMS[item_id].get("rarity", "common"),
+            "rarity_label": ITEMS[item_id].get("rarity_label", "ОБЫЧНЫЙ"),
             "description": recipe["description"],
             "materials": _material_rows(recipe["materials"], counts),
             "owned": counts.get(item_id, 0),
