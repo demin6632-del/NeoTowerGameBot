@@ -6,7 +6,7 @@ from unittest.mock import patch
 import database
 from combat_service import execute_battle_action, start_world_encounter
 from heroes import HEROES
-from world import coordinate_search_reward, material_for_loot_tier
+from world import coordinate_key, coordinate_search_reward, material_for_loot_tier
 from world_service import perform_world_action
 
 
@@ -45,6 +45,23 @@ class MaterialRewardTests(unittest.IsolatedAsyncioTestCase):
         repeated = await perform_world_action(987651, "search")
         self.assertEqual(repeated["status"], "already_searched")
         self.assertEqual(database.get_inventory(987651).count("scrap_metal"), reward["material_quantity"])
+
+    async def test_gathering_event_grants_material_atomically(self):
+        key = coordinate_key(-3, 0)
+        pending = f"world_pending_{key}_13_0"
+        progress = {"flags": [pending], "scene": 0, "completed": False}
+        with patch("world_service.get_story_progress", return_value=progress), \
+             patch("world_service.position_from_flags", return_value=(-3, 0)):
+            result = await perform_world_action(987651, "resolve_event", choice="gather")
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["material"], "beast_hide")
+        self.assertIn(result["material_quantity"], (1, 2))
+        self.assertEqual(
+            database.get_inventory(987651).count("beast_hide"),
+            result["material_quantity"],
+        )
+        self.assertIn("Шкура чудовища", result["message"])
 
     async def test_world_battle_grants_region_tier_material_once(self):
         await start_world_encounter(
