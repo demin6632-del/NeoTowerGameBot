@@ -1596,7 +1596,22 @@ async def shop_command(message: Message):
     lines = ["🛒 ЛАВКА БЕЗДНЫ", ""]
     for item_id, price in SHOP_PRICES.items():
         lines.append(f"• {ITEMS[item_id]['name']} — {price} кредитов")
-    lines.append("\nПокупка: /buy название_предмета")
+    lines.extend([
+        "",
+        "🛍 КАК ПОКУПАТЬ",
+        "Напиши /buy, затем название предмета. Если нужно несколько зелий — добавь количество в конце.",
+        "",
+        "Примеры:",
+        "• /buy зелье здоровья — купить 1 зелье",
+        "• /buy зелье здоровья 5 — купить 5 зелий",
+        "• /buy steel_armor — купить стальную броню",
+        "",
+        "ℹ️ Важно:",
+        "• За один раз можно купить от 1 до 99 зелий.",
+        "• Количество указывай только для зелий. Экипировку покупают по 1 экземпляру.",
+        "• Название предмета и количество разделяй пробелом.",
+        "• При покупке нескольких зелий игра спишет всю сумму и выдаст все зелья одновременно. Если кредитов не хватит, покупка не состоится и ничего не спишется.",
+    ])
     await visual_answer(message, "\n".join(lines), main_keyboard())
 
 
@@ -1605,7 +1620,14 @@ async def buy_command(message: Message):
     p = require_player(message)
     raw_arg = command_arg(message)
     if not raw_arg:
-        await message.answer("Укажи предмет для покупки.\nПример: /buy зелье здоровья 5\nДля одного предмета количество можно не указывать.")
+        await message.answer(
+            "🛒 Чтобы купить предмет, напиши его название после команды /buy.\n\n"
+            "Примеры:\n"
+            "• /buy зелье здоровья — 1 зелье\n"
+            "• /buy зелье здоровья 5 — 5 зелий\n"
+            "• /buy steel_armor — 1 предмет экипировки\n\n"
+            "Количество можно указывать только для зелий (от 1 до 99)."
+        )
         return
     parts = raw_arg.rsplit(maxsplit=1)
     quantity = 1
@@ -1618,24 +1640,30 @@ async def buy_command(message: Message):
         await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
         return
     if item not in SHOP_PRICES:
-        await message.answer("❌ Предмет не найден. Укажи название как в каталоге /shop.\nПример: /buy зелье здоровья 5")
+        await message.answer(
+            "❌ Не удалось найти такой предмет. Проверь название в каталоге /shop.\n"
+            "Пример: /buy зелье здоровья 5"
+        )
         return
     if quantity < 1 or quantity > 99:
-        await message.answer("❌ Количество должно быть от 1 до 99.")
+        await message.answer("❌ За один раз можно купить от 1 до 99 зелий.")
         return
     if quantity > 1 and item != "health_potion":
-        await message.answer("❌ Количество можно указывать только для расходуемых зелий.")
+        await message.answer("❌ Несколько штук за раз можно купить только для зелий. Экипировка покупается по одному экземпляру.")
         return
     unit_price = SHOP_PRICES[item]
     total_price = unit_price * quantity
     if not buy_item(message.from_user.id, item, total_price, quantity=quantity):
         current = get_player(message.from_user.id)
         if current and current["credits"] < total_price:
-            await message.answer(f"💰 Недостаточно кредитов. Нужно {total_price} за {quantity} шт.")
+            await message.answer(
+                f"💰 Не хватает кредитов. Нужно {total_price} за {quantity} шт. "
+                "Покупка не выполнена, кредиты не списаны."
+            )
         elif item != "health_potion" and item in get_inventory(message.from_user.id):
-            await message.answer("ℹ️ Этот предмет уже есть в рюкзаке.")
+            await message.answer("ℹ️ Этот предмет экипировки уже есть в рюкзаке. Второй такой экземпляр купить нельзя.")
         else:
-            await message.answer("❌ Не удалось завершить покупку. Попробуй ещё раз.")
+            await message.answer("❌ Покупка не состоялась. Кредиты не списаны, предметы не добавлены. Попробуй ещё раз.")
         return
     await message.answer(
         f"🛒 Куплено: {ITEMS[item]['name']} ×{quantity} за {total_price} кредитов.",
