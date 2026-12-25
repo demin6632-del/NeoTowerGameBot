@@ -145,7 +145,8 @@ def format_world_discovery(reward):
     lines = [
         "🔎 ТАЙНИК ОБНАРУЖЕН",
         DIVIDER,
-        "Ты исследовал местность и нашёл припасы.",
+        str(reward.get("container") or "Ты исследовал местность и нашёл припасы."),
+        str(reward.get("container_description") or ""),
         "",
         "🎁 НАХОДКА",
         f"✨ +{int(reward.get('xp', 0))} XP",
@@ -159,6 +160,13 @@ def format_world_discovery(reward):
         quantity = max(1, int(reward.get("material_quantity", 1)))
         suffix = f" ×{quantity}" if quantity > 1 else ""
         lines.append(f"🧱 Материал: {MATERIAL_NAMES.get(material, material)}{suffix}")
+    bonus_item = reward.get("bonus_item")
+    if bonus_item:
+        from inventory import ITEMS
+        bonus_name = ITEMS.get(bonus_item, {}).get("name", bonus_item)
+        bonus_quantity = max(1, int(reward.get("bonus_quantity", 1)))
+        suffix = f" ×{bonus_quantity}" if bonus_quantity > 1 else ""
+        lines.append(f"🎲 Дополнительная добыча: {bonus_name}{suffix}")
     lines.extend([DIVIDER, "Исследование этой местности завершено."])
     return "\n".join(lines)
 

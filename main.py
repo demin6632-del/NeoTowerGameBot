@@ -977,9 +977,19 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             return
         reward = coordinate_search_reward(x, y)
         extra_flags = ["world_looted_sunken_archive"] if (x, y) == (0, 1) else []
+        owned_items = get_inventory(uid)
+        bonus_item = reward["bonus_item"]
+        bonus_quantity = reward["bonus_quantity"]
+        if bonus_item in owned_items and ITEMS[bonus_item].get("type") not in {"material", "consumable"}:
+            bonus_item, bonus_quantity = "health_potion", 1
+        if bonus_item == reward["material"]:
+            bonus_item, bonus_quantity = "health_potion", 1
+        cache_bonus_flag = f"world_cache_bonus_{key}_{bonus_item}_{bonus_quantity}"
+        extra_flags.append(cache_bonus_flag)
         if not grant_reward_once(
             uid, reward_flag, reward["xp"], reward["credits"],
             item=reward["material"], item_quantity=reward["material_quantity"],
+            extra_items={bonus_item: bonus_quantity},
             extra_flags=extra_flags
         ):
             await callback.answer("Эта находка уже была получена.", show_alert=True)
