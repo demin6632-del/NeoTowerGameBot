@@ -421,8 +421,13 @@ async def world_handler(request):
             "loot_tier_label": cache["loot_tier_label"],
             "loot": [
                 {"id": cache["material"], "name": ITEMS[cache["material"]]["name"],
+                 "rarity": ITEMS[cache["material"]].get("rarity", "common"),
+                 "rarity_label": ITEMS[cache["material"]].get("rarity_label", "ОБЫЧНЫЙ"),
                  "quantity": cache["material_quantity"]},
-                {"id": bonus_id, "name": bonus_name, "quantity": bonus_quantity},
+                {"id": bonus_id, "name": bonus_name,
+                 "rarity": ITEMS[bonus_id].get("rarity", "common"),
+                 "rarity_label": ITEMS[bonus_id].get("rarity_label", "ОБЫЧНЫЙ"),
+                 "quantity": bonus_quantity},
             ],
         }
     pending_prefix = f"world_pending_{x}_{y}_"
