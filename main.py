@@ -1681,7 +1681,6 @@ def _forge_view(user_id, page=0):
     if navigation:
         rows.append(navigation)
 
-    rows.append([InlineKeyboardButton(text="🎒 Открыть рюкзак", callback_data="open_backpack")])
     keyboard = InlineKeyboardMarkup(inline_keyboard=rows)
     return "\\n".join(lines), keyboard
 
