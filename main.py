@@ -1700,7 +1700,7 @@ def _forge_view(user_id, page=0):
         rows.append(navigation)
 
     keyboard = InlineKeyboardMarkup(inline_keyboard=rows)
-    return "\\n".join(lines), keyboard
+    return "\n".join(lines), keyboard
 
 @dp.message(Command("forge"))
 async def forge_command(message: Message):
