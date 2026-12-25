@@ -8,6 +8,11 @@ PLAYER_PROGRESS = {"scene": 0, "flags": [], "completed": False}
 
 
 class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        inventory_patch = patch("world_service.get_inventory", return_value=[])
+        inventory_patch.start()
+        self.addCleanup(inventory_patch.stop)
+
     async def test_random_event_serial_does_not_collide_with_legacy_markers(self):
         from world_service import _next_event_serial
         self.assertEqual(_next_event_serial(["world_event_seen_0_0_4"], "0_0"), 5)
@@ -24,6 +29,9 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reward.call_args.kwargs["item_quantity"], result["material_quantity"])
         self.assertGreaterEqual(result["material_quantity"], 1)
         self.assertLessEqual(result["material_quantity"], 3)
+        self.assertIn("bonus_item", result)
+        self.assertIn("extra_items", reward.call_args.kwargs)
+        self.assertTrue(result["discovery"]["container"])
 
     async def test_sunken_archive_search_reveals_story_clue_and_sets_story_marker(self):
         progress = {**PLAYER_PROGRESS, "flags": ["world_pos_0_1"]}
