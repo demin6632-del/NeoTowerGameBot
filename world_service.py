@@ -90,12 +90,13 @@ async def perform_world_action(user_id, action, choice=None):
             if bonus_item == reward["material"]:
                 bonus_item = "health_potion"
                 bonus_quantity = 1
+            cache_bonus_flag = f"world_cache_bonus_{key}_{bonus_item}_{bonus_quantity}"
             granted = await asyncio.to_thread(
                 grant_reward_once, user_id, reward_flag, reward["xp"],
                 reward["credits"], item=reward["material"],
                 item_quantity=reward["material_quantity"],
                 extra_items={bonus_item: bonus_quantity},
-                extra_flags=extra_flags
+                extra_flags=[*extra_flags, cache_bonus_flag]
             )
             if not granted:
                 return {"ok": True, "status": "already_searched",

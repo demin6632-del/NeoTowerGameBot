@@ -399,7 +399,19 @@ async def world_handler(request):
     discovery = None
     if searched:
         cache = coordinate_search_reward(x, y)
-        bonus_id = cache["bonus_item"]
+        bonus_prefix = f"world_cache_bonus_{x}_{y}_"
+        bonus_flag = next((flag for flag in flags if flag.startswith(bonus_prefix)), None)
+        if bonus_flag:
+            stored_drop = bonus_flag[len(bonus_prefix):]
+            try:
+                bonus_id, stored_quantity = stored_drop.rsplit("_", 1)
+                bonus_quantity = int(stored_quantity)
+                if bonus_id not in ITEMS or not 1 <= bonus_quantity <= 99:
+                    raise ValueError("invalid stored cache drop")
+            except (TypeError, ValueError):
+                bonus_id, bonus_quantity = cache["bonus_item"], cache["bonus_quantity"]
+        else:
+            bonus_id, bonus_quantity = cache["bonus_item"], cache["bonus_quantity"]
         bonus_name = ITEMS[bonus_id]["name"]
         discovery = {
             "container": cache["container"],
@@ -410,7 +422,7 @@ async def world_handler(request):
             "loot": [
                 {"id": cache["material"], "name": ITEMS[cache["material"]]["name"],
                  "quantity": cache["material_quantity"]},
-                {"id": bonus_id, "name": bonus_name, "quantity": cache["bonus_quantity"]},
+                {"id": bonus_id, "name": bonus_name, "quantity": bonus_quantity},
             ],
         }
     pending_prefix = f"world_pending_{x}_{y}_"
