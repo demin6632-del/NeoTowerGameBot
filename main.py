@@ -1650,11 +1650,11 @@ def _forge_view(user_id, page=0):
 
     for kind, data in current:
         if kind == "craft":
-            lines.extend(["🔨 " + data["name"], data["description"]])
+            lines.extend(["🔨 " + data["name"] + " · " + data.get("rarity_label", "ОБЫЧНЫЙ"), data["description"]])
             missing = []
             if data["materials"]:
                 lines.append("Материалы: " + ", ".join(
-                    f'{m["name"]} {m["owned"]}/{m["required"]}'
+                    f'{m["name"]} [{m.get("rarity_label", "ОБЫЧНЫЙ")}] {m["owned"]}/{m["required"]}'
                     for m in data["materials"]
                 ))
                 missing = [
@@ -1674,7 +1674,7 @@ def _forge_view(user_id, page=0):
                 )])
         else:
             lines.extend([
-                "✦ " + data["name"],
+                "✦ " + data["name"] + " · " + ITEMS.get(data["id"], {}).get("rarity_label", "ОБЫЧНЫЙ"),
                 f'Уровень: {data["level"]}/3 · {data["stat_name"]}: {data["current_stat"]}',
             ])
             missing = []
@@ -1806,7 +1806,7 @@ async def items_command(message: Message):
             bonus = f"восстанавливает {data['heal']} HP"
         else:
             bonus = "без бонуса"
-        lines.append(f"• {item_id} — {data['name']} ({bonus})")
+        lines.append(f"• {item_id} — {data['name']} · {data.get('rarity_label', 'ОБЫЧНЫЙ')} ({bonus})")
     await message.answer("📦 ПРЕДМЕТЫ\n\n" + "\n".join(lines))
 
 
@@ -1886,7 +1886,7 @@ async def buy_command(message: Message):
             await message.answer("❌ Покупка не состоялась. Кредиты не списаны, предметы не добавлены. Попробуй ещё раз.")
         return
     await message.answer(
-        f"🛒 Куплено: {ITEMS[item]['name']} ×{quantity} за {total_price} кредитов.",
+        f"🛒 Куплено: {ITEMS[item]['name']} · {ITEMS[item].get('rarity_label', 'ОБЫЧНЫЙ')} ×{quantity} за {total_price} кредитов.",
         reply_markup=main_keyboard(),
     )
 
