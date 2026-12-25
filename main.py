@@ -32,7 +32,7 @@ from database import (
     init_db, get_player, create_player, add_reward, next_floor,
     get_inventory, get_equipment, equip_item, unequip_item,
     get_battle_session, save_battle_session, delete_battle_session,
-    add_item, remove_item, spend_credits, buy_item, sell_item, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory, grant_reward_once, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, review_player_avatar,
+    add_item, remove_item, use_health_potion, spend_credits, buy_item, sell_item, get_daily_claim, set_daily_claim, claim_daily_reward, complete_tower, top_players, get_story_progress, set_story_progress, database_diagnostics, complete_battle_victory, grant_reward_once, add_feedback, get_feedback_moderation, add_feedback_violation, add_feedback_appeal, review_player_avatar,
     create_promo_code, list_promo_codes, delete_promo_code, redeem_promo_code,
     record_alpha_test_activity, get_alpha_test_progress, ALPHA_TEST_REWARDS, set_alpha_tester, is_alpha_tester
 )
@@ -1482,10 +1482,91 @@ async def auto_command(message: Message):
         await _auto_command_unlocked(message)
 
 
+async def _use_potion_outside_battle(uid):
+    lock = battle_locks.setdefault(uid, asyncio.Lock())
+    async with lock:
+        if get_battle_session(uid):
+            return {"status": "in_battle"}
+        return await asyncio.to_thread(use_health_potion, uid, 30)
+
+
+def _backpack_keyboard(items):
+    rows = []
+    if "health_potion" in items:
+        rows.append([InlineKeyboardButton(
+            text="💊 Использовать зелье здоровья",
+            callback_data="use_health_potion",
+        )])
+    return InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
+
+
+@dp.message(Command("use"))
+async def use_item_command(message: Message):
+    raw = command_arg(message).strip()
+    if not raw:
+        await message.answer(
+            "Чтобы использовать зелье здоровья, напиши: /use health_potion\n"
+            "Или открой 🎒 Рюкзак и нажми «Использовать зелье здоровья»."
+        )
+        return
+    item = resolve_item_id(raw)
+    if item != "health_potion":
+        await message.answer("Пока вне боя можно использовать только зелье здоровья. Команда: /use health_potion")
+        return
+    result = await _use_potion_outside_battle(message.from_user.id)
+    status = result.get("status")
+    if status == "in_battle":
+        await message.answer("⚔️ Сейчас идёт бой. Используй кнопку «💊 Зелье» в боевом меню.")
+    elif status == "no_potion":
+        await message.answer("🎒 В рюкзаке нет зелий здоровья. Купи их в /shop.")
+    elif status == "full_hp":
+        await message.answer(f"❤️ Здоровье уже полное: {result['current_hp']}/{result['max_hp']}. Зелье не потрачено.")
+    elif status == "used":
+        await visual_answer(
+            message,
+            f"💊 Зелье использовано вне боя.\n\n❤️ Восстановлено {result['healed']} HP.\n"
+            f"Здоровье: {result['current_hp']}/{result['max_hp']}.",
+            inventory_text(get_inventory(message.from_user.id)),
+            _backpack_keyboard(get_inventory(message.from_user.id)),
+        )
+    else:
+        await message.answer("Не удалось использовать зелье. Попробуй ещё раз.")
+
+
 @dp.message(Command("backpack"))
 @dp.message(Command("inventory"))
 async def backpack_command(message: Message):
-    await visual_answer(message, inventory_text(get_inventory(message.from_user.id)), main_keyboard())
+    items = get_inventory(message.from_user.id)
+    await visual_answer(
+        message,
+        inventory_text(items),
+        main_keyboard(),
+        _backpack_keyboard(items),
+    )
+
+
+@dp.callback_query(lambda c: c.data == "use_health_potion")
+async def use_health_potion_callback(callback: CallbackQuery):
+    await callback.answer()
+    result = await _use_potion_outside_battle(callback.from_user.id)
+    status = result.get("status")
+    if status == "in_battle":
+        await callback.message.answer("⚔️ Сейчас идёт бой. Используй кнопку «💊 Зелье» в боевом меню.")
+    elif status == "no_potion":
+        await callback.message.answer("🎒 В рюкзаке нет зелий здоровья.")
+    elif status == "full_hp":
+        await callback.message.answer(f"❤️ Здоровье уже полное: {result['current_hp']}/{result['max_hp']}. Зелье не потрачено.")
+    elif status == "used":
+        items = get_inventory(callback.from_user.id)
+        await visual_answer(
+            callback.message,
+            f"💊 Зелье использовано вне боя.\n\n❤️ Восстановлено {result['healed']} HP.\n"
+            f"Здоровье: {result['current_hp']}/{result['max_hp']}.",
+            inventory_text(items),
+            _backpack_keyboard(items),
+        )
+    else:
+        await callback.message.answer("Не удалось использовать зелье. Попробуй ещё раз.")
 
 
 @dp.message(Command("equipment"))
