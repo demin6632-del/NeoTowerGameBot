@@ -990,6 +990,47 @@ def update_current_hp(user_id, current_hp):
         db.close()
 
 
+def use_health_potion(user_id, healing=30):
+    """Atomically consume one health potion and restore health outside combat."""
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        player = db.execute(
+            "SELECT hp,current_hp,inventory FROM players WHERE id=?",
+            (user_id,)
+        ).fetchone()
+        if not player:
+            db.rollback()
+            return {"status": "no_player"}
+        maximum = max(1, int(player["hp"] or 1))
+        current = max(0, min(int(player["current_hp"] or 0), maximum))
+        if current >= maximum:
+            db.rollback()
+            return {"status": "full_hp", "current_hp": current, "max_hp": maximum}
+        items = [x for x in (player["inventory"] or "").split(",") if x]
+        if "health_potion" not in items:
+            db.rollback()
+            return {"status": "no_potion"}
+        items.remove("health_potion")
+        restored = min(max(1, int(healing)), maximum - current)
+        db.execute(
+            "UPDATE players SET current_hp=?,inventory=? WHERE id=?",
+            (current + restored, ",".join(items), user_id)
+        )
+        db.commit()
+        return {
+            "status": "used",
+            "healed": restored,
+            "current_hp": current + restored,
+            "max_hp": maximum,
+        }
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
 def heal_player(user_id, amount):
     """Restore a bounded amount of health and return the actual healing."""
     if isinstance(amount, bool) or not isinstance(amount, int) or amount <= 0:
