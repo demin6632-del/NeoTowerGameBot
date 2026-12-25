@@ -1609,67 +1609,81 @@ async def equipment_command(message: Message):
     await visual_answer(message, equipment_text(items, get_equipment(message.from_user.id)), equipment_keyboard(items))
 
 
-def _forge_view(user_id):
+def _forge_view(user_id, page=0):
     items = get_inventory(user_id)
     progress = get_story_progress(user_id)
     recipes = build_crafting_catalog(items)
     upgrades = build_upgrade_catalog(items, progress["flags"])
 
-    lines = ["⚒ МАСТЕРСКАЯ БЕЗДНЫ", "",
-             "Создавай новое снаряжение из найденных материалов или усиливай уже имеющееся.",
-             "Каждое улучшение повышает характеристики предмета на +3 (до III уровня)."]
+    entries = [("craft", recipe) for recipe in recipes if not recipe["owned"]]
+    entries.extend(("upgrade", item) for item in upgrades)
+    page_size = 5
+    page_count = max(1, (len(entries) + page_size - 1) // page_size)
+    page = max(0, min(int(page), page_count - 1))
+    current = entries[page * page_size:(page + 1) * page_size]
+
+    lines = [
+        "⚒ МАСТЕРСКАЯ БЕЗДНЫ",
+        "Создание предметов и улучшение экипировки.",
+        f"Страница {page + 1}/{page_count} · всего вариантов: {len(entries)}",
+        "",
+    ]
     rows = []
 
-    craftable_count = 0
-    for recipe in recipes:
-        if recipe["owned"]:
-            continue
-        lines.extend(["", "🔨 " + recipe["name"], recipe["description"]])
-        if recipe["materials"]:
-            lines.append("Материалы: " + ", ".join(
-                f"{material['name']} {material['owned']}/{material['required']}"
-                for material in recipe["materials"]
-            ))
-        if recipe["can_craft"]:
-            craftable_count += 1
-            rows.append([InlineKeyboardButton(
-                text="🔨 Создать: " + recipe["name"],
-                callback_data="forge:craft:" + recipe["id"],
-            )])
-        else:
-            lines.append("Не хватает материалов.")
-
-    if craftable_count == 0:
-        lines.extend(["", "📦 Пока нет доступных рецептов. Собирай металлолом, шкуры чудовищ и кристаллы Бездны."])
-
-    lines.extend(["", "━━━━━━━━━━━━", "⚒ УЛУЧШЕНИЕ ЭКИПИРОВКИ"])
-    if not upgrades:
-        lines.append("Пока нечего улучшать. Сначала создай или найди оружие и броню.")
-    else:
-        for item in upgrades:
-            lines.extend([
-                "",
-                f"✦ {item['name']}",
-                f"Уровень: {item['level']}/3",
-                f"{item['stat_name']}: {item['current_stat']}" +
-                (f" → {item['next_stat']}" if not item["maxed"] else " · максимум"),
-            ])
-            if item["materials"]:
+    for kind, data in current:
+        if kind == "craft":
+            lines.extend(["🔨 " + data["name"], data["description"]])
+            if data["materials"]:
                 lines.append("Материалы: " + ", ".join(
-                    f"{material['name']} {material['owned']}/{material['required']}"
-                    for material in item["materials"]
+                    f'{m["name"]} {m["owned"]}/{m["required"]}'
+                    for m in data["materials"]
                 ))
-            if item["can_upgrade"]:
+            if data["can_craft"]:
                 rows.append([InlineKeyboardButton(
-                    text=f"✦ Усилить: {item['name']} → {item['next_level']}",
-                    callback_data="forge:upgrade:" + item["id"],
+                    text="🔨 Создать: " + data["name"],
+                    callback_data="forge:craft:" + data["id"],
                 )])
-            elif item["maxed"]:
-                lines.append("✓ Достигнут максимальный уровень.")
             else:
                 lines.append("Не хватает материалов.")
+        else:
+            lines.extend([
+                "✦ " + data["name"],
+                f'Уровень: {data["level"]}/3 · {data["stat_name"]}: {data["current_stat"]}',
+            ])
+            if data["materials"]:
+                lines.append("Материалы: " + ", ".join(
+                    f'{m["name"]} {m["owned"]}/{m["required"]}'
+                    for m in data["materials"]
+                ))
+            if data["can_upgrade"]:
+                rows.append([InlineKeyboardButton(
+                    text=f'✦ Усилить: {data["name"]} → {data["next_level"]}',
+                    callback_data="forge:upgrade:" + data["id"],
+                )])
+            elif data["maxed"]:
+                lines.append("Достигнут максимальный уровень.")
+            else:
+                lines.append("Не хватает материалов.")
+        lines.append("")
 
-    return "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
+    if not entries:
+        lines.append("Пока нет доступных рецептов или предметов для улучшения.")
+
+    navigation = []
+    if page > 0:
+        navigation.append(InlineKeyboardButton(
+            text="◀ Назад", callback_data=f"forge:page:{page - 1}"
+        ))
+    if page + 1 < page_count:
+        navigation.append(InlineKeyboardButton(
+            text="Далее ▶", callback_data=f"forge:page:{page + 1}"
+        ))
+    if navigation:
+        rows.append(navigation)
+
+    rows.append([InlineKeyboardButton(text="🎒 Открыть рюкзак", callback_data="open_backpack")])
+    keyboard = InlineKeyboardMarkup(inline_keyboard=rows)
+    return "\\n".join(lines), keyboard
 
 @dp.message(Command("forge"))
 async def forge_command(message: Message):
@@ -1679,6 +1693,18 @@ async def forge_command(message: Message):
         return
     text, keyboard = _forge_view(message.from_user.id)
     await message.answer(text, reply_markup=keyboard)
+
+
+@dp.callback_query(lambda c: c.data and c.data.startswith("forge:page:"))
+async def forge_page_callback(callback: CallbackQuery):
+    try:
+        page = int(callback.data.rsplit(":", 1)[1])
+    except (TypeError, ValueError):
+        await callback.answer("Страница не найдена.", show_alert=True)
+        return
+    text, keyboard = _forge_view(callback.from_user.id, page)
+    await callback.answer()
+    await callback.message.answer(text, reply_markup=keyboard)
 
 
 @dp.callback_query(lambda c: c.data and c.data.startswith("forge:craft:"))
