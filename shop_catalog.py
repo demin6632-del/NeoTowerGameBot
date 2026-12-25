@@ -78,6 +78,8 @@ def serialize_shop_catalog(inventory):
             "type": ITEMS[item_id]["type"],
             "price": price,
             "sell_price": price // 2,
+            "rarity": ITEMS[item_id].get("rarity", "common"),
+            "rarity_label": ITEMS[item_id].get("rarity_label", "ОБЫЧНЫЙ"),
             "owned": counts.get(item_id, 0),
             "damage": ITEMS[item_id].get("damage"),
             "armor": ITEMS[item_id].get("armor"),
