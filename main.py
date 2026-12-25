@@ -65,6 +65,10 @@ TELEGRAM_ARTWORK = (
     (("собор", "древний храм", "часовня", "поля забытых святынь", "земли старых святынь", "кладбище безымянных"), "locations/cathedral.png"),
     (("кристальная пещера", "пещера кристаллов", "разбитое нагорье", "ледяные карнизы", "северный дозорный перевал"), "locations/crystal_cavern.png"),
     (("подземная тюрьма", "темница", "корневые топи", "склеп королей", "затонувший архив"), "locations/underground_prison.png"),
+    # Search discoveries use dedicated chest/container artwork in Telegram.
+    (("сундук", "ящик", "сейф", "контейнер", "ларец", "саркофаг", "футляр"), "props/iron_chest.png"),
+    (("тайник", "ниша", "реликварий", "склеп"), "props/treasure_pile.png"),
+    (("сумка", "дупло", "шкаф"), "props/wooden_barrel.png"),
     # Enemies and bosses with a clear visual match
     (("рыцарь инея", "ледяной призрак", "ледяной дух"), "enemies/ice_wraith.png"),
     (("солнечный автоматон", "каменный голем", "голем"), "enemies/stone_golem.png"),
