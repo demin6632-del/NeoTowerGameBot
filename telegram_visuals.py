@@ -159,16 +159,16 @@ def format_world_discovery(reward):
     if material:
         quantity = max(1, int(reward.get("material_quantity", 1)))
         suffix = f" ×{quantity}" if quantity > 1 else ""
-        from inventory import ITEMS
-        rarity = ITEMS.get(material, {}).get("rarity_label", "ОБЫЧНЫЙ")
+        from inventory import ITEMS, rarity_text
+        rarity = rarity_text(ITEMS.get(material, {}))
         lines.append(f"🧱 Материал: {MATERIAL_NAMES.get(material, material)}{suffix} · {rarity}")
     bonus_item = reward.get("bonus_item")
     if bonus_item:
-        from inventory import ITEMS
+        from inventory import ITEMS, rarity_text
         bonus_name = ITEMS.get(bonus_item, {}).get("name", bonus_item)
         bonus_quantity = max(1, int(reward.get("bonus_quantity", 1)))
         suffix = f" ×{bonus_quantity}" if bonus_quantity > 1 else ""
-        rarity = ITEMS.get(bonus_item, {}).get("rarity_label", "ОБЫЧНЫЙ")
+        rarity = rarity_text(ITEMS.get(bonus_item, {}))
         lines.append(f"🎲 Дополнительная добыча: {bonus_name}{suffix} · {rarity}")
     lines.extend([DIVIDER, "Исследование этой местности завершено."])
     return "\n".join(lines)
