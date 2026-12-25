@@ -1493,11 +1493,41 @@ async def _use_potion_outside_battle(uid):
 
 def _backpack_keyboard(items):
     rows = []
-    if "health_potion" in items:
+    owned = set(items)
+    equipment_types = {
+        "weapon", "armor", "helmet", "shield", "gloves",
+        "boots", "ring", "amulet", "artifact",
+    }
+
+    # Show one action per distinct owned item; quantities remain visible in the list.
+    for item_id in dict.fromkeys(items):
+        data = ITEMS.get(item_id)
+        if not data:
+            continue
+        if data.get("type") in equipment_types:
+            rows.append([InlineKeyboardButton(
+                text="⚙️ Надеть: " + data["name"],
+                callback_data="equip_" + item_id,
+            )])
+
+    if "health_potion" in owned:
         rows.append([InlineKeyboardButton(
             text="💊 Использовать зелье здоровья",
             callback_data="use_health_potion",
         )])
+
+    if any(ITEMS.get(item, {}).get("type") == "material" for item in owned):
+        rows.append([InlineKeyboardButton(
+            text="⚒ Открыть мастерскую",
+            callback_data="open_forge",
+        )])
+
+    if any(ITEMS.get(item, {}).get("type") in equipment_types for item in owned):
+        rows.append([InlineKeyboardButton(
+            text="🛡 Посмотреть надетое снаряжение",
+            callback_data="open_equipment",
+        )])
+
     return InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
 
 
@@ -2253,6 +2283,25 @@ async def battle_action_callback(callback: CallbackQuery):
         callback.from_user.id, callback.message, action,
         request_id=f"callback:{callback.id}",
     )
+
+@dp.callback_query(lambda c: c.data == "open_forge")
+async def backpack_forge_callback(callback: CallbackQuery):
+    await callback.answer()
+    text, keyboard = _forge_view(callback.from_user.id)
+    await callback.message.answer(text, reply_markup=keyboard)
+
+
+@dp.callback_query(lambda c: c.data == "open_equipment")
+async def backpack_equipment_callback(callback: CallbackQuery):
+    await callback.answer()
+    items = get_inventory(callback.from_user.id)
+    equipped = get_equipment(callback.from_user.id)
+    await visual_answer(
+        callback.message,
+        equipment_text(items, equipped),
+        equipment_keyboard(items),
+    )
+
 
 @dp.callback_query(lambda c: c.data == "equipment_menu")
 async def equipment_menu_callback(callback: CallbackQuery):
