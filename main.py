@@ -978,7 +978,9 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         reward = coordinate_search_reward(x, y)
         extra_flags = ["world_looted_sunken_archive"] if (x, y) == (0, 1) else []
         if not grant_reward_once(
-            uid, reward_flag, reward["xp"], reward["credits"], extra_flags=extra_flags
+            uid, reward_flag, reward["xp"], reward["credits"],
+            item=reward["material"], item_quantity=reward["material_quantity"],
+            extra_flags=extra_flags
         ):
             await callback.answer("Эта находка уже была получена.", show_alert=True)
             return
