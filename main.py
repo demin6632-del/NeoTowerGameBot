@@ -1633,28 +1633,42 @@ def _forge_view(user_id, page=0):
     for kind, data in current:
         if kind == "craft":
             lines.extend(["🔨 " + data["name"], data["description"]])
+            missing = []
             if data["materials"]:
                 lines.append("Материалы: " + ", ".join(
                     f'{m["name"]} {m["owned"]}/{m["required"]}'
                     for m in data["materials"]
                 ))
+                missing = [
+                    f'{m["name"]} ×{m["required"] - m["owned"]}'
+                    for m in data["materials"] if m["owned"] < m["required"]
+                ]
             if data["can_craft"]:
                 rows.append([InlineKeyboardButton(
                     text="🔨 Создать: " + data["name"],
                     callback_data="forge:craft:" + data["id"],
                 )])
             else:
-                lines.append("Не хватает материалов.")
+                lines.append("Не хватает: " + ", ".join(missing) + ".")
+                rows.append([InlineKeyboardButton(
+                    text="🔒 Не хватает материалов: " + data["name"],
+                    callback_data="forge:craft:" + data["id"],
+                )])
         else:
             lines.extend([
                 "✦ " + data["name"],
                 f'Уровень: {data["level"]}/3 · {data["stat_name"]}: {data["current_stat"]}',
             ])
+            missing = []
             if data["materials"]:
                 lines.append("Материалы: " + ", ".join(
                     f'{m["name"]} {m["owned"]}/{m["required"]}'
                     for m in data["materials"]
                 ))
+                missing = [
+                    f'{m["name"]} ×{m["required"] - m["owned"]}'
+                    for m in data["materials"] if m["owned"] < m["required"]
+                ]
             if data["can_upgrade"]:
                 rows.append([InlineKeyboardButton(
                     text=f'✦ Усилить: {data["name"]} → {data["next_level"]}',
@@ -1663,7 +1677,11 @@ def _forge_view(user_id, page=0):
             elif data["maxed"]:
                 lines.append("Достигнут максимальный уровень.")
             else:
-                lines.append("Не хватает материалов.")
+                lines.append("Не хватает: " + ", ".join(missing) + ".")
+                rows.append([InlineKeyboardButton(
+                    text="🔒 Не хватает материалов: " + data["name"],
+                    callback_data="forge:upgrade:" + data["id"],
+                )])
         lines.append("")
 
     if not entries:
