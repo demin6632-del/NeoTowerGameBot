@@ -581,6 +581,26 @@
     return exact[id] || null;
   }
 
+  function locationPropAsset(location) {
+    const id = String(location && location.id || "").toLowerCase();
+    const props = {
+      ashen_village: "props/merchant_stall.png",
+      whispering_forest: "props/campfire.png",
+      sunken_archive: "props/ancient_gate.png",
+      black_marsh: "props/stone_well.png",
+      forgotten_cemetery: "props/iron_chest.png",
+      old_observatory: "props/blue_crystal.png",
+      king_sarcophagus: "props/gold_chest.png",
+      sunfractured_keep: "props/ancient_gate.png",
+      northwatch_pass: "props/campfire.png",
+      drowned_harbor: "props/wooden_barrel.png",
+      witness_vault: "props/treasure_pile.png",
+      nameless_gallery: "props/ritual_circle.png",
+      ash_mirror_trap: "props/magic_portal.png"
+    };
+    return props[id] || null;
+  }
+
   function locationAsset(location, region) {
     const id = String(location && location.id || "").toLowerCase();
     const name = String(location && location.name || "").trim().toLowerCase();
@@ -816,6 +836,10 @@
     const world = state.world;
     const card = element("div", "location-card");
     card.append(gameImage(locationAsset(world.location, world.region), "location-art", world.location.name));
+    const landmarkProp = locationPropAsset(world.location);
+    if (landmarkProp) {
+      card.append(gameImage(landmarkProp, "location-prop-art", "Объект локации: " + world.location.name));
+    }
     card.append(element("h3", "", world.location.name));
     card.append(element("p", "", world.location.description));
     card.append(element("div", "coordinates", "КООРДИНАТЫ  " + world.position.x + " : " + world.position.y));
