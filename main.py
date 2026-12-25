@@ -1604,6 +1604,9 @@ async def shop_command(message: Message):
 async def buy_command(message: Message):
     p = require_player(message)
     raw_arg = command_arg(message)
+    if not raw_arg:
+        await message.answer("Укажи предмет для покупки.\nПример: /buy зелье здоровья 5\nДля одного предмета количество можно не указывать.")
+        return
     parts = raw_arg.rsplit(maxsplit=1)
     quantity = 1
     item_arg = raw_arg
