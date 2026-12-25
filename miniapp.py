@@ -399,6 +399,7 @@ async def world_handler(request):
         "region": region_data,
         "regions": region_catalog(flags, x, y),
         "location": {
+            "id": tile["key"],
             "name": tile["name"],
             "icon": tile["icon"],
             "description": tile["description"],
@@ -463,6 +464,7 @@ async def move_handler(request):
         "region": region_data,
         "regions": region_catalog(flags, position["x"], position["y"]),
         "location": {
+            "id": tile["key"],
             "name": tile["name"],
             "icon": tile["icon"],
             "description": tile["description"],
