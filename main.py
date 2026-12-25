@@ -1541,8 +1541,7 @@ async def backpack_command(message: Message):
     await visual_answer(
         message,
         inventory_text(items),
-        main_keyboard(),
-        _backpack_keyboard(items),
+        _backpack_keyboard(items) or main_keyboard(),
     )
 
 
