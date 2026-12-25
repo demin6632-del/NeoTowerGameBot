@@ -366,6 +366,7 @@ async def perform_world_action(user_id, action, choice=None):
                         "choices": [{"id": "shatter_lens", "label": "Разрушить линзу слежения"}, {"id": "study_mark", "label": "Изучить знак двойника"}, {"id": "challenge_echo", "label": "Вызвать Охотника на бой"}]},
                 }
                 guardian_pending = "story_guardian_aftermath_pending:hunted"
+            guardian_pending = "story_guardian_aftermath_pending:hunted"
             if guardian_pending in flags:
                 if (x, y) != (-1, 1):
                     return {"ok": False, "error": "event_not_here"}
