@@ -1272,11 +1272,18 @@ def add_reward(user_id, xp, credits, item=None):
 
 
 def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
-                      extra_flags=None, remove_flags=None):
+                      extra_flags=None, remove_flags=None, item_quantity=1):
     """Atomically grant a one-time reward and persist its story/world marker."""
     if not reward_flag or xp < 0 or credits < 0:
         return False
     if item is not None and item not in ITEMS:
+        return False
+    if (isinstance(item_quantity, bool) or not isinstance(item_quantity, int)
+            or item_quantity < 1 or item_quantity > 99):
+        return False
+    if item is None and item_quantity != 1:
+        return False
+    if item is not None and item_quantity > 1 and ITEMS[item].get("type") != "material":
         return False
 
     extra_flags = list(extra_flags or [])
@@ -1319,7 +1326,7 @@ def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
                     and ITEMS[item].get("type") != "material"):
                 db.rollback()
                 return False
-            inventory.append(item)
+            inventory.extend([item] * item_quantity)
 
         new_xp = player["xp"] + xp
         new_level = max(1, 1 + new_xp // 500)
