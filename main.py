@@ -1561,8 +1561,8 @@ async def use_health_potion_callback(callback: CallbackQuery):
         await visual_answer(
             callback.message,
             f"💊 Зелье использовано вне боя.\n\n❤️ Восстановлено {result['healed']} HP.\n"
-            f"Здоровье: {result['current_hp']}/{result['max_hp']}.",
-            inventory_text(items),
+            f"Здоровье: {result['current_hp']}/{result['max_hp']}.\n\n"
+            + inventory_text(items),
             _backpack_keyboard(items),
         )
     else:
