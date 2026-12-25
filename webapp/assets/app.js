@@ -614,7 +614,10 @@
       king_sarcophagus: "locations/kings_crypt.svg",
       sunfractured_keep: "locations/sunfractured_keep.svg",
       northwatch_pass: "locations/northern_watch_pass.svg",
-      drowned_harbor: "locations/sunken_harbor.svg"
+      drowned_harbor: "locations/sunken_harbor.svg",
+      witness_vault: "locations/underground_prison.png",
+      nameless_gallery: "locations/cathedral.png",
+      ash_mirror_trap: "locations/crystal_cavern.png"
     };
     const nameAssets = {
       "пепельная деревня": "locations/ashen_village.svg",
@@ -628,6 +631,10 @@
       "крепость расколотого солнца": "locations/sunfractured_keep.svg",
       "северный дозорный перевал": "locations/northern_watch_pass.svg",
       "затонувшая гавань": "locations/sunken_harbor.svg",
+      "хранилище свидетеля": "locations/underground_prison.png",
+      "галерея без имён": "locations/cathedral.png",
+      "галерея без имен": "locations/cathedral.png",
+      "зеркальная ловушка": "locations/crystal_cavern.png",
       "пепельные земли": "locations/fallen_eydras_ashlands.svg",
       "топи забвения": "locations/swamps.svg",
       "рубеж расколотого солнца": "locations/split_sun_frontier.svg",
