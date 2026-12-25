@@ -63,6 +63,20 @@ class MaterialRewardTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIn("Шкура чудовища", result["message"])
 
+    async def test_world_search_generates_cache_and_bonus_loot(self):
+        reward = coordinate_search_reward(0, 0)
+        self.assertTrue(reward["container"])
+        self.assertTrue(reward["container_image"].startswith("props/"))
+        self.assertIn(reward["bonus_item"], database.ITEMS)
+        result = await perform_world_action(987651, "search")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["status"], "searched")
+        self.assertEqual(result["discovery"]["container"], reward["container"])
+        self.assertEqual(result["bonus_item"], reward["bonus_item"])
+        inventory = database.get_inventory(987651)
+        self.assertIn(reward["material"], inventory)
+        self.assertIn(reward["bonus_item"], inventory)
+
     async def test_world_battle_grants_region_tier_material_once(self):
         await start_world_encounter(
             987651, "world_pending_2_3_7_0", "world_event_seen_2_3_0",

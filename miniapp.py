@@ -395,6 +395,24 @@ async def world_handler(request):
         get_territory_control_effect,
         telegram_user["id"], region_data["id"]
     )
+    searched = f"world_found_{x}_{y}" in flags
+    discovery = None
+    if searched:
+        cache = coordinate_search_reward(x, y)
+        bonus_id = cache["bonus_item"]
+        bonus_name = ITEMS[bonus_id]["name"]
+        discovery = {
+            "container": cache["container"],
+            "description": cache["container_description"],
+            "image": cache["container_image"],
+            "loot_tier": cache["loot_tier"],
+            "loot_tier_label": cache["loot_tier_label"],
+            "loot": [
+                {"id": cache["material"], "name": ITEMS[cache["material"]]["name"],
+                 "quantity": cache["material_quantity"]},
+                {"id": bonus_id, "name": bonus_name, "quantity": cache["bonus_quantity"]},
+            ],
+        }
     pending_prefix = f"world_pending_{x}_{y}_"
     pending_flag = next((flag for flag in flags if flag.startswith(pending_prefix)), None)
     pending_event = None
@@ -444,7 +462,8 @@ async def world_handler(request):
             "description": tile["description"],
             "landmark": tile["landmark"],
         },
-        "searched": f"world_found_{x}_{y}" in flags,
+        "searched": searched,
+        "discovery": discovery,
         "event_pending": pending_event,
         "marta_available": (x, y) == (0, 0),
         "marta_quest": "completed" if "quest_archive_done" in flags else ("active" if "quest_archive_started" in flags else "available"),

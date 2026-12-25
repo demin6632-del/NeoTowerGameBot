@@ -507,17 +507,87 @@ def material_for_loot_tier(loot_tier):
 
 
 def coordinate_search_reward(x, y):
+    """Generate a stable randomized cache and loot roll for one world coordinate."""
     digest = hashlib.sha256(f"loot:{int(x)}:{int(y)}".encode("utf-8")).digest()
     tier = regional_loot_tier(x, y)
     threat = region_for_coordinates(x, y)["threat"]
     material_quantity = (1 + digest[2] % 2 if threat == 1 else
                          1 + digest[2] % 3 if threat == 2 else
                          2 + digest[2] % 2)
-    return {"xp": 12 + digest[0] % 19 + (threat - 1) * 8,
-            "credits": 8 + digest[1] % 28 + (threat - 1) * 10,
-            "loot_tier": tier["id"], "loot_tier_label": tier["label"],
-            "material": material_for_loot_tier(tier["id"]),
-            "material_quantity": material_quantity}
+
+    # Every coordinate has its own deterministic roll: it feels random to players,
+    # but refreshing or repeating a request cannot reroll the same cache.
+    if threat == 1:
+        bonus_pool = [
+            ("health_potion", 32), ("scrap_metal", 28),
+            ("beast_hide", 20), ("iron_helm", 12), ("tower_shield", 8),
+        ]
+    elif threat == 2:
+        bonus_pool = [
+            ("health_potion", 24), ("beast_hide", 24),
+            ("scrap_metal", 16), ("hunter_blade", 12),
+            ("scout_armor", 10), ("swift_boots", 8), ("old_amulet", 6),
+        ]
+    else:
+        bonus_pool = [
+            ("health_potion", 18), ("abyss_crystal", 18),
+            ("runic_saber", 16), ("reinforced_armor", 14),
+            ("rune_plate", 12), ("warrior_ring", 10),
+            ("heart_amulet", 7), ("abyss_helm", 5),
+        ]
+    roll = digest[4] % 100
+    cumulative = 0
+    bonus_item = bonus_pool[-1][0]
+    for item_id, weight in bonus_pool:
+        cumulative += weight
+        if roll < cumulative:
+            bonus_item = item_id
+            break
+    bonus_quantity = (
+        1 + digest[5] % 2 if bonus_item in {"scrap_metal", "beast_hide", "abyss_crystal"}
+        else 1
+    )
+
+    tile = generate_tile(x, y)
+    if tile["landmark"]:
+        containers = [
+            ("Старый сундук", "Под слоем пепла обнаружился сундук, спрятанный прежними обитателями.", "props/iron_chest.png"),
+            ("Запертый шкаф", "В полуразрушенном помещении ты находишь запертый шкаф с уцелевшими припасами.", "props/wooden_barrel.png"),
+            ("Тайник за кладкой", "За осыпавшейся кладкой скрыта ниша, которую не заметили мародёры.", "props/treasure_pile.png"),
+            ("Сейф хранителей", "В стене здания сохранился сейф старого ордена. Его печать давно потускнела.", "props/gold_chest.png"),
+        ]
+    else:
+        region_id = region_for_coordinates(x, y)["id"]
+        if region_id == "drowned_coast":
+            containers = [
+                ("Морской сундук", "Между обломками судна застрял водонепроницаемый сундук.", "props/wooden_barrel.png"),
+                ("Ящик затонувшего каравана", "В иле лежит грузовой ящик с остатками экспедиционного снаряжения.", "props/iron_chest.png"),
+                ("Тайник контрабандистов", "Под мокрыми досками спрятан тайник контрабандистов.", "props/treasure_pile.png"),
+            ]
+        elif region_id == "northern_wastes":
+            containers = [
+                ("Ледяной тайник", "Под настом обнаружился промёрзший ящик дозорного отряда.", "props/iron_chest.png"),
+                ("Сумка погибшего разведчика", "У скалы лежит сумка, занесённая снегом.", "props/wooden_barrel.png"),
+                ("Складской контейнер", "В снегу виден край старого контейнера с армейской маркировкой.", "props/gold_chest.png"),
+            ]
+        else:
+            containers = [
+                ("Дорожный мешок", "У тропы лежит забытый мешок путешественника.", "props/wooden_barrel.png"),
+                ("Погребённый сундук", "Из-под земли выступает угол старого сундука.", "props/iron_chest.png"),
+                ("Брошенный лагерный ящик", "В остатках лагеря сохранился ящик с припасами.", "props/treasure_pile.png"),
+                ("Тайник под камнями", "Несколько камней уложены слишком ровно: под ними скрыта ниша.", "props/gold_chest.png"),
+            ]
+    container = containers[digest[6] % len(containers)]
+    return {
+        "xp": 12 + digest[0] % 19 + (threat - 1) * 8,
+        "credits": 8 + digest[1] % 28 + (threat - 1) * 10,
+        "loot_tier": tier["id"], "loot_tier_label": tier["label"],
+        "material": material_for_loot_tier(tier["id"]),
+        "material_quantity": material_quantity,
+        "bonus_item": bonus_item, "bonus_quantity": bonus_quantity,
+        "container": container[0], "container_description": container[1],
+        "container_image": container[2],
+    }
 
 COORDINATE_EVENTS = [
     ("🧳 На обочине лежит дорожный мешок. Внутри слышится слабый стук.", "Осторожно открыть", 18, 12),

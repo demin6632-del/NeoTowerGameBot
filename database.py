@@ -1272,7 +1272,8 @@ def add_reward(user_id, xp, credits, item=None):
 
 
 def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
-                      extra_flags=None, remove_flags=None, item_quantity=1):
+                      extra_flags=None, remove_flags=None, item_quantity=1,
+                      extra_items=None):
     """Atomically grant a one-time reward and persist its story/world marker."""
     if not reward_flag or xp < 0 or credits < 0:
         return False
@@ -1283,8 +1284,16 @@ def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
         return False
     if item is None and item_quantity != 1:
         return False
-    if item is not None and item_quantity > 1 and ITEMS[item].get("type") != "material":
+    if item is not None and item_quantity > 1 and ITEMS[item].get("type") not in {"material", "consumable"}:
         return False
+    extra_items = dict(extra_items or {})
+    if len(extra_items) > 4:
+        return False
+    for extra_id, quantity in extra_items.items():
+        if extra_id not in ITEMS or isinstance(quantity, bool) or not isinstance(quantity, int) or not 1 <= quantity <= 99:
+            return False
+        if quantity > 1 and ITEMS[extra_id].get("type") not in {"material", "consumable"}:
+            return False
 
     extra_flags = list(extra_flags or [])
     remove_flags = set(remove_flags or [])
@@ -1320,13 +1329,16 @@ def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
             return False
 
         inventory = [value for value in (player["inventory"] or "").split(",") if value]
-        if item:
-            # Equipment remains unique; crafting materials are stackable resources.
-            if (item in inventory and item != "health_potion"
-                    and ITEMS[item].get("type") != "material"):
-                db.rollback()
-                return False
-            inventory.extend([item] * item_quantity)
+        drops = ([(item, item_quantity)] if item else []) + list(extra_items.items())
+        for drop_id, quantity in drops:
+            # Materials and consumables stack. Equipment stays unique; a duplicate
+            # bonus equipment drop is simply converted by the caller to a fallback.
+            if drop_id in inventory and ITEMS[drop_id].get("type") not in {"material", "consumable"}:
+                if drop_id == item:
+                    db.rollback()
+                    return False
+                continue
+            inventory.extend([drop_id] * quantity)
 
         new_xp = player["xp"] + xp
         new_level = max(1, 1 + new_xp // 500)

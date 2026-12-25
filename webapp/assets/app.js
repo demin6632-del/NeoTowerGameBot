@@ -869,6 +869,22 @@
     }
     card.append(element("h3", "", world.location.name));
     card.append(element("p", "", world.location.description));
+    if (world.discovery) {
+      const discovery = element("div", "story-panel world-event-panel world-discovery-panel");
+      discovery.append(element("div", "eyebrow", "НАЙДЕННАЯ НАХОДКА · " + (world.discovery.loot_tier_label || "").toUpperCase()));
+      discovery.append(gameImage(world.discovery.image, "event-prop-art", world.discovery.container));
+      discovery.append(element("h3", "", world.discovery.container));
+      discovery.append(element("p", "story-narrative", world.discovery.description));
+      const loot = element("div", "discovery-loot-list");
+      (world.discovery.loot || []).forEach((drop) => {
+        const row = element("div", "discovery-loot-row");
+        row.append(element("span", "", displayItemName(drop.name)));
+        row.append(element("strong", "", "×" + drop.quantity));
+        loot.append(row);
+      });
+      discovery.append(loot);
+      card.append(discovery);
+    }
     card.append(element("div", "coordinates", "КООРДИНАТЫ  " + world.position.x + " : " + world.position.y));
     if (world.region) {
       card.append(element("div", "coordinates", "РЕГИОН · " + world.region.name.toUpperCase() +
@@ -2921,7 +2937,9 @@
       const materialQuantity = Math.max(1, Number(result.material_quantity) || 1);
       const materialSuffix = materialQuantity > 1 ? " ×" + materialQuantity : "";
       const materialNotice = result.material ? " Получен материал: " + (materialNames[result.material] || result.material) + materialSuffix + "." : "";
-      state.worldNotice = result.message + (result.xp ? " Получено: " + result.xp + " XP и " + result.credits + " кредитов." : "") + lootNotice + materialNotice;
+      const bonusNotice = result.bonus_name ? " Дополнительная находка: " + displayItemName(result.bonus_name) +
+        (result.bonus_quantity > 1 ? " ×" + result.bonus_quantity : "") + "." : "";
+      state.worldNotice = result.message + (result.xp ? " Получено: " + result.xp + " XP и " + result.credits + " кредитов." : "") + lootNotice + materialNotice + bonusNotice;
       await refreshWorldAction();
     } catch (error) {
       const messages = {

@@ -2,7 +2,7 @@
 import asyncio
 import random
 
-from database import get_story_progress, grant_reward_once, resolve_world_event_once, set_story_progress, rest_player, record_alpha_test_activity
+from database import get_story_progress, get_inventory, grant_reward_once, resolve_world_event_once, set_story_progress, rest_player, record_alpha_test_activity
 from quest_service import QUEST_STAGE_REQUIREMENTS
 from inventory import ITEMS
 from regional_world_service import get_regional_world_state, get_territory_control_effect
@@ -81,10 +81,21 @@ async def perform_world_action(user_id, action, choice=None):
                 ["world_looted_sunken_archive", "story_archive_echo_seen"]
                 if (x, y) == (0, 1) else []
             )
+            owned_items = await asyncio.to_thread(get_inventory, user_id)
+            bonus_item = reward["bonus_item"]
+            bonus_quantity = reward["bonus_quantity"]
+            if bonus_item in owned_items and ITEMS[bonus_item].get("type") not in {"material", "consumable"}:
+                bonus_item = "health_potion"
+                bonus_quantity = 1
+            if bonus_item == reward["material"]:
+                bonus_item = "health_potion"
+                bonus_quantity = 1
             granted = await asyncio.to_thread(
                 grant_reward_once, user_id, reward_flag, reward["xp"],
                 reward["credits"], item=reward["material"],
-                item_quantity=reward["material_quantity"], extra_flags=extra_flags
+                item_quantity=reward["material_quantity"],
+                extra_items={bonus_item: bonus_quantity},
+                extra_flags=extra_flags
             )
             if not granted:
                 return {"ok": True, "status": "already_searched",
@@ -113,13 +124,29 @@ async def perform_world_action(user_id, action, choice=None):
                     "Ты обнаружил тайник. Качество находок: "
                     + reward["loot_tier_label"].lower() + "."
                 )
+            bonus_name = ITEMS[bonus_item]["name"]
+            discovery = {
+                "container": reward["container"],
+                "description": reward["container_description"],
+                "image": reward["container_image"],
+                "loot_tier": reward["loot_tier"],
+                "loot_tier_label": reward["loot_tier_label"],
+                "loot": [
+                    {"id": reward["material"], "name": ITEMS[reward["material"]]["name"],
+                     "quantity": reward["material_quantity"]},
+                    {"id": bonus_item, "name": bonus_name, "quantity": bonus_quantity},
+                ],
+            }
             return {"ok": True, "status": "searched",
                     "message": discovery_message,
                     "xp": reward["xp"], "credits": reward["credits"],
                     "loot_tier": reward["loot_tier"],
                     "loot_tier_label": reward["loot_tier_label"],
                     "material": reward["material"],
-                    "material_quantity": reward["material_quantity"]}
+                    "material_quantity": reward["material_quantity"],
+                    "bonus_item": bonus_item, "bonus_name": bonus_name,
+                    "bonus_quantity": bonus_quantity,
+                    "discovery": discovery}
 
         if action in {"event", "resolve_event"}:
             pending_prefix = f"world_pending_{key}_"
