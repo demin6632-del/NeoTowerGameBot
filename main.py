@@ -1806,7 +1806,7 @@ async def items_command(message: Message):
             bonus = f"восстанавливает {data['heal']} HP"
         else:
             bonus = "без бонуса"
-        lines.append(f"• {item_id} — {data['name']} · {data.get('rarity_label', 'ОБЫЧНЫЙ')} ({bonus})")
+        lines.append(f"• {item_id} — {data['name']} · {rarity_text(data)} ({bonus})")
     await message.answer("📦 ПРЕДМЕТЫ\n\n" + "\n".join(lines))
 
 
@@ -1886,7 +1886,7 @@ async def buy_command(message: Message):
             await message.answer("❌ Покупка не состоялась. Кредиты не списаны, предметы не добавлены. Попробуй ещё раз.")
         return
     await message.answer(
-        f"🛒 Куплено: {ITEMS[item]['name']} · {ITEMS[item].get('rarity_label', 'ОБЫЧНЫЙ')} ×{quantity} за {total_price} кредитов.",
+        f"🛒 Куплено: {ITEMS[item]['name']} · {rarity_text(ITEMS[item])} ×{quantity} за {total_price} кредитов.",
         reply_markup=main_keyboard(),
     )
 
