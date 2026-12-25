@@ -46,7 +46,9 @@ def rarity_text(item):
     item = item or {}
     rarity = item.get("rarity", "common")
     marker = RARITY_MARKS.get(rarity, "⚪")
-    return f"【{marker} {item.get('rarity_label', 'ОБЫЧНЫЙ')}】"
+    label = item.get("rarity_label", "ОБЫЧНЫЙ")
+    # Telegram text messages cannot draw CSS borders; Unicode box corners create a clear framed rarity badge.
+    return f"╔═ {marker} {label} ═╗"
 
 def starter_inventory():
     return ["iron_sword"]
