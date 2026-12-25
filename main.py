@@ -1669,7 +1669,7 @@ def _forge_view(user_id):
             else:
                 lines.append("Не хватает материалов.")
 
-    return "\\n".join(lines), InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
+    return "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
 
 @dp.message(Command("forge"))
 async def forge_command(message: Message):
@@ -1697,7 +1697,7 @@ async def forge_craft_callback(callback: CallbackQuery):
     await callback.answer("Создано: " + result["item"]["name"] + "!")
     text, keyboard = _forge_view(callback.from_user.id)
     await callback.message.answer(
-        "🔨 Предмет создан и добавлен в рюкзак.\\n\\n" + text,
+        "🔨 Предмет создан и добавлен в рюкзак.\n\n" + text,
         reply_markup=keyboard,
     )
 
