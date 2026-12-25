@@ -117,7 +117,9 @@ class FreeRoamTests(unittest.TestCase):
 
     def test_search_rewards_are_stable_per_coordinate(self):
         from world import coordinate_search_reward
-        self.assertEqual(coordinate_search_reward(123, -456), coordinate_search_reward(123, -456))
+        reward = coordinate_search_reward(123, -456)
+        self.assertEqual(reward, coordinate_search_reward(123, -456))
+        self.assertIn(reward["material_quantity"], (1, 2, 3))
 
     def test_coordinate_event_completion_marker_is_stable_and_detectable(self):
         from world import coordinate_event_seen_flag, coordinate_event_was_seen
