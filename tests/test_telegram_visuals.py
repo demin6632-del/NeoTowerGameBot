@@ -118,12 +118,12 @@ class TelegramWorldEventLayoutTests(unittest.TestCase):
     def test_discovery_shows_reward_quality_and_material(self):
         text = format_world_discovery({
             "xp": 20, "credits": 14, "loot_tier_label": "Редкая",
-            "material": "abyss_crystal",
+            "material": "abyss_crystal", "material_quantity": 3,
         })
         self.assertIn("+20 XP", text)
         self.assertIn("+14 кредитов", text)
         self.assertIn("Редкая", text)
-        self.assertIn("Кристалл Бездны", text)
+        self.assertIn("Кристалл Бездны ×3", text)
 
     def test_event_choice_result_has_rewards(self):
         text = format_world_event_result("Помочь путнику", 12, 8)
