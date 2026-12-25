@@ -29,9 +29,9 @@ ITEMS = {
     "heart_amulet": {"name": "❤️ Амулет живого сердца", "type": "amulet", "armor": 12, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ"},
     "abyss_artifact": {"name": "🔮 Артефакт Бездны", "type": "artifact", "damage": 10, "armor": 10, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ"},
     "health_potion": {"name": "💊 Зелье здоровья", "type": "consumable", "heal": 30, "rarity": "common", "rarity_label": "ОБЫЧНЫЙ"},
-    "scrap_metal": {"name": "⚙️ Металлолом", "type": "material", "rarity": "common", "rarity_label": "МАТЕРИАЛ"},
-    "beast_hide": {"name": "🐾 Шкура чудовища", "type": "material", "rarity": "uncommon", "rarity_label": "МАТЕРИАЛ"},
-    "abyss_crystal": {"name": "💎 Кристалл Бездны", "type": "material", "rarity": "rare", "rarity_label": "РЕДКИЙ МАТЕРИАЛ"},
+    "scrap_metal": {"name": "⚙️ Металлолом", "type": "material", "rarity": "common", "rarity_label": "ОБЫЧНЫЙ"},
+    "beast_hide": {"name": "🐾 Шкура чудовища", "type": "material", "rarity": "uncommon", "rarity_label": "НЕОБЫЧНЫЙ"},
+    "abyss_crystal": {"name": "💎 Кристалл Бездны", "type": "material", "rarity": "rare", "rarity_label": "РЕДКИЙ"},
 }
 def starter_inventory():
     return ["iron_sword"]
@@ -48,7 +48,7 @@ def inventory_text(items):
     for item, count in counts.items():
         data = ITEMS[item]
         suffix = f" ×{count}" if count > 1 else ""
-        result += f"• {data['name']}{suffix}\n"
+        result += f"• {data['name']} — {data.get('rarity_label', 'ОБЫЧНЫЙ')}{suffix}\n"
     result += "\n📦 Всего предметов: " + str(sum(counts.values()))
     return result
 def equipment_text(items, equipped=""):
