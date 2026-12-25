@@ -359,7 +359,11 @@ async def inventory_use_handler(request):
     if item_id != "health_potion":
         return _json_error("item_not_usable", 400)
     telegram_user, _player = authenticated
-    result = await asyncio.to_thread(use_health_potion, telegram_user["id"], 30)
+    user_id = telegram_user["id"]
+    # Potions from the backpack are only usable outside an active battle.
+    if await asyncio.to_thread(get_battle_session, user_id):
+        return _json_error("in_battle", 409)
+    result = await asyncio.to_thread(use_health_potion, user_id, 30)
     if result.get("status") != "used":
         statuses = {"full_hp": 409, "no_potion": 409, "no_player": 404}
         return _json_error(result.get("status", "use_failed"), statuses.get(result.get("status"), 400))
