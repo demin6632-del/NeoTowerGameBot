@@ -2038,6 +2038,14 @@ footer { color: #7d8797; }
   border-radius: 14px;
   background: #10131b;
 }
+.location-prop-art {
+  display: block;
+  width: min(100%, 190px);
+  height: 128px;
+  object-fit: contain;
+  margin: 0 auto 14px;
+  filter: drop-shadow(0 10px 18px rgba(0,0,0,.32));
+}
 .battle-enemy-art {
   display: block;
   width: min(100%, 280px);
