@@ -40,7 +40,7 @@ from keyboards import (
     heroes_keyboard, main_keyboard, battle_keyboard, equipment_keyboard
 )
 from heroes import HEROES
-from inventory import inventory_text, equipment_text, ITEMS
+from inventory import inventory_text, equipment_text, ITEMS, rarity_text
 from shop_catalog import SHOP_PRICES, resolve_item_id
 from battle import start_battle, battle_turn
 from tower import MAX_FLOOR
@@ -1650,11 +1650,11 @@ def _forge_view(user_id, page=0):
 
     for kind, data in current:
         if kind == "craft":
-            lines.extend(["🔨 " + data["name"] + " · " + data.get("rarity_label", "ОБЫЧНЫЙ"), data["description"]])
+            lines.extend(["🔨 " + data["name"] + " · " + rarity_text(data), data["description"]])
             missing = []
             if data["materials"]:
                 lines.append("Материалы: " + ", ".join(
-                    f'{m["name"]} [{m.get("rarity_label", "ОБЫЧНЫЙ")}] {m["owned"]}/{m["required"]}'
+                    f'{m["name"]} [{rarity_text(m)}] {m["owned"]}/{m["required"]}'
                     for m in data["materials"]
                 ))
                 missing = [
@@ -1674,7 +1674,7 @@ def _forge_view(user_id, page=0):
                 )])
         else:
             lines.extend([
-                "✦ " + data["name"] + " · " + ITEMS.get(data["id"], {}).get("rarity_label", "ОБЫЧНЫЙ"),
+                "✦ " + data["name"] + " · " + rarity_text(ITEMS.get(data["id"], {})),
                 f'Уровень: {data["level"]}/3 · {data["stat_name"]}: {data["current_stat"]}',
             ])
             missing = []
@@ -1814,7 +1814,7 @@ async def items_command(message: Message):
 async def shop_command(message: Message):
     lines = ["🛒 ЛАВКА БЕЗДНЫ", ""]
     for item_id, price in SHOP_PRICES.items():
-        rarity = ITEMS[item_id].get("rarity_label", "ОБЫЧНЫЙ")
+        rarity = rarity_text(ITEMS[item_id])
         lines.append(f"• {ITEMS[item_id]['name']} — {rarity} · {price} кредитов")
     lines.extend([
         "",
