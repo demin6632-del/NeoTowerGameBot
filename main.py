@@ -1814,7 +1814,8 @@ async def items_command(message: Message):
 async def shop_command(message: Message):
     lines = ["🛒 ЛАВКА БЕЗДНЫ", ""]
     for item_id, price in SHOP_PRICES.items():
-        lines.append(f"• {ITEMS[item_id]['name']} — {price} кредитов")
+        rarity = ITEMS[item_id].get("rarity_label", "ОБЫЧНЫЙ")
+        lines.append(f"• {ITEMS[item_id]['name']} — {rarity} · {price} кредитов")
     lines.extend([
         "",
         "🛍 КАК ПОКУПАТЬ",
