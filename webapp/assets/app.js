@@ -2558,11 +2558,15 @@
     state.crafting.forEach((recipe) => {
       const card = element("article", "skill-node " + (recipe.can_craft ? "available" : "locked"));
       card.append(element("h3", "", recipe.name));
+      card.append(element("span", "rarity-label rarity-label-" + (recipe.rarity || "common"), recipe.rarity_label || "ОБЫЧНЫЙ"));
       card.append(element("p", "battle-meta", recipe.description));
       const materials = element("div", "craft-materials");
       recipe.materials.forEach((material) => {
         const enough = material.owned >= material.required;
-        materials.append(element("div", "craft-material " + (enough ? "enough" : ""), material.name + " · " + material.owned + "/" + material.required));
+        const materialRow = element("div", "craft-material " + (enough ? "enough" : ""));
+        materialRow.append(element("span", "", material.name + " · " + material.owned + "/" + material.required));
+        materialRow.append(element("small", "rarity-label rarity-label-" + (material.rarity || "common"), material.rarity_label || "ОБЫЧНЫЙ"));
+        materials.append(materialRow);
       });
       card.append(materials);
       const stats = [];
