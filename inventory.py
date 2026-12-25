@@ -56,7 +56,7 @@ def equipment_text(items, equipped=""):
     slots = {"weapon": "⚔️ Оружие", "armor": "🛡 Броня", "helmet": "⛑️ Шлем", "shield": "🛡 Щит", "gloves": "🧤 Перчатки", "boots": "🥾 Сапоги", "ring": "💍 Кольцо", "amulet": "📿 Амулет", "artifact": "🔮 Артефакт"}
     lines = []
     for slot, title in slots.items():
-        current = next((ITEMS[item]["name"] for item in equipped_set
+        current = next((f'{ITEMS[item]["name"]} [{ITEMS[item].get("rarity_label", "ОБЫЧНЫЙ")}]' for item in equipped_set
                         if item in items and ITEMS.get(item, {}).get("type") == slot), "нет")
         lines.append(f"{title}: {current}")
     details = []
