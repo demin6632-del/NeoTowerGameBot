@@ -2796,7 +2796,7 @@ async def menu(message: Message):
         await visual_answer(
             message,
             inventory_text(items),
-            main_keyboard()
+            _backpack_keyboard(items) or main_keyboard()
         )
 
     elif message.text == "🧙 ГЕРОЙ":
