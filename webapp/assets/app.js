@@ -821,12 +821,13 @@
     container.append(balance);
     const list = element("div", "item-list");
     state.shop.forEach((item) => {
-      const row = element("div", "item-row");
+      const row = element("div", "item-row rarity-row rarity-" + (item.rarity || "common"));
       const itemImage = itemAsset(item);
       if (itemImage) row.append(gameImage(itemImage, "item-icon-image", item.name));
       else row.append(element("div", "item-icon", itemIcon(item.type)));
       const copy = element("div", "item-copy");
       copy.append(element("strong", "", displayItemName(item.name)));
+      copy.append(element("span", "rarity-label rarity-label-" + (item.rarity || "common"), item.rarity_label || "ОБЫЧНЫЙ"));
       const traits = [];
       if (item.damage !== null) traits.push("Урон +" + item.damage);
       if (item.armor !== null) traits.push("Защита +" + item.armor);
@@ -878,7 +879,10 @@
       const loot = element("div", "discovery-loot-list");
       (world.discovery.loot || []).forEach((drop) => {
         const row = element("div", "discovery-loot-row");
-        row.append(element("span", "", displayItemName(drop.name)));
+        const dropCopy = element("span", "discovery-loot-copy");
+        dropCopy.append(element("span", "", displayItemName(drop.name)));
+        dropCopy.append(element("small", "rarity-label rarity-label-" + (drop.rarity || "common"), drop.rarity_label || "ОБЫЧНЫЙ"));
+        row.append(dropCopy);
         row.append(element("strong", "", "×" + drop.quantity));
         loot.append(row);
       });
