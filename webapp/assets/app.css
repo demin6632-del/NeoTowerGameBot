@@ -2208,3 +2208,17 @@ footer { color: #7d8797; }
   white-space: nowrap;
   color: var(--gold, #d6b36f);
 }
+
+/* Full rarity frames for item cards and rarity labels. */
+.rarity-row {
+  border: 1px solid currentColor;
+  border-left-width: 3px;
+  box-shadow: inset 0 0 16px rgba(255,255,255,.025);
+}
+.rarity-row.rarity-common { color: #aeb5bf; border-color: rgba(174,181,191,.58); }
+.rarity-row.rarity-uncommon { color: #8fc69a; border-color: rgba(115,190,130,.62); }
+.rarity-row.rarity-rare { color: #8db6ed; border-color: rgba(95,151,220,.68); }
+.rarity-row.rarity-epic { color: #c4a0ed; border-color: rgba(178,138,217,.72); }
+.rarity-row.rarity-legendary { color: #f0cf78; border-color: rgba(240,190,76,.78); box-shadow: inset 0 0 18px rgba(240,190,76,.07), 0 0 10px rgba(240,190,76,.07); }
+.rarity-label { display: inline-block; padding: 3px 7px; border: 1px solid currentColor; border-radius: 6px; background: rgba(0,0,0,.2); }
+.rarity-label-legendary { color: #f0cf78; }
