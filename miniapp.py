@@ -24,7 +24,7 @@ from feedback_moderation import inspect_feedback_text
 from combat_service import execute_battle_action
 from inventory import ITEMS
 from shop_catalog import SHOP_PRICES, serialize_shop_catalog
-from world import generate_tile, position_from_flags, coordinate_event, coordinate_event_was_seen, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, region_catalog, region_for_coordinates, region_is_unlocked, REGIONAL_BOSS_ENCOUNTERS, REGIONAL_COMBAT_ENCOUNTERS, regional_loot_tier
+from world import generate_tile, position_from_flags, coordinate_event, coordinate_event_was_seen, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, region_catalog, region_for_coordinates, region_is_unlocked, REGIONAL_BOSS_ENCOUNTERS, REGIONAL_COMBAT_ENCOUNTERS, regional_loot_tier, coordinate_search_reward
 from story import story_keyboard, story_text, story_image_url
 from story_service import choose_story
 from world_service import perform_world_action

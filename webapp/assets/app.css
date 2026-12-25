@@ -2168,3 +2168,35 @@ footer { color: #7d8797; }
   background: linear-gradient(145deg, rgba(24,31,43,.96), rgba(9,13,21,.98));
   box-shadow: 0 8px 20px rgba(0,0,0,.32);
 }
+
+
+/* Discovered world caches and their randomized contents. */
+.world-discovery-panel {
+  margin-top: 16px;
+  padding: 14px;
+}
+.world-discovery-panel .event-prop-art {
+  width: min(100%, 220px);
+  height: 150px;
+  object-fit: contain;
+  margin: 8px auto 12px;
+}
+.discovery-loot-list {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+}
+.discovery-loot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 11px;
+  border: 1px solid rgba(205, 177, 122, .18);
+  border-radius: 9px;
+  background: rgba(8, 11, 17, .42);
+}
+.discovery-loot-row strong {
+  white-space: nowrap;
+  color: var(--gold, #d6b36f);
+}
