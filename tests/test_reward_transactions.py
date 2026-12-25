@@ -90,6 +90,29 @@ class OneTimeRewardTransactionTests(unittest.TestCase):
         self.assertNotIn("bad_reward", json.loads(progress[1]))
         self.assertNotIn("bad_item", json.loads(progress[1]))
 
+    def test_stacked_material_reward_and_marker_are_committed_once_together(self):
+        self.assertTrue(database.grant_reward_once(
+            42, "world_found_4_2", item="scrap_metal", item_quantity=3
+        ))
+        self.assertFalse(database.grant_reward_once(
+            42, "world_found_4_2", item="scrap_metal", item_quantity=3
+        ))
+        player, progress = self.read_state()
+        self.assertEqual(player[6], "iron_sword,scrap_metal,scrap_metal,scrap_metal")
+        self.assertIn("world_found_4_2", json.loads(progress[1]))
+
+    def test_invalid_item_quantity_is_rejected_without_changes(self):
+        self.assertFalse(database.grant_reward_once(
+            42, "bad_quantity", item="scrap_metal", item_quantity=0
+        ))
+        self.assertFalse(database.grant_reward_once(
+            42, "bad_equipment_stack", item="iron_sword", item_quantity=2
+        ))
+        player, progress = self.read_state()
+        self.assertEqual(player[6], "iron_sword")
+        self.assertNotIn("bad_quantity", json.loads(progress[1]))
+        self.assertNotIn("bad_equipment_stack", json.loads(progress[1]))
+
     def test_item_reward_and_marker_are_committed_once_together(self):
         self.assertTrue(database.grant_reward_once(
             42, "quest_potion_rewarded", item="health_potion"
