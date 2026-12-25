@@ -43,10 +43,10 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("ЗАТОНУВШИЙ АРХИВ", result["message"])
         self.assertIn("Погашен изнутри", result["message"])
         self.assertIn("Не впускать того", result["message"])
-        self.assertEqual(
-            reward.call_args.kwargs["extra_flags"],
-            ["world_looted_sunken_archive", "story_archive_echo_seen"],
-        )
+        extra_flags = reward.call_args.kwargs["extra_flags"]
+        self.assertIn("world_looted_sunken_archive", extra_flags)
+        self.assertIn("story_archive_echo_seen", extra_flags)
+        self.assertTrue(any(flag.startswith("world_cache_bonus_") for flag in extra_flags))
 
     async def test_search_does_not_repeat_existing_reward(self):
         progress = {**PLAYER_PROGRESS, "flags": ["world_found_0_0"]}
