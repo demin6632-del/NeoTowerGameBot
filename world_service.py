@@ -4,6 +4,7 @@ import random
 
 from database import get_story_progress, grant_reward_once, resolve_world_event_once, set_story_progress, rest_player, record_alpha_test_activity
 from quest_service import QUEST_STAGE_REQUIREMENTS
+from inventory import ITEMS
 from regional_world_service import get_regional_world_state, get_territory_control_effect
 from world import (
     COORDINATE_EVENTS,
@@ -752,15 +753,39 @@ async def perform_world_action(user_id, action, choice=None):
                 return {"ok": True, "status": "event_resolved",
                         "message": f"Твой выбор: {choice_label}. {consequence}{damage_text}{credit_text} Событие завершено.",
                         "xp": 0, "credits": -actual_loss, "hp_damage": hp_damage}
+            # Resource-focused choices turn exploration events into a reliable
+            # source of crafting materials. The reward remains idempotent because
+            # it is committed under the same one-time event flag as XP and credits.
+            gathering_materials = {
+                (8, "disarm"): "abyss_crystal",
+                (9, "harvest"): "beast_hide",
+                (10, "disable"): "scrap_metal",
+                (13, "gather"): "beast_hide",
+                (14, "salvage"): "scrap_metal",
+                (15, "track"): "beast_hide",
+                (16, "disarm"): "scrap_metal",
+            }
+            material_drop = gathering_materials.get((event_index, choice_id))
+            material_quantity = (
+                1 if material_drop == "abyss_crystal"
+                else 1 + ((abs(x) * 31 + abs(y) * 17 + event_index + serial) % 2)
+                if material_drop else 0
+            )
             granted = await asyncio.to_thread(
                 grant_reward_once, user_id, reward_flag, reward_xp, reward_credits,
+                item=material_drop, item_quantity=material_quantity,
                 remove_flags=[pending]
             )
             if not granted:
                 return {"ok": False, "error": "event_already_rewarded"}
+            material_text = (
+                f" Материал: {ITEMS[material_drop]['name']} ×{material_quantity}."
+                if material_drop else ""
+            )
             return {"ok": True, "status": "event_resolved",
-                    "message": f"Твой выбор: {choice_label}. Исследование завершено.",
-                    "xp": reward_xp, "credits": reward_credits}
+                    "message": f"Твой выбор: {choice_label}. Исследование завершено.{material_text}",
+                    "xp": reward_xp, "credits": reward_credits,
+                    "material": material_drop, "material_quantity": material_quantity}
 
         quests = {
             "marta": {
