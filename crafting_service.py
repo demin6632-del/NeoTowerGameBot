@@ -130,6 +130,8 @@ def build_upgrade_catalog(items, flags):
             "id": item_id,
             "name": item["name"],
             "type": item["type"],
+            "rarity": item.get("rarity", "common"),
+            "rarity_label": item.get("rarity_label", "ОБЫЧНЫЙ"),
             "quantity": quantity,
             "level": level,
             "next_level": next_level if next_level <= MAX_UPGRADE_LEVEL else None,
