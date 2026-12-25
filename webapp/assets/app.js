@@ -954,6 +954,8 @@
       const offer = element("div", "story-panel world-event-panel");
       offer.append(element("div", "eyebrow", "РЕШЕНИЕ ПО ЗАДАНИЮ"));
       offer.append(gameImage(locationAsset(world.location, world.region), "location-art", world.location.name));
+      const offerProp = locationPropAsset(world.location);
+      if (offerProp) offer.append(gameImage(offerProp, "event-prop-art", "Иллюстрация события: " + world.location.name));
       offer.append(element("p", "story-narrative", state.questOffer.message));
       const choices = element("div", "story-choices");
       state.questOffer.choices.forEach((choice) => {
