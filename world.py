@@ -510,10 +510,14 @@ def coordinate_search_reward(x, y):
     digest = hashlib.sha256(f"loot:{int(x)}:{int(y)}".encode("utf-8")).digest()
     tier = regional_loot_tier(x, y)
     threat = region_for_coordinates(x, y)["threat"]
+    material_quantity = (1 + digest[2] % 2 if threat == 1 else
+                         1 + digest[2] % 3 if threat == 2 else
+                         2 + digest[2] % 2)
     return {"xp": 12 + digest[0] % 19 + (threat - 1) * 8,
             "credits": 8 + digest[1] % 28 + (threat - 1) * 10,
             "loot_tier": tier["id"], "loot_tier_label": tier["label"],
-            "material": material_for_loot_tier(tier["id"])}
+            "material": material_for_loot_tier(tier["id"]),
+            "material_quantity": material_quantity}
 
 COORDINATE_EVENTS = [
     ("🧳 На обочине лежит дорожный мешок. Внутри слышится слабый стук.", "Осторожно открыть", 18, 12),
