@@ -101,7 +101,7 @@ async def perform_world_action(user_id, action, choice=None):
             if not granted:
                 return {"ok": True, "status": "already_searched",
                         "message": "Эта находка уже была получена."}
-            await asyncio.to_thread(record_alpha_test_activity, user_id, "search")
+            alpha_result = await asyncio.to_thread(record_alpha_test_activity, user_id, "search")
             if (x, y) == (0, 1):
                 discovery_message = (
                     "🌊 ЗАТОНУВШИЙ АРХИВ\n\n"
@@ -147,7 +147,8 @@ async def perform_world_action(user_id, action, choice=None):
                     "material_quantity": reward["material_quantity"],
                     "bonus_item": bonus_item, "bonus_name": bonus_name,
                     "bonus_quantity": bonus_quantity,
-                    "discovery": discovery}
+                    "discovery": discovery,
+                    "alpha_rewards": alpha_result.get("earned", [])}
 
         if action in {"event", "resolve_event"}:
             pending_prefix = f"world_pending_{key}_"
