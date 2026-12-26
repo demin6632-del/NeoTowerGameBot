@@ -781,9 +781,9 @@ async def feedback_appeal_command(message: Message):
         try:
             await bot.send_message(
                 int(admin_id),
-                f"⚖️ NEXUS · Апелляция №{appeal_id}\\n"
-                f"Игрок: @{message.from_user.username or 'не указан'} · ID {message.from_user.id}\\n"
-                f"Нарушений: {moderation['violations']}/3\\n\\n{appeal_text}"
+                f"⚖️ NEXUS · Апелляция №{appeal_id}\n"
+                f"Игрок: @{message.from_user.username or 'не указан'} · ID {message.from_user.id}\n"
+                f"Нарушений: {moderation['violations']}/3\n\n{appeal_text}"
             )
         except Exception:
             logger.exception("Could not notify admin about feedback appeal")
@@ -912,7 +912,7 @@ async def explore_command(message: Message):
         message,
         "🧭 СВОБОДНОЕ ИССЛЕДОВАНИЕ\n\n"
         "Мир не заканчивается за краем карты. Выбирай направление — новые земли будут открываться по мере путешествия. "
-        "Основная история необязательна и никуда не исчезнет.\\n\\n"
+        "Основная история необязательна и никуда не исчезнет.\n\n"
         + tile_text(*position_from_flags(state["flags"]), state["flags"]),
         reply_markup=coordinate_map_keyboard(state["flags"]),
     )
@@ -936,7 +936,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         await callback.answer()
         await visual_answer(
             callback.message,
-            "🧭 КАРТА ОТКРЫТОГО МИРА\\nНикаких границ: каждый шаг открывает новую территорию.\\n\\n"
+            "🧭 КАРТА ОТКРЫТОГО МИРА\nНикаких границ: каждый шаг открывает новую территорию.\n\n"
             + tile_text(*position_from_flags(flags), flags),
             reply_markup=coordinate_map_keyboard(flags),
         )
@@ -2024,11 +2024,11 @@ async def promo_command(message: Message):
         quantity = result.get("item_quantity", 1)
         reward_lines.append(f"🎁 Предмет: {result['item_name']}" + (f" ×{quantity}" if quantity > 1 else ""))
     await message.answer(
-        "🎉 ПРОМОКОД АКТИВИРОВАН!\\n"
-        "━━━━━━━━━━━━━━━━━━━━\\n"
-        f"🎟 Код: {result['code']}\\n"
-        + "\\n".join(reward_lines)
-        + "\\n\\nНаграда уже зачислена твоему герою."
+        "🎉 ПРОМОКОД АКТИВИРОВАН!\n"
+        "━━━━━━━━━━━━━━━━━━━━\n"
+        f"🎟 Код: {result['code']}\n"
+        + "\n".join(reward_lines)
+        + "\n\nНаграда уже зачислена твоему герою."
     )
 
 
@@ -2059,13 +2059,13 @@ async def promo_create_command(message: Message):
     parts = (message.text or "").split()
     if len(parts) < 4 or len(parts) > 8:
         await message.answer(
-            "🛠 СОЗДАНИЕ ПРОМОКОДА\\n\\n"
-            "Формат:\\n"
-            "/promocreate КОД КРЕДИТЫ ОПЫТ [ЛИМИТ] [СРОК_ДНЕЙ] [ПРЕДМЕТ] [КОЛИЧЕСТВО]\\n\\n"
-            "Примеры:\\n"
-            "/promocreate ABYSS500 500 100 50 7\\n"
-            "/promocreate VOIDGIFT 0 0 100 0 void_reaper\\n"
-            "/promocreate POTION 0 0 100 0 health_potion 5\\n\\n"
+            "🛠 СОЗДАНИЕ ПРОМОКОДА\n\n"
+            "Формат:\n"
+            "/promocreate КОД КРЕДИТЫ ОПЫТ [ЛИМИТ] [СРОК_ДНЕЙ] [ПРЕДМЕТ] [КОЛИЧЕСТВО]\n\n"
+            "Примеры:\n"
+            "/promocreate ABYSS500 500 100 50 7\n"
+            "/promocreate VOIDGIFT 0 0 100 0 void_reaper\n"
+            "/promocreate POTION 0 0 100 0 health_potion 5\n\n"
             "Предмет указывается по ID из каталога или русскому названию. "
             "Количество больше 1 разрешено для зелий и материалов. "
             "Если уникальный предмет уже есть у игрока, код не будет потрачен."
@@ -2119,13 +2119,13 @@ async def promo_create_command(message: Message):
     if reward_item:
         reward_summary.append(f"🎁 Предмет: {ITEMS[reward_item]['name']}" + (f" ×{reward_quantity}" if reward_quantity > 1 else ""))
     await message.answer(
-        "✅ ПРОМОКОД СОЗДАН\\n"
-        "━━━━━━━━━━━━━━━━━━━━\\n"
-        f"🎟 Код: {raw_code}\\n"
-        + "\\n".join(reward_summary)
-        + f"\\n🔢 Лимит: {max_uses} активаций\\n"
+        "✅ ПРОМОКОД СОЗДАН\n"
+        "━━━━━━━━━━━━━━━━━━━━\n"
+        f"🎟 Код: {raw_code}\n"
+        + "\n".join(reward_summary)
+        + f"\n🔢 Лимит: {max_uses} активаций\n"
         + (f"⌛ Действует до: {time.strftime('%d.%m.%Y %H:%M UTC', time.gmtime(expires_at))}" if expires_at else "⌛ Срок действия: без ограничения")
-        + "\\n\\nПередай игрокам только сам код. Для активации они используют /promo КОД."
+        + "\n\nПередай игрокам только сам код. Для активации они используют /promo КОД."
     )
 
 
@@ -2148,9 +2148,9 @@ async def promo_list_command(message: Message):
             state = "лимит исчерпан"
         expires = time.strftime("%d.%m.%Y", time.gmtime(row["expires_at"])) if row["expires_at"] else "без срока"
         lines.append(
-            f"• {row['code']} — {state}\\n"
-            f"  +{row['credits']} кредитов, +{row['xp']} XP\\n"
-            + (f"  Предмет: {ITEMS[row['reward_item']]['name']} ×{row['reward_quantity']}\\n" if row["reward_item"] in ITEMS else "")
+            f"• {row['code']} — {state}\n"
+            f"  +{row['credits']} кредитов, +{row['xp']} XP\n"
+            + (f"  Предмет: {ITEMS[row['reward_item']]['name']} ×{row['reward_quantity']}\n" if row["reward_item"] in ITEMS else "")
             + f"  Использовано: {row['uses']}/{row['max_uses']} · до {expires}"
         )
     await message.answer("\n".join(lines))
@@ -2878,8 +2878,8 @@ async def alpha_group_moderation_handler(message: Message):
             try:
                 await bot.send_message(
                     message.from_user.id,
-                    "🚫 Ты заблокирован в NEXUS — ALPHA TEST.\\n"
-                    f"Причина: {reason}\\n\\n"
+                    "🚫 Ты заблокирован в NEXUS — ALPHA TEST.\n"
+                    f"Причина: {reason}\n\n"
                     "Чтобы обжаловать решение, открой @NeoTowerGameBot, нажми /start, "
                     "затем отправь /alpha_appeal и опиши ситуацию.",
                     reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
