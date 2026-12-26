@@ -19,10 +19,10 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
             patch.object(database, "DATABASE", database_path),
             patch.object(database, "DATABASE_URL", None),
         ]
+        self.addCleanup(self.temp.cleanup)
         for item in database_patches:
             item.start()
             self.addCleanup(item.stop)
-        self.addCleanup(self.temp.cleanup)
         init_db()
 
         inventory_patch = patch("world_service.get_inventory", return_value=[])
