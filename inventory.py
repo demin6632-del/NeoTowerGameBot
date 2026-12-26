@@ -14,7 +14,7 @@ ITEMS = {
     "rune_plate": {"name": "🔷 Рунический панцирь", "type": "armor", "armor": 22, "rarity": "rare", "rarity_label": "РЕДКИЙ"},
     "storm_guard": {"name": "⚡ Броня грозового стража", "type": "armor", "armor": 32, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ"},
     "dragon_scale": {"name": "🐉 Чешуйчатый доспех", "type": "armor", "armor": 40, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ"},
-    "void_aegis": {"name": "🌌 Эгида Пустоты", "type": "armor", "armor": 50, "dodge_chance": 0.05, "hp_bonus": 20, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ"},
+    "void_aegis": {"name": "🌌 Эгида Пустоты", "type": "armor", "armor": 50, "dodge_chance": 0.05, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ"},
     "iron_helm": {"name": "⛑️ Железный шлем", "type": "helmet", "armor": 5, "rarity": "common", "rarity_label": "ОБЫЧНЫЙ"},
     "abyss_helm": {"name": "🌑 Шлем Бездны", "type": "helmet", "armor": 18, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ"},
     "tower_shield": {"name": "🛡 Башенный щит", "type": "shield", "armor": 8, "rarity": "uncommon", "rarity_label": "НЕОБЫЧНЫЙ"},
@@ -26,7 +26,7 @@ ITEMS = {
     "warrior_ring": {"name": "💍 Кольцо бойца", "type": "ring", "damage": 5, "rarity": "rare", "rarity_label": "РЕДКИЙ"},
     "abyss_ring": {"name": "💍 Кольцо Бездны", "type": "ring", "damage": 12, "armor": 5, "crit_chance": 0.05, "lifesteal": 0.05, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ"},
     "old_amulet": {"name": "📿 Древний амулет", "type": "amulet", "armor": 6, "rarity": "rare", "rarity_label": "РЕДКИЙ"},
-    "heart_amulet": {"name": "❤️ Амулет живого сердца", "type": "amulet", "armor": 12, "hp_bonus": 15, "lifesteal": 0.04, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ"},
+    "heart_amulet": {"name": "❤️ Амулет живого сердца", "type": "amulet", "armor": 12, "lifesteal": 0.04, "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ"},
     "abyss_artifact": {"name": "🔮 Артефакт Бездны", "type": "artifact", "damage": 10, "armor": 10, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ"},
     "health_potion": {"name": "💊 Зелье здоровья", "type": "consumable", "heal": 30, "rarity": "common", "rarity_label": "ОБЫЧНЫЙ"},
     "scrap_metal": {"name": "⚙️ Металлолом", "type": "material", "rarity": "common", "rarity_label": "ОБЫЧНЫЙ"},
@@ -50,6 +50,17 @@ def rarity_text(item):
     # Telegram text messages cannot draw CSS borders; Unicode box corners create a clear framed rarity badge.
     return f"╔═ {marker} {label} ═╗"
 
+def item_effects_text(item):
+    effects = []
+    if item.get("crit_chance"):
+        effects.append(f"крит +{int(item['crit_chance'] * 100)}%")
+    if item.get("lifesteal"):
+        effects.append(f"вампиризм {int(item['lifesteal'] * 100)}%")
+    if item.get("dodge_chance"):
+        effects.append(f"уклонение +{int(item['dodge_chance'] * 100)}%")
+    return " · ".join(effects)
+
+
 def starter_inventory():
     return ["iron_sword"]
 def get_item(item_id):
@@ -65,7 +76,8 @@ def inventory_text(items):
     for item, count in counts.items():
         data = ITEMS[item]
         suffix = f" ×{count}" if count > 1 else ""
-        result += f"• {data['name']} — {rarity_text(data)}{suffix}\n"
+        effects = item_effects_text(data)
+        result += f"• {data['name']} — {rarity_text(data)}{suffix}" + (f"\n  ✦ {effects}" if effects else "") + "\n"
     result += "\n📦 Всего предметов: " + str(sum(counts.values()))
     return result
 def equipment_text(items, equipped=""):
@@ -82,5 +94,6 @@ def equipment_text(items, equipped=""):
         if not data or data.get("type") not in slots:
             continue
         stat = " · ".join(part for part in (f"+{data.get('damage', 0)} урона" if data.get("damage") else "", f"+{data.get('armor', 0)} защиты" if data.get("armor") else "") if part)
-        details.append(f"• {data['name']} — {stat} · {rarity_text(data)}")
+        effects = item_effects_text(data)
+        details.append(f"• {data['name']} — {stat} · {rarity_text(data)}" + (f" · ✦ {effects}" if effects else ""))
     return "🛡 СНАРЯЖЕНИЕ\n\n" + "\n".join(lines) + ("\n\n📊 ПРЕДМЕТЫ ДЛЯ СРАВНЕНИЯ\n" + "\n".join(details) if details else "") + "\n\nВыбери предмет для экипировки."
