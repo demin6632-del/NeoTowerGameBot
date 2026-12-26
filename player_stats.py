@@ -31,7 +31,7 @@ def mark_player_registered(user_id):
         db.execute("""INSERT INTO player_activity(user_id,first_seen_at,last_seen_at)
             VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET
             first_seen_at=CASE WHEN player_activity.first_seen_at=0 THEN excluded.first_seen_at ELSE player_activity.first_seen_at END,
-            last_seen_at=GREATEST(player_activity.last_seen_at,excluded.last_seen_at)""",
+            last_seen_at=CASE WHEN player_activity.last_seen_at>excluded.last_seen_at THEN player_activity.last_seen_at ELSE excluded.last_seen_at END""",
             (int(user_id), now, now))
         db.commit()
     finally:
