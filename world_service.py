@@ -13,6 +13,8 @@ from world import (
     coordinate_event_was_seen,
     coordinate_key,
     coordinate_search_reward,
+    coordinate_trap,
+    coordinate_trap_disarm_success,
     COORDINATE_EVENT_CHOICES,
     position_from_flags,
     region_for_coordinates,
@@ -41,7 +43,7 @@ def _next_event_serial(flags, key):
 
 async def perform_world_action(user_id, action, choice=None):
     """Perform one server-validated action at the player's persisted coordinates."""
-    if action not in {"search", "event", "resolve_event", "rest", "marta", "scout", "keeper", "mire", "cartographer"}:
+    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "rest", "marta", "scout", "keeper", "mire", "cartographer"}:
         return {"ok": False, "error": "invalid_world_action"}
 
     lock = world_action_locks.setdefault(user_id, asyncio.Lock())
@@ -50,6 +52,60 @@ async def perform_world_action(user_id, action, choice=None):
         flags = [flag for flag in progress["flags"] if isinstance(flag, str)]
         x, y = position_from_flags(flags)
         key = coordinate_key(x, y)
+
+        if action == "trap":
+            trap = coordinate_trap(x, y)
+            done_flag = f"world_trap_done_{key}"
+            pending_flag = f"world_trap_pending_{key}"
+            if not trap:
+                return {"ok": False, "error": "trap_not_found"}
+            if done_flag in flags:
+                return {"ok": True, "status": "trap_done",
+                        "message": "Механизм уже обезврежен. Здесь больше нет опасности."}
+            if pending_flag not in flags:
+                flags.append(pending_flag)
+                await asyncio.to_thread(
+                    set_story_progress, user_id, progress["scene"], flags,
+                    progress["completed"]
+                )
+            return {"ok": True, "status": "trap",
+                    "message": f"⚠️ ОБНАРУЖЕНА ЛОВУШКА: {trap['name']}\\n\\n{trap['description']}\\n\\nВыбери способ обезвреживания. При неудаче механизм нанесёт урон: {trap['hp_damage']} HP.",
+                    "trap": trap}
+
+        if action == "resolve_trap":
+            trap = coordinate_trap(x, y)
+            pending_flag = f"world_trap_pending_{key}"
+            done_flag = f"world_trap_done_{key}"
+            if not trap or done_flag in flags or pending_flag not in flags:
+                return {"ok": False, "error": "trap_unavailable"}
+            if choice not in {"careful", "swift"}:
+                return {"ok": False, "error": "invalid_trap_choice"}
+            success = coordinate_trap_disarm_success(x, y, choice)
+            if success:
+                granted = await asyncio.to_thread(
+                    grant_reward_once, user_id, done_flag,
+                    trap["xp"], trap["credits"],
+                    item=trap["material"],
+                    item_quantity=trap["material_quantity"],
+                    remove_flags=[pending_flag],
+                )
+                if not granted:
+                    return {"ok": False, "error": "trap_already_resolved"}
+                return {"ok": True, "status": "trap_disarmed",
+                        "message": f"✅ ЛОВУШКА ОБЕЗВРЕЖЕНА\\n\\n{trap['name']} отключена без срабатывания. Ты забираешь материалы из механизма.",
+                        "xp": trap["xp"], "credits": trap["credits"],
+                        "material": trap["material"],
+                        "material_quantity": trap["material_quantity"]}
+            applied = await asyncio.to_thread(
+                resolve_world_event_once, user_id, done_flag,
+                credits_loss=0, remove_flags=[pending_flag],
+                hp_damage=trap["hp_damage"],
+            )
+            if applied is None:
+                return {"ok": False, "error": "trap_already_resolved"}
+            return {"ok": True, "status": "trap_failed",
+                    "message": f"💥 ЛОВУШКА СРАБОТАЛА\\n\\nМеханизм ударил тебя прежде, чем удалось его отключить. Ты получил урон, но сумел выбраться.",
+                    "hp_damage": trap["hp_damage"]}
 
         if action == "rest":
             if (x, y) != (0, 0):
