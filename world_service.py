@@ -69,7 +69,7 @@ async def perform_world_action(user_id, action, choice=None):
                     progress["completed"]
                 )
             return {"ok": True, "status": "trap",
-                    "message": f"⚠️ ОБНАРУЖЕНА ЛОВУШКА: {trap['name']}\\n\\n{trap['description']}\\n\\nВыбери способ обезвреживания. При неудаче механизм нанесёт урон: {trap['hp_damage']} HP.",
+                    "message": f"⚠️ ОБНАРУЖЕНА ЛОВУШКА: {trap['name']}\n\n{trap['description']}\n\nВыбери способ обезвреживания. При неудаче механизм нанесёт урон: {trap['hp_damage']} HP.",
                     "trap": trap}
 
         if action == "resolve_trap":
@@ -92,7 +92,7 @@ async def perform_world_action(user_id, action, choice=None):
                 if not granted:
                     return {"ok": False, "error": "trap_already_resolved"}
                 return {"ok": True, "status": "trap_disarmed",
-                        "message": f"✅ ЛОВУШКА ОБЕЗВРЕЖЕНА\\n\\n{trap['name']} отключена без срабатывания. Ты забираешь материалы из механизма.",
+                        "message": f"✅ ЛОВУШКА ОБЕЗВРЕЖЕНА\n\n{trap['name']} отключена без срабатывания. Ты забираешь материалы из механизма.",
                         "xp": trap["xp"], "credits": trap["credits"],
                         "material": trap["material"],
                         "material_quantity": trap["material_quantity"]}
@@ -104,7 +104,7 @@ async def perform_world_action(user_id, action, choice=None):
             if applied is None:
                 return {"ok": False, "error": "trap_already_resolved"}
             return {"ok": True, "status": "trap_failed",
-                    "message": f"💥 ЛОВУШКА СРАБОТАЛА\\n\\nМеханизм ударил тебя прежде, чем удалось его отключить. Ты получил урон, но сумел выбраться.",
+                    "message": f"💥 ЛОВУШКА СРАБОТАЛА\n\nМеханизм ударил тебя прежде, чем удалось его отключить. Ты получил урон, но сумел выбраться.",
                     "hp_damage": trap["hp_damage"]}
 
         if action == "rest":
@@ -452,7 +452,7 @@ async def perform_world_action(user_id, action, choice=None):
                         )
                     return {
                         "ok": True, "status": "event",
-                        "message": "ПОСЛЕДНЯЯ МАСКА ОХОТНИКА\\n\\nКогда Охотник-отражение падает, его маска не разбивается. Под ней оказывается твоё лицо — но без коронного шрама. На внутренней стороне выгравировано: «Я был создан не вместо тебя. Я был создан, чтобы занять место, которое ты освободил». Маска хранит последнее воспоминание двойника. Ты можешь прочесть его или уничтожить, не позволяя ему вернуться.",
+                        "message": "ПОСЛЕДНЯЯ МАСКА ОХОТНИКА\n\nКогда Охотник-отражение падает, его маска не разбивается. Под ней оказывается твоё лицо — но без коронного шрама. На внутренней стороне выгравировано: «Я был создан не вместо тебя. Я был создан, чтобы занять место, которое ты освободил». Маска хранит последнее воспоминание двойника. Ты можешь прочесть его или уничтожить, не позволяя ему вернуться.",
                         "choice_label": "Что сделать с последней памятью?",
                         "choices": [
                             {"id": "read_mask_memory", "label": "Прочесть память маски"},
