@@ -84,6 +84,9 @@ def serialize_shop_catalog(inventory):
             "damage": ITEMS[item_id].get("damage"),
             "armor": ITEMS[item_id].get("armor"),
             "heal": ITEMS[item_id].get("heal"),
+            "crit_chance": ITEMS[item_id].get("crit_chance", 0),
+            "lifesteal": ITEMS[item_id].get("lifesteal", 0),
+            "dodge_chance": ITEMS[item_id].get("dodge_chance", 0),
         }
         for item_id, price in SHOP_PRICES.items()
     ]
