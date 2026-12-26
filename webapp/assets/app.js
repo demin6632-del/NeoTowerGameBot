@@ -738,6 +738,9 @@
         const stats = [];
         if (current.damage) stats.push("Урон +" + current.damage);
         if (current.armor) stats.push("Защита +" + current.armor);
+        if (current.crit_chance) stats.push("Крит +" + Math.round(current.crit_chance * 100) + "%");
+        if (current.lifesteal) stats.push("Вампиризм " + Math.round(current.lifesteal * 100) + "%");
+        if (current.dodge_chance) stats.push("Уклонение +" + Math.round(current.dodge_chance * 100) + "%");
         details.append(element("small", "", (stats.join(" · ") || current.rarity_label) + (current.upgrade_level ? " · УС. " + current.upgrade_level : "")));
       } else details.append(element("small", "", "Слот свободен"));
       slot.append(details, element("span", "equipment-slot-mark", current ? "✓" : "—"));
@@ -762,6 +765,9 @@
       if (item.damage !== null) traits.push("Урон +" + item.damage);
       if (item.armor !== null) traits.push("Защита +" + item.armor);
       if (item.heal !== null) traits.push("Лечение " + item.heal + " HP");
+      if (item.crit_chance) traits.push("Крит +" + Math.round(item.crit_chance * 100) + "%");
+      if (item.lifesteal) traits.push("Вампиризм " + Math.round(item.lifesteal * 100) + "%");
+      if (item.dodge_chance) traits.push("Уклонение +" + Math.round(item.dodge_chance * 100) + "%");
       copy.append(element("small", "", traits.join(" · ") || (item.type === "material" ? "Материал для крафта и улучшений" : item.type)));
       row.append(copy);
       row.append(element("span", "item-qty", "×" + item.quantity));
@@ -832,6 +838,9 @@
       if (item.damage !== null) traits.push("Урон +" + item.damage);
       if (item.armor !== null) traits.push("Защита +" + item.armor);
       if (item.heal !== null) traits.push("Лечение " + item.heal + " HP");
+      if (item.crit_chance) traits.push("Крит +" + Math.round(item.crit_chance * 100) + "%");
+      if (item.lifesteal) traits.push("Вампиризм " + Math.round(item.lifesteal * 100) + "%");
+      if (item.dodge_chance) traits.push("Уклонение +" + Math.round(item.dodge_chance * 100) + "%");
       traits.push("В наличии: " + item.owned);
       copy.append(element("small", "", traits.join(" · ")));
       row.append(copy);
