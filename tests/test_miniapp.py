@@ -131,6 +131,47 @@ class MiniAppRouteTests(unittest.TestCase):
         self.assertIn(("POST", "/api/v1/promo/admin"), routes)
 
 
+class MiniAppPlayerActivityTests(unittest.IsolatedAsyncioTestCase):
+    async def test_authenticated_miniapp_api_request_records_player_activity(self):
+        from unittest.mock import patch
+
+        self.app = web.Application()
+        register_miniapp_routes(self.app, BOT_TOKEN)
+        client = TestClient(TestServer(self.app))
+        await client.start_server()
+        try:
+            with patch("miniapp.get_player", return_value={"id": 4242, "name": "Test", "hero": "warrior", "hp": 100, "current_hp": 100, "damage": 10, "armor": 5, "level": 1, "xp": 0, "floor": 1, "credits": 0, "tower_cleared": 0}), patch(
+                "miniapp.record_player_activity"
+            ) as record_activity:
+                response = await client.get(
+                    "/api/v1/me",
+                    headers={"Authorization": "tma " + make_init_data(user_id=4242)},
+                )
+                self.assertEqual(response.status, 200)
+                record_activity.assert_called_once_with(4242)
+        finally:
+            await client.close()
+
+    async def test_activity_tracking_failure_does_not_break_miniapp(self):
+        from unittest.mock import patch
+
+        self.app = web.Application()
+        register_miniapp_routes(self.app, BOT_TOKEN)
+        client = TestClient(TestServer(self.app))
+        await client.start_server()
+        try:
+            with patch("miniapp.get_player", return_value={"id": 4242, "name": "Test", "hero": "warrior", "hp": 100, "current_hp": 100, "damage": 10, "armor": 5, "level": 1, "xp": 0, "floor": 1, "credits": 0, "tower_cleared": 0}), patch(
+                "miniapp.record_player_activity", side_effect=RuntimeError("database unavailable")
+            ):
+                response = await client.get(
+                    "/api/v1/me",
+                    headers={"Authorization": "tma " + make_init_data(user_id=4242)},
+                )
+                self.assertEqual(response.status, 200)
+        finally:
+            await client.close()
+
+
 class PromoAdminAccessRouteTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.app = web.Application()
