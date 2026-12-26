@@ -277,8 +277,8 @@ class BattleTurnTests(unittest.TestCase):
         state = start_battle(player, 1)
         state["player_hp"] = 80
         initial_enemy_hp = state["enemy_hp"]
-        with patch("battle.player_attack", return_value=20), \\
-             patch("battle.enemy_attack", return_value=1), \\
+        with patch("battle.player_attack", return_value=20), \
+             patch("battle.enemy_attack", return_value=1), \
              patch("battle.random.random", side_effect=[0.99, 0.01, 0.99]):
             result = battle_turn(player, state, "attack")
         self.assertEqual(result["enemy_hp"], initial_enemy_hp - 27)
