@@ -1004,10 +1004,10 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             "bonus_item": result["bonus_item"],
             "bonus_quantity": result["bonus_quantity"],
         }
-        discovery_text = result.get("message", "") + "\\n\\n" + format_world_discovery(reward)
+        discovery_text = result.get("message", "") + "\n\n" + format_world_discovery(reward)
         for earned in result.get("alpha_rewards", []):
             discovery_text += (
-                f"\\n\\n🎁 НАГРАДА АЛЬФА-ТЕСТИРОВЩИКА: {earned['label']}\\n"
+                f"\n\n🎁 НАГРАДА АЛЬФА-ТЕСТИРОВЩИКА: {earned['label']}\n"
                 f"+{earned['credits']} кредитов · +{earned['xp']} XP"
             )
 
