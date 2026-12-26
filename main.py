@@ -1061,11 +1061,11 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         if result["status"] == "trap_disarmed":
             material_name = ITEMS[result["material"]]["name"]
             message += (
-                f"\\n\\nНаграда: +{result['xp']} XP · +{result['credits']} кредитов"
-                f"\\nМатериал: {material_name} ×{result['material_quantity']}"
+                f"\n\nНаграда: +{result['xp']} XP · +{result['credits']} кредитов"
+                f"\nМатериал: {material_name} ×{result['material_quantity']}"
             )
         else:
-            message += f"\\nУрон: −{result['hp_damage']} HP."
+            message += f"\nУрон: −{result['hp_damage']} HP."
         updated_flags = list(get_story_progress(uid)["flags"])
         await callback.answer("Ловушка обезврежена!" if result["status"] == "trap_disarmed" else "Ловушка сработала!")
         await visual_answer(
