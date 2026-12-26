@@ -36,7 +36,10 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
     async def test_coordinate_search_uses_stable_reward_marker(self):
         with patch("world_service.get_story_progress", return_value=PLAYER_PROGRESS), patch(
             "world_service.grant_reward_once", return_value=True
-        ) as reward:
+        ) as reward, patch(
+            "world_service.record_alpha_test_activity",
+            return_value={"earned": [{"label": "Тестовая награда", "credits": 10, "xp": 5}]},
+        ):
             result = await perform_world_action(42, "search")
         self.assertEqual(result["status"], "searched")
         self.assertGreater(result["xp"], 0)
@@ -48,6 +51,7 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("bonus_item", result)
         self.assertIn("extra_items", reward.call_args.kwargs)
         self.assertTrue(result["discovery"]["container"])
+        self.assertEqual(result["alpha_rewards"][0]["label"], "Тестовая награда")
 
     async def test_sunken_archive_search_reveals_story_clue_and_sets_story_marker(self):
         progress = {**PLAYER_PROGRESS, "flags": ["world_pos_0_1"]}

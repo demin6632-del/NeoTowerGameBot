@@ -46,7 +46,7 @@ from battle import start_battle, battle_turn
 from tower import MAX_FLOOR
 from error_handler import setup_error_handler
 from story import story_keyboard, story_text, story_image_url
-from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_search_reward, coordinate_event, coordinate_event_keyboard, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, coordinate_key, coordinate_event_was_seen)
+from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_event, coordinate_event_keyboard, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, coordinate_key, coordinate_event_was_seen)
 
 world_locks = {}
 alpha_moderation_locks = {}
@@ -973,47 +973,50 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         if (x, y) != position_from_flags(flags):
             await callback.answer("Сначала вернись в эту местность.", show_alert=True)
             return
-        key = coordinate_key(x, y)
-        reward_flag = f"world_found_{key}"
-        if reward_flag in flags:
+
+        # The Telegram bot and Mini App use the same authoritative loot service.
+        # This keeps reward rolls, inventory changes and anti-duplicate markers identical.
+        result = await perform_world_action(uid, "search")
+        if not result.get("ok"):
+            error_messages = {
+                "invalid_world_action": "Исследование сейчас недоступно.",
+            }
+            await callback.answer(
+                error_messages.get(result.get("error"), "Не удалось завершить исследование."),
+                show_alert=True,
+            )
+            return
+        if result.get("status") == "already_searched":
             await callback.answer("Ты уже исследовал это место.")
-            await callback.message.answer("Здесь больше нет найденных припасов. Но можно отправиться дальше.", reply_markup=tile_keyboard(x, y, flags))
+            await callback.message.answer(
+                "Здесь больше нет найденных припасов. Но можно отправиться дальше.",
+                reply_markup=tile_keyboard(x, y, list(get_story_progress(uid)["flags"])),
+            )
             return
-        reward = coordinate_search_reward(x, y)
-        extra_flags = ["world_looted_sunken_archive"] if (x, y) == (0, 1) else []
-        owned_items = get_inventory(uid)
-        bonus_item = reward["bonus_item"]
-        bonus_quantity = reward["bonus_quantity"]
-        if bonus_item in owned_items and ITEMS[bonus_item].get("type") not in {"material", "consumable"}:
-            bonus_item, bonus_quantity = "health_potion", 1
-        if bonus_item == reward["material"]:
-            bonus_item, bonus_quantity = "health_potion", 1
-        reward["bonus_item"] = bonus_item
-        reward["bonus_quantity"] = bonus_quantity
-        cache_bonus_flag = f"world_cache_bonus_{key}_{bonus_item}_{bonus_quantity}"
-        extra_flags.append(cache_bonus_flag)
-        if not grant_reward_once(
-            uid, reward_flag, reward["xp"], reward["credits"],
-            item=reward["material"], item_quantity=reward["material_quantity"],
-            extra_items={bonus_item: bonus_quantity},
-            extra_flags=extra_flags
-        ):
-            await callback.answer("Эта находка уже была получена.", show_alert=True)
-            return
-        flags.append(reward_flag)
-        flags.extend(extra_flags)
-        alpha_result = record_alpha_test_activity(uid, "search")
-        discovery_text = format_world_discovery(reward)
-        if alpha_result.get("earned"):
-            for earned in alpha_result["earned"]:
-                discovery_text += (
-                    f"\n\n🎁 НАГРАДА АЛЬФА-ТЕСТИРОВЩИКА: {earned['label']}\n"
-                    f"+{earned['credits']} кредитов · +{earned['xp']} XP"
-                )
+
+        discovery = result["discovery"]
+        reward = {
+            **discovery,
+            "xp": result["xp"],
+            "credits": result["credits"],
+            "material": result["material"],
+            "material_quantity": result["material_quantity"],
+            "bonus_item": result["bonus_item"],
+            "bonus_quantity": result["bonus_quantity"],
+        }
+        discovery_text = result.get("message", "") + "\n\n" + format_world_discovery(reward)
+        for earned in result.get("alpha_rewards", []):
+            discovery_text += (
+                f"\n\n🎁 НАГРАДА АЛЬФА-ТЕСТИРОВЩИКА: {earned['label']}\n"
+                f"+{earned['credits']} кредитов · +{earned['xp']} XP"
+            )
+
+        updated_flags = list(get_story_progress(uid)["flags"])
         await callback.answer("Находка записана.")
-        await visual_answer(callback.message,
+        await visual_answer(
+            callback.message,
             discovery_text,
-            reply_markup=tile_keyboard(x, y, flags),
+            reply_markup=tile_keyboard(x, y, updated_flags),
         )
         return
 
