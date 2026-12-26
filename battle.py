@@ -230,7 +230,7 @@ def battle_turn(player, state, action):
         else:
             damage = enemy_attack(enemy["damage"], armor_to_apply)
 
-        if enemy.get("trait") == "frenzy":
+        if damage > 0 and enemy.get("trait") == "frenzy":
             every = max(1, int(enemy.get("frenzy_every", 3)))
             if state["enemy_turns"] % every == 0:
                 damage += int(enemy.get("frenzy_bonus", 0))
