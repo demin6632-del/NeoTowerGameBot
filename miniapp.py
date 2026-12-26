@@ -283,6 +283,8 @@ def serialize_inventory(items, equipment, upgrade_levels=None):
             "id": item_id, "name": item["name"], "type": slot_type, "quantity": quantity,
             "equipped": item_id in equipped, "damage": damage, "armor": armor, "heal": item.get("heal"),
             "rarity": item.get("rarity", "common"), "rarity_label": item.get("rarity_label", "ОБЫЧНЫЙ"),
+            "crit_chance": item.get("crit_chance", 0), "lifesteal": item.get("lifesteal", 0),
+            "dodge_chance": item.get("dodge_chance", 0),
             "upgrade_level": level, "upgrade_max_level": 3,
             "equipped_item_name": current["name"] if current else None,
             "damage_diff": (damage or 0) - current_damage if current and damage is not None else None,
