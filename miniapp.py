@@ -235,7 +235,7 @@ async def _authenticated_player(request):
     # Count authenticated Mini App usage alongside Telegram bot activity.
     # Activity tracking is best-effort and must never block gameplay.
     try:
-        await asyncio.to_thread(record_player_activity, telegram_user["id"])
+        await asyncio.to_thread(record_player_activity, telegram_user["id"], "miniapp")
     except Exception:
         logger.exception("Could not record Mini App player activity")
     return (telegram_user, player), None
