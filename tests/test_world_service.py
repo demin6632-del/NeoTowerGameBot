@@ -1,6 +1,10 @@
+import os
+import tempfile
 import unittest
 from unittest.mock import AsyncMock, patch
 
+import database
+from database import init_db
 from world_service import perform_world_action
 
 
@@ -9,6 +13,18 @@ PLAYER_PROGRESS = {"scene": 0, "flags": [], "completed": False}
 
 class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        database_path = os.path.join(self.temp.name, "world-tests.db")
+        database_patches = [
+            patch.object(database, "DATABASE", database_path),
+            patch.object(database, "DATABASE_URL", None),
+        ]
+        self.addCleanup(self.temp.cleanup)
+        for item in database_patches:
+            item.start()
+            self.addCleanup(item.stop)
+        init_db()
+
         inventory_patch = patch("world_service.get_inventory", return_value=[])
         inventory_patch.start()
         self.addCleanup(inventory_patch.stop)
@@ -312,7 +328,7 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
             "world_service.grant_reward_once"
         ) as reward:
             result = await perform_world_action(42, "marta")
-        self.assertEqual(result["status"], "quest_done")
+        self.assertEqual(result["status"], "story_revealed")
         reward.assert_not_called()
 
     async def test_marta_watchfire_chain_requires_all_three_reports(self):
@@ -336,7 +352,10 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
             completed = await perform_world_action(42, "marta")
         self.assertEqual(completed["status"], "quest_completed")
         self.assertEqual((completed["xp"], completed["credits"]), (90, 80))
-        reward.assert_called_once_with(42, "quest_watchfire_chain_done", 90, 80)
+        reward.assert_called_once_with(
+            42, "quest_watchfire_chain_done", 90, 80,
+            extra_flags=["story_fourth_watchfire_unlocked"],
+        )
 
     async def test_marta_watchfire_chain_cannot_pay_twice(self):
         progress = {**PLAYER_PROGRESS, "flags": [
@@ -347,7 +366,7 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
             "world_service.grant_reward_once"
         ) as reward:
             result = await perform_world_action(42, "marta")
-        self.assertEqual(result["status"], "quest_done")
+        self.assertEqual(result["status"], "story_revealed")
         reward.assert_not_called()
 
     async def test_marta_is_only_available_at_starting_village(self):

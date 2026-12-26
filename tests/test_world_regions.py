@@ -81,7 +81,7 @@ class OpenWorldRegionTests(unittest.TestCase):
     def test_each_region_generates_distinct_local_biomes(self):
         from world import REGIONAL_BIOMES, REGIONAL_FEATURES
         samples = {
-            "ashen_reach": (1, 1),
+            "ashen_reach": (2, 1),
             "forgotten_mires": (-5, 1),
             "sunfractured_frontier": (5, 1),
             "northern_wastes": (1, -5),

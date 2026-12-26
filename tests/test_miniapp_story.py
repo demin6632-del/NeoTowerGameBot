@@ -63,7 +63,7 @@ class MiniAppStoryApiTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(response.status, 200)
         self.assertEqual(payload["data"]["scene"], 2)
-        self.assertIn("Элианом", payload["data"]["text"])
+        self.assertIn("Элиан рассказывает", payload["data"]["text"])
 
     async def test_story_choice_uses_shared_service_and_returns_updated_state(self):
         choice_result = {

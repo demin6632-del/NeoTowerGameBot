@@ -32,14 +32,14 @@ class StoryChapterTests(unittest.TestCase):
     def test_help_choice_changes_the_encounter(self):
         helped = story_text(2, ["help", "forest"])
         ignored = story_text(2, ["leave", "road"])
-        self.assertIn("Элианом", helped)
+        self.assertIn("Элиан рассказывает", helped)
         self.assertIn("лечебное зелье", helped)
         self.assertIn("медальон хранителя", ignored)
 
     def test_rune_choice_changes_the_revelation(self):
         touched = story_text(3, ["rune", "help"])
         bypassed = story_text(3, ["bypass", "leave"])
-        self.assertIn("тронный зал Эйдраса", touched)
+        self.assertIn("тронном зале Эйдраса", touched)
         self.assertIn("чёрная искра", touched)
         self.assertIn("обходишь алтарь", bypassed)
         self.assertIn("Башню Пепла", touched)

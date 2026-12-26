@@ -356,7 +356,7 @@ async def perform_world_action(user_id, action, choice=None):
                 # A completed branch landmark can reveal one deeper chamber.
                 depth_sites = {
                     "elian": {"position": (1, 1), "title": "ЗАЛ ПОСЛЕДНЕГО СВИДЕТЕЛЯ",
-                        "message": "ЗА ЗАПЕЧАТАННОЙ СТЕНОЙ\n\nЗа нишей хранилища обнаруживается узкий зал. На полу лежит королевская маска, а на стене — три отпечатка одной ладони: до Исчезновения, во время него и после. Из темноты доносится голос: «Свидетель видел не того, кто вышел. Он видел того, кто вернулся». Можно снять слепок с отпечатка или оставить метку Элиану.",
+                        "message": "ЗАЛ ПОСЛЕДНЕГО СВИДЕТЕЛЯ\n\nЗа нишей хранилища обнаруживается узкий зал. На полу лежит королевская маска, а на стене — три отпечатка одной ладони: до Исчезновения, во время него и после. Из темноты доносится голос: «Свидетель видел не того, кто вышел. Он видел того, кто вернулся». Можно снять слепок с отпечатка или оставить метку Элиану.",
                         "choices": [{"id": "copy_handprint", "label": "Снять слепок с отпечатка"}, {"id": "mark_for_elian", "label": "Оставить метку Элиану"}]},
                     "solo": {"position": (0, 2), "title": "НИЖНЯЯ КАРТА БАШНИ",
                         "message": "НИЖНЯЯ КАРТА БАШНИ\n\nПод галереей открывается карта не этажей, а пустот между ними. Один маршрут ведёт к сердцу первого яруса, другой обрывается у комнаты, которой нет на плане. Ты можешь закрепить безопасный путь или исследовать неизвестный участок.",
@@ -365,34 +365,6 @@ async def perform_world_action(user_id, action, choice=None):
                         "message": "ГНЕЗДО ОХОТНИКА\n\nЗа зеркальными плитами скрыта камера наблюдения. На стенах десятки отражений, но ни одно не повторяет тебя полностью. В центре — след недавней борьбы: двойник тоже пытался уничтожить это место. Можно разрушить линзу слежения или изучить оставленный им знак.",
                         "choices": [{"id": "shatter_lens", "label": "Разрушить линзу слежения"}, {"id": "study_mark", "label": "Изучить знак двойника"}, {"id": "challenge_echo", "label": "Вызвать Охотника на бой"}]},
                 }
-                guardian_pending = "story_guardian_aftermath_pending:hunted"
-            guardian_pending = "story_guardian_aftermath_pending:hunted"
-            if guardian_pending in flags:
-                if (x, y) != (-1, 1):
-                    return {"ok": False, "error": "event_not_here"}
-                outcomes = {
-                    "read_mask_memory": (
-                        "Ты читаешь память маски. Перед Исчезновением герой сам отделил от себя страх и волю к выживанию. Из этой части и возник Охотник. Он не был первым двойником — он был первым, кто отказался исчезнуть.",
-                        "story_guardian_aftermath_clue:hunted:memory",
-                    ),
-                    "destroy_mask": (
-                        "Маска рассыпается в пепел. На миг ты слышишь собственный голос: «Теперь он не сможет вернуться этим путём». Но последнее воспоминание исчезает вместе с ней.",
-                        "story_guardian_aftermath_clue:hunted:destroyed",
-                    ),
-                }
-                selected = outcomes.get(choice)
-                if selected is None:
-                    return {"ok": False, "error": "invalid_event_choice"}
-                consequence, clue_flag = selected
-                granted = await asyncio.to_thread(
-                    grant_reward_once, user_id, "story_guardian_aftermath_done:hunted",
-                    80, 70, extra_flags=[clue_flag, "story_first_floor_route_unlocked:hunted"],
-                    remove_flags=[guardian_pending],
-                )
-                if not granted:
-                    return {"ok": False, "error": "event_already_rewarded"}
-                return {"ok": True, "status": "event_resolved", "message": consequence,
-                        "xp": 80, "credits": 70}
                 depth_pending = next((flag for flag in flags if flag.startswith("story_route_depth_pending:")), None)
                 if depth_pending:
                     depth_route = depth_pending.split(":", 1)[1]
@@ -505,6 +477,33 @@ async def perform_world_action(user_id, action, choice=None):
                 return {"ok": True, "status": "event",
                         "message": event[0], "choice_label": event[1],
                         "choices": [{"id": item[0], "label": item[1]} for item in COORDINATE_EVENT_CHOICES.get(event_index, [])]}
+            guardian_pending = "story_guardian_aftermath_pending:hunted"
+            if guardian_pending in flags:
+                if (x, y) != (-1, 1):
+                    return {"ok": False, "error": "event_not_here"}
+                outcomes = {
+                    "read_mask_memory": (
+                        "Ты читаешь память маски. Перед Исчезновением герой сам отделил от себя страх и волю к выживанию. Из этой части и возник Охотник. Он не был первым двойником — он был первым, кто отказался исчезнуть.",
+                        "story_guardian_aftermath_clue:hunted:memory",
+                    ),
+                    "destroy_mask": (
+                        "Маска рассыпается в пепел. На миг ты слышишь собственный голос: «Теперь он не сможет вернуться этим путём». Но последнее воспоминание исчезает вместе с ней.",
+                        "story_guardian_aftermath_clue:hunted:destroyed",
+                    ),
+                }
+                selected = outcomes.get(choice)
+                if selected is None:
+                    return {"ok": False, "error": "invalid_event_choice"}
+                consequence, clue_flag = selected
+                granted = await asyncio.to_thread(
+                    grant_reward_once, user_id, "story_guardian_aftermath_done:hunted",
+                    80, 70, extra_flags=[clue_flag, "story_first_floor_route_unlocked:hunted"],
+                    remove_flags=[guardian_pending],
+                )
+                if not granted:
+                    return {"ok": False, "error": "event_already_rewarded"}
+                return {"ok": True, "status": "event_resolved", "message": consequence,
+                        "xp": 80, "credits": 70}
             site_pending = next(
                 (flag for flag in flags if flag.startswith("story_route_site_pending:")),
                 None,
