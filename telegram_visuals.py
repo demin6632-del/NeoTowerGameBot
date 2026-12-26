@@ -174,16 +174,26 @@ def format_world_discovery(reward):
     return "\n".join(lines)
 
 
-def format_world_event_result(choice_label, xp, credits):
-    """Present the consequence of a world-event choice as a reward summary."""
-    return "\n".join([
-        "✦ РЕШЕНИЕ ПРИНЯТО",
-        DIVIDER,
-        f"Твой выбор: {str(choice_label).strip()}",
-        "",
-        "🎁 ПОЛУЧЕНО",
-        f"✨ +{int(xp)} XP",
-        f"💰 +{int(credits)} кредитов",
-        DIVIDER,
-        "Путь открыт. Впереди ждут новые события.",
-    ])
+def format_world_event_result(choice_label, xp, credits, message=None,
+                              hp_damage=0, material=None, material_quantity=0):
+    """Present event consequences, including trap damage and recovered materials."""
+    lines = ["✦ РЕШЕНИЕ ПРИНЯТО", DIVIDER]
+    lines.append(str(message).strip() if message else f"Твой выбор: {str(choice_label).strip()}")
+    if hp_damage:
+        lines.append(f"❤️ Потеряно здоровья: {int(hp_damage)} HP")
+    if xp or credits or material:
+        lines.extend(["", "🎁 ПОЛУЧЕНО"])
+        if xp:
+            lines.append(f"✨ +{int(xp)} XP")
+        if credits:
+            lines.append(f"💰 {int(credits):+d} кредитов")
+        if material:
+            from inventory import ITEMS, rarity_text
+            name = ITEMS.get(material, {}).get("name", material)
+            rarity = rarity_text(ITEMS.get(material, {}))
+            quantity = max(1, int(material_quantity or 1))
+            lines.append(f"🧱 {name} ×{quantity} · {rarity}")
+    elif not hp_damage:
+        lines.append("Награда за этот выбор не предусмотрена.")
+    lines.extend([DIVIDER, "Путь открыт. Впереди ждут новые события."])
+    return "\n".join(lines)
