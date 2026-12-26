@@ -328,7 +328,7 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
             "world_service.grant_reward_once"
         ) as reward:
             result = await perform_world_action(42, "marta")
-        self.assertEqual(result["status"], "quest_done")
+        self.assertEqual(result["status"], "story_revealed")
         reward.assert_not_called()
 
     async def test_marta_watchfire_chain_requires_all_three_reports(self):
@@ -366,7 +366,7 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
             "world_service.grant_reward_once"
         ) as reward:
             result = await perform_world_action(42, "marta")
-        self.assertEqual(result["status"], "quest_done")
+        self.assertEqual(result["status"], "story_revealed")
         reward.assert_not_called()
 
     async def test_marta_is_only_available_at_starting_village(self):
