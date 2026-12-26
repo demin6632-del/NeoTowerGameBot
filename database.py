@@ -285,6 +285,16 @@ def init_db():
         created_at INTEGER NOT NULL
     )
     """)
+    if DATABASE_URL:
+        cursor.execute("SELECT column_name FROM information_schema.columns WHERE table_name='promo_codes' AND table_schema=current_schema()")
+        promo_columns = {row["column_name"] for row in cursor.fetchall()}
+    else:
+        cursor.execute("PRAGMA table_info(promo_codes)")
+        promo_columns = {row["name"] for row in cursor.fetchall()}
+    if "reward_item" not in promo_columns:
+        cursor.execute("ALTER TABLE promo_codes ADD COLUMN reward_item TEXT")
+    if "reward_quantity" not in promo_columns:
+        cursor.execute("ALTER TABLE promo_codes ADD COLUMN reward_quantity INTEGER NOT NULL DEFAULT 1")
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS promo_redemptions(
         code TEXT NOT NULL,
@@ -1100,26 +1110,38 @@ def get_inventory(user_id):
     return [item for item in player["inventory"].split(",") if item]
 
 
-def create_promo_code(code, credits, xp, max_uses=100, expires_at=None, created_by=0):
-    """Create one creator-managed promo code; existing codes are never overwritten."""
+def create_promo_code(code, credits, xp, max_uses=100, expires_at=None, created_by=0,
+                     reward_item=None, reward_quantity=1):
+    """Create one creator-managed promo code with optional item reward."""
     code = str(code or "").strip().upper()
+    credits, xp, max_uses, reward_quantity = int(credits), int(xp), int(max_uses), int(reward_quantity)
     if (not code or len(code) > 32 or not code.isascii()
             or not all(ch.isalnum() or ch in "_-" for ch in code)
-            or int(credits) < 0 or int(xp) < 0
-            or int(credits) + int(xp) <= 0
-            or not 1 <= int(max_uses) <= 100_000):
+            or credits < 0 or xp < 0
+            or not 1 <= max_uses <= 100_000):
+        return False
+    if reward_item is not None:
+        reward_item = str(reward_item).strip()
+        item_data = ITEMS.get(reward_item)
+        if not item_data or not 1 <= reward_quantity <= 99:
+            return False
+        if reward_quantity > 1 and item_data.get("type") not in {"material", "consumable"}:
+            return False
+    elif reward_quantity != 1:
+        return False
+    if credits + xp <= 0 and reward_item is None:
         return False
     db = connect()
     try:
         with db:
             cursor = db.execute(
                 """INSERT INTO promo_codes
-                   (code,credits,xp,max_uses,uses,expires_at,created_by,created_at)
-                   VALUES(?,?,?,?,0,?,?,?)
+                   (code,credits,xp,max_uses,uses,expires_at,created_by,created_at,reward_item,reward_quantity)
+                   VALUES(?,?,?,?,0,?,?,?,?,?)
                    ON CONFLICT(code) DO NOTHING""",
-                (code, int(credits), int(xp), int(max_uses),
+                (code, credits, xp, max_uses,
                  int(expires_at) if expires_at is not None else None,
-                 int(created_by), int(time.time())),
+                 int(created_by), int(time.time()), reward_item, reward_quantity),
             )
             return cursor.rowcount == 1
     finally:
@@ -1130,7 +1152,7 @@ def list_promo_codes(limit=30):
     db = connect()
     try:
         return db.execute(
-            """SELECT code,credits,xp,max_uses,uses,expires_at,created_at
+            """SELECT code,credits,xp,max_uses,uses,expires_at,created_at,reward_item,reward_quantity
                FROM promo_codes ORDER BY created_at DESC,code LIMIT ?""",
             (max(1, min(int(limit), 100)),),
         ).fetchall()
@@ -1150,7 +1172,7 @@ def delete_promo_code(code):
 
 
 def redeem_promo_code(user_id, code):
-    """Redeem atomically: a code is limited globally and once per player."""
+    """Redeem atomically: grants currencies, XP and optional items exactly once."""
     code = str(code or "").strip().upper()
     if not code or len(code) > 32:
         return {"status": "invalid"}
@@ -1160,7 +1182,8 @@ def redeem_promo_code(user_id, code):
         db.execute("BEGIN IMMEDIATE")
         lock_clause = " FOR UPDATE" if DATABASE_URL else ""
         promo = db.execute(
-            "SELECT credits,xp,max_uses,uses,expires_at FROM promo_codes WHERE code=?" + lock_clause,
+            "SELECT credits,xp,max_uses,uses,expires_at,reward_item,reward_quantity "
+            "FROM promo_codes WHERE code=?" + lock_clause,
             (code,),
         ).fetchone()
         if not promo:
@@ -1176,7 +1199,8 @@ def redeem_promo_code(user_id, code):
             return {"status": "exhausted"}
 
         player = db.execute(
-            "SELECT xp,level,hp,current_hp,damage,armor,credits FROM players WHERE id=?" + lock_clause,
+            "SELECT xp,level,hp,current_hp,damage,armor,credits,inventory,equipment "
+            "FROM players WHERE id=?" + lock_clause,
             (int(user_id),),
         ).fetchone()
         if not player:
@@ -1190,6 +1214,22 @@ def redeem_promo_code(user_id, code):
         if previous:
             db.rollback()
             return {"status": "already_used"}
+
+        reward_item = promo["reward_item"]
+        reward_quantity = int(promo["reward_quantity"] or 1)
+        inventory = [item for item in (player["inventory"] or "").split(",") if item]
+        equipped = [item for item in (player["equipment"] or "").split(",") if item]
+        if reward_item:
+            item_data = ITEMS.get(reward_item)
+            if not item_data:
+                db.rollback()
+                return {"status": "invalid_reward"}
+            if item_data.get("type") not in {"material", "consumable"} and (
+                reward_item in inventory or reward_item in equipped
+            ):
+                db.rollback()
+                return {"status": "already_owned"}
+            inventory.extend([reward_item] * reward_quantity)
 
         credits = int(promo["credits"])
         xp = int(promo["xp"])
@@ -1206,19 +1246,23 @@ def redeem_promo_code(user_id, code):
             (code, int(user_id), now),
         )
         db.execute(
-            """UPDATE players SET xp=?,level=?,credits=credits+?,hp=?,current_hp=?,damage=?,armor=?
+            """UPDATE players SET xp=?,level=?,credits=credits+?,hp=?,current_hp=?,damage=?,armor=?,inventory=?
                WHERE id=?""",
-            (new_xp, new_level, credits, new_hp, new_current_hp, new_damage, new_armor, int(user_id)),
+            (new_xp, new_level, credits, new_hp, new_current_hp, new_damage, new_armor,
+             ",".join(inventory), int(user_id)),
         )
         db.execute("UPDATE promo_codes SET uses=uses+1 WHERE code=?", (code,))
         db.commit()
-        return {"status": "success", "code": code, "credits": credits, "xp": xp}
+        return {
+            "status": "success", "code": code, "credits": credits, "xp": xp,
+            "item": reward_item, "item_quantity": reward_quantity,
+            "item_name": ITEMS[reward_item]["name"] if reward_item else None,
+        }
     except Exception:
         db.rollback()
         raise
     finally:
         db.close()
-
 
 def add_reward(user_id, xp, credits, item=None):
     """Apply rewards and permanent level-up stat growth atomically."""
