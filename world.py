@@ -453,6 +453,29 @@ LOOT_TIERS = {
     3: {"id": "rare", "label": "Редкая"},
 }
 
+# Weighted bonus drops. Every pool totals 100, so weights are exact percentages.
+# High-threat regions can yield epic gear and, very rarely, legendary equipment.
+BONUS_LOOT_POOLS = {
+    1: [
+        ("health_potion", 32), ("scrap_metal", 28),
+        ("beast_hide", 20), ("iron_helm", 12), ("tower_shield", 8),
+    ],
+    2: [
+        ("health_potion", 22), ("beast_hide", 20),
+        ("scrap_metal", 15), ("hunter_blade", 12),
+        ("scout_armor", 10), ("swift_boots", 8), ("old_amulet", 6),
+        ("storm_halberd", 3), ("storm_guard", 2), ("guardian_shield", 2),
+    ],
+    3: [
+        ("health_potion", 18), ("abyss_crystal", 18),
+        ("runic_saber", 14), ("reinforced_armor", 12),
+        ("rune_plate", 10), ("warrior_ring", 9),
+        ("heart_amulet", 7), ("abyss_helm", 7),
+        ("void_reaper", 1), ("void_aegis", 1), ("abyss_ring", 1),
+        ("void_boots", 1), ("abyss_artifact", 1),
+    ],
+}
+
 REGIONAL_EVENT_IDS = {
     "forgotten_mires": 9,
     "sunfractured_frontier": 10,
@@ -517,24 +540,7 @@ def coordinate_search_reward(x, y):
 
     # Every coordinate has its own deterministic roll: it feels random to players,
     # but refreshing or repeating a request cannot reroll the same cache.
-    if threat == 1:
-        bonus_pool = [
-            ("health_potion", 32), ("scrap_metal", 28),
-            ("beast_hide", 20), ("iron_helm", 12), ("tower_shield", 8),
-        ]
-    elif threat == 2:
-        bonus_pool = [
-            ("health_potion", 24), ("beast_hide", 24),
-            ("scrap_metal", 16), ("hunter_blade", 12),
-            ("scout_armor", 10), ("swift_boots", 8), ("old_amulet", 6),
-        ]
-    else:
-        bonus_pool = [
-            ("health_potion", 18), ("abyss_crystal", 18),
-            ("runic_saber", 16), ("reinforced_armor", 14),
-            ("rune_plate", 12), ("warrior_ring", 10),
-            ("heart_amulet", 7), ("abyss_helm", 5),
-        ]
+    bonus_pool = BONUS_LOOT_POOLS[threat]
     roll = digest[4] % 100
     cumulative = 0
     bonus_item = bonus_pool[-1][0]
