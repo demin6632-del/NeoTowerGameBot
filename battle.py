@@ -49,6 +49,23 @@ def get_equipment_armor_bonus(player, upgrade_levels=None):
     )
 
 
+def get_equipment_effects(player):
+    """Aggregate unique secondary effects from all equipped items."""
+    equipment = player["equipment"] if "equipment" in player.keys() else ""
+    effects = {"crit_chance": 0.0, "lifesteal": 0.0, "dodge_chance": 0.0}
+    for item_id in (equipment or "").split(","):
+        item = ITEMS.get(item_id)
+        if not item:
+            continue
+        for key in effects:
+            effects[key] += float(item.get(key, 0) or 0)
+    # Soft caps prevent stacking from making combat deterministic.
+    effects["crit_chance"] = min(effects["crit_chance"], 0.50)
+    effects["lifesteal"] = min(effects["lifesteal"], 0.25)
+    effects["dodge_chance"] = min(effects["dodge_chance"], 0.25)
+    return effects
+
+
 def player_attack(damage, bonus=0):
     return max(damage + bonus + random.randint(-5, 10), 1)
 
@@ -90,6 +107,7 @@ def battle_turn(player, state, action):
     attack_bonus = get_equipment_bonus(player, upgrade_levels)
     armor_bonus = get_equipment_armor_bonus(player, upgrade_levels)
     effective_armor = player["armor"] + armor_bonus
+    equipment_effects = get_equipment_effects(player)
     log = state["log"]
     enemy = state["enemy"]
 
@@ -140,9 +158,16 @@ def battle_turn(player, state, action):
         if hero == "ninja" and random.random() < skill_crit_chance:
             damage *= 2
             log.append("🎯 Критический выстрел!")
+        if random.random() < equipment_effects["crit_chance"]:
+            damage *= 2
+            log.append("💥 Эффект экипировки: критический удар!")
         dealt = _deal_damage_to_enemy(state, damage, log)
         if dealt:
             log.append(f"✨ {skill_names.get(hero, skill_names['cyborg'])}: нанесено {dealt} урона")
+            healing = int(dealt * equipment_effects["lifesteal"])
+            if healing:
+                state["player_hp"] = min(player["hp"], state["player_hp"] + healing)
+                log.append(f"🩸 Экипировка поглощает жизнь: +{healing} HP")
         if hero == "psionic":
             old_hp = state["player_hp"]
             state["player_hp"] = min(player["hp"], old_hp + skill_healing)
@@ -153,9 +178,16 @@ def battle_turn(player, state, action):
 
     elif action == "attack":
         damage = player_attack(player["damage"], attack_bonus)
+        if random.random() < equipment_effects["crit_chance"]:
+            damage *= 2
+            log.append("💥 Эффект экипировки: критический удар!")
         dealt = _deal_damage_to_enemy(state, damage, log)
         if dealt:
             log.append(f"⚔️ Ты нанёс {dealt} урона")
+            healing = int(dealt * equipment_effects["lifesteal"])
+            if healing:
+                state["player_hp"] = min(player["hp"], state["player_hp"] + healing)
+                log.append(f"🩸 Экипировка поглощает жизнь: +{healing} HP")
 
     # Defending is resolved during enemy retaliation below, so it consumes
     # one enemy turn and applies the reduced damage exactly once.
@@ -187,7 +219,10 @@ def battle_turn(player, state, action):
         is_boss_special = bool(enemy.get("boss")) and state["enemy_turns"] % 3 == 0
         armor_pierce = int(enemy.get("phase_armor_pierce", 0)) if state.get("enemy_phase_two") else 0
         armor_to_apply = max(0, effective_armor - armor_pierce)
-        if is_boss_special:
+        if random.random() < equipment_effects["dodge_chance"]:
+            log.append("💨 Эффект экипировки: ты уклоняешься от атаки!")
+            damage = 0
+        elif is_boss_special:
             phase_multiplier = float(enemy.get("phase_special_multiplier", 1.0)) if state.get("enemy_phase_two") else 1.0
             raw_damage = int(enemy["damage"] * float(enemy.get("special_multiplier", 1.5)) * phase_multiplier)
             damage = max(raw_damage - armor_to_apply, 1)
@@ -201,13 +236,13 @@ def battle_turn(player, state, action):
                 damage += int(enemy.get("frenzy_bonus", 0))
                 log.append(f"🐺 {enemy.get('trait_label', 'Ярость')} усиливает удар!")
 
-        if action == "defend":
+        if damage > 0 and action == "defend":
             damage = max(damage // 2, 1)
             log.append(f"🛡 Защита! Получено {damage} урона")
-        elif action == "skill" and skill_guard_ratio > 0:
+        elif damage > 0 and action == "skill" and skill_guard_ratio > 0:
             damage = max(int(damage * (1 - skill_guard_ratio)), 1)
             log.append(f"🛡 Специализация смягчает ответный удар на {int(skill_guard_ratio * 100)}%. Получено {damage} урона")
-        else:
+        elif damage > 0:
             log.append(f"🤖 Враг нанёс {damage} урона")
         state["player_hp"] = max(0, state["player_hp"] - damage)
 
