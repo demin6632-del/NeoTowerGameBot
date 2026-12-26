@@ -2008,17 +2008,27 @@ async def promo_command(message: Message):
         "exhausted": "🎟 Лимит активаций этого промокода уже исчерпан.",
         "already_used": "ℹ️ Ты уже активировал этот промокод. Повторно использовать его нельзя.",
         "no_player": "Сначала создай героя через /start.",
+        "already_owned": "ℹ️ Этот предмет у тебя уже есть. Промокод не потрачен.",
+        "invalid_reward": "❌ Награда этого промокода больше недоступна.",
     }
     if status != "success":
         await message.answer(messages.get(status, "Не удалось активировать промокод. Попробуй позже."))
         return
 
+    reward_lines = []
+    if result["credits"]:
+        reward_lines.append(f"💰 Кредиты: +{result['credits']}")
+    if result["xp"]:
+        reward_lines.append(f"✨ Опыт: +{result['xp']} XP")
+    if result.get("item"):
+        quantity = result.get("item_quantity", 1)
+        reward_lines.append(f"🎁 Предмет: {result['item_name']}" + (f" ×{quantity}" if quantity > 1 else ""))
     await message.answer(
-        "🎉 ПРОМОКОД АКТИВИРОВАН!\n"
-        "━━━━━━━━━━━━━━━━━━━━\n"
-        f"🎟 Код: {result['code']}\n"        f"💰 Кредиты: +{result['credits']}\n"
-        f"✨ Опыт: +{result['xp']} XP\n\n"
-        "Награда уже зачислена твоему герою."
+        "🎉 ПРОМОКОД АКТИВИРОВАН!\\n"
+        "━━━━━━━━━━━━━━━━━━━━\\n"
+        f"🎟 Код: {result['code']}\\n"
+        + "\\n".join(reward_lines)
+        + "\\n\\nНаграда уже зачислена твоему герою."
     )
 
 
@@ -2047,13 +2057,18 @@ async def promo_create_command(message: Message):
         return
 
     parts = (message.text or "").split()
-    if len(parts) < 4 or len(parts) > 6:
+    if len(parts) < 4 or len(parts) > 8:
         await message.answer(
-            "🛠 СОЗДАНИЕ ПРОМОКОДА\n\n"
-            "Формат:\n/promocreate КОД КРЕДИТЫ ОПЫТ [ЛИМИТ] [СРОК_ДНЕЙ]\n\n"
-            "Пример:\n/promocreate ABYSS500 500 100 50 7\n"
-            "Создаст код на 500 кредитов и 100 XP, максимум 50 активаций, срок 7 дней.\n"
-            "Если лимит не указан — 100 активаций. Если срок не указан или равен 0 — без срока."
+            "🛠 СОЗДАНИЕ ПРОМОКОДА\\n\\n"
+            "Формат:\\n"
+            "/promocreate КОД КРЕДИТЫ ОПЫТ [ЛИМИТ] [СРОК_ДНЕЙ] [ПРЕДМЕТ] [КОЛИЧЕСТВО]\\n\\n"
+            "Примеры:\\n"
+            "/promocreate ABYSS500 500 100 50 7\\n"
+            "/promocreate VOIDGIFT 0 0 100 0 void_reaper\\n"
+            "/promocreate POTION 0 0 100 0 health_potion 5\\n\\n"
+            "Предмет указывается по ID из каталога или русскому названию. "
+            "Количество больше 1 разрешено для зелий и материалов. "
+            "Если уникальный предмет уже есть у игрока, код не будет потрачен."
         )
         return
 
@@ -2066,30 +2081,51 @@ async def promo_create_command(message: Message):
         xp = int(parts[3])
         max_uses = int(parts[4]) if len(parts) >= 5 else 100
         days = int(parts[5]) if len(parts) >= 6 else 0
+        reward_item = resolve_item_id(parts[6]) if len(parts) >= 7 else None
+        reward_quantity = int(parts[7]) if len(parts) >= 8 else 1
     except ValueError:
-        await message.answer("❌ Кредиты, опыт, лимит и срок должны быть целыми числами.")
+        await message.answer("❌ Кредиты, опыт, лимит, срок и количество должны быть целыми числами.")
         return
     if not (0 <= credits <= 1_000_000 and 0 <= xp <= 1_000_000):
-        await message.answer("❌ Награда должна быть от 0 до 1 000 000. Укажи кредиты и/или опыт.")
+        await message.answer("❌ Кредиты и опыт должны быть от 0 до 1 000 000.")
         return
-    if not (1 <= max_uses <= 100_000) or not (0 <= days <= 3650) or (credits == 0 and xp == 0):
-        await message.answer("❌ Проверь награду, лимит активаций (1–100 000) и срок (0–3650 дней).")
+    if not (1 <= max_uses <= 100_000) or not (0 <= days <= 3650):
+        await message.answer("❌ Проверь лимит активаций (1–100 000) и срок (0–3650 дней).")
+        return
+    if reward_item is not None:
+        item_data = ITEMS.get(reward_item)
+        if not item_data:
+            await message.answer("❌ Предмет не найден. Проверь ID или название по каталогу /items.")
+            return
+        if not 1 <= reward_quantity <= 99:
+            await message.answer("❌ Количество предметов должно быть от 1 до 99.")
+            return
+        if reward_quantity > 1 and item_data.get("type") not in {"material", "consumable"}:
+            await message.answer("❌ Оружие, броню и аксессуары можно выдавать только по 1 экземпляру.")
+            return
+    elif credits == 0 and xp == 0:
+        await message.answer("❌ Укажи хотя бы одну награду: кредиты, опыт или предмет.")
         return
 
     expires_at = int(time.time()) + days * 86400 if days else None
-    created = create_promo_code(raw_code, credits, xp, max_uses, expires_at, message.from_user.id)
+    created = create_promo_code(
+        raw_code, credits, xp, max_uses, expires_at, message.from_user.id,
+        reward_item=reward_item, reward_quantity=reward_quantity,
+    )
     if not created:
-        await message.answer("⚠️ Такой промокод уже существует. Выбери другое название.")
+        await message.answer("⚠️ Такой промокод уже существует или параметры награды некорректны.")
         return
+    reward_summary = [f"💰 Кредиты: {credits}", f"✨ Опыт: {xp} XP"]
+    if reward_item:
+        reward_summary.append(f"🎁 Предмет: {ITEMS[reward_item]['name']}" + (f" ×{reward_quantity}" if reward_quantity > 1 else ""))
     await message.answer(
-        "✅ ПРОМОКОД СОЗДАН\n"
-        "━━━━━━━━━━━━━━━━━━━━\n"
-        f"🎟 Код: {raw_code}\n"
-        f"💰 Кредиты: {credits}\n"
-        f"✨ Опыт: {xp} XP\n"
-        f"🔢 Лимит: {max_uses} активаций\n"
+        "✅ ПРОМОКОД СОЗДАН\\n"
+        "━━━━━━━━━━━━━━━━━━━━\\n"
+        f"🎟 Код: {raw_code}\\n"
+        + "\\n".join(reward_summary)
+        + f"\\n🔢 Лимит: {max_uses} активаций\\n"
         + (f"⌛ Действует до: {time.strftime('%d.%m.%Y %H:%M UTC', time.gmtime(expires_at))}" if expires_at else "⌛ Срок действия: без ограничения")
-        + "\n\nПередай игрокам только сам код. Для активации они используют /promo КОД."
+        + "\\n\\nПередай игрокам только сам код. Для активации они используют /promo КОД."
     )
 
 
@@ -2112,9 +2148,10 @@ async def promo_list_command(message: Message):
             state = "лимит исчерпан"
         expires = time.strftime("%d.%m.%Y", time.gmtime(row["expires_at"])) if row["expires_at"] else "без срока"
         lines.append(
-            f"• {row['code']} — {state}\n"
-            f"  +{row['credits']} кредитов, +{row['xp']} XP\n"
-            f"  Использовано: {row['uses']}/{row['max_uses']} · до {expires}"
+            f"• {row['code']} — {state}\\n"
+            f"  +{row['credits']} кредитов, +{row['xp']} XP\\n"
+            + (f"  Предмет: {ITEMS[row['reward_item']]['name']} ×{row['reward_quantity']}\\n" if row["reward_item"] in ITEMS else "")
+            + f"  Использовано: {row['uses']}/{row['max_uses']} · до {expires}"
         )
     await message.answer("\n".join(lines))
 
