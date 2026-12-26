@@ -10,8 +10,15 @@ def _ensure_table(db):
         last_seen_at BIGINT NOT NULL DEFAULT 0
     )""")
     db.execute("CREATE INDEX IF NOT EXISTS idx_player_activity_last_seen ON player_activity(last_seen_at)")
+    db.execute("""CREATE TABLE IF NOT EXISTS player_activity_sources (
+        user_id BIGINT NOT NULL,
+        source TEXT NOT NULL,
+        last_seen_at BIGINT NOT NULL,
+        PRIMARY KEY(user_id, source)
+    )""")
+    db.execute("CREATE INDEX IF NOT EXISTS idx_player_activity_sources_seen ON player_activity_sources(source, last_seen_at)")
 
-def record_player_activity(user_id):
+def record_player_activity(user_id, source="telegram"):
     now = int(time.time())
     db = connect()
     try:
@@ -49,6 +56,10 @@ def get_player_statistics(now=None):
             "total_players": q("SELECT COUNT(*) AS n FROM players"),
             "active_24h": q("SELECT COUNT(*) AS n FROM player_activity WHERE last_seen_at>=?", (now-86400,)),
             "active_7d": q("SELECT COUNT(*) AS n FROM player_activity WHERE last_seen_at>=?", (now-7*86400,)),
+            "telegram_active_24h": q("SELECT COUNT(DISTINCT user_id) AS n FROM player_activity_sources WHERE source='telegram' AND last_seen_at>=?", (now-86400,)),
+            "telegram_active_7d": q("SELECT COUNT(DISTINCT user_id) AS n FROM player_activity_sources WHERE source='telegram' AND last_seen_at>=?", (now-7*86400,)),
+            "miniapp_active_24h": q("SELECT COUNT(DISTINCT user_id) AS n FROM player_activity_sources WHERE source='miniapp' AND last_seen_at>=?", (now-86400,)),
+            "miniapp_active_7d": q("SELECT COUNT(DISTINCT user_id) AS n FROM player_activity_sources WHERE source='miniapp' AND last_seen_at>=?", (now-7*86400,)),
             "alpha_testers": q("SELECT COUNT(*) AS n FROM alpha_testers WHERE active=1"),
             "new_today": q("SELECT COUNT(*) AS n FROM player_activity WHERE first_seen_at>=? AND first_seen_at>0", (day_start,)),
         }
