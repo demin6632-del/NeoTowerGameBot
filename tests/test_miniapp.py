@@ -140,7 +140,7 @@ class MiniAppPlayerActivityTests(unittest.IsolatedAsyncioTestCase):
         client = TestClient(TestServer(self.app))
         await client.start_server()
         try:
-            with patch("miniapp.get_player", return_value={"id": 4242, "name": "Test"}), patch(
+            with patch("miniapp.get_player", return_value={"id": 4242, "name": "Test", "hero": "warrior", "hp": 100, "current_hp": 100, "damage": 10, "armor": 5, "level": 1, "xp": 0, "floor": 1, "credits": 0, "tower_cleared": 0}), patch(
                 "miniapp.record_player_activity"
             ) as record_activity:
                 response = await client.get(
@@ -160,7 +160,7 @@ class MiniAppPlayerActivityTests(unittest.IsolatedAsyncioTestCase):
         client = TestClient(TestServer(self.app))
         await client.start_server()
         try:
-            with patch("miniapp.get_player", return_value={"id": 4242, "name": "Test"}), patch(
+            with patch("miniapp.get_player", return_value={"id": 4242, "name": "Test", "hero": "warrior", "hp": 100, "current_hp": 100, "damage": 10, "armor": 5, "level": 1, "xp": 0, "floor": 1, "credits": 0, "tower_cleared": 0}), patch(
                 "miniapp.record_player_activity", side_effect=RuntimeError("database unavailable")
             ):
                 response = await client.get(
