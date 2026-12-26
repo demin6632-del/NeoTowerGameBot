@@ -476,6 +476,7 @@ async def perform_world_action(user_id, action, choice=None):
                     progress["completed"]
                 )
                 return {"ok": True, "status": "event",
+                        "event_index": event_index,
                         "message": event[0], "choice_label": event[1],
                         "choices": [{"id": item[0], "label": item[1]} for item in COORDINATE_EVENT_CHOICES.get(event_index, [])]}
             guardian_pending = "story_guardian_aftermath_pending:hunted"
@@ -758,8 +759,28 @@ async def perform_world_action(user_id, action, choice=None):
                     "message": f"Ты решил вступить в бой. Противник: {enemy_name}.",
                     "loot_tier": enemy_config.get("loot_tier") if enemy_config else regional_loot_tier(x, y)["id"],
                     "battle_state": started["state"]}
+            if event_index == 5 and choice_id == "disarm":
+                if random.randrange(100) >= 75:
+                    trap_damage = 14
+                    actual_loss = await asyncio.to_thread(
+                        resolve_world_event_once, user_id, reward_flag, 0,
+                        remove_flags=[pending], hp_damage=trap_damage
+                    )
+                    if actual_loss is None:
+                        return {"ok": False, "error": "event_already_rewarded"}
+                    return {
+                        "ok": True, "status": "event_resolved", "xp": 0, "credits": 0,
+                        "hp_damage": trap_damage,
+                        "message": (
+                            "Твой выбор: осторожно обезвредить механизм. "
+                            "Одна из пластин просела под рукой — ловушка сработала. "
+                            f"Получено {trap_damage} урона. Награда не получена; "
+                            "механизм больше не представляет опасности."
+                        ),
+                    }
+
             penalty = COORDINATE_EVENT_PENALTIES.get((event_index, choice_id), 0)
-            hp_damage = {(7, "break"): 18, (8, "snatch"): 12}.get((event_index, choice_id), 0)
+            hp_damage = {(5, "rush"): 16, (7, "break"): 18, (8, "snatch"): 12}.get((event_index, choice_id), 0)
             if penalty or hp_damage:
                 if hp_damage:
                     actual_loss = await asyncio.to_thread(
@@ -786,6 +807,7 @@ async def perform_world_action(user_id, action, choice=None):
             # source of crafting materials. The reward remains idempotent because
             # it is committed under the same one-time event flag as XP and credits.
             gathering_materials = {
+                (5, "disarm"): "scrap_metal",
                 (8, "disarm"): "abyss_crystal",
                 (9, "harvest"): "beast_hide",
                 (10, "disable"): "scrap_metal",
