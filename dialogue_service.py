@@ -119,17 +119,16 @@ def dialogue_for_location(x, y, flags=None):
         choices = [
             {"id": topic_id, "label": topic[0]}
             for topic_id, topic in npc["topics"].items()
-            if topic_id != BONUS_TOPICS.get(npc_id) or relation >= 2
+            if (topic_id != BONUS_TOPICS.get(npc_id) or relation >= 2)
+            and not (
+                npc_id == "marta"
+                and topic_id == "aftermath"
+                and (
+                    not any(flag.startswith("story_memory_route:") for flag in flags)
+                    or "dialogue:marta:aftermath" in flags
+                )
+            )
         ]
-        if (
-            npc_id == "marta"
-            and any(flag.startswith("story_memory_route:") for flag in flags)
-            and "dialogue:marta:aftermath" not in flags
-        ):
-            choices.append({
-                "id": "aftermath",
-                "label": DIALOGUES["marta"]["topics"]["aftermath"][0],
-            })
         return {
             "id": npc_id, "name": npc["name"],
             "relationship": {"score": relation, "label": RELATIONSHIP_LABELS[relation]},
