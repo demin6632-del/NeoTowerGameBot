@@ -1029,66 +1029,76 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         if (x, y) != position_from_flags(flags):
             await callback.answer("Событие доступно только в текущей местности.", show_alert=True)
             return
-        event = coordinate_event(x, y)
-        event_index = COORDINATE_EVENTS.index(event)
-        if coordinate_event_was_seen(flags, x, y, event_index):
-            await callback.answer("Это событие в этой местности уже завершено.")
-            await callback.message.answer(
-                "Ты уже исследовал эту встречу. Можешь продолжить путь.",
-                reply_markup=tile_keyboard(x, y, flags),
-            )
+
+        result = await perform_world_action(uid, "event")
+        if not result.get("ok"):
+            await callback.answer("Событие сейчас недоступно.", show_alert=True)
             return
-        pending = f"world_pending_{coordinate_key(x, y)}_{event_index}"
-        if pending not in flags:
-            flags = [f for f in flags if not f.startswith(f"world_pending_{coordinate_key(x, y)}_")]
-            flags.append(pending)
-            save_flags()
+        event_index = result.get("event_index")
+        event = COORDINATE_EVENTS[event_index] if event_index is not None else None
+        event_label = event[1] if event else result.get("choice_label", "Выбери, как поступить:")
         await callback.answer()
-        await visual_answer(callback.message,
-            format_world_event(event[0]),
-            reply_markup=coordinate_event_keyboard(x, y, event_index, event[1]),
+        await visual_answer(
+            callback.message,
+            format_world_event(result["message"]),
+            reply_markup=coordinate_event_keyboard(
+                x, y, event_index, event_label, choices=result.get("choices", [])
+            ),
         )
         return
-    if len(action) in {5, 6} and action[1] == "resolve_at":
+
+    if action[1] in {"resolve_at", "resolve_choice"}:
         try:
-            x, y, event_index = int(action[2]), int(action[3]), int(action[4])
+            if action[1] == "resolve_at" and len(action) in {5, 6}:
+                x, y, event_index = int(action[2]), int(action[3]), int(action[4])
+                selected_id = action[5] if len(action) == 6 else None
+            elif action[1] == "resolve_choice" and len(action) == 5:
+                x, y = int(action[2]), int(action[3])
+                selected_id = action[4]
+            else:
+                raise ValueError
         except ValueError:
-            await callback.answer("Неверное событие.", show_alert=True)
+            await callback.answer("Неверный выбор события.", show_alert=True)
             return
-        if (x, y) != position_from_flags(flags) or not 0 <= event_index < len(COORDINATE_EVENTS):
+        if (x, y) != position_from_flags(flags):
             await callback.answer("Событие больше недоступно.", show_alert=True)
             return
-        pending = f"world_pending_{coordinate_key(x, y)}_{event_index}"
-        if coordinate_event_was_seen(flags, x, y, event_index) or pending not in flags:
-            await callback.answer("Это событие уже завершено.", show_alert=True)
+
+        result = await perform_world_action(uid, "resolve_event", choice=selected_id)
+        if not result.get("ok"):
+            errors = {
+                "event_unavailable": "Это событие уже завершено или недоступно.",
+                "event_already_rewarded": "Награда за это событие уже получена.",
+                "invalid_event_choice": "Этот вариант выбора недоступен.",
+            }
+            await callback.answer(errors.get(result.get("error"), "Не удалось завершить событие."), show_alert=True)
             return
 
-        event = COORDINATE_EVENTS[event_index]
-        options = COORDINATE_EVENT_CHOICES.get(event_index, [])
-        selected_id = action[5] if len(action) == 6 else None
-        selected = next((option for option in options if option[0] == selected_id), None)
-        if selected is None and selected_id is None:
-            selected = next(
-                (option for option in options if option[2:] == (event[2], event[3])),
-                None,
+        if result.get("status") == "world_battle":
+            player = get_player(uid)
+            await callback.answer("Начинается сражение!")
+            await visual_answer(
+                callback.message,
+                format_battle_status(player, result["battle_state"], player["floor"], continuation=False),
+                reply_markup=battle_keyboard(),
             )
-        if selected is None:
-            await callback.answer("Этот вариант выбора недоступен.", show_alert=True)
             return
 
-        _choice_id, choice_label, reward_xp, reward_credits = selected
-        event_flag = f"world_event_seen_{coordinate_key(x, y)}_{event_index}"
-        if not grant_reward_once(
-            uid, event_flag, reward_xp, reward_credits, remove_flags=[pending]
-        ):
-            await callback.answer("Награда за это событие уже получена.", show_alert=True)
-            return
-        flags = [f for f in flags if f != pending]
-        flags.append(event_flag)
+        updated_flags = list(get_story_progress(uid)["flags"])
+        event_text = format_world_event_result(
+            selected_id or "Решение принято",
+            result.get("xp", 0),
+            result.get("credits", 0),
+            message=result.get("message"),
+            hp_damage=result.get("hp_damage", 0),
+            material=result.get("material"),
+            material_quantity=result.get("material_quantity", 0),
+        )
         await callback.answer("Решение принято.")
-        await callback.message.answer(
-            format_world_event_result(choice_label, reward_xp, reward_credits),
-            reply_markup=tile_keyboard(x, y, flags),
+        await visual_answer(
+            callback.message,
+            event_text,
+            reply_markup=tile_keyboard(x, y, updated_flags),
         )
         return
 

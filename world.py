@@ -801,16 +801,25 @@ def coordinate_event_seen_flag(x, y, event_index):
 def coordinate_event_was_seen(flags, x, y, event_index):
     return coordinate_event_seen_flag(x, y, event_index) in flags
 
-def coordinate_event_keyboard(x, y, event_index, label):
-    options = COORDINATE_EVENT_CHOICES.get(event_index, [])
-    rows = [
-        [InlineKeyboardButton(
-            text=choice_label,
-            callback_data=f"world:resolve_at:{x}:{y}:{event_index}:{choice_id}",
-        )]
-        for choice_id, choice_label, _xp, _credits in options
-    ]
-    if not rows:
+def coordinate_event_keyboard(x, y, event_index, label, choices=None):
+    """Build Telegram choices from the authoritative world-service response."""
+    if choices is None:
+        choices = [
+            {"id": item[0], "label": item[1]}
+            for item in COORDINATE_EVENT_CHOICES.get(event_index, [])
+        ]
+    rows = []
+    for option in choices:
+        choice_id = option.get("id")
+        choice_label = option.get("label")
+        if not isinstance(choice_id, str) or not isinstance(choice_label, str):
+            continue
+        if event_index is None:
+            callback_data = f"world:resolve_choice:{x}:{y}:{choice_id}"
+        else:
+            callback_data = f"world:resolve_at:{x}:{y}:{event_index}:{choice_id}"
+        rows.append([InlineKeyboardButton(text=choice_label, callback_data=callback_data)])
+    if not rows and event_index is not None:
         rows.append([InlineKeyboardButton(
             text=f"➡️ {label}",
             callback_data=f"world:resolve_at:{x}:{y}:{event_index}",

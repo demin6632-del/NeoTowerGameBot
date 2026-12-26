@@ -95,6 +95,7 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
             result = await perform_world_action(42, "event")
         self.assertEqual(result["status"], "event")
         self.assertEqual(result["message"], COORDINATE_EVENTS[event_index][0])
+        self.assertEqual(result["event_index"], event_index)
         saved_flags = save.call_args.args[2]
         self.assertIn(f"world_pending_0_0_{event_index}_0", saved_flags)
 
@@ -182,7 +183,42 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "event_resolved")
         self.assertEqual(result["credits"], -7)
         self.assertIn("потеряно 7 кредитов", result["message"])
-        resolve.assert_called_once_with(42, "world_event_seen_0_0_3", 12, remove_flags=[pending])
+        resolve.assert_called_once_with(
+            42, "world_event_seen_0_0_3", 12, remove_flags=[pending], hp_damage=16
+        )
+        self.assertEqual(result["hp_damage"], 16)
+        reward.assert_not_called()
+
+    async def test_trap_disarm_success_grants_material_and_reward_once(self):
+        pending = "world_pending_0_0_5_3"
+        progress = {**PLAYER_PROGRESS, "flags": [pending]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.random.randrange", return_value=20
+        ), patch("world_service.grant_reward_once", return_value=True) as reward:
+            result = await perform_world_action(42, "resolve_event", choice="disarm")
+        self.assertEqual(result["status"], "event_resolved")
+        self.assertEqual((result["xp"], result["credits"]), (18, 8))
+        self.assertEqual(result["material"], "scrap_metal")
+        self.assertGreaterEqual(result["material_quantity"], 1)
+        self.assertEqual(reward.call_args.args[1], "world_event_seen_0_0_3")
+        self.assertEqual(reward.call_args.kwargs["item"], "scrap_metal")
+        self.assertEqual(reward.call_args.kwargs["remove_flags"], [pending])
+
+    async def test_trap_disarm_failure_applies_hp_damage_and_consumes_event_without_loot(self):
+        pending = "world_pending_0_0_5_3"
+        progress = {**PLAYER_PROGRESS, "flags": [pending]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.random.randrange", return_value=95
+        ), patch("world_service.resolve_world_event_once", return_value=0) as resolve, patch(
+            "world_service.grant_reward_once"
+        ) as reward:
+            result = await perform_world_action(42, "resolve_event", choice="disarm")
+        self.assertEqual(result["status"], "event_resolved")
+        self.assertEqual(result["hp_damage"], 14)
+        self.assertIn("ловушка сработала", result["message"])
+        resolve.assert_called_once_with(
+            42, "world_event_seen_0_0_3", 0, remove_flags=[pending], hp_damage=14
+        )
         reward.assert_not_called()
 
     async def test_ambush_escape_applies_bounded_treatment_cost(self):
