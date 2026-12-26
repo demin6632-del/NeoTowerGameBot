@@ -46,7 +46,7 @@ from battle import start_battle, battle_turn
 from tower import MAX_FLOOR
 from error_handler import setup_error_handler
 from story import story_keyboard, story_text, story_image_url
-from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_event, coordinate_event_keyboard, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, coordinate_key, coordinate_event_was_seen)
+from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_event, coordinate_event_keyboard, coordinate_trap, coordinate_trap_keyboard, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, coordinate_key, coordinate_event_was_seen)
 
 world_locks = {}
 alpha_moderation_locks = {}
@@ -1016,6 +1016,61 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         await visual_answer(
             callback.message,
             discovery_text,
+            reply_markup=tile_keyboard(x, y, updated_flags),
+        )
+        return
+
+    if len(action) == 4 and action[1] == "trap_at":
+        try:
+            x, y = int(action[2]), int(action[3])
+        except ValueError:
+            await callback.answer("Неверные координаты ловушки.", show_alert=True)
+            return
+        if (x, y) != position_from_flags(flags):
+            await callback.answer("Ловушка находится не в этой местности.", show_alert=True)
+            return
+        result = await perform_world_action(uid, "trap")
+        if not result.get("ok"):
+            await callback.answer("Ловушка здесь не обнаружена.", show_alert=True)
+            return
+        if result.get("status") == "trap_done":
+            await callback.answer("Ловушка уже обезврежена.")
+            return
+        await callback.answer("Обнаружен механизм!")
+        await visual_answer(
+            callback.message,
+            result["message"],
+            reply_markup=coordinate_trap_keyboard(x, y, result["trap"]),
+        )
+        return
+
+    if len(action) == 5 and action[1] == "disarm_at":
+        try:
+            x, y = int(action[2]), int(action[3])
+        except ValueError:
+            await callback.answer("Неверные координаты ловушки.", show_alert=True)
+            return
+        if (x, y) != position_from_flags(flags):
+            await callback.answer("Ты уже покинул эту местность.", show_alert=True)
+            return
+        result = await perform_world_action(uid, "resolve_trap", action[4])
+        if not result.get("ok"):
+            await callback.answer("Попытка уже недоступна. Проверь местность ещё раз.", show_alert=True)
+            return
+        message = result["message"]
+        if result["status"] == "trap_disarmed":
+            material_name = ITEMS[result["material"]]["name"]
+            message += (
+                f"\\n\\nНаграда: +{result['xp']} XP · +{result['credits']} кредитов"
+                f"\\nМатериал: {material_name} ×{result['material_quantity']}"
+            )
+        else:
+            message += f"\\nУрон: −{result['hp_damage']} HP."
+        updated_flags = list(get_story_progress(uid)["flags"])
+        await callback.answer("Ловушка обезврежена!" if result["status"] == "trap_disarmed" else "Ловушка сработала!")
+        await visual_answer(
+            callback.message,
+            message,
             reply_markup=tile_keyboard(x, y, updated_flags),
         )
         return
