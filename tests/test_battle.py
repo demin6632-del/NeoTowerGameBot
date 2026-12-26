@@ -282,7 +282,7 @@ class BattleTurnTests(unittest.TestCase):
              patch("battle.random.random", side_effect=[0.99, 0.01, 0.99]):
             result = battle_turn(player, state, "attack")
         self.assertEqual(result["enemy_hp"], initial_enemy_hp - 27)
-        self.assertEqual(result["player_hp"], 80)
+        self.assertEqual(result["player_hp"], 81)
         self.assertTrue(any("ПОЖИРАТЕЛЬ ДУШ" in line for line in result["log"]))
         self.assertTrue(any("Пустота возвращает 1 HP" in line for line in result["log"]))
 
