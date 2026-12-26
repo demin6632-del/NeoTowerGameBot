@@ -272,5 +272,20 @@ class BattleTurnTests(unittest.TestCase):
         self.assertTrue(any("обжигает ещё" in line for line in state["log"]))
 
 
+    def test_void_reaper_soul_devour_triggers_bonus_damage_and_healing(self):
+        player = player_record(hp=100, equipment="void_reaper")
+        state = start_battle(player, 1)
+        state["player_hp"] = 80
+        initial_enemy_hp = state["enemy_hp"]
+        with patch("battle.player_attack", return_value=20), \\
+             patch("battle.enemy_attack", return_value=1), \\
+             patch("battle.random.random", side_effect=[0.99, 0.01, 0.99]):
+            result = battle_turn(player, state, "attack")
+        self.assertEqual(result["enemy_hp"], initial_enemy_hp - 27)
+        self.assertEqual(result["player_hp"], 80)
+        self.assertTrue(any("ПОЖИРАТЕЛЬ ДУШ" in line for line in result["log"]))
+        self.assertTrue(any("Пустота возвращает 1 HP" in line for line in result["log"]))
+
+
 if __name__ == "__main__":
     unittest.main()
