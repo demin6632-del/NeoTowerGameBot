@@ -1253,11 +1253,14 @@ def redeem_promo_code(user_id, code):
         )
         db.execute("UPDATE promo_codes SET uses=uses+1 WHERE code=?", (code,))
         db.commit()
-        return {
-            "status": "success", "code": code, "credits": credits, "xp": xp,
-            "item": reward_item, "item_quantity": reward_quantity,
-            "item_name": ITEMS[reward_item]["name"] if reward_item else None,
-        }
+        result = {"status": "success", "code": code, "credits": credits, "xp": xp}
+        if reward_item:
+            result.update({
+                "item": reward_item,
+                "item_quantity": reward_quantity,
+                "item_name": ITEMS[reward_item]["name"],
+            })
+        return result
     except Exception:
         db.rollback()
         raise
