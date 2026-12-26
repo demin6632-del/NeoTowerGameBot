@@ -28,6 +28,7 @@ from aiogram.types import Message, CallbackQuery, BotCommand, Update, InlineKeyb
 from feedback_moderation import inspect_feedback_text
 from alpha_group_moderation import (configure_alpha_group, get_alpha_group_id, get_alpha_topic_id, get_alpha_admin_id, get_alpha_member_state, record_alpha_violation, claim_alpha_message, release_alpha_message, create_alpha_appeal, get_alpha_appeal, resolve_alpha_appeal, reset_alpha_member_state)
 from config import BOT_TOKEN
+from player_stats import record_player_activity, mark_player_registered, get_player_statistics
 from database import (
     init_db, get_player, create_player, add_reward, next_floor,
     get_inventory, get_equipment, equip_item, unequip_item,
@@ -346,6 +347,18 @@ def create_app() -> web.Application:
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 setup_error_handler(dp)
+
+async def player_activity_middleware(handler, event, data):
+    user = getattr(event, "from_user", None)
+    if user and not user.is_bot:
+        try:
+            record_player_activity(user.id)
+        except Exception:
+            logger.exception("Could not record player activity")
+    return await handler(event, data)
+
+dp.message.middleware(player_activity_middleware)
+dp.callback_query.middleware(player_activity_middleware)
 
 
 async def send_story_scene(message: Message, scene: int, flags: list[str]):
@@ -2089,6 +2102,29 @@ async def promo_help_command(message: Message):
     )
 
 
+@dp.message(Command("players"))
+async def players_command(message: Message):
+    if not is_creator(message.from_user.id):
+        await message.answer("⛔ Эта команда доступна только создателю игры.")
+        return
+    try:
+        stats = get_player_statistics()
+    except Exception:
+        logger.exception("Could not build player statistics")
+        await message.answer("Не удалось получить статистику. Попробуй позже.")
+        return
+    await message.answer(
+        "📊 NEXUS · СТАТИСТИКА ИГРОКОВ\n"
+        "━━━━━━━━━━━━━━━━━━━━\n"
+        f"👥 Всего зарегистрировано: {stats['total_players']}\n"
+        f"🟢 Активны за 24 часа: {stats['active_24h']}\n"
+        f"📅 Активны за 7 дней: {stats['active_7d']}\n"
+        f"🧪 Альфа-тестеры в группе: {stats['alpha_testers']}\n"
+        f"🆕 Новые сегодня: {stats['new_today']}\n\n"
+        "Активность учитывает сообщения и нажатия кнопок бота. Сбор начинается после установки обновления; старые данные задним числом не восстанавливаются."
+    )
+
+
 @dp.message(Command("promocreate"))
 async def promo_create_command(message: Message):
     if not is_creator(message.from_user.id):
@@ -2348,6 +2384,9 @@ async def choose_hero(callback: CallbackQuery):
         h["damage"],
         h["armor"]
     )
+
+    if created:
+        mark_player_registered(callback.from_user.id)
 
     if not created:
         await visual_answer(
