@@ -148,7 +148,7 @@ class MiniAppPlayerActivityTests(unittest.IsolatedAsyncioTestCase):
                     headers={"Authorization": "tma " + make_init_data(user_id=4242)},
                 )
                 self.assertEqual(response.status, 200)
-                record_activity.assert_called_once_with(4242)
+                record_activity.assert_called_once_with(4242, "miniapp")
         finally:
             await client.close()
 
