@@ -98,6 +98,25 @@ def _deal_damage_to_enemy(state, damage, log):
     return dealt
 
 
+def _try_void_reaper_ability(player, state, dealt, log):
+    """18% chance for the legendary Void Reaper to trigger Soul Devour."""
+    equipment = player["equipment"] if "equipment" in player.keys() else ""
+    if "void_reaper" not in (equipment or "").split(",") or dealt <= 0:
+        return
+    if random.random() >= 0.18:
+        return
+    bonus_damage = max(1, int(dealt * 0.35))
+    actual_bonus = min(bonus_damage, int(state["enemy_hp"]))
+    state["enemy_hp"] = max(0, state["enemy_hp"] - actual_bonus)
+    healing = max(1, int(actual_bonus * 0.25))
+    old_hp = int(state["player_hp"])
+    state["player_hp"] = min(int(player["hp"]), old_hp + healing)
+    restored = state["player_hp"] - old_hp
+    log.append(f"🌌 ЖНЕЦ ПУСТОТЫ — ПОЖИРАТЕЛЬ ДУШ: +{actual_bonus} магического урона!")
+    if restored:
+        log.append(f"🩸 Пустота возвращает {restored} HP.")
+
+
 def battle_turn(player, state, action):
     if action not in {"attack", "defend", "potion", "skill"}:
         raise ValueError(f"Unsupported battle action: {action!r}")
@@ -168,6 +187,7 @@ def battle_turn(player, state, action):
             if healing:
                 state["player_hp"] = min(player["hp"], state["player_hp"] + healing)
                 log.append(f"🩸 Экипировка поглощает жизнь: +{healing} HP")
+            _try_void_reaper_ability(player, state, dealt, log)
         if hero == "psionic":
             old_hp = state["player_hp"]
             state["player_hp"] = min(player["hp"], old_hp + skill_healing)
@@ -188,6 +208,7 @@ def battle_turn(player, state, action):
             if healing:
                 state["player_hp"] = min(player["hp"], state["player_hp"] + healing)
                 log.append(f"🩸 Экипировка поглощает жизнь: +{healing} HP")
+            _try_void_reaper_ability(player, state, dealt, log)
 
     # Defending is resolved during enemy retaliation below, so it consumes
     # one enemy turn and applies the reduced damage exactly once.
