@@ -472,6 +472,10 @@ def welcome_keyboard(invite_url=None):
         )])
     if invite_url:
         rows.append([InlineKeyboardButton(text="💬 Перейти в ALPHA TEST", url=invite_url)])
+    rows.append([InlineKeyboardButton(
+        text="🎮 Открыть Playform",
+        url="https://t.me/playformapp?startapp=src_p_neotowergamebot",
+    )])
     rows.append([InlineKeyboardButton(text="📖 Инструкция игрока", callback_data="show_guide")])
     rows.append([InlineKeyboardButton(text="📜 Прочитать правила", callback_data="show_rules")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
