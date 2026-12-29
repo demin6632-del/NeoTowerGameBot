@@ -103,6 +103,10 @@ async def perform_world_action(user_id, action, choice=None):
                 return {"ok": True, "status": "already_searched",
                         "message": "Эта находка уже была получена."}
             try:
+                await asyncio.to_thread(record_onboarding_event, user_id, "first_adventure_started")
+            except Exception:
+                pass
+            try:
                 await asyncio.to_thread(record_onboarding_event, user_id, "first_discovery")
             except Exception:
                 pass
@@ -984,6 +988,10 @@ async def perform_world_action(user_id, action, choice=None):
                 set_story_progress, user_id, progress["scene"], flags,
                 progress["completed"]
             )
+            try:
+                await asyncio.to_thread(record_onboarding_event, user_id, "first_adventure_started")
+            except Exception:
+                pass
             if action == "marta":
                 try:
                     await asyncio.to_thread(record_onboarding_event, user_id, "first_quest_started")
@@ -1010,6 +1018,10 @@ async def perform_world_action(user_id, action, choice=None):
                 set_story_progress, user_id, progress["scene"], flags,
                 progress["completed"]
             )
+            try:
+                await asyncio.to_thread(record_onboarding_event, user_id, "first_adventure_started")
+            except Exception:
+                pass
             if action == "marta":
                 try:
                     await asyncio.to_thread(record_onboarding_event, user_id, "first_quest_started")
