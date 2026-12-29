@@ -402,17 +402,8 @@ def tile_keyboard(x, y, flags):
     x, y = int(x), int(y)
     key = coordinate_key(x, y)
     found = f"world_found_{key}" in flags
-    rows = [[InlineKeyboardButton(
-        text="🔎 Осмотреть найденное место" if not found else "🔎 Осмотреть ещё раз",
-        callback_data=f"world:search_at:{x}:{y}")]]
-    story_sites = {(1, 1): "🗝️ Исследовать хранилище Свидетеля",
-                   (0, 2): "🜂 Исследовать галерею без имён",
-                   (-1, 1): "🪞 Исследовать зеркальную ловушку"}
-    event_label = story_sites.get((x, y), "🎲 Событие этой местности")
-    rows.append([InlineKeyboardButton(text=event_label,
-                                      callback_data=f"world:encounter_at:{x}:{y}")])
     npc_buttons = {
-        (0, 0): ("🧓 Поговорить с Мартой", "marta"),
+        (0, 0): ("🧭 Первое задание: поговорить с Мартой", "marta"),
         (1, 0): ("🧭 Поговорить со следопытом Реном", "scout"),
         (0, -1): ("🪦 Поговорить со смотрителем Эдриком", "keeper"),
         (-1, 0): ("🕯 Поговорить с искательницей Иарой", "mire"),
@@ -420,7 +411,23 @@ def tile_keyboard(x, y, flags):
     }
     if (x, y) in npc_buttons:
         label, npc_id = npc_buttons[(x, y)]
-        rows.append([InlineKeyboardButton(text=label, callback_data=f"world:npc:{npc_id}")])
+        if npc_id == "marta":
+            if "quest_archive_done" in flags:
+                label = "🧓 Поговорить с Мартой"
+            elif "quest_archive_started" in flags:
+                label = "🧭 Продолжить задание Марты"
+        rows = [[InlineKeyboardButton(text=label, callback_data=f"world:npc:{npc_id}")]]
+    else:
+        rows = []
+    rows.append([InlineKeyboardButton(
+        text="🔎 Осмотреть найденное место" if not found else "🔎 Осмотреть ещё раз",
+        callback_data=f"world:search_at:{x}:{y}")])
+    story_sites = {(1, 1): "🗝️ Исследовать хранилище Свидетеля",
+                   (0, 2): "🜂 Исследовать галерею без имён",
+                   (-1, 1): "🪞 Исследовать зеркальную ловушку"}
+    event_label = story_sites.get((x, y), "🎲 Событие этой местности")
+    rows.append([InlineKeyboardButton(text=event_label,
+                                      callback_data=f"world:encounter_at:{x}:{y}")])
     from dialogue_service import dialogue_for_location
     dialogue = dialogue_for_location(x, y, flags)
     if dialogue:

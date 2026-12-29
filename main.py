@@ -28,7 +28,7 @@ from aiogram.types import Message, CallbackQuery, BotCommand, Update, InlineKeyb
 from feedback_moderation import inspect_feedback_text
 from alpha_group_moderation import (configure_alpha_group, get_alpha_group_id, get_alpha_topic_id, get_alpha_admin_id, get_alpha_member_state, record_alpha_violation, claim_alpha_message, release_alpha_message, create_alpha_appeal, get_alpha_appeal, resolve_alpha_appeal, reset_alpha_member_state)
 from config import BOT_TOKEN
-from player_stats import record_player_activity, mark_player_registered, get_player_statistics
+from player_stats import record_player_activity, mark_player_registered, get_player_statistics, record_onboarding_event
 from database import (
     init_db, get_player, create_player, add_reward, next_floor,
     get_inventory, get_equipment, equip_item, unequip_item,
@@ -2158,6 +2158,13 @@ async def players_command(message: Message):
         f"• За 7 дней: {stats['miniapp_active_7d']}\n\n"
         f"🧪 Альфа-тестеры: {stats['alpha_testers']}\n"
         f"🆕 Новые сегодня: {stats['new_today']}\n\n"
+        "🧭 ПУТЬ НОВИЧКА\n"
+        f"• Создали героя: {stats['onboarding']['hero_created']}\n"
+        f"• Начали приключение: {stats['onboarding']['first_adventure_started']}\n"
+        f"• Открыли Mini App: {stats['onboarding']['miniapp_opened']}\n"
+        f"• Нашли первую находку: {stats['onboarding']['first_discovery']}\n"
+        f"• Приняли первое задание: {stats['onboarding']['first_quest_started']}\n"
+        f"• Завершили первое задание: {stats['onboarding']['first_quest_completed']}\n\n"
         "Платформенная активность считается отдельно: один игрок может попасть и в статистику бота, и в Mini App. Общая активность — без двойного подсчёта. Учёт по платформам начинается после установки обновления; старые действия задним числом не восстановить."
     )
 
@@ -2435,6 +2442,10 @@ async def choose_hero(callback: CallbackQuery):
 
     if created:
         mark_player_registered(callback.from_user.id)
+        try:
+            record_onboarding_event(callback.from_user.id, "hero_created")
+        except Exception:
+            logger.exception("Could not record hero-created onboarding event")
 
     if not created:
         await visual_answer(
@@ -2468,14 +2479,20 @@ async def start_first_exploration_callback(callback: CallbackQuery):
     state = await asyncio.to_thread(get_story_progress, uid)
     flags = list(state["flags"])
     x, y = position_from_flags(flags)
+    try:
+        await asyncio.to_thread(record_onboarding_event, uid, "first_adventure_started")
+    except Exception:
+        logger.exception("Could not record first-adventure onboarding event")
     await callback.answer("Приключение начинается!")
     await visual_answer(
         callback.message,
         "🧭 ПЕРВЫЙ ШАГ · ОКРЕСТНОСТИ БАШНИ\n\n"
-        "Ты у подножия Башни. Начни с двух простых действий: осмотри местность, "
-        "затем проверь событие этой территории. Здесь можно найти припасы, встретить персонажей "
-        "или столкнуться с противником. После этого свободно выбирай любое направление — "
-        "исследование не ограничено сюжетом.\n\n"
+        "Ты у подножия Башни. Первое задание начинается в Пепельной деревне: "
+        "поговори с Мартой и прими поручение «Страница, пережившая пепел». "
+        "Она попросит найти страницу в Затонувшем архиве. Вернись к ней после находки, "
+        "чтобы завершить поручение и получить награду.\n\n"
+        "После этого можешь свободно исследовать мир, искать припасы и встречать других персонажей. "
+        "Основной сюжет не ограничивает твой путь.\n\n"
         + tile_text(x, y, flags),
         reply_markup=tile_keyboard(x, y, flags),
     )

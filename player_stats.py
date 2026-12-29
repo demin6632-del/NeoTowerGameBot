@@ -17,6 +17,13 @@ def _ensure_table(db):
         PRIMARY KEY(user_id, source)
     )""")
     db.execute("CREATE INDEX IF NOT EXISTS idx_player_activity_sources_seen ON player_activity_sources(source, last_seen_at)")
+    db.execute("""CREATE TABLE IF NOT EXISTS player_onboarding_events (
+        user_id BIGINT NOT NULL,
+        event TEXT NOT NULL,
+        occurred_at BIGINT NOT NULL,
+        PRIMARY KEY(user_id, event)
+    )""")
+    db.execute("CREATE INDEX IF NOT EXISTS idx_player_onboarding_events_event ON player_onboarding_events(event, occurred_at)")
 
 def record_player_activity(user_id, source="telegram"):
     now = int(time.time())
@@ -47,6 +54,22 @@ def mark_player_registered(user_id):
     finally:
         db.close()
 
+def record_onboarding_event(user_id, event):
+    """Record each onboarding milestone once per player; safe to call repeatedly."""
+    now = int(time.time())
+    db = connect()
+    try:
+        _ensure_table(db)
+        db.execute(
+            """INSERT INTO player_onboarding_events(user_id,event,occurred_at)
+               VALUES(?,?,?) ON CONFLICT(user_id,event) DO NOTHING""",
+            (int(user_id), str(event), now),
+        )
+        db.commit()
+    finally:
+        db.close()
+
+
 def get_player_statistics(now=None):
     now = int(time.time() if now is None else now)
     day_start = int(datetime.fromtimestamp(now, timezone.utc).replace(
@@ -65,6 +88,14 @@ def get_player_statistics(now=None):
             "miniapp_active_7d": q("SELECT COUNT(DISTINCT user_id) AS n FROM player_activity_sources WHERE source='miniapp' AND last_seen_at>=?", (now-7*86400,)),
             "alpha_testers": q("SELECT COUNT(*) AS n FROM alpha_testers WHERE active=1"),
             "new_today": q("SELECT COUNT(*) AS n FROM player_activity WHERE first_seen_at>=? AND first_seen_at>0", (day_start,)),
+            "onboarding": {
+                "hero_created": q("SELECT COUNT(*) AS n FROM player_onboarding_events WHERE event='hero_created'"),
+                "first_adventure_started": q("SELECT COUNT(*) AS n FROM player_onboarding_events WHERE event='first_adventure_started'"),
+                "miniapp_opened": q("SELECT COUNT(*) AS n FROM player_onboarding_events WHERE event='miniapp_opened'"),
+                "first_discovery": q("SELECT COUNT(*) AS n FROM player_onboarding_events WHERE event='first_discovery'"),
+                "first_quest_started": q("SELECT COUNT(*) AS n FROM player_onboarding_events WHERE event='first_quest_started'"),
+                "first_quest_completed": q("SELECT COUNT(*) AS n FROM player_onboarding_events WHERE event='first_quest_completed'"),
+            },
         }
     finally:
         db.close()

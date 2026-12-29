@@ -2,6 +2,7 @@
 import asyncio
 import random
 
+from player_stats import record_onboarding_event
 from database import get_story_progress, get_inventory, grant_reward_once, resolve_world_event_once, set_story_progress, rest_player, record_alpha_test_activity
 from quest_service import QUEST_STAGE_REQUIREMENTS
 from inventory import ITEMS
@@ -101,6 +102,10 @@ async def perform_world_action(user_id, action, choice=None):
             if not granted:
                 return {"ok": True, "status": "already_searched",
                         "message": "Эта находка уже была получена."}
+            try:
+                await asyncio.to_thread(record_onboarding_event, user_id, "first_discovery")
+            except Exception:
+                pass
             alpha_result = await asyncio.to_thread(record_alpha_test_activity, user_id, "search")
             if (x, y) == (0, 1):
                 discovery_message = (
@@ -843,8 +848,8 @@ async def perform_world_action(user_id, action, choice=None):
                 "position": (0, 0), "name": "Марта", "started": "quest_archive_started",
                 "done": "quest_archive_done", "requirements": QUEST_STAGE_REQUIREMENTS["marta"],
                 "xp": 70, "credits": 60,
-                "start": "Марта достаёт обгоревший клочок летописи. На нём изображены три огня и печать Эйдраса. «Эта страница пережила пожар, потому что её спрятали в воде. Найди её в Затонувшем архиве. Если на ней сохранилась запись о третьем огне, мы узнаем, почему дозор исчез в ночь падения». Задание принято: «Страница, пережившая пепел».",
-                "waiting": "Марта ждёт страницу. Ищи зал под старой библиотекой, где вода хранит то, что огонь не уничтожил. Не читай вслух строки, которые будут написаны твоим почерком: летописец предупреждал, что Бездна учится говорить голосами тех, кто читает её записи.",
+                "start": "Марта достаёт обгоревший клочок летописи. На нём изображены три огня и печать Эйдраса. «Эта страница пережила пожар, потому что её спрятали в воде. Найди её в Затонувшем архиве. Если на ней сохранилась запись о третьем огне, мы узнаем, почему дозор исчез в ночь падения». Задание принято: «Страница, пережившая пепел».\n\nТВОЙ МАРШРУТ: открой карту, нажми «Юг» и отправляйся к координатам (0, 1) — это Затонувший архив. На месте нажми «Осмотреть найденное место». После находки вернись в Пепельную деревню и снова поговори со мной.",
+                "waiting": "Марта ждёт страницу. Отправляйся на юг от деревни к координатам (0, 1) — Затонувший архив. Нажми «Осмотреть найденное место», затем вернись ко мне. Не читай вслух строки, которые будут написаны твоим почерком: Бездна учится говорить голосами тех, кто читает её записи.",
                 "done_text": "Марта узнаёт печать на странице и долго смотрит на пустое место внизу листа. «Значит, Эйдрас ещё не исчез окончательно. Здесь сказано, что первый огонь погас не от нападения: его задул человек изнутри дозорной башни. А рядом — знак, похожий на твой шрам». Она прячет страницу отдельно от остальных записей. Поручение выполнено.",
                 "repeat": "Марта благодарно кивает. «Некоторые страницы лучше не читать вслух. Но теперь я знаю, что память ещё жива».",
             },
@@ -979,6 +984,10 @@ async def perform_world_action(user_id, action, choice=None):
                 set_story_progress, user_id, progress["scene"], flags,
                 progress["completed"]
             )
+            try:
+                await asyncio.to_thread(record_onboarding_event, user_id, "first_quest_started")
+            except Exception:
+                pass
             return {"ok": True, "status": "quest_started", "message": quest["start"]}
         if choice == "continue":
             if quest["started"] not in flags:
@@ -1022,6 +1031,10 @@ async def perform_world_action(user_id, action, choice=None):
         if not granted:
             return {"ok": True, "status": "quest_done",
                     "message": "Награда за поручение уже получена."}
+        try:
+            await asyncio.to_thread(record_onboarding_event, user_id, "first_quest_completed")
+        except Exception:
+            pass
         return {"ok": True, "status": "quest_completed",
                 "message": quest["done_text"], "xp": quest["xp"],
                 "credits": quest["credits"]}
