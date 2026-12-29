@@ -984,10 +984,11 @@ async def perform_world_action(user_id, action, choice=None):
                 set_story_progress, user_id, progress["scene"], flags,
                 progress["completed"]
             )
-            try:
-                await asyncio.to_thread(record_onboarding_event, user_id, "first_quest_started")
-            except Exception:
-                pass
+            if action == "marta":
+                try:
+                    await asyncio.to_thread(record_onboarding_event, user_id, "first_quest_started")
+                except Exception:
+                    pass
             return {"ok": True, "status": "quest_started", "message": quest["start"]}
         if choice == "continue":
             if quest["started"] not in flags:
@@ -1009,6 +1010,11 @@ async def perform_world_action(user_id, action, choice=None):
                 set_story_progress, user_id, progress["scene"], flags,
                 progress["completed"]
             )
+            if action == "marta":
+                try:
+                    await asyncio.to_thread(record_onboarding_event, user_id, "first_quest_started")
+                except Exception:
+                    pass
             return {"ok": True, "status": "quest_started", "message": quest["start"]}
         requirements = quest["requirements"]
         next_stage = next(
@@ -1031,10 +1037,11 @@ async def perform_world_action(user_id, action, choice=None):
         if not granted:
             return {"ok": True, "status": "quest_done",
                     "message": "Награда за поручение уже получена."}
-        try:
-            await asyncio.to_thread(record_onboarding_event, user_id, "first_quest_completed")
-        except Exception:
-            pass
+        if action == "marta":
+            try:
+                await asyncio.to_thread(record_onboarding_event, user_id, "first_quest_completed")
+            except Exception:
+                pass
         return {"ok": True, "status": "quest_completed",
                 "message": quest["done_text"], "xp": quest["xp"],
                 "credits": quest["credits"]}
