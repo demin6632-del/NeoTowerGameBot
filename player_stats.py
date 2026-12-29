@@ -1,10 +1,21 @@
 """Creator-only player activity statistics for NEXUS."""
 import time
+import threading
 from datetime import datetime, timezone
 from database import connect
 
+_SCHEMA_LOCK = threading.Lock()
+_SCHEMA_READY = False
+
 def _ensure_table(db):
-    db.execute("""CREATE TABLE IF NOT EXISTS player_activity (
+    """Create statistics tables once per process, not on every player action."""
+    global _SCHEMA_READY
+    if _SCHEMA_READY:
+        return
+    with _SCHEMA_LOCK:
+        if _SCHEMA_READY:
+            return
+        db.execute("""CREATE TABLE IF NOT EXISTS player_activity (
         user_id BIGINT PRIMARY KEY,
         first_seen_at BIGINT NOT NULL DEFAULT 0,
         last_seen_at BIGINT NOT NULL DEFAULT 0
@@ -23,7 +34,12 @@ def _ensure_table(db):
         occurred_at BIGINT NOT NULL,
         PRIMARY KEY(user_id, event)
     )""")
-    db.execute("CREATE INDEX IF NOT EXISTS idx_player_onboarding_events_event ON player_onboarding_events(event, occurred_at)")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_player_onboarding_events_event ON player_onboarding_events(event, occurred_at)")
+        # Commit schema DDL before the caller writes activity rows. This releases
+        # relation locks early and prevents concurrent API requests from holding
+        # DDL locks while waiting on each other.
+        db.commit()
+        _SCHEMA_READY = True
 
 def record_player_activity(user_id, source="telegram"):
     now = int(time.time())
