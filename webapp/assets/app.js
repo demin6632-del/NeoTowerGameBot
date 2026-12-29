@@ -23,13 +23,24 @@
     const headers = { "Authorization": "tma " + tg.initData, "Accept": "application/json" };
     const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
     if (options.body !== undefined && !isFormData) headers["Content-Type"] = "application/json";
-    const response = await fetch(path, {
-      method,
-      headers,
-      body: options.body === undefined ? undefined : (isFormData ? options.body : JSON.stringify(options.body)),
-      credentials: "same-origin",
-      cache: "no-store"
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+    let response;
+    try {
+      response = await fetch(path, {
+        method,
+        headers,
+        body: options.body === undefined ? undefined : (isFormData ? options.body : JSON.stringify(options.body)),
+        credentials: "same-origin",
+        cache: "no-store",
+        signal: controller.signal
+      });
+    } catch (error) {
+      if (error && error.name === "AbortError") throw new Error("request_timeout");
+      throw error;
+    } finally {
+      clearTimeout(timeoutId);
+    }
     const payload = await response.json();
     if (!response.ok || !payload.ok) {
       const code = payload && payload.error && payload.error.code ? payload.error.code : "request_failed";
@@ -2800,6 +2811,15 @@
 
   function renderTab(tab) {
     state.tab = tab;
+    if (!state.initialized && tab !== "character") {
+      const waiting = $("section-content");
+      waiting.replaceChildren(element("p", "battle-meta", "Игровые разделы ещё загружаются. Первый экран героя уже доступен."));
+      const retry = element("button", "primary-button", "ПОВТОРИТЬ ЗАГРУЗКУ");
+      retry.type = "button";
+      retry.addEventListener("click", load);
+      waiting.append(retry);
+      return;
+    }
     const titles = { character: "Путник", skills: "Дерево навыков", crafting: "Мастерская", social: "Гильдия и торговля", inventory: "Инвентарь", shop: "Лавка Бездны", world: "Мир Бездны", quests: "Журнал заданий", story: "Хроники Бездны", battle: "Сражение", feedback: "Обратная связь", guide: "Инструкция игрока" };
     $("section-title").textContent = titles[tab];
     const container = $("section-content");
@@ -3035,15 +3055,20 @@
       show("outside");
       return;
     }
-    const firstLoad = !state.initialized;
-    // Keep the current screen visible during action refreshes; a full-screen
-    // loader on every move/choice made the Mini App feel like it was restarting.
+    const firstLoad = !state.me;
     if (firstLoad) show("loading");
     try {
       tg.ready();
       tg.expand();
-      const [me, inventory, shop, world, quests, skills, crafting, social, story, battle] = await Promise.all([
-        api("/api/v1/me"),
+
+      // Authenticate and render the hero first. Optional game sections must
+      // never keep a player stuck on the opening loader.
+      state.me = await api("/api/v1/me");
+      renderHeader();
+      show("game");
+      if (!state.initialized) renderTab("character");
+
+      const [inventory, shop, world, quests, skills, crafting, social, story, battle] = await Promise.all([
         api("/api/v1/inventory"),
         api("/api/v1/shop"),
         api("/api/v1/world"),
@@ -3054,10 +3079,6 @@
         api("/api/v1/story"),
         api("/api/v1/battle")
       ]);
-      state.me = me;
-      if (me.promo_access && me.promo_access.is_creator) {
-        try { await refreshPromoCodes(); } catch (_) { state.promoCodes = []; }
-      }
       state.inventory = inventory.items;
       state.shop = shop.catalog;
       state.world = world;
@@ -3069,11 +3090,13 @@
       state.story = story;
       state.battle = battle;
       state.initialized = true;
+      if (state.me.promo_access && state.me.promo_access.is_creator) {
+        try { await refreshPromoCodes(); } catch (_) { state.promoCodes = []; }
+      }
       renderHeader();
-      show("game");
       renderTab(state.tab);
-      // Avatar images are optional profile decoration: never block the first
-      // playable screen on their API/blob downloads.
+
+      // Avatar images are optional decoration and load after the game is ready.
       if (firstLoad) {
         loadAvatars()
           .then(() => renderHeader())
@@ -3082,10 +3105,25 @@
           });
       }
     } catch (error) {
-      $("error-message").textContent = error.message === "player_not_found"
-        ? "Для этого Telegram-аккаунта не найден существующий персонаж. Создание нового персонажа через Mini App отключено."
-        : "Не удалось подтвердить Telegram или получить данные. Закрой Mini App и открой его снова из игры.";
-      show("error");
+      if (!state.me) {
+        $("error-message").textContent = error.message === "player_not_found"
+          ? "Для этого Telegram-аккаунта не найден существующий персонаж. Создание нового персонажа через Mini App отключено."
+          : error.message === "request_timeout"
+            ? "Сервер отвечает слишком долго. Проверь соединение и нажми «Повторить»."
+            : "Не удалось подтвердить Telegram или получить данные. Закрой Mini App и открой его снова из игры.";
+        show("error");
+        return;
+      }
+
+      // The hero screen stays usable even if a secondary endpoint is slow.
+      const content = $("section-content");
+      content.append(element("p", "battle-meta", error.message === "request_timeout"
+        ? "Часть игровых разделов отвечает слишком долго. Герой уже загружен — повтори загрузку разделов."
+        : "Герой загружен, но не все игровые разделы удалось получить. Повтори загрузку."));
+      const retry = element("button", "primary-button", "ПОВТОРИТЬ ЗАГРУЗКУ РАЗДЕЛОВ");
+      retry.type = "button";
+      retry.addEventListener("click", load);
+      content.append(retry);
     }
   }
 
