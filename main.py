@@ -462,13 +462,21 @@ async def get_alpha_group_invite_url():
         return None
 
 
+def _webapp_base_url():
+    """Resolve the canonical public URL for Telegram Web App launch buttons."""
+    return (
+        os.environ.get("RENDER_EXTERNAL_URL")
+        or "https://neotowergamebot.onrender.com"
+    ).rstrip("/")
+
+
 def welcome_keyboard(invite_url=None, include_app=True):
     """Show the Mini App only after a player character exists.
 
     The Mini App intentionally does not create characters: new players first
     choose a class in the Telegram bot, then receive a working launch button.
     """
-    base_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+    base_url = _webapp_base_url()
     rows = []
     if include_app and base_url:
         rows.append([InlineKeyboardButton(
@@ -899,10 +907,7 @@ async def show_rules_callback(callback: CallbackQuery):
 @dp.message(Command("app"))
 async def app_command(message: Message):
     """Send a direct Telegram Web App launch button when the menu button is hidden."""
-    base_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
-    if not base_url:
-        await message.answer("Игровой интерфейс временно недоступен. Попробуй позже.")
-        return
+    base_url = _webapp_base_url()
     keyboard = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(
             text="🎮 Открыть NEXUS",
@@ -2459,11 +2464,12 @@ async def start_first_exploration_callback(callback: CallbackQuery):
     await visual_answer(
         callback.message,
         "🧭 ПЕРВЫЙ ШАГ · ОКРЕСТНОСТИ БАШНИ\n\n"
-        "Ты находишься в начале пути. Выбери соседнее направление, чтобы переместиться, "
-        "а затем нажми «Исследовать мир» или «Обыскать местность». Находки и события могут принести награды, "
-        "а опасные встречи — привести к бою. Ты всегда можешь вернуться и выбрать другой путь.\n\n"
+        "Ты у подножия Башни. Начни с двух простых действий: осмотри местность, "
+        "затем проверь событие этой территории. Здесь можно найти припасы, встретить персонажей "
+        "или столкнуться с противником. После этого свободно выбирай любое направление — "
+        "исследование не ограничено сюжетом.\n\n"
         + tile_text(x, y, flags),
-        reply_markup=coordinate_map_keyboard(flags),
+        reply_markup=tile_keyboard(x, y, flags),
     )
 
 
