@@ -46,7 +46,7 @@ from party_service import party_overview, create_party, join_party, leave_party
 from party_expedition_service import party_expedition_overview, party_expedition_action
 from matchmaking_service import matchmaking_action
 from friend_service import friends_overview, friend_action
-from player_stats import record_player_activity
+from player_stats import record_player_activity, record_onboarding_event
 
 WEBAPP_DIR = Path(__file__).resolve().parent / "webapp"
 logger = logging.getLogger("neotower.feedback")
@@ -236,6 +236,7 @@ async def _authenticated_player(request):
     # Activity tracking is best-effort and must never block gameplay.
     try:
         await asyncio.to_thread(record_player_activity, telegram_user["id"], "miniapp")
+        await asyncio.to_thread(record_onboarding_event, telegram_user["id"], "miniapp_opened")
     except Exception:
         logger.exception("Could not record Mini App player activity")
     return (telegram_user, player), None
