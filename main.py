@@ -462,10 +462,23 @@ async def get_alpha_group_invite_url():
         return None
 
 
-def welcome_keyboard(invite_url=None):
-    base_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+def _webapp_base_url():
+    """Resolve the canonical public URL for Telegram Web App launch buttons."""
+    return (
+        os.environ.get("RENDER_EXTERNAL_URL")
+        or "https://neotowergamebot.onrender.com"
+    ).rstrip("/")
+
+
+def welcome_keyboard(invite_url=None, include_app=True):
+    """Show the Mini App only after a player character exists.
+
+    The Mini App intentionally does not create characters: new players first
+    choose a class in the Telegram bot, then receive a working launch button.
+    """
+    base_url = _webapp_base_url()
     rows = []
-    if base_url:
+    if include_app and base_url:
         rows.append([InlineKeyboardButton(
             text="🎮 Открыть NEXUS",
             web_app=WebAppInfo(url=base_url + "/app"),
@@ -474,6 +487,21 @@ def welcome_keyboard(invite_url=None):
         rows.append([InlineKeyboardButton(text="💬 Перейти в ALPHA TEST", url=invite_url)])
     rows.append([InlineKeyboardButton(text="📖 Инструкция игрока", callback_data="show_guide")])
     rows.append([InlineKeyboardButton(text="📜 Прочитать правила", callback_data="show_rules")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def _new_player_ready_keyboard():
+    """Offer valid next steps only after the character has been created."""
+    rows = [[InlineKeyboardButton(
+        text="🧭 Начать исследование",
+        callback_data="start_first_exploration",
+    )]]
+    base_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+    if base_url:
+        rows.append([InlineKeyboardButton(
+            text="🎮 Открыть NEXUS",
+            web_app=WebAppInfo(url=base_url + "/app"),
+        )])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -879,10 +907,7 @@ async def show_rules_callback(callback: CallbackQuery):
 @dp.message(Command("app"))
 async def app_command(message: Message):
     """Send a direct Telegram Web App launch button when the menu button is hidden."""
-    base_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
-    if not base_url:
-        await message.answer("Игровой интерфейс временно недоступен. Попробуй позже.")
-        return
+    base_url = _webapp_base_url()
     keyboard = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(
             text="🎮 Открыть NEXUS",
@@ -2365,7 +2390,7 @@ async def start(message: Message):
         "⚔️ Сражайся и становись сильнее\n"
         "🎒 Собирай реликвии и снаряжение\n\n"
         "Выбери путь ниже. Правила и руководство помогут освоиться в Бездне.",
-        reply_markup=welcome_keyboard(invite_url),
+        reply_markup=welcome_keyboard(invite_url, include_app=bool(player)),
     )
     if player:
         await message.answer(
@@ -2417,10 +2442,10 @@ async def choose_hero(callback: CallbackQuery):
             f"🧙 {h['name']} выбран!\n\n"
             "⚔️ Железный меч уже экипирован. Здоровье и прогресс сохраняются автоматически.\n\n"
             "🧭 ТВОЁ ПЕРВОЕ ПРИКЛЮЧЕНИЕ\n"
-            "Отправляйся исследовать окрестности: осматривай местность, ищи припасы и встречай события. Основной сюжет необязателен — можешь начать его позже.",
-            InlineKeyboardMarkup(inline_keyboard=[[
-                InlineKeyboardButton(text="🧭 Начать исследование", callback_data="start_first_exploration")
-            ]])
+            "Выбери один из двух путей: начни исследование прямо в боте или открой Mini App. "
+            "На карте перемещайся по направлениям, затем исследуй местность или обыщи её. "
+            "Основной сюжет необязателен — можешь начать его позже.",
+            _new_player_ready_keyboard()
         )
 
     await callback.answer()
@@ -2439,11 +2464,12 @@ async def start_first_exploration_callback(callback: CallbackQuery):
     await visual_answer(
         callback.message,
         "🧭 ПЕРВЫЙ ШАГ · ОКРЕСТНОСТИ БАШНИ\n\n"
-        "Ты находишься в начале пути. Выбери соседнее направление, чтобы переместиться, "
-        "а затем нажми «Исследовать мир» или «Обыскать местность». Находки и события могут принести награды, "
-        "а опасные встречи — привести к бою. Ты всегда можешь вернуться и выбрать другой путь.\n\n"
+        "Ты у подножия Башни. Начни с двух простых действий: осмотри местность, "
+        "затем проверь событие этой территории. Здесь можно найти припасы, встретить персонажей "
+        "или столкнуться с противником. После этого свободно выбирай любое направление — "
+        "исследование не ограничено сюжетом.\n\n"
         + tile_text(x, y, flags),
-        reply_markup=coordinate_map_keyboard(flags),
+        reply_markup=tile_keyboard(x, y, flags),
     )
 
 

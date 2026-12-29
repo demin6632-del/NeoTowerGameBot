@@ -251,11 +251,21 @@
       const onboarding = element("section", "quick-actions");
       onboarding.append(element("div", "quick-actions-heading", "ТВОЁ ПЕРВОЕ ПРИКЛЮЧЕНИЕ"));
       onboarding.append(element("p", "guide-intro",
-        "Начни с исследования окрестностей Башни. Перемещайся по карте, изучай местность и обыскивай найденные места. Сюжет можно пройти позже."));
-      const start = element("button", "world-explore-button", "🧭 ОТПРАВИТЬСЯ ИССЛЕДОВАТЬ МИР");
+        "Твой первый маршрут — три простых действия. Сюжет необязателен: можешь свободно исследовать мир в любом направлении."));
+      const steps = element("ol", "onboarding-steps");
+      [
+        "Открой карту и выбери направление движения.",
+        "На новой клетке нажми «Исследовать мир», чтобы встретить событие, или «Обыскать местность», чтобы искать добычу.",
+        "Побеждай противников, собирай награды и возвращайся к исследованию."
+      ].forEach((label) => steps.append(element("li", "", label)));
+      onboarding.append(steps);
+      const start = element("button", "world-explore-button", "🧭 НАЧАТЬ ПУТЕШЕСТВИЕ");
       start.type = "button";
       start.addEventListener("click", () => renderTab("world"));
-      onboarding.append(start);
+      const guide = element("button", "item-action-button secondary", "📖 ПОСМОТРЕТЬ ИНСТРУКЦИЮ");
+      guide.type = "button";
+      guide.addEventListener("click", () => renderTab("guide"));
+      onboarding.append(start, guide);
       container.append(onboarding);
     }
 
@@ -275,15 +285,15 @@
     const quick = element("div", "quick-actions");
     quick.append(element("div", "quick-actions-heading", "БЫСТРЫЕ ДЕЙСТВИЯ"));
     const actions = [
+      ["world", "⌖", "ИССЛЕДОВАТЬ МИР", "Локации и находки"],
+      ["quests", "▤", "МОИ ЗАДАНИЯ", "Цели и награды"],
+      ["battle", "⚔", "АРЕНА БАШНИ", "Сражения и этажи"],
+      ["inventory", "⚒", "ОТКРЫТЬ СУМКУ", "Экипировка и предметы"],
       ["skills", "✧", "РАЗВИТИЕ ГЕРОЯ", "Навыки и специализация"],
       ["crafting", "⚒", "МАСТЕРСКАЯ", "Создание экипировки"],
       ["social", "♧", "СООБЩЕСТВО", "Гильдия и обмен"],
-      ["world", "⌖", "ИССЛЕДОВАТЬ МИР", "Локации и находки"],
-      ["battle", "⚔", "АРЕНА БАШНИ", "Сражения и этажи"],
       ["story", "✦", "ПРОДОЛЖИТЬ СЮЖЕТ", "Выбор и последствия"],
-      ["inventory", "⚒", "ОТКРЫТЬ СУМКУ", "Экипировка и предметы"],
       ["shop", "◈", "ТОРГОВАТЬ", "Покупка и продажа"],
-      ["quests", "▤", "МОИ ЗАДАНИЯ", "Цели и награды"],
       ["feedback", "✉", "ОБРАТНАЯ СВЯЗЬ", "Баги и предложения"],
       ["guide", "❔", "КАК ИГРАТЬ", "Инструкция для новичка"]
     ];
