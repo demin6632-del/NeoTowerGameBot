@@ -468,7 +468,7 @@ def welcome_keyboard(invite_url=None):
     if base_url:
         rows.append([InlineKeyboardButton(
             text="🎮 Открыть NEXUS",
-            url=base_url + "/app",
+            web_app=WebAppInfo(url=base_url + "/app"),
         )])
     if invite_url:
         rows.append([InlineKeyboardButton(text="💬 Перейти в ALPHA TEST", url=invite_url)])
@@ -2276,8 +2276,8 @@ async def next_command(message: Message):
 PLAYER_GUIDE_TEXT = (
     "📖 ПУТЕВОДИТЕЛЬ ИГРОКА NEXUS\n"
     "Как начать играть, исследовать мир, сражаться и отправлять отзывы.\n\n"
-    "🎮 1. ВХОД В ИГРУ\n"
-    "Нажми NEXUS в меню Telegram. Если кнопки нет, отправь /app и нажми «Открыть NEXUS». В Mini App разделы находятся в нижнем меню. Бот и Mini App используют одного героя и одно сохранение.\n\n"
+    "🎮 1. ВХОД И ПЕРВЫЙ ШАГ\n"
+    "Нажми «🎮 Открыть NEXUS» в приветствии или отправь /app. После выбора героя нажми «🧭 Начать исследование», чтобы получить карту и первые понятные действия. Перемещайся по соседним клеткам, затем исследуй местность или обыщи её. Основной сюжет необязателен. Бот и Mini App используют одного героя и одно сохранение.\n\n"
     "🧙 2. СОЗДАНИЕ ГЕРОЯ\n"
     "При первом запуске отправь /start и выбери класс: 🛡 Рыцарь — стойкий боец; 🗡 Ассасин — ловкий боец; 🔮 Маг — герой мистической силы. Герой привязан к твоему Telegram-аккаунту. Если ты уже играл, войди с того же аккаунта — не создавай нового персонажа.\n\n"
     "🧭 3. ИССЛЕДОВАНИЕ МИРА\n"
@@ -2415,11 +2415,36 @@ async def choose_hero(callback: CallbackQuery):
         await visual_answer(
             callback.message,
             f"🧙 {h['name']} выбран!\n\n"
-            "⚔️ Железный меч уже экипирован. Исследуй мир через /explore или начни основную историю через /story — когда захочешь.",
-            main_keyboard()
+            "⚔️ Железный меч уже экипирован. Здоровье и прогресс сохраняются автоматически.\n\n"
+            "🧭 ТВОЁ ПЕРВОЕ ПРИКЛЮЧЕНИЕ\n"
+            "Отправляйся исследовать окрестности: осматривай местность, ищи припасы и встречай события. Основной сюжет необязателен — можешь начать его позже.",
+            InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardButton(text="🧭 Начать исследование", callback_data="start_first_exploration")
+            ]])
         )
 
     await callback.answer()
+
+
+@dp.callback_query(lambda c: c.data == "start_first_exploration")
+async def start_first_exploration_callback(callback: CallbackQuery):
+    uid = callback.from_user.id
+    if not get_player(uid):
+        await callback.answer("Сначала выбери героя через /start.", show_alert=True)
+        return
+    state = await asyncio.to_thread(get_story_progress, uid)
+    flags = list(state["flags"])
+    x, y = position_from_flags(flags)
+    await callback.answer("Приключение начинается!")
+    await visual_answer(
+        callback.message,
+        "🧭 ПЕРВЫЙ ШАГ · ОКРЕСТНОСТИ БАШНИ\n\n"
+        "Ты находишься в начале пути. Выбери соседнее направление, чтобы переместиться, "
+        "а затем нажми «Исследовать мир» или «Обыскать местность». Находки и события могут принести награды, "
+        "а опасные встречи — привести к бою. Ты всегда можешь вернуться и выбрать другой путь.\n\n"
+        + tile_text(x, y, flags),
+        reply_markup=coordinate_map_keyboard(flags),
+    )
 
 
 async def _run_fight_unlocked(uid, message):
