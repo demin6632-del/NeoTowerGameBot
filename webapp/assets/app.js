@@ -244,6 +244,21 @@
 
   function renderCharacter(container) {
     const p = state.me.player;
+
+    // Give first-time and early-game players one obvious next action without
+    // hiding or changing any existing game systems.
+    if (Number(p.level) <= 1 && Number(p.floor) <= 1) {
+      const onboarding = element("section", "quick-actions");
+      onboarding.append(element("div", "quick-actions-heading", "ТВОЁ ПЕРВОЕ ПРИКЛЮЧЕНИЕ"));
+      onboarding.append(element("p", "guide-intro",
+        "Начни с исследования окрестностей Башни. Перемещайся по карте, изучай местность и обыскивай найденные места. Сюжет можно пройти позже."));
+      const start = element("button", "world-explore-button", "🧭 ОТПРАВИТЬСЯ ИССЛЕДОВАТЬ МИР");
+      start.type = "button";
+      start.addEventListener("click", () => renderTab("world"));
+      onboarding.append(start);
+      container.append(onboarding);
+    }
+
     container.append(addDetailGrid([
       ["ИМЯ ПЕРСОНАЖА", p.name],
       ["КЛАСС", heroClassName(p.hero)],
