@@ -102,6 +102,10 @@ async def perform_world_action(user_id, action, choice=None):
             if not granted:
                 return {"ok": True, "status": "already_searched",
                         "message": "Эта находка уже была получена."}
+            try:
+                await asyncio.to_thread(record_onboarding_event, user_id, "first_discovery")
+            except Exception:
+                pass
             alpha_result = await asyncio.to_thread(record_alpha_test_activity, user_id, "search")
             if (x, y) == (0, 1):
                 discovery_message = (
