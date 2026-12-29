@@ -77,6 +77,75 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "already_searched")
         reward.assert_not_called()
 
+    async def test_trap_action_persists_pending_state(self):
+        from world import coordinate_trap
+        coords = next(
+            (x, y) for x in range(-20, 21) for y in range(-20, 21)
+            if coordinate_trap(x, y)
+        )
+        progress = {**PLAYER_PROGRESS, "flags": [f"world_pos_{coords[0]}_{coords[1]}"]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.set_story_progress"
+        ) as save:
+            result = await perform_world_action(42, "trap")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["status"], "trap")
+        self.assertIn(f"world_trap_pending_{coords[0]}_{coords[1]}", save.call_args.args[2])
+
+    async def test_successful_trap_disarm_grants_rewards_once(self):
+        from world import coordinate_trap
+        coords = next(
+            (x, y) for x in range(-20, 21) for y in range(-20, 21)
+            if coordinate_trap(x, y)
+        )
+        trap = coordinate_trap(*coords)
+        pending = f"world_trap_pending_{coords[0]}_{coords[1]}"
+        progress = {**PLAYER_PROGRESS, "flags": [f"world_pos_{coords[0]}_{coords[1]}", pending]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.coordinate_trap_disarm_success", return_value=True
+        ), patch("world_service.grant_reward_once", return_value=True) as reward:
+            result = await perform_world_action(42, "resolve_trap", "careful")
+        self.assertEqual(result["status"], "trap_disarmed")
+        self.assertEqual(result["xp"], trap["xp"])
+        self.assertEqual(result["material"], trap["material"])
+        self.assertEqual(reward.call_args.args[1], f"world_trap_done_{coords[0]}_{coords[1]}")
+        self.assertEqual(reward.call_args.kwargs["remove_flags"], [pending])
+
+    async def test_failed_trap_disarm_applies_damage_and_consumes_attempt(self):
+        from world import coordinate_trap
+        coords = next(
+            (x, y) for x in range(-20, 21) for y in range(-20, 21)
+            if coordinate_trap(x, y)
+        )
+        trap = coordinate_trap(*coords)
+        pending = f"world_trap_pending_{coords[0]}_{coords[1]}"
+        progress = {**PLAYER_PROGRESS, "flags": [f"world_pos_{coords[0]}_{coords[1]}", pending]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.coordinate_trap_disarm_success", return_value=False
+        ), patch("world_service.resolve_world_event_once", return_value=0) as resolve:
+            result = await perform_world_action(42, "resolve_trap", "swift")
+        self.assertEqual(result["status"], "trap_failed")
+        self.assertEqual(result["hp_damage"], trap["hp_damage"])
+        self.assertEqual(resolve.call_args.args[1], f"world_trap_done_{coords[0]}_{coords[1]}")
+        self.assertEqual(resolve.call_args.kwargs["hp_damage"], trap["hp_damage"])
+        self.assertEqual(resolve.call_args.kwargs["remove_flags"], [pending])
+
+    async def test_trap_cannot_be_resolved_without_pending_state(self):
+        from world import coordinate_trap
+        coords = next(
+            (x, y) for x in range(-20, 21) for y in range(-20, 21)
+            if coordinate_trap(x, y)
+        )
+        progress = {**PLAYER_PROGRESS, "flags": [f"world_pos_{coords[0]}_{coords[1]}"]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.grant_reward_once"
+        ) as reward, patch("world_service.resolve_world_event_once") as resolve:
+            result = await perform_world_action(42, "resolve_trap", "careful")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "trap_unavailable")
+        reward.assert_not_called()
+        resolve.assert_not_called()
+
     async def test_event_requires_pending_state_before_reward(self):
         with patch("world_service.get_story_progress", return_value=PLAYER_PROGRESS), patch(
             "world_service.grant_reward_once"

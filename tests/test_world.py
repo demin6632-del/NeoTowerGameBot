@@ -4,6 +4,7 @@ from world import (
     WORLD_LOCATIONS, ENCOUNTERS, world_map_keyboard, location_keyboard,
     world_text, choose_encounter, encounter_keyboard, encounter_reward,
     coordinate_event_keyboard, COORDINATE_EVENT_CHOICES,
+    coordinate_trap, coordinate_trap_keyboard, coordinate_trap_disarm_success,
 )
 
 
@@ -120,6 +121,37 @@ class FreeRoamTests(unittest.TestCase):
         reward = coordinate_search_reward(123, -456)
         self.assertEqual(reward, coordinate_search_reward(123, -456))
         self.assertIn(reward["material_quantity"], (1, 2, 3))
+
+    def test_coordinate_traps_are_deterministic_and_have_bounded_rewards(self):
+        found = next(
+            (coordinate_trap(x, y) for x in range(-20, 21) for y in range(-20, 21)
+             if coordinate_trap(x, y)),
+            None,
+        )
+        self.assertIsNotNone(found)
+        self.assertIn(found["threat"], (1, 2, 3))
+        self.assertGreater(found["careful_chance"], found["swift_chance"])
+        self.assertGreater(found["hp_damage"], 0)
+        self.assertEqual(found["material_quantity"], {1: 1, 2: 1, 3: 2}[found["threat"]])
+
+    def test_trap_disarm_roll_is_stable_and_rejects_unknown_approach(self):
+        coords = next(
+            (x, y) for x in range(-20, 21) for y in range(-20, 21)
+            if coordinate_trap(x, y)
+        )
+        first = coordinate_trap_disarm_success(*coords, "careful")
+        self.assertEqual(first, coordinate_trap_disarm_success(*coords, "careful"))
+        self.assertFalse(coordinate_trap_disarm_success(*coords, "unknown"))
+
+    def test_trap_keyboard_offers_two_disarm_approaches(self):
+        coords = next(
+            (x, y) for x in range(-20, 21) for y in range(-20, 21)
+            if coordinate_trap(x, y)
+        )
+        trap = coordinate_trap(*coords)
+        found = callbacks(coordinate_trap_keyboard(*coords, trap))
+        self.assertIn(f"world:disarm_at:{coords[0]}:{coords[1]}:careful", found)
+        self.assertIn(f"world:disarm_at:{coords[0]}:{coords[1]}:swift", found)
 
     def test_coordinate_event_completion_marker_is_stable_and_detectable(self):
         from world import coordinate_event_seen_flag, coordinate_event_was_seen

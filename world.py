@@ -411,6 +411,13 @@ def tile_keyboard(x, y, flags):
     event_label = story_sites.get((x, y), "🎲 Событие этой местности")
     rows.append([InlineKeyboardButton(text=event_label,
                                       callback_data=f"world:encounter_at:{x}:{y}")])
+    trap = coordinate_trap(x, y)
+    if trap and f"world_trap_done_{key}" not in flags:
+        pending = f"world_trap_pending_{key}" in flags
+        rows.append([InlineKeyboardButton(
+            text="🛠 Продолжить обезвреживание" if pending else "⚠️ Проверить подозрительный механизм",
+            callback_data=f"world:trap_at:{x}:{y}",
+        )])
     npc_buttons = {
         (0, 0): ("🧓 Поговорить с Мартой", "marta"),
         (1, 0): ("🧭 Поговорить со следопытом Реном", "scout"),
@@ -786,6 +793,58 @@ COORDINATE_EVENT_PENALTY_TEXT = {
     (8, "snatch"): "Защитная печать взорвалась осколками; ты получил ранение и потратился на лечение.",
 }
 
+
+
+def coordinate_trap(x, y):
+    """Return a deterministic optional trap for a coordinate (20% discovery rate)."""
+    x, y = int(x), int(y)
+    digest = hashlib.sha256(f"trap:{x}:{y}".encode("utf-8")).digest()
+    if digest[0] % 5 != 0:
+        return None
+    threat = region_for_coordinates(x, y)["threat"]
+    traps = (
+        ("Рунная растяжка", "Между камнями натянута почти невидимая нить. На её концах мерцают руны — достаточно задеть её, чтобы механизм сработал."),
+        ("Плита с шипами", "Под пылью скрыта нажимная плита. Из щелей вокруг неё видны кончики старых шипов."),
+        ("Печать обратного импульса", "На стене закреплена тусклая печать. Она накапливает энергию и отвечает ударом на любое резкое прикосновение."),
+    )
+    name, description = traps[digest[1] % len(traps)]
+    return {
+        "name": name, "description": description, "threat": threat,
+        "careful_chance": {1: 90, 2: 80, 3: 70}[threat],
+        "swift_chance": {1: 70, 2: 60, 3: 50}[threat],
+        "hp_damage": {1: 8, 2: 12, 3: 16}[threat],
+        "xp": {1: 12, 2: 20, 3: 30}[threat],
+        "credits": {1: 8, 2: 14, 3: 22}[threat],
+        "material": {1: "scrap_metal", 2: "beast_hide", 3: "abyss_crystal"}[threat],
+        "material_quantity": {1: 1, 2: 1, 3: 2}[threat],
+    }
+
+
+def coordinate_trap_disarm_success(x, y, approach):
+    """Resolve a disarm attempt deterministically so retries cannot reroll outcomes."""
+    trap = coordinate_trap(x, y)
+    if not trap or approach not in {"careful", "swift"}:
+        return False
+    chance = trap["careful_chance"] if approach == "careful" else trap["swift_chance"]
+    digest = hashlib.sha256(
+        f"trap-disarm:{int(x)}:{int(y)}:{approach}".encode("utf-8")
+    ).digest()
+    return digest[2] % 100 < chance
+
+
+def coordinate_trap_keyboard(x, y, trap):
+    rows = [
+        [InlineKeyboardButton(
+            text=f"🧰 Осторожно обезвредить · {trap['careful_chance']}%",
+            callback_data=f"world:disarm_at:{x}:{y}:careful",
+        )],
+        [InlineKeyboardButton(
+            text=f"⚡ Быстро отключить · {trap['swift_chance']}%",
+            callback_data=f"world:disarm_at:{x}:{y}:swift",
+        )],
+        [InlineKeyboardButton(text="🧭 Карта мира", callback_data="world:map")],
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def coordinate_event(x, y):
