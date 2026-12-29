@@ -491,17 +491,23 @@ def welcome_keyboard(invite_url=None, include_app=True):
 
 
 def _new_player_ready_keyboard():
-    """Offer valid next steps only after the character has been created."""
+    """Offer a reliable first exploration route and the canonical Mini App URL."""
     rows = [[InlineKeyboardButton(
-        text="🧭 Начать исследование",
+        text="🧭 Начать первое приключение",
         callback_data="start_first_exploration",
     )]]
-    base_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+    # Match welcome_keyboard(): Render's env var may be absent in local or
+    # alternate deployments, but the public production URL remains available.
+    base_url = _webapp_base_url()
     if base_url:
         rows.append([InlineKeyboardButton(
             text="🎮 Открыть NEXUS",
             web_app=WebAppInfo(url=base_url + "/app"),
         )])
+    rows.append([InlineKeyboardButton(
+        text="📖 Как играть",
+        callback_data="show_guide",
+    )])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -2442,9 +2448,11 @@ async def choose_hero(callback: CallbackQuery):
             f"🧙 {h['name']} выбран!\n\n"
             "⚔️ Железный меч уже экипирован. Здоровье и прогресс сохраняются автоматически.\n\n"
             "🧭 ТВОЁ ПЕРВОЕ ПРИКЛЮЧЕНИЕ\n"
-            "Выбери один из двух путей: начни исследование прямо в боте или открой Mini App. "
-            "На карте перемещайся по направлениям, затем исследуй местность или обыщи её. "
-            "Основной сюжет необязателен — можешь начать его позже.",
+            "Начни с кнопки «Начать первое приключение» — она приведёт тебя к первой области. "
+            "Осмотри местность, затем выбери доступное действие и изучи результат. "
+            "За находки и победы получай ресурсы и опыт. После первого шага можешь свободно "
+            "исследовать мир, заниматься заданиями или открыть Mini App. "
+            "Основной сюжет необязателен и не ограничивает исследование.",
             _new_player_ready_keyboard()
         )
 
