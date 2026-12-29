@@ -1021,11 +1021,6 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         # The Telegram bot and Mini App use the same authoritative loot service.
         # This keeps reward rolls, inventory changes and anti-duplicate markers identical.
         result = await perform_world_action(uid, "search")
-        if result.get("ok") and result.get("status") not in {"already_searched"}:
-            try:
-                await asyncio.to_thread(record_onboarding_event, uid, "first_discovery")
-            except Exception:
-                logger.exception("Could not record first-discovery onboarding event")
         if not result.get("ok"):
             error_messages = {
                 "invalid_world_action": "Исследование сейчас недоступно.",
