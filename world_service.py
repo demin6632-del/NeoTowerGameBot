@@ -2,6 +2,7 @@
 import asyncio
 import random
 
+from player_stats import record_onboarding_event
 from database import get_story_progress, get_inventory, grant_reward_once, resolve_world_event_once, set_story_progress, rest_player, record_alpha_test_activity
 from quest_service import QUEST_STAGE_REQUIREMENTS
 from inventory import ITEMS
@@ -979,6 +980,10 @@ async def perform_world_action(user_id, action, choice=None):
                 set_story_progress, user_id, progress["scene"], flags,
                 progress["completed"]
             )
+            try:
+                await asyncio.to_thread(record_onboarding_event, user_id, "first_quest_started")
+            except Exception:
+                pass
             return {"ok": True, "status": "quest_started", "message": quest["start"]}
         if choice == "continue":
             if quest["started"] not in flags:
@@ -1022,6 +1027,10 @@ async def perform_world_action(user_id, action, choice=None):
         if not granted:
             return {"ok": True, "status": "quest_done",
                     "message": "Награда за поручение уже получена."}
+        try:
+            await asyncio.to_thread(record_onboarding_event, user_id, "first_quest_completed")
+        except Exception:
+            pass
         return {"ok": True, "status": "quest_completed",
                 "message": quest["done_text"], "xp": quest["xp"],
                 "credits": quest["credits"]}
