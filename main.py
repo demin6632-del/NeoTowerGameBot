@@ -462,10 +462,15 @@ async def get_alpha_group_invite_url():
         return None
 
 
-def welcome_keyboard(invite_url=None):
+def welcome_keyboard(invite_url=None, include_app=True):
+    """Show the Mini App only after a player character exists.
+
+    The Mini App intentionally does not create characters: new players first
+    choose a class in the Telegram bot, then receive a working launch button.
+    """
     base_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
     rows = []
-    if base_url:
+    if include_app and base_url:
         rows.append([InlineKeyboardButton(
             text="🎮 Открыть NEXUS",
             web_app=WebAppInfo(url=base_url + "/app"),
@@ -474,6 +479,21 @@ def welcome_keyboard(invite_url=None):
         rows.append([InlineKeyboardButton(text="💬 Перейти в ALPHA TEST", url=invite_url)])
     rows.append([InlineKeyboardButton(text="📖 Инструкция игрока", callback_data="show_guide")])
     rows.append([InlineKeyboardButton(text="📜 Прочитать правила", callback_data="show_rules")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def _new_player_ready_keyboard():
+    """Offer valid next steps only after the character has been created."""
+    rows = [[InlineKeyboardButton(
+        text="🧭 Начать исследование",
+        callback_data="start_first_exploration",
+    )]]
+    base_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+    if base_url:
+        rows.append([InlineKeyboardButton(
+            text="🎮 Открыть NEXUS",
+            web_app=WebAppInfo(url=base_url + "/app"),
+        )])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -2365,7 +2385,7 @@ async def start(message: Message):
         "⚔️ Сражайся и становись сильнее\n"
         "🎒 Собирай реликвии и снаряжение\n\n"
         "Выбери путь ниже. Правила и руководство помогут освоиться в Бездне.",
-        reply_markup=welcome_keyboard(invite_url),
+        reply_markup=welcome_keyboard(invite_url, include_app=bool(player)),
     )
     if player:
         await message.answer(
@@ -2417,10 +2437,10 @@ async def choose_hero(callback: CallbackQuery):
             f"🧙 {h['name']} выбран!\n\n"
             "⚔️ Железный меч уже экипирован. Здоровье и прогресс сохраняются автоматически.\n\n"
             "🧭 ТВОЁ ПЕРВОЕ ПРИКЛЮЧЕНИЕ\n"
-            "Отправляйся исследовать окрестности: осматривай местность, ищи припасы и встречай события. Основной сюжет необязателен — можешь начать его позже.",
-            InlineKeyboardMarkup(inline_keyboard=[[
-                InlineKeyboardButton(text="🧭 Начать исследование", callback_data="start_first_exploration")
-            ]])
+            "Выбери один из двух путей: начни исследование прямо в боте или открой Mini App. "
+            "На карте перемещайся по направлениям, затем исследуй местность или обыщи её. "
+            "Основной сюжет необязателен — можешь начать его позже.",
+            _new_player_ready_keyboard()
         )
 
     await callback.answer()
