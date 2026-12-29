@@ -84,6 +84,22 @@ def record_onboarding_event(user_id, event):
         db.close()
 
 
+def _backfill_existing_heroes(db, now):
+    """Count legacy characters created before onboarding analytics existed.
+
+    The players table is the source of truth for an existing hero. This only
+    adds the missing analytics event; it never changes player/game data.
+    """
+    db.execute(
+        """INSERT INTO player_onboarding_events(user_id,event,occurred_at)
+           SELECT id, 'hero_created', ?
+           FROM players
+           WHERE hero IS NOT NULL AND TRIM(hero) <> ''
+           ON CONFLICT(user_id,event) DO NOTHING""",
+        (int(now),),
+    )
+
+
 def get_player_statistics(now=None):
     now = int(time.time() if now is None else now)
     day_start = int(datetime.fromtimestamp(now, timezone.utc).replace(
@@ -91,6 +107,8 @@ def get_player_statistics(now=None):
     db = connect()
     try:
         _ensure_table(db)
+        _backfill_existing_heroes(db, now)
+        db.commit()
         q = lambda sql, params=(): int(db.execute(sql, params).fetchone()["n"] or 0)
         return {
             "total_players": q("SELECT COUNT(*) AS n FROM players"),
