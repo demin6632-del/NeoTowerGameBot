@@ -16,31 +16,29 @@ def _ensure_table(db):
         if _SCHEMA_READY:
             return
         db.execute("""CREATE TABLE IF NOT EXISTS player_activity (
-        user_id BIGINT PRIMARY KEY,
-        first_seen_at BIGINT NOT NULL DEFAULT 0,
-        last_seen_at BIGINT NOT NULL DEFAULT 0
-    )""")
-    db.execute("CREATE INDEX IF NOT EXISTS idx_player_activity_last_seen ON player_activity(last_seen_at)")
-    db.execute("""CREATE TABLE IF NOT EXISTS player_activity_sources (
-        user_id BIGINT NOT NULL,
-        source TEXT NOT NULL,
-        last_seen_at BIGINT NOT NULL,
-        PRIMARY KEY(user_id, source)
-    )""")
-    db.execute("CREATE INDEX IF NOT EXISTS idx_player_activity_sources_seen ON player_activity_sources(source, last_seen_at)")
-    db.execute("""CREATE TABLE IF NOT EXISTS player_onboarding_events (
-        user_id BIGINT NOT NULL,
-        event TEXT NOT NULL,
-        occurred_at BIGINT NOT NULL,
-        PRIMARY KEY(user_id, event)
-    )""")
+            user_id BIGINT PRIMARY KEY,
+            first_seen_at BIGINT NOT NULL DEFAULT 0,
+            last_seen_at BIGINT NOT NULL DEFAULT 0
+        )""")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_player_activity_last_seen ON player_activity(last_seen_at)")
+        db.execute("""CREATE TABLE IF NOT EXISTS player_activity_sources (
+            user_id BIGINT NOT NULL,
+            source TEXT NOT NULL,
+            last_seen_at BIGINT NOT NULL,
+            PRIMARY KEY(user_id, source)
+        )""")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_player_activity_sources_seen ON player_activity_sources(source, last_seen_at)")
+        db.execute("""CREATE TABLE IF NOT EXISTS player_onboarding_events (
+            user_id BIGINT NOT NULL,
+            event TEXT NOT NULL,
+            occurred_at BIGINT NOT NULL,
+            PRIMARY KEY(user_id, event)
+        )""")
         db.execute("CREATE INDEX IF NOT EXISTS idx_player_onboarding_events_event ON player_onboarding_events(event, occurred_at)")
-        # Commit schema DDL before the caller writes activity rows. This releases
-        # relation locks early and prevents concurrent API requests from holding
-        # DDL locks while waiting on each other.
+        # Commit schema DDL before writing activity rows so relation locks are
+        # released early instead of being held during every request transaction.
         db.commit()
         _SCHEMA_READY = True
-
 def record_player_activity(user_id, source="telegram"):
     now = int(time.time())
     db = connect()
