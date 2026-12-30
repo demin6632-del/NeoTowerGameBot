@@ -59,7 +59,10 @@ async def perform_world_action(user_id, action, choice=None):
         key = coordinate_key(x, y)
 
         if action == "winter_boss":
-            if not winter_event_active():
+            if not (winter_event_active() or (
+                winter_event_completion_grace_active()
+                and "winter_campaign_started_14" in flags
+            )):
                 return {"ok": False, "error": "winter_event_inactive"}
             if (x, y) != (1, -8):
                 return {"ok": False, "error": "winter_boss_not_here"}
