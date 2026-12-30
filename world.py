@@ -561,7 +561,8 @@ def tile_keyboard(x, y, flags):
                 text="🔹 Исследовать след за ледяной завесой",
                 callback_data="world:echo_start",
             )])
-        elif any(flag in flags for flag in ("abyss_echoes_choice:listen", "abyss_echoes_choice:seal")):
+        elif "abyss_echoes_chapter_1_done" not in flags and any(
+                flag in flags for flag in ("abyss_echoes_choice:listen", "abyss_echoes_choice:seal")):
             rows.append([InlineKeyboardButton(
                 text="📜 Передать найденное свидетельство",
                 callback_data="world:echo_turnin",
