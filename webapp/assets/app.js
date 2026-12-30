@@ -1009,6 +1009,16 @@
     search.disabled = Boolean(world.searched);
     search.addEventListener("click", () => worldAction("search", search));
     actions.append(explore, search);
+    if (world.chest && !world.chest.done) {
+      const chestButton = element("button", "item-action-button secondary",
+        world.chest.pending
+          ? "🔓 ОТКРЫТЬ · " + world.chest.name.toUpperCase()
+          : "🎁 ОБНАРУЖИТЬ · " + world.chest.name.toUpperCase());
+      chestButton.type = "button";
+      chestButton.addEventListener("click", () =>
+        worldAction(world.chest.pending ? "open_chest" : "chest", chestButton));
+      actions.append(chestButton);
+    }
     const npcs = Array.isArray(world.npcs) ? world.npcs : (world.marta_available ? [{
       id: "marta", name: "Марта", icon: "🧓", status: world.marta_quest || "available"
     }] : []);

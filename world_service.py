@@ -14,6 +14,8 @@ from world import (
     coordinate_event_was_seen,
     coordinate_key,
     coordinate_search_reward,
+    coordinate_chest,
+    coordinate_chest_reward,
     coordinate_trap,
     coordinate_trap_disarm_success,
     COORDINATE_EVENT_CHOICES,
@@ -44,7 +46,7 @@ def _next_event_serial(flags, key):
 
 async def perform_world_action(user_id, action, choice=None):
     """Perform one server-validated action at the player's persisted coordinates."""
-    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "rest", "marta", "scout", "keeper", "mire", "cartographer"}:
+    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "rest", "marta", "scout", "keeper", "mire", "cartographer"}:
         return {"ok": False, "error": "invalid_world_action"}
 
     lock = world_action_locks.setdefault(user_id, asyncio.Lock())
@@ -107,6 +109,58 @@ async def perform_world_action(user_id, action, choice=None):
             return {"ok": True, "status": "trap_failed",
                     "message": "💥 ЛОВУШКА СРАБОТАЛА\n\nМеханизм ударил тебя прежде, чем удалось его отключить. Ты получил урон, но сумел выбраться.",
                     "hp_damage": trap["hp_damage"]}
+
+        if action == "chest":
+            chest = coordinate_chest(x, y)
+            done_flag = f"world_chest_done_{key}"
+            pending_flag = f"world_chest_pending_{key}"
+            if not chest:
+                return {"ok": False, "error": "chest_not_found"}
+            if done_flag in flags:
+                return {"ok": True, "status": "chest_done",
+                        "message": "Сундук уже опустошён. Внутри больше ничего не осталось."}
+            if pending_flag not in flags:
+                flags.append(pending_flag)
+                await asyncio.to_thread(
+                    set_story_progress, user_id, progress["scene"], flags,
+                    progress["completed"]
+                )
+            return {"ok": True, "status": "chest_discovered",
+                    "message": f"🎁 ОБНАРУЖЕН СУНДУК: {chest['name']}\n\n{chest['description']}\n\nТы можешь открыть его и забрать содержимое.",
+                    "chest": chest}
+
+        if action == "open_chest":
+            chest = coordinate_chest(x, y)
+            pending_flag = f"world_chest_pending_{key}"
+            done_flag = f"world_chest_done_{key}"
+            if not chest or done_flag in flags or pending_flag not in flags:
+                return {"ok": False, "error": "chest_unavailable"}
+            reward = coordinate_chest_reward(x, y, chest["id"])
+            owned_items = await asyncio.to_thread(get_inventory, user_id)
+            bonus_item = reward["bonus_item"]
+            if bonus_item in owned_items and ITEMS[bonus_item].get("type") not in {"material", "consumable"}:
+                bonus_item = "health_potion"
+            if bonus_item == reward["material"]:
+                bonus_item = "health_potion"
+            granted = await asyncio.to_thread(
+                grant_reward_once, user_id, done_flag, reward["xp"],
+                reward["credits"], item=reward["material"],
+                item_quantity=reward["material_quantity"],
+                extra_items={bonus_item: reward["bonus_quantity"]},
+                remove_flags=[pending_flag],
+            )
+            if not granted:
+                return {"ok": False, "error": "chest_already_opened"}
+            return {"ok": True, "status": "chest_opened",
+                    "message": f"🎉 СУНДУК ОТКРЫТ!\n\nВнутри ты обнаружил ценные припасы.",
+                    "xp": reward["xp"], "credits": reward["credits"],
+                    "material": reward["material"],
+                    "material_quantity": reward["material_quantity"],
+                    "bonus_item": bonus_item,
+                    "bonus_name": ITEMS[bonus_item]["name"],
+                    "bonus_quantity": reward["bonus_quantity"],
+                    "loot_tier": reward["loot_tier"],
+                    "loot_tier_label": reward["loot_tier_label"]}
 
         if action == "rest":
             if (x, y) != (0, 0):

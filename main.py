@@ -47,7 +47,7 @@ from battle import start_battle, battle_turn
 from tower import MAX_FLOOR
 from error_handler import setup_error_handler
 from story import story_keyboard, story_text, story_image_url
-from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_event, coordinate_event_keyboard, coordinate_trap, coordinate_trap_keyboard, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, coordinate_key, coordinate_event_was_seen)
+from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_event, coordinate_event_keyboard, coordinate_trap, coordinate_trap_keyboard, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, coordinate_key, coordinate_event_was_seen, coordinate_chest_keyboard)
 
 world_locks = {}
 alpha_moderation_locks = {}
@@ -1072,6 +1072,58 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         await visual_answer(
             callback.message,
             discovery_text,
+            reply_markup=tile_keyboard(x, y, updated_flags),
+        )
+        return
+
+    if len(action) == 4 and action[1] == "chest_at":
+        try:
+            x, y = int(action[2]), int(action[3])
+        except ValueError:
+            await callback.answer("Неверные координаты сундука.", show_alert=True)
+            return
+        if (x, y) != position_from_flags(flags):
+            await callback.answer("Сундук находится не в этой местности.", show_alert=True)
+            return
+        result = await perform_world_action(uid, "chest")
+        if not result.get("ok"):
+            await callback.answer("Сундук здесь не обнаружен.", show_alert=True)
+            return
+        if result.get("status") == "chest_done":
+            await callback.answer("Сундук уже пуст.")
+            return
+        await callback.answer("Обнаружен сундук!")
+        await visual_answer(
+            callback.message,
+            result["message"],
+            reply_markup=coordinate_chest_keyboard(x, y, result["chest"]),
+        )
+        return
+
+    if len(action) == 4 and action[1] == "open_chest":
+        try:
+            x, y = int(action[2]), int(action[3])
+        except ValueError:
+            await callback.answer("Неверные координаты сундука.", show_alert=True)
+            return
+        if (x, y) != position_from_flags(flags):
+            await callback.answer("Ты уже покинул эту местность.", show_alert=True)
+            return
+        result = await perform_world_action(uid, "open_chest")
+        if not result.get("ok"):
+            await callback.answer("Сундук уже открыт или недоступен.", show_alert=True)
+            return
+        message = result["message"] + (
+            f"\n\nНаграда: +{result['xp']} XP · +{result['credits']} кредитов"
+            f"\n{ITEMS[result['material']]['name']} ×{result['material_quantity']}"
+            f"\n{result['bonus_name']} ×{result['bonus_quantity']}"
+            f"\n\nКачество добычи: {result['loot_tier_label']}."
+        )
+        updated_flags = list(get_story_progress(uid)["flags"])
+        await callback.answer("Сундук открыт! Награда получена.")
+        await visual_answer(
+            callback.message,
+            message,
             reply_markup=tile_keyboard(x, y, updated_flags),
         )
         return

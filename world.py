@@ -335,6 +335,84 @@ REGIONAL_FEATURES = {
     ],
 }
 
+CHEST_TYPES = {
+    "ordinary": {
+        "name": "Обычный сундук",
+        "description": "Старый дорожный сундук. Дерево потемнело от времени, но замок давно проржавел.",
+        "image": "props/iron_chest.png",
+    },
+    "locked": {
+        "name": "Запертый сундук",
+        "description": "Крепкий металлический замок удерживает крышку. Внутри явно спрятано что-то ценное.",
+        "image": "props/iron_chest.png",
+    },
+    "ancient": {
+        "name": "Древний сундук",
+        "description": "На крышке высечены знаки исчезнувшей цивилизации. Из щелей пробивается слабое сияние.",
+        "image": "props/gold_chest.png",
+    },
+    "cursed": {
+        "name": "Проклятый сундук",
+        "description": "Чёрные руны покрывают крышку. От сундука веет холодом, но внутри может храниться редкая реликвия.",
+        "image": "props/gold_chest.png",
+    },
+}
+
+
+def coordinate_chest(x, y):
+    """Return a deterministic chest encounter for a minority of world tiles."""
+    digest = hashlib.sha256(f"chest:{int(x)}:{int(y)}".encode("utf-8")).digest()
+    if digest[0] % 5 != 0:
+        return None
+    threat = region_for_coordinates(x, y)["threat"]
+    roll = digest[1] % 100
+    thresholds = {
+        1: (65, 87, 97),
+        2: (42, 68, 92),
+        3: (22, 43, 78),
+    }[threat]
+    chest_type = (
+        "ordinary" if roll < thresholds[0] else
+        "locked" if roll < thresholds[1] else
+        "ancient" if roll < thresholds[2] else "cursed"
+    )
+    return {"id": chest_type, **CHEST_TYPES[chest_type]}
+
+
+def coordinate_chest_reward(x, y, chest_type):
+    """Stable reward roll: refreshing or retrying cannot reroll a chest."""
+    digest = hashlib.sha256(f"chest-loot:{int(x)}:{int(y)}:{chest_type}".encode("utf-8")).digest()
+    threat = region_for_coordinates(x, y)["threat"]
+    loot_threat = 3 if chest_type in {"ancient", "cursed"} else threat
+    pool = BONUS_LOOT_POOLS[loot_threat]
+    roll = digest[0] % 100
+    cumulative = 0
+    bonus_item = pool[-1][0]
+    for item_id, weight in pool:
+        cumulative += weight
+        if roll < cumulative:
+            bonus_item = item_id
+            break
+    material = material_for_loot_tier(regional_loot_tier(x, y)["id"])
+    return {
+        "xp": 18 + digest[1] % 18 + (8 if chest_type in {"ancient", "cursed"} else 0),
+        "credits": 18 + digest[2] % 35 + (15 if chest_type in {"ancient", "cursed"} else 0),
+        "material": material,
+        "material_quantity": 1 + digest[3] % (3 if threat > 1 else 2),
+        "bonus_item": bonus_item,
+        "bonus_quantity": 1,
+        "loot_tier": "rare" if chest_type in {"ancient", "cursed"} else regional_loot_tier(x, y)["id"],
+        "loot_tier_label": "Редкая" if chest_type in {"ancient", "cursed"} else regional_loot_tier(x, y)["label"],
+    }
+
+
+def coordinate_chest_keyboard(x, y, chest):
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🔓 Открыть сундук", callback_data=f"world:open_chest:{int(x)}:{int(y)}")],
+        [InlineKeyboardButton(text="↩️ Вернуться к местности", callback_data=f"world:here:{int(x)}:{int(y)}")],
+    ])
+
+
 def coordinate_key(x, y):
     return f"{int(x)}_{int(y)}"
 
@@ -428,6 +506,14 @@ def tile_keyboard(x, y, flags):
     event_label = story_sites.get((x, y), "🎲 Событие этой местности")
     rows.append([InlineKeyboardButton(text=event_label,
                                       callback_data=f"world:encounter_at:{x}:{y}")])
+    chest = coordinate_chest(x, y)
+    chest_done = f"world_chest_done_{key}" in flags
+    chest_pending = f"world_chest_pending_{key}" in flags
+    if chest and not chest_done:
+        rows.append([InlineKeyboardButton(
+            text="🔓 Открыть обнаруженный сундук" if chest_pending else "🎁 Осмотреть подозрительный сундук",
+            callback_data=f"world:chest_at:{x}:{y}",
+        )])
     trap = coordinate_trap(x, y)
     if trap and f"world_trap_done_{key}" not in flags:
         pending = f"world_trap_pending_{key}" in flags

@@ -24,7 +24,7 @@ from feedback_moderation import inspect_feedback_text
 from combat_service import execute_battle_action
 from inventory import ITEMS
 from shop_catalog import SHOP_PRICES, serialize_shop_catalog
-from world import generate_tile, position_from_flags, coordinate_event, coordinate_event_was_seen, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, region_catalog, region_for_coordinates, region_is_unlocked, REGIONAL_BOSS_ENCOUNTERS, REGIONAL_COMBAT_ENCOUNTERS, regional_loot_tier, coordinate_search_reward
+from world import generate_tile, position_from_flags, coordinate_event, coordinate_event_was_seen, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, region_catalog, region_for_coordinates, region_is_unlocked, REGIONAL_BOSS_ENCOUNTERS, REGIONAL_COMBAT_ENCOUNTERS, regional_loot_tier, coordinate_search_reward, coordinate_chest
 from story import story_keyboard, story_text, story_image_url
 from story_service import choose_story
 from world_service import perform_world_action
@@ -406,6 +406,9 @@ async def world_handler(request):
         telegram_user["id"], region_data["id"]
     )
     searched = f"world_found_{x}_{y}" in flags
+    chest_data = coordinate_chest(x, y)
+    chest_pending = f"world_chest_pending_{x}_{y}" in flags
+    chest_done = f"world_chest_done_{x}_{y}" in flags
     discovery = None
     if searched:
         cache = coordinate_search_reward(x, y)
@@ -490,6 +493,7 @@ async def world_handler(request):
             "landmark": tile["landmark"],
         },
         "searched": searched,
+        "chest": ({**chest_data, "pending": chest_pending, "done": chest_done} if chest_data else None),
         "discovery": discovery,
         "event_pending": pending_event,
         "marta_available": (x, y) == (0, 0),
