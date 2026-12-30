@@ -1009,6 +1009,32 @@
     search.disabled = Boolean(world.searched);
     search.addEventListener("click", () => worldAction("search", search));
     actions.append(explore, search);
+    const winter = world.winter_sanctuary;
+    if (winter && winter.active) {
+      const winterPanel = element("div", "story-panel world-event-panel");
+      winterPanel.append(element("div", "eyebrow", "WINTER OF ABYSS"));
+      winterPanel.append(element("h3", "", "❄️ Затерянное зимнее святилище"));
+      if (winter.done) {
+        winterPanel.append(element("p", "story-narrative", "Древний маяк снова горит. Святилище сохранило память о твоём выборе."));
+      } else if (winter.pending) {
+        winterPanel.append(element("p", "story-narrative", winter.message));
+        const winterChoices = element("div", "story-choices");
+        (winter.choices || []).forEach((choice) => {
+          const choose = element("button", "story-choice-button", choice.label);
+          choose.type = "button";
+          choose.addEventListener("click", () => worldAction("winter_resolve", choose, choice.id));
+          winterChoices.append(choose);
+        });
+        winterPanel.append(winterChoices);
+      } else {
+        winterPanel.append(element("p", "story-narrative", "За погребённой аркой мерцает древний маяк. Исследуй святилище, пока зимняя магия не исчезла."));
+        const enterWinter = element("button", "world-explore-button", "❄️ ИССЛЕДОВАТЬ СВЯТИЛИЩЕ");
+        enterWinter.type = "button";
+        enterWinter.addEventListener("click", () => worldAction("winter_enter", enterWinter));
+        winterPanel.append(enterWinter);
+      }
+      actions.append(winterPanel);
+    }
     if (Number(state.player && state.player.curse_until || 0) > Math.floor(Date.now() / 1000)) {
       const curseButton = element("button", "item-action-button secondary", "🔮 СНЯТЬ ПРОКЛЯТИЕ · ПЕЧАТЬ");
       curseButton.type = "button";
