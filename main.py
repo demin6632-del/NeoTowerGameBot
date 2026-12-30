@@ -1016,7 +1016,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             InlineKeyboardButton(text="🎁 Прикоснуться к праздничному алтарю", callback_data="world:new_year_claim")
         ]])
         await callback.answer("Колокол пробудился!")
-        await visual_answer(callback.message, result["title"] + "\\n\\n" + result["message"], reply_markup=keyboard)
+        await visual_answer(callback.message, result["title"] + "\n\n" + result["message"], reply_markup=keyboard)
         return
 
     if len(action) == 2 and action[1] == "new_year_claim":
@@ -1030,7 +1030,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             await callback.answer(messages.get(result.get("error"), "Подарок получить не удалось."), show_alert=True)
             return
         await callback.answer("Новогодний подарок получен!")
-        await visual_answer(callback.message, result["title"] + "\\n\\n" + result["message"], reply_markup=tile_keyboard(0, -2, flags))
+        await visual_answer(callback.message, result["title"] + "\n\n" + result["message"], reply_markup=tile_keyboard(0, -2, flags))
         return
 
     if len(action) == 2 and action[1] == "winter_merchant":
