@@ -18,8 +18,8 @@ class NewYearEventWindowTests(unittest.TestCase):
     def test_event_is_closed_before_new_year(self):
         self.assertFalse(new_year_event_active(datetime(2026, 12, 31, 23, 59, tzinfo=HELSINKI)))
 
-    def test_countdown_notice_starts_at_2345(self):
-        notice = new_year_notice_for_time(datetime(2026, 12, 31, 23, 45, tzinfo=HELSINKI))
+    def test_countdown_notice_starts_at_2350(self):
+        notice = new_year_notice_for_time(datetime(2026, 12, 31, 23, 50, tzinfo=HELSINKI))
         self.assertEqual(notice[0], "new_year_countdown")
 
     def test_midnight_notice_is_sent_at_local_midnight(self):
