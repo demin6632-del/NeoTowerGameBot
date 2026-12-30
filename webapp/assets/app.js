@@ -10,7 +10,7 @@
     if (!banner) return;
     const now = new Date();
     const start = new Date(2026, 11, 30, 0, 0, 0);
-    const end = new Date(2027, 0, 15, 0, 0, 0);
+    const end = new Date(2027, 0, 16, 0, 0, 0);
     const active = now >= start && now < end;
     banner.classList.toggle("hidden", !active);
   }
@@ -3125,7 +3125,11 @@
         invalid_event_choice: "Такой вариант выбора больше недоступен.",
         npc_not_here: "Этот персонаж находится в другой области.",
         dialogue_unavailable: "Эта тема разговора больше недоступна.",
-        relationship_too_low: "Персонаж пока не готов говорить об этом. Сначала укрепи доверие."
+        relationship_too_low: "Персонаж пока не готов говорить об этом. Сначала укрепи доверие.",
+        winter_campaign_locked: "Сначала заверши поручение «Следы ледяного дозора».",
+        winter_event_inactive: "Зимнее событие завершено. Награды и прогресс сохранены.",
+        winter_campaign_waiting: "Все доступные главы завершены. Следующая откроется в свой день.",
+        winter_chapter_location_missing: "Сначала исследуй координаты, указанные в текущей главе."
       };
       state.worldNotice = messages[error.message] || "Не удалось выполнить действие. Обнови данные и попробуй снова.";
       state.world = await api("/api/v1/world");
