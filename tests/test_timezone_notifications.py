@@ -26,7 +26,7 @@ class PlayerTimezoneTests(unittest.TestCase):
         self.assertIn("timezone:manual", callback_data)
 
     def test_telegram_new_year_button_uses_selected_player_timezone(self):
-        with patch("world.new_year_event_active", return_value=True) as active:
+        with patch("new_year_event.new_year_event_active", return_value=True) as active:
             keyboard = tile_keyboard(0, -2, [], timezone_name="Europe/Moscow")
         active.assert_called_once_with(timezone_name="Europe/Moscow")
         callback_data = [
