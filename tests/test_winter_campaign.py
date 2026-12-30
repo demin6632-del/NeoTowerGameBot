@@ -46,7 +46,7 @@ class WinterCampaignActionTests(unittest.IsolatedAsyncioTestCase):
     async def test_chapter_claim_requires_discovery_and_grants_reward_once(self):
         chapter = WINTER_CHAPTERS[0]
         flags = ["world_pos_0_-2", "winter_sanctuary_done", "winter_quest_done",
-                 "world_found_0_-5"]
+                 "winter_campaign_started_1", "world_found_0_-5"]
         progress = {"scene": 0, "flags": flags, "completed": False}
         with patch("world_service.winter_event_active", return_value=True), patch(
             "world_service.get_story_progress", return_value=progress
@@ -62,7 +62,8 @@ class WinterCampaignActionTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_chapter_claim_rejects_missing_coordinate(self):
         chapter = WINTER_CHAPTERS[0]
-        flags = ["world_pos_0_-2", "winter_sanctuary_done", "winter_quest_done"]
+        flags = ["world_pos_0_-2", "winter_sanctuary_done", "winter_quest_done",
+                 "winter_campaign_started_1"]
         progress = {"scene": 0, "flags": flags, "completed": False}
         with patch("world_service.winter_event_active", return_value=True), patch(
             "world_service.get_story_progress", return_value=progress
