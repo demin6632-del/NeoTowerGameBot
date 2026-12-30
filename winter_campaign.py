@@ -89,10 +89,16 @@ def campaign_progress(flags, today=None):
         1 for chapter in WINTER_CHAPTERS
         if f"winter_campaign_done_{chapter['day']}" in flags
     )
+    next_chapter = next_campaign_chapter(flags, today)
+    if next_chapter:
+        next_chapter = dict(next_chapter)
+        next_chapter["location_found"] = (
+            f"world_found_{next_chapter['x']}_{next_chapter['y']}" in flags
+        )
     return {
         "unlocked": campaign_day(today),
         "completed": completed,
         "total": len(WINTER_CHAPTERS),
-        "next": next_campaign_chapter(flags, today),
+        "next": next_chapter,
         "done": completed == len(WINTER_CHAPTERS),
     }
