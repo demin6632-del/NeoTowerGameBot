@@ -1020,7 +1020,7 @@
     search.addEventListener("click", () => worldAction("search", search));
     actions.append(explore, search);
     const winter = world.winter_sanctuary;
-    if (winter && winter.active) {
+    if (winter && (winter.active || (winter.completion_grace && winter.quest && winter.quest.started && !winter.quest.done))) {
       const winterPanel = element("div", "story-panel world-event-panel");
       winterPanel.append(element("div", "eyebrow", "WINTER OF ABYSS"));
       winterPanel.append(element("h3", "", "❄️ Затерянное зимнее святилище"));
