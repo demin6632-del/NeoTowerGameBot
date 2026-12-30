@@ -529,16 +529,29 @@ def tile_keyboard(x, y, flags):
             )])
         from winter_campaign import next_campaign_chapter
         next_chapter = next_campaign_chapter(flags)
-        grace_turnin_ready = (
-            winter_event_completion_grace_active() and next_chapter is not None
-            and f"winter_campaign_started_{next_chapter['day']}" in flags
-        )
-        if ("winter_quest_done" in flags
-                and (winter_event_active() or grace_turnin_ready)):
-            rows.append([InlineKeyboardButton(
-                text="📜 Продолжить 14-дневную зимнюю кампанию",
-                callback_data="world:winter_chapter_start",
-            )])
+        if "winter_quest_done" in flags and next_chapter is not None:
+            chapter_started = f"winter_campaign_started_{next_chapter['day']}" in flags
+            chapter_found = f"world_found_{next_chapter['x']}_{next_chapter['y']}" in flags
+            final_boss_ready = (
+                next_chapter["day"] != 14 or "winter_final_boss_done" in flags
+            )
+            if not chapter_started and winter_event_active():
+                rows.append([InlineKeyboardButton(
+                    text="📜 Начать следующую главу",
+                    callback_data="world:winter_chapter_start",
+                )])
+            elif chapter_started and chapter_found and final_boss_ready and (
+                winter_event_active() or winter_event_completion_grace_active()
+            ):
+                rows.append([InlineKeyboardButton(
+                    text="🎁 Завершить главу · получить награду",
+                    callback_data="world:winter_chapter",
+                )])
+            elif chapter_started and winter_event_active():
+                rows.append([InlineKeyboardButton(
+                    text="📜 Посмотреть текущую главу",
+                    callback_data="world:winter_chapter_start",
+                )])
     if (x, y) == (1, -8):
         from winter_campaign import campaign_day
         from winter_event import winter_event_active
