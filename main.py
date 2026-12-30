@@ -1271,6 +1271,26 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             await visual_answer(callback.message, result["message"], reply_markup=winter_quest_keyboard(True, ready))
         return
 
+    if len(action) == 2 and action[1] == "winter_chapter":
+        result = await perform_world_action(uid, "winter_chapter")
+        if not result.get("ok"):
+            if result.get("error") == "winter_chapter_location_missing":
+                message = f"Сначала исследуй координаты ({result['x']}, {result['y']}): {result['task']}"
+            elif result.get("error") == "winter_campaign_waiting":
+                message = "Все доступные на сегодня главы уже завершены. Следующая откроется в свой день."
+            else:
+                message = "Зимняя глава пока недоступна."
+            await callback.answer(message, show_alert=True)
+            return
+        await callback.answer(f"Глава {result['chapter']} завершена!")
+        reward = f"\n\nПолучено: +{result['xp']} XP · +{result['credits']} кредитов · ❄️ Снежный осколок ×{result['shards']}."
+        await visual_answer(
+            callback.message,
+            f"📜 ГЛАВА {result['chapter']}/14 · {result['title']}\n\n{result['message']}{reward}",
+            reply_markup=tile_keyboard(0, -2, list(get_story_progress(uid)["flags"])),
+        )
+        return
+
     if len(action) == 3 and action[1] == "winter_choice":
         result = await perform_world_action(uid, "winter_resolve", choice=action[2])
         if not result.get("ok"):
@@ -2597,9 +2617,9 @@ async def about_command(message: Message):
         )
     ]])
     await message.answer(
-        "📖 ХРОНИКИ БЕЗДНЫ\\nМрачная RPG с открытым исследованием мира и необязательной основной историей. "
+        "📖 ХРОНИКИ БЕЗДНЫ\nМрачная RPG с открытым исследованием мира и необязательной основной историей. "
         "Исследуй руины, ищи тайники, встречай странников, сражайся и возвращайся к сюжету тогда, когда сам захочешь."
-        "\\n\\n/explore — исследовать мир\\n/story — продолжить основную историю.",
+        "\n\n/explore — исследовать мир\n/story — продолжить основную историю.",
         reply_markup=keyboard,
     )
 

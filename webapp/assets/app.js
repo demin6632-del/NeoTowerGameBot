@@ -10,7 +10,7 @@
     if (!banner) return;
     const now = new Date();
     const start = new Date(2026, 11, 30, 0, 0, 0);
-    const end = new Date(2027, 0, 15, 0, 0, 0);
+    const end = new Date(2027, 0, 16, 0, 0, 0);
     const active = now >= start && now < end;
     banner.classList.toggle("hidden", !active);
   }
@@ -1067,6 +1067,33 @@
           }
         }
         actions.append(questPanel);
+        if (winter.quest.done && winter.campaign) {
+          const campaignPanel = element("div", "story-panel world-event-panel");
+          campaignPanel.append(element("div", "eyebrow", "14-ДНЕВНАЯ ЗИМНЯЯ КАМПАНИЯ"));
+          campaignPanel.append(element("h3", "", "❄️ Путь к сердцу бури"));
+          campaignPanel.append(element("p", "story-narrative",
+            "Пройдено глав: " + winter.campaign.completed + " / 14 · Открыто по календарю: " + winter.campaign.unlocked + " / 14"));
+          if (winter.campaign.done) {
+            campaignPanel.append(element("p", "story-narrative", "Все четырнадцать глав завершены. Источник бури запечатан, но последнее видение предупреждает о пробуждении чего-то за ледяной завесой."));
+          } else if (!winter.campaign.next) {
+            campaignPanel.append(element("p", "story-narrative", "Следующая глава откроется в свой день. Пропущенные главы останутся доступными."));
+          } else {
+            const chapter = winter.campaign.next;
+            campaignPanel.append(element("h3", "", "Глава " + chapter.day + " / 14 · " + chapter.title));
+            campaignPanel.append(element("p", "story-narrative", chapter.story));
+            campaignPanel.append(element("p", "story-narrative", chapter.task));
+            campaignPanel.append(element("p", "story-narrative", "Цель: (" + chapter.x + ", " + chapter.y + ")"));
+            if (chapter.location_found) {
+              const claim = element("button", "world-explore-button", "🎁 ЗАВЕРШИТЬ ГЛАВУ И ПОЛУЧИТЬ НАГРАДУ");
+              claim.type = "button";
+              claim.addEventListener("click", () => worldAction("winter_chapter", claim));
+              campaignPanel.append(claim);
+            } else {
+              campaignPanel.append(element("p", "story-narrative", "Сначала доберись до указанной точки и осмотри местность. Затем вернись к маяку."));
+            }
+          }
+          actions.append(campaignPanel);
+        }
       }
     }
     if (Number(state.player && state.player.curse_until || 0) > Math.floor(Date.now() / 1000)) {
@@ -3087,7 +3114,8 @@
       const materialNotice = result.material ? " Получен материал: " + (materialNames[result.material] || result.material) + materialSuffix + "." : "";
       const bonusNotice = result.bonus_name ? " Дополнительная находка: " + displayItemName(result.bonus_name) +
         (result.bonus_quantity > 1 ? " ×" + result.bonus_quantity : "") + "." : "";
-      state.worldNotice = result.message + (result.xp ? " Получено: " + result.xp + " XP и " + result.credits + " кредитов." : "") + lootNotice + materialNotice + bonusNotice;
+      const winterShardNotice = result.shards ? " ❄️ Снежный осколок ×" + result.shards + "." : "";
+      state.worldNotice = result.message + (result.xp ? " Получено: " + result.xp + " XP и " + result.credits + " кредитов." : "") + lootNotice + materialNotice + bonusNotice + winterShardNotice;
       await refreshWorldAction();
     } catch (error) {
       const messages = {
@@ -3097,7 +3125,11 @@
         invalid_event_choice: "Такой вариант выбора больше недоступен.",
         npc_not_here: "Этот персонаж находится в другой области.",
         dialogue_unavailable: "Эта тема разговора больше недоступна.",
-        relationship_too_low: "Персонаж пока не готов говорить об этом. Сначала укрепи доверие."
+        relationship_too_low: "Персонаж пока не готов говорить об этом. Сначала укрепи доверие.",
+        winter_campaign_locked: "Сначала заверши поручение «Следы ледяного дозора».",
+        winter_event_inactive: "Зимнее событие завершено. Награды и прогресс сохранены.",
+        winter_campaign_waiting: "Все доступные главы завершены. Следующая откроется в свой день.",
+        winter_chapter_location_missing: "Сначала исследуй координаты, указанные в текущей главе."
       };
       state.worldNotice = messages[error.message] || "Не удалось выполнить действие. Обнови данные и попробуй снова.";
       state.world = await api("/api/v1/world");

@@ -7,6 +7,7 @@ from database import get_story_progress, get_inventory, grant_reward_once, resol
 from quest_service import QUEST_STAGE_REQUIREMENTS
 from inventory import ITEMS
 from winter_event import winter_event_active, winter_event_completion_grace_active
+from winter_campaign import next_campaign_chapter
 from regional_world_service import get_regional_world_state, get_territory_control_effect
 from world import (
     COORDINATE_EVENTS,
@@ -47,7 +48,7 @@ def _next_event_serial(flags, key):
 
 async def perform_world_action(user_id, action, choice=None):
     """Perform one server-validated action at the player's persisted coordinates."""
-    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "force_open_chest", "remove_curse", "rest", "marta", "scout", "keeper", "mire", "cartographer", "winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin"}:
+    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "force_open_chest", "remove_curse", "rest", "marta", "scout", "keeper", "mire", "cartographer", "winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin", "winter_chapter"}:
         return {"ok": False, "error": "invalid_world_action"}
 
     lock = world_action_locks.setdefault(user_id, asyncio.Lock())
@@ -57,7 +58,7 @@ async def perform_world_action(user_id, action, choice=None):
         x, y = position_from_flags(flags)
         key = coordinate_key(x, y)
 
-        if action in {"winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin"}:
+        if action in {"winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin", "winter_chapter"}:
             if action == "winter_quest_turnin":
                 if not (winter_event_active() or winter_event_completion_grace_active()):
                     return {"ok": False, "error": "winter_event_inactive"}
@@ -101,6 +102,33 @@ async def perform_world_action(user_id, action, choice=None):
                 if not granted:
                     return {"ok": False, "error": "winter_quest_already_rewarded"}
                 return {"ok": True, "status": "winter_quest_completed", "message": "✨ ДВА СИГНАЛА ВОССТАНОВЛЕНЫ\n\nСтарый дозор снова виден на карте Бездны. Из-под снега проступает знак, указывающий на источник ледяной бури.", "xp": 80, "credits": 60, "item_quantity": 3}
+            if action == "winter_chapter":
+                if not winter_event_active():
+                    return {"ok": False, "error": "winter_event_inactive"}
+                if (x, y) != (0, -2):
+                    return {"ok": False, "error": "winter_sanctuary_not_here"}
+                if "winter_quest_done" not in flags:
+                    return {"ok": False, "error": "winter_campaign_locked"}
+                chapter = next_campaign_chapter(flags)
+                if chapter is None:
+                    return {"ok": False, "error": "winter_campaign_waiting"}
+                target_flag = f"world_found_{chapter['x']}_{chapter['y']}"
+                if target_flag not in flags:
+                    return {"ok": False, "error": "winter_chapter_location_missing",
+                            "chapter": chapter["day"], "x": chapter["x"], "y": chapter["y"],
+                            "task": chapter["task"]}
+                done_flag = f"winter_campaign_done_{chapter['day']}"
+                granted = await asyncio.to_thread(
+                    grant_reward_once, user_id, done_flag, chapter["xp"],
+                    chapter["credits"], item="snowflake_shard",
+                    item_quantity=chapter["shards"],
+                )
+                if not granted:
+                    return {"ok": False, "error": "winter_chapter_already_claimed"}
+                return {"ok": True, "status": "winter_chapter_completed",
+                        "chapter": chapter["day"], "title": chapter["title"],
+                        "message": chapter["story"], "xp": chapter["xp"],
+                        "credits": chapter["credits"], "shards": chapter["shards"]}
             if action == "winter_enter":
                 if done_flag in flags:
                     return {"ok": True, "status": "winter_done",
