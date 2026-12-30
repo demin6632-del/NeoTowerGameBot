@@ -1305,7 +1305,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         await visual_answer(
             callback.message,
             f"✨ ГЛАВА {result['day']}/14 · {result['title']}\n\n{result['message']}{reward_text}",
-            reply_markup=winter_daily_keyboard(),
+            reply_markup=(winter_daily_keyboard() if winter_event_active() else tile_keyboard(0, -2, list(get_story_progress(uid)["flags"]))),
         )
         return
 
