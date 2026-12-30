@@ -30,6 +30,7 @@ from story_service import choose_story
 from world_service import perform_world_action
 from winter_event import winter_event_active, winter_event_completion_grace_active
 from winter_campaign import campaign_progress
+from winter_merchant import serialize_winter_merchant
 from quest_service import build_quest_log
 from skill_service import build_skill_tree, learn_skill
 from crafting_service import (build_crafting_catalog, build_upgrade_catalog, craft_item, upgrade_equipment, equipment_upgrade_levels)
@@ -541,6 +542,9 @@ async def world_handler(request):
                 and not any(flag.startswith("last_bearer_choice:") for flag in flags) else []),
         } if "abyss_echoes_chapter_1_done" in flags else None),
         "winter_campaign": campaign_progress(flags) if "winter_quest_done" in flags else None,
+        "winter_merchant": (serialize_winter_merchant(inventory)
+                            if (x, y) == (0, -2) and "winter_sanctuary_done" in flags
+                            and (winter_event_active() or winter_event_completion_grace_active()) else None),
         "winter_sanctuary": ({
             "active": winter_event_active(),
             "completion_grace": winter_event_completion_grace_active(),
@@ -649,7 +653,7 @@ async def world_action_handler(request):
     if not isinstance(action, str) or (choice is not None and not isinstance(choice, str)):
         return _json_error("invalid_world_action", 400)
     quest_actions = {"marta", "scout", "keeper", "mire", "cartographer"}
-    if "choice" in payload and action not in ({"resolve_event", "winter_resolve", "dialogue", "echo_investigate", "bearer_meet"} | quest_actions):
+    if "choice" in payload and action not in ({"resolve_event", "winter_resolve", "dialogue", "echo_investigate", "bearer_meet", "winter_trade"} | quest_actions):
         return _json_error("invalid_world_action", 400)
     telegram_user, _player = authenticated
     if action == "dialogue":
@@ -662,6 +666,8 @@ async def world_action_handler(request):
     if not result["ok"]:
         statuses = {"missing_chest_key": 409, "event_unavailable": 409, "event_already_rewarded": 409,
                     "winter_event_inactive": 409, "winter_sanctuary_not_here": 409,
+                    "winter_merchant_unavailable": 409, "insufficient_snowflake_shards": 409,
+                    "winter_item_already_owned": 409, "invalid_winter_trade": 400,
                     "winter_boss_not_here": 409, "winter_boss_locked": 409,
                     "winter_boss_location_missing": 409, "winter_boss_already_defeated": 409,
                     "winter_final_boss_required": 409,
