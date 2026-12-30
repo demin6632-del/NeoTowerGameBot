@@ -84,12 +84,19 @@ async def perform_world_action(user_id, action, choice=None):
                 120, 100, item="snowflake_shard", item_quantity=5
             )
             if not granted:
+                if "new_year_midnight_claimed" in flags:
+                    return {
+                        "ok": True,
+                        "status": "new_year_reward_claimed",
+                        "title": "🎁 НОВОГОДНИЙ ПОДАРОК УЖЕ ПОЛУЧЕН",
+                        "message": "Твой подарок был автоматически начислен в полночь! Получено: +120 XP · +100 кредитов · ❄️ Снежные осколки ×5. Повторно получить его нельзя.",
+                    }
                 return {"ok": False, "error": "new_year_event_already_claimed"}
             return {
                 "ok": True,
                 "status": "new_year_reward_claimed",
                 "title": "🎁 ПОДАРОК ПОЛУЧЕН",
-                "message": "Ты прикоснулся к праздничному алтарю. Получено: +120 XP · +100 кредитов · ❄️ Снежный осколок ×5. Пусть новый год принесёт новые открытия!",
+                "message": "Праздничный подарок получен: +120 XP · +100 кредитов · ❄️ Снежные осколки ×5. Пусть новый год принесёт новые открытия!",
                 "xp": 120, "credits": 100, "item": "snowflake_shard", "item_quantity": 5,
             }
 
