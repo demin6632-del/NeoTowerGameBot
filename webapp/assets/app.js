@@ -1028,8 +1028,8 @@
       chestButton.addEventListener("click", () =>
         worldAction(world.chest.pending ? "open_chest" : "chest", chestButton));
       actions.append(chestButton);
-      if (missingKey) {
-        const riskButton = element("button", "item-action-button secondary", "⚠️ ПОПЫТАТЬСЯ БЕЗ КЛЮЧА");
+      if (world.chest.pending && world.chest.required_key) {
+        const riskButton = element("button", "item-action-button secondary", "⚠️ РИСКНУТЬ БЕЗ КЛЮЧА");
         riskButton.type = "button";
         riskButton.addEventListener("click", () => worldAction("force_open_chest", riskButton));
         actions.append(riskButton);
