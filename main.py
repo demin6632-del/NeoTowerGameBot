@@ -337,7 +337,7 @@ async def on_startup(app: web.Application):
         winter_notification_loop(bot),
         name="winter-event-notifications",
     )
-    logger.info("NEXUS notification scheduler started (per-player local time)")
+    logger.info("Winter event notification scheduler started (UTC daily schedule)")
 
 async def on_cleanup(app: web.Application):
     # Do not delete the webhook here: during zero-downtime deploys an old
@@ -1002,6 +1002,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
     action = callback.data.split(":")
     state = get_story_progress(uid)
     flags = list(state["flags"])
+
     def save_flags():
         set_story_progress(uid, state["scene"], flags, state["completed"])
 
@@ -1009,7 +1010,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         result = await perform_world_action(uid, "new_year_scene")
         if not result.get("ok"):
             messages = {
-                "new_year_event_inactive": "Праздничный алтарь открывается только в новогоднюю полночь по твоему местному времени.",
+                "new_year_event_inactive": "Праздничный алтарь открывается только в новогоднюю полночь по времени Хельсинки.",
                 "new_year_event_not_here": "Праздничный алтарь находится в Затерянном зимнем святилище (X:0, Y:-2).",
             }
             await callback.answer(messages.get(result.get("error"), "Событие сейчас недоступно."), show_alert=True)
@@ -2001,7 +2002,8 @@ async def enemy_command(message: Message):
 
 async def _auto_command_unlocked(message: Message):
     p = require_player(message)
-    if not p:        await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
+    if not p:
+        await message.answer("Сначала выбери героя через /start", reply_markup=heroes_keyboard())
         return
     state = get_battle_session(message.from_user.id)
     if state is None and p["tower_cleared"]:
@@ -3067,7 +3069,8 @@ async def start_first_exploration_callback(callback: CallbackQuery):
         "поговори с Мартой и прими поручение «Страница, пережившая пепел». "
         "Она попросит найти страницу в Затонувшем архиве. Вернись к ней после находки, "
         "чтобы завершить поручение и получить награду.\n\n"
-        "После этого можешь свободно исследовать мир, искать припасы и встречать других персонажей. "        "Основной сюжет не ограничивает твой путь.\n\n"
+        "После этого можешь свободно исследовать мир, искать припасы и встречать других персонажей. "
+        "Основной сюжет не ограничивает твой путь.\n\n"
         + tile_text(x, y, flags),
         reply_markup=tile_keyboard(x, y, flags),
     )
