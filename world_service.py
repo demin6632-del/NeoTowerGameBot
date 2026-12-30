@@ -117,7 +117,16 @@ async def perform_world_action(user_id, action, choice=None):
                 if not (winter_event_active() or winter_event_completion_grace_active()):
                     return {"ok": False, "error": "winter_event_inactive"}
             elif not winter_event_active():
-                return {"ok": False, "error": "winter_event_inactive"}
+                grace_progress = (
+                    winter_event_completion_grace_active()
+                    and action == "winter_enter"
+                    and (
+                        ("winter_quest_started" in flags and "winter_quest_done" not in flags)
+                        or winter_campaign_pending_stage(flags)
+                    )
+                )
+                if not grace_progress:
+                    return {"ok": False, "error": "winter_event_inactive"}
             if (x, y) != (0, -2):
                 return {"ok": False, "error": "winter_sanctuary_not_here"}
             pending_flag = "winter_sanctuary_pending"
