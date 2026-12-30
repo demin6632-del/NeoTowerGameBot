@@ -6,7 +6,12 @@ DEFAULT_TIMEZONE = "Europe/Helsinki"
 
 
 def _local_now(now=None, timezone_name=None):
-    zone = ZoneInfo(timezone_name or DEFAULT_TIMEZONE)
+    if timezone_name:
+        zone = ZoneInfo(timezone_name)
+    elif now is not None and now.tzinfo is not None:
+        zone = now.tzinfo
+    else:
+        zone = ZoneInfo(DEFAULT_TIMEZONE)
     current = now or datetime.now(zone)
     if current.tzinfo is None:
         return current.replace(tzinfo=zone)
