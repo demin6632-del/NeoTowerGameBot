@@ -1009,6 +1009,12 @@
     search.disabled = Boolean(world.searched);
     search.addEventListener("click", () => worldAction("search", search));
     actions.append(explore, search);
+    if (Number(state.player && state.player.curse_until || 0) > Math.floor(Date.now() / 1000)) {
+      const curseButton = element("button", "item-action-button secondary", "🔮 СНЯТЬ ПРОКЛЯТИЕ · ПЕЧАТЬ");
+      curseButton.type = "button";
+      curseButton.addEventListener("click", () => worldAction("remove_curse", curseButton));
+      actions.append(curseButton);
+    }
     if (world.chest && !world.chest.done) {
       const missingKey = Boolean(world.chest.pending && world.chest.required_key && !world.chest.has_key);
       const chestButton = element("button", "item-action-button secondary",
