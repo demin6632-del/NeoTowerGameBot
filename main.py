@@ -28,6 +28,7 @@ from aiogram.types import Message, CallbackQuery, BotCommand, Update, InlineKeyb
 from feedback_moderation import inspect_feedback_text
 from alpha_group_moderation import (configure_alpha_group, get_alpha_group_id, get_alpha_topic_id, get_alpha_admin_id, get_alpha_member_state, record_alpha_violation, claim_alpha_message, release_alpha_message, create_alpha_appeal, get_alpha_appeal, resolve_alpha_appeal, reset_alpha_member_state)
 from config import BOT_TOKEN
+from winter_event import winter_event_active
 from player_stats import record_player_activity, mark_player_registered, get_player_statistics, record_onboarding_event
 from database import (
     init_db, get_player, create_player, add_reward, next_floor,
@@ -2549,7 +2550,14 @@ async def support_command(message: Message):
 async def start(message: Message):
     player = get_player(message.from_user.id)
     invite_url = await get_alpha_group_invite_url()
+    winter_banner = (
+        "❄️ NEXUS: WINTER OF ABYSS ❄️\n"
+        "━━━━━━━━━━━━━━━━━━━━\n"
+        "Снег укрыл забытые земли, а древняя магия пробудилась в глубинах Бездны.\n"
+        "До 14 января исследуй зимнее событие и следи за новыми открытиями.\n\n"
+    ) if winter_event_active() else ""
     await message.answer(
+        winter_banner +
         "╔══════════════════════╗\n"
         "     ⚔️ ХРОНИКИ БЕЗДНЫ ⚔️\n"
         "╚══════════════════════╝\n\n"
