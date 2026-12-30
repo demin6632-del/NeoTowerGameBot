@@ -2,6 +2,7 @@
 import asyncio
 import logging
 from datetime import date, datetime, timezone
+from new_year_event import new_year_notice_for_time
 
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramNotFound
 
@@ -122,6 +123,9 @@ async def winter_notification_loop(bot):
             today = datetime.now(timezone.utc).date()
             for event_key, message in _events_for_date(today):
                 await _deliver_event(bot, event_key, message)
+            local_notice = new_year_notice_for_time()
+            if local_notice:
+                await _deliver_event(bot, *local_notice)
         except asyncio.CancelledError:
             raise
         except Exception:
