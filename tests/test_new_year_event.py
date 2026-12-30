@@ -29,6 +29,10 @@ class NewYearEventWindowTests(unittest.TestCase):
     def test_no_midnight_notice_after_first_minute(self):
         self.assertIsNone(new_year_notice_for_time(datetime(2027, 1, 1, 0, 1, tzinfo=HELSINKI)))
 
+    def test_final_reminder_is_sent_at_0020(self):
+        notice = new_year_notice_for_time(datetime(2027, 1, 1, 0, 20, tzinfo=HELSINKI))
+        self.assertEqual(notice[0], "new_year_last_call")
+
 
 if __name__ == "__main__":
     unittest.main()
