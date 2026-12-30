@@ -521,17 +521,18 @@ def tile_keyboard(x, y, flags):
     rows.append([InlineKeyboardButton(text=event_label,
                                       callback_data=f"world:encounter_at:{x}:{y}")])
     if (x, y) == (0, -2):
-        from winter_event import winter_event_active
+        from winter_event import winter_event_active, winter_event_completion_grace_active
         if winter_event_active():
             rows.append([InlineKeyboardButton(
                 text="❄️ Исследовать зимнее святилище",
                 callback_data="world:winter_at:0:-2",
             )])
-            if "winter_quest_done" in flags:
-                rows.append([InlineKeyboardButton(
-                    text="📜 Продолжить 14-дневную зимнюю кампанию",
-                    callback_data="world:winter_chapter",
-                )])
+        if ("winter_quest_done" in flags
+                and (winter_event_active() or winter_event_completion_grace_active())):
+            rows.append([InlineKeyboardButton(
+                text="📜 Продолжить 14-дневную зимнюю кампанию",
+                callback_data="world:winter_chapter",
+            )])
     if (x, y) == (1, -8):
         from winter_campaign import campaign_day
         from winter_event import winter_event_active
