@@ -409,6 +409,14 @@ async def world_handler(request):
     chest_data = coordinate_chest(x, y)
     chest_pending = f"world_chest_pending_{x}_{y}" in flags
     chest_done = f"world_chest_done_{x}_{y}" in flags
+    inventory = await asyncio.to_thread(get_inventory, telegram_user["id"])
+    if chest_data:
+        required_key = chest_data.get("required_key")
+        chest_data = {
+            **chest_data,
+            "required_key_name": chest_data.get("required_key_name") or (ITEMS.get(required_key, {}).get("name") if required_key else None),
+            "has_key": required_key is None or required_key in inventory,
+        }
     discovery = None
     if searched:
         cache = coordinate_search_reward(x, y)
@@ -592,7 +600,7 @@ async def world_action_handler(request):
     else:
         result = await perform_world_action(telegram_user["id"], action, choice=choice)
     if not result["ok"]:
-        statuses = {"event_unavailable": 409, "event_already_rewarded": 409,
+        statuses = {"missing_chest_key": 409, "event_unavailable": 409, "event_already_rewarded": 409,
                     "marta_not_here": 409, "scout_not_here": 409, "keeper_not_here": 409, "mire_not_here": 409, "cartographer_not_here": 409, "rest_not_here": 409, "not_enough_credits": 409, "hp_full": 409, "npc_not_here": 409, "dialogue_unavailable": 409}
         return _json_error(result["error"], statuses.get(result["error"], 400))
     player = await asyncio.to_thread(get_player, telegram_user["id"])
