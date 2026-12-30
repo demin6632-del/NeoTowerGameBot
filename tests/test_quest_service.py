@@ -156,6 +156,17 @@ class QuestJournalTests(unittest.TestCase):
         self.assertIn("Вернись к Марте", quest["objective"])
         self.assertEqual(quest["stage_label"], "Этап 3 из 3")
 
+    def test_winter_patrol_quest_is_added_only_after_sanctuary_is_awakened(self):
+        hidden = build_quest_log(self.player, {**self.progress, "flags": []})
+        self.assertNotIn("winter_patrol", [q["id"] for q in hidden["quests"]])
+        active = build_quest_log(self.player, {**self.progress, "flags": [
+            "winter_sanctuary_done", "winter_quest_started", "world_found_0_-4"
+        ]})
+        quest = next(q for q in active["quests"] if q["id"] == "winter_patrol")
+        self.assertEqual(quest["status"], "active")
+        self.assertEqual(quest["progress"], {"current": 1, "total": 3})
+        self.assertIn("(1, −4)", quest["objective"])
+
     def test_hidden_quest_completion_is_persisted_in_existing_flags(self):
         result = build_quest_log(self.player, {
             **self.progress,
