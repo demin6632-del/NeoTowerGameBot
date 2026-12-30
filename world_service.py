@@ -48,7 +48,7 @@ def _next_event_serial(flags, key):
 
 async def perform_world_action(user_id, action, choice=None):
     """Perform one server-validated action at the player's persisted coordinates."""
-    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "force_open_chest", "remove_curse", "rest", "marta", "scout", "keeper", "mire", "cartographer", "winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin", "winter_chapter_start", "winter_chapter", "winter_boss"}:
+    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "force_open_chest", "remove_curse", "rest", "marta", "scout", "keeper", "mire", "cartographer", "winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin", "winter_chapter_start", "winter_chapter", "winter_boss", "echo_start", "echo_investigate", "echo_turnin"}:
         return {"ok": False, "error": "invalid_world_action"}
 
     lock = world_action_locks.setdefault(user_id, asyncio.Lock())
@@ -58,6 +58,104 @@ async def perform_world_action(user_id, action, choice=None):
         x, y = position_from_flags(flags)
         key = coordinate_key(x, y)
 
+        if action in {"echo_start", "echo_investigate", "echo_turnin"}:
+            if "winter_final_boss_done" not in flags or "winter_campaign_done_14" not in flags:
+                return {"ok": False, "error": "echoes_locked"}
+            if action == "echo_start":
+                if (x, y) != (1, -8):
+                    return {"ok": False, "error": "echoes_not_at_heart"}
+                if "abyss_echoes_chapter_1_done" in flags:
+                    return {"ok": True, "status": "echoes_completed",
+                            "message": "Разлом больше не отвечает. Но в журнале осталась запись о втором пороге."}
+                if "abyss_echoes_started" not in flags:
+                    flags.append("abyss_echoes_started")
+                    await asyncio.to_thread(
+                        set_story_progress, user_id, progress["scene"], flags,
+                        progress["completed"]
+                    )
+                return {"ok": True, "status": "echoes_started",
+                        "title": "Эхо за пределами Бездны",
+                        "message": (
+                            "❖ ЭХО ЗА ПРЕДЕЛАМИ БЕЗДНЫ\\n\\n"
+                            "Когда Сердце зимы умолкает, лёд под ногами начинает дрожать. "
+                            "За стеной зала проступает тонкая линия света — не голубого, как магия Бездны, "
+                            "а серебряного, словно отражение далёкого неба.\\n\\n"
+                            "Из трещины доносится голос: «Ты закрыл дверь, которую я никогда не открывал. "
+                            "Теперь найди ту, что была здесь до Башни».\\n\\n"
+                            "След ведёт на восток, к координатам (2, −8). Доберись до разлома и осмотри местность."
+                        ), "x": 2, "y": -8}
+            if action == "echo_investigate":
+                if (x, y) != (2, -8):
+                    return {"ok": False, "error": "echoes_not_at_rift"}
+                if "abyss_echoes_started" not in flags:
+                    return {"ok": False, "error": "echoes_not_started"}
+                if "world_found_2_-8" not in flags:
+                    return {"ok": False, "error": "echoes_rift_not_found"}
+                existing_choice = next((flag for flag in flags if flag.startswith("abyss_echoes_choice:")), None)
+                if existing_choice:
+                    return {"ok": True, "status": "echoes_choice_saved",
+                            "choice": existing_choice.split(":", 1)[1],
+                            "message": "Ты уже сделал выбор у разлома. Вернись к Сердцу зимы и передай свидетельство."}
+                if choice is None:
+                    return {"ok": True, "status": "echoes_choice",
+                            "message": (
+                                "Внутри разлома мерцают два образа. В одном слышен голос человека, "
+                                "который зовёт тебя по имени. В другом видна печать, удерживающая трещину. "
+                                "Одновременно коснуться обоих невозможно."
+                            ),
+                            "choices": [
+                                {"id": "listen", "label": "Прислушаться к голосу"},
+                                {"id": "seal", "label": "Укрепить печать разлома"},
+                            ]}
+                if choice == "listen":
+                    choice_flag = "abyss_echoes_choice:listen"
+                    message = (
+                        "Ты позволяешь голосу договорить. За ним открывается воспоминание: "
+                        "Эйдрас не создал Источник — он нашёл его след, оставленный задолго до появления королевства. "
+                        "На мгновение ты видишь вторую Башню, стоящую по ту сторону неба. "
+                        "Голос шепчет: «Свидетель помнит вход. Но только Последний знаменосец видел выход»."
+                    )
+                elif choice == "seal":
+                    choice_flag = "abyss_echoes_choice:seal"
+                    message = (
+                        "Ты укрепляешь печать, не позволяя голосу проникнуть в мир. "
+                        "Серебряная трещина сужается, но на камне остаётся схема второго порога. "
+                        "На её краю вырезано предупреждение: «Свидетель помнит вход. Но только Последний знаменосец видел выход»."
+                    )
+                else:
+                    return {"ok": False, "error": "invalid_echoes_choice"}
+                flags.append(choice_flag)
+                await asyncio.to_thread(
+                    set_story_progress, user_id, progress["scene"], flags,
+                    progress["completed"]
+                )
+                return {"ok": True, "status": "echoes_choice_saved",
+                        "choice": choice, "message": message}
+            if action == "echo_turnin":
+                if (x, y) != (1, -8):
+                    return {"ok": False, "error": "echoes_not_at_heart"}
+                if "abyss_echoes_started" not in flags:
+                    return {"ok": False, "error": "echoes_not_started"}
+                selected = next((flag for flag in flags if flag.startswith("abyss_echoes_choice:")), None)
+                if not selected:
+                    return {"ok": False, "error": "echoes_evidence_missing"}
+                if "abyss_echoes_chapter_1_done" in flags:
+                    return {"ok": True, "status": "echoes_completed",
+                            "message": "Первое свидетельство уже сохранено в журнале."}
+                granted = await asyncio.to_thread(
+                    grant_reward_once, user_id, "abyss_echoes_chapter_1_done",
+                    140, 110, item="echo_fragment", item_quantity=1
+                )
+                if not granted:
+                    return {"ok": False, "error": "echoes_already_rewarded"}
+                if selected.endswith(":listen"):
+                    ending = "Ты записываешь услышанный голос и отмечаешь на карте вторую Башню. Теперь ясно: Источник был лишь следом чего-то гораздо более древнего."
+                else:
+                    ending = "Печать удерживает разлом, но схема второго порога остаётся у тебя. Теперь ясно: Источник был лишь следом чего-то гораздо более древнего."
+                return {"ok": True, "status": "echoes_completed",
+                        "title": "Эхо за пределами Бездны",
+                        "message": ending + " В журнале открыта новая зацепка: найти Последнего знаменосца.",
+                        "xp": 140, "credits": 110, "item": "echo_fragment"}
         if action == "winter_boss":
             if not (winter_event_active() or (
                 winter_event_completion_grace_active()
