@@ -920,6 +920,72 @@
     container.append(list);
   }
 
+  function startNewYearFireworks() {
+    const key = "nexus-new-year-fireworks-2027";
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "shown");
+    } catch (_) {}
+    const overlay = element("div", "new-year-fireworks-overlay");
+    overlay.setAttribute("role", "status");
+    overlay.setAttribute("aria-live", "polite");
+    const canvas = document.createElement("canvas");
+    canvas.className = "new-year-fireworks-canvas";
+    overlay.append(canvas,
+      element("div", "new-year-fireworks-title", "С НОВЫМ 2027 ГОДОМ!"),
+      element("div", "new-year-fireworks-subtitle", "ПУСТЬ БЕЗДНА ПРИНЕСЁТ ТЕБЕ НОВЫЕ ПОБЕДЫ"));
+    document.body.append(overlay);
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) { window.setTimeout(() => overlay.remove(), 5000); return; }
+    const ctx = canvas.getContext("2d");
+    if (!ctx) { window.setTimeout(() => overlay.remove(), 5000); return; }
+    let width = 0, height = 0, frame = 0;
+    const particles = [];
+    const colors = ["#f6d58a", "#8edcff", "#ffffff", "#d5a7ff", "#ff9f9f"];
+    const resize = () => {
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth; height = window.innerHeight;
+      canvas.width = Math.floor(width * ratio); canvas.height = Math.floor(height * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    };
+    const burst = () => {
+      const x = width * (0.12 + Math.random() * 0.76);
+      const y = height * (0.12 + Math.random() * 0.43);
+      const color = colors[Math.floor(Math.random() * colors.length)];
+      const count = 42 + Math.floor(Math.random() * 24);
+      for (let i = 0; i < count; i++) {
+        const angle = Math.PI * 2 * i / count, speed = 1.1 + Math.random() * 3.2;
+        particles.push({x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+          life: 65 + Math.random() * 35, color, size: 1 + Math.random() * 2.2});
+      }
+    };
+    resize(); window.addEventListener("resize", resize);
+    const started = performance.now(); let nextBurst = started;
+    const draw = (now) => {
+      const elapsed = now - started;
+      ctx.clearRect(0, 0, width, height);
+      if (elapsed < 18000 && now >= nextBurst) {
+        burst(); if (Math.random() > 0.35) burst(); nextBurst = now + 520;
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.035;
+        p.vx *= 0.992; p.vy *= 0.992; p.life -= 1;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        ctx.globalAlpha = Math.min(1, p.life / 24); ctx.fillStyle = p.color;
+        ctx.shadowBlur = 12; ctx.shadowColor = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      if (elapsed < 25000 || particles.length) frame = requestAnimationFrame(draw);
+      else { window.removeEventListener("resize", resize); overlay.remove(); }
+    };
+    frame = requestAnimationFrame(draw);
+    window.setTimeout(() => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("resize", resize); overlay.remove();
+    }, 30000);
+  }
+
   function renderWorld(container) {
     const world = state.world;
     const card = element("div", "location-card");
@@ -1114,11 +1180,12 @@
     }
     const newYearEvent = world.new_year_event;
     if (newYearEvent && newYearEvent.active) {
+      startNewYearFireworks();
       const midnightPanel = element("div", "story-panel world-event-panel");
       midnightPanel.append(element("div", "eyebrow", "ТОЛЬКО В НОВОГОДНЮЮ ПОЛНОЧЬ"));
       midnightPanel.append(element("h3", "", "🔔 Полночь над Бездной"));
       midnightPanel.append(element("p", "story-narrative",
-        "Древний колокол пробудился. Праздничный алтарь открыт до 00:30 по времени Хельсинки. Успей встретить Новый год у маяка!"));
+        "Древний колокол пробудился. Праздничный алтарь открыт до 00:30 по твоему местному времени. Успей встретить Новый год у маяка!"));
       if (newYearEvent.claimed) {
         midnightPanel.append(element("p", "story-narrative", "🎁 Твой новогодний подарок уже получен. Пусть новый год будет полон открытий!"));
       } else {

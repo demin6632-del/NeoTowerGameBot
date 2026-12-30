@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from winter_notifications import _deliver_event
+from winter_notifications import _deliver_event, FIREWORKS_MESSAGE_EFFECT_ID
 
 
 class AutomaticNewYearGiftTests(unittest.IsolatedAsyncioTestCase):
@@ -17,7 +17,7 @@ class AutomaticNewYearGiftTests(unittest.IsolatedAsyncioTestCase):
             123, "new_year_midnight_claimed", 120, 100,
             item="snowflake_shard", item_quantity=5
         )
-        bot.send_message.assert_awaited_once_with(123, "С Новым годом!")
+        bot.send_message.assert_awaited_once_with(123, "С Новым годом!", message_effect_id=FIREWORKS_MESSAGE_EFFECT_ID)
         mark_sent.assert_called_once_with("new_year_midnight", 123)
 
     async def test_non_midnight_notice_does_not_grant_new_year_gift(self):
