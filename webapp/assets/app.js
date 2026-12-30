@@ -3219,7 +3219,7 @@
         state.questOffer = null;
       }
       const lootNotice = result.loot_tier_label ? " · Класс добычи: " + result.loot_tier_label.toLowerCase() : "";
-      const materialNames = { scrap_metal: "металлолом", beast_hide: "шкура чудовища", abyss_crystal: "кристалл Бездны", echo_fragment: "Осколок Эха" };
+      const materialNames = { scrap_metal: "металлолом", beast_hide: "шкура чудовища", abyss_crystal: "кристалл Бездны", echo_fragment: "Осколок Эха", standard_bearer_mark: "Знак Последнего знаменосца" };
       const materialQuantity = Math.max(1, Number(result.material_quantity) || 1);
       const materialSuffix = materialQuantity > 1 ? " ×" + materialQuantity : "";
       const materialNotice = result.material ? " Получен материал: " + (materialNames[result.material] || result.material) + materialSuffix + "." : "";
@@ -3246,7 +3246,14 @@
         winter_boss_location_missing: "Сначала исследуй ледяной зал на координатах (1, −8).",
         winter_boss_already_defeated: "Сердце зимы уже повержено.",
         winter_boss_not_here: "Врата источника находятся в другой местности.",
-        winter_final_boss_required: "Сначала победи Сердце зимы, затем забери награду четырнадцатой главы."
+        winter_final_boss_required: "Сначала победи Сердце зимы, затем забери награду четырнадцатой главы.",
+        bearer_locked: "Сначала заверши главу «Эхо за пределами Бездны».",
+        bearer_not_at_heart: "След знаменосца открывается у Сердца зимы.",
+        bearer_not_at_rendezvous: "Последний знаменосец находится в другой местности.",
+        bearer_not_started: "Сначала начни главу у Сердца зимы.",
+        bearer_location_missing: "Сначала осмотри найденное место.",
+        bearer_evidence_missing: "Сначала встреться со знаменосцем и задай вопрос.",
+        bearer_already_rewarded: "Знак знаменосца уже получен."
       };
       state.worldNotice = messages[error.message] || "Не удалось выполнить действие. Обнови данные и попробуй снова.";
       state.world = await api("/api/v1/world");
