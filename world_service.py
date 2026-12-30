@@ -89,7 +89,7 @@ async def perform_world_action(user_id, action, choice=None):
                     )
                 return {"ok": True, "status": "winter_daily_started",
                         "day": index, "title": stage["title"],
-                        "message": f"❄️ ГЛАВА {index}/14 · {stage['title'].upper()}\\n\\n{stage['intro']}\\n\\n{stage['prompt']}",
+                        "message": f"❄️ ГЛАВА {index}/14 · {stage['title'].upper()}\n\n{stage['intro']}\n\n{stage['prompt']}",
                         "choices": stage["choices"]}
             if not pending:
                 return {"ok": False, "error": "winter_daily_not_started"}
