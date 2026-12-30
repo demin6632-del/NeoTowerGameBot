@@ -2,12 +2,11 @@
 import asyncio
 import logging
 from datetime import date, datetime, timezone
-from new_year_event import new_year_notice_for_time
+from new_year_event import HELSINKI, new_year_notice_for_time
 
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramNotFound
 
 from database import connect, grant_reward_once
-from new_year_event import HELSINKI
 
 logger = logging.getLogger("neotower.winter_notifications")
 
