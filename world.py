@@ -417,7 +417,7 @@ def coordinate_chest_reward(x, y, chest_type):
 def coordinate_chest_keyboard(x, y, chest):
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(
-            text=(f"🔓 Открыть · {chest['required_key_name']}" if chest.get("required_key") else "🔓 Открыть сундук"),
+            text=("🔮 Использовать печать · открыть сундук" if chest.get("id") == "cursed" else (f"🔓 Открыть · {chest['required_key_name']}" if chest.get("required_key") else "🔓 Открыть сундук")),
             callback_data=f"world:open_chest:{int(x)}:{int(y)}",
         )],
         *([[InlineKeyboardButton(text="⚠️ Попытаться без ключа", callback_data=f"world:force_open_chest:{int(x)}:{int(y)}")]] if chest.get("required_key") else []),
