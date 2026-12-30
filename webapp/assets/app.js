@@ -1022,6 +1022,12 @@
       chestButton.addEventListener("click", () =>
         worldAction(world.chest.pending ? "open_chest" : "chest", chestButton));
       actions.append(chestButton);
+      if (missingKey) {
+        const riskButton = element("button", "item-action-button secondary", "⚠️ ПОПЫТАТЬСЯ БЕЗ КЛЮЧА");
+        riskButton.type = "button";
+        riskButton.addEventListener("click", () => worldAction("force_open_chest", riskButton));
+        actions.append(riskButton);
+      }
     }
     const npcs = Array.isArray(world.npcs) ? world.npcs : (world.marta_available ? [{
       id: "marta", name: "Марта", icon: "🧓", status: world.marta_quest || "available"
