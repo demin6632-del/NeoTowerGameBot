@@ -48,7 +48,7 @@ from battle import start_battle, battle_turn
 from tower import MAX_FLOOR
 from error_handler import setup_error_handler
 from story import story_keyboard, story_text, story_image_url
-from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_event, coordinate_event_keyboard, coordinate_trap, coordinate_trap_keyboard, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, coordinate_key, coordinate_event_was_seen, coordinate_chest_keyboard, winter_sanctuary_keyboard)
+from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_event, coordinate_event_keyboard, coordinate_trap, coordinate_trap_keyboard, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, coordinate_key, coordinate_event_was_seen, coordinate_chest_keyboard, winter_sanctuary_keyboard, winter_quest_keyboard)
 
 world_locks = {}
 alpha_moderation_locks = {}
@@ -1239,11 +1239,35 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             return
         await callback.answer("Древняя магия откликнулась.")
         if result.get("status") == "winter_done":
-            await visual_answer(callback.message, result["message"],
-                                reply_markup=tile_keyboard(x, y, flags))
+            quest_flags = list(get_story_progress(uid)["flags"])
+            if "winter_quest_done" in quest_flags:
+                await visual_answer(callback.message, result["message"], reply_markup=tile_keyboard(x, y, quest_flags))
+            else:
+                ready = "world_found_0_-4" in quest_flags and "world_found_1_-4" in quest_flags
+                await visual_answer(callback.message, result["message"], reply_markup=winter_quest_keyboard(ready))
         else:
             await visual_answer(callback.message, result["message"],
                                 reply_markup=winter_sanctuary_keyboard())
+        return
+
+    if len(action) == 3 and action[1] == "winter_quest":
+        quest_action = "winter_quest_start" if action[2] == "start" else "winter_quest_turnin" if action[2] == "turnin" else None
+        if not quest_action:
+            await callback.answer("Неизвестное действие задания.", show_alert=True)
+            return
+        result = await perform_world_action(uid, quest_action)
+        if not result.get("ok"):
+            message = "Сначала найди оба сигнальных знака: (0, −4) и (1, −4)." if result.get("error") == "winter_quest_steps_incomplete" else "Задание сейчас недоступно."
+            await callback.answer(message, show_alert=True)
+            return
+        updated_flags = list(get_story_progress(uid)["flags"])
+        await callback.answer("Задание обновлено!")
+        if result.get("status") == "winter_quest_completed":
+            message = result["message"] + f"\n\nПолучено: +{result['xp']} XP · +{result['credits']} кредитов · ❄️ Снежный осколок ×{result['item_quantity']}."
+            await visual_answer(callback.message, message, reply_markup=tile_keyboard(0, -2, updated_flags))
+        else:
+            ready = "world_found_0_-4" in updated_flags and "world_found_1_-4" in updated_flags
+            await visual_answer(callback.message, result["message"], reply_markup=winter_quest_keyboard(ready))
         return
 
     if len(action) == 3 and action[1] == "winter_choice":
