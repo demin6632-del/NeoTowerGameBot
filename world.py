@@ -417,9 +417,10 @@ def coordinate_chest_reward(x, y, chest_type):
 def coordinate_chest_keyboard(x, y, chest):
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(
-            text=(f"🔓 Открыть · {chest['required_key_name']}" if chest.get("required_key") else "🔓 Открыть сундук"),
+            text=("🔮 Использовать печать · открыть сундук" if chest.get("id") == "cursed" else (f"🔓 Открыть · {chest['required_key_name']}" if chest.get("required_key") else "🔓 Открыть сундук")),
             callback_data=f"world:open_chest:{int(x)}:{int(y)}",
         )],
+        *([[InlineKeyboardButton(text="⚠️ Попытаться без ключа", callback_data=f"world:force_open_chest:{int(x)}:{int(y)}")]] if chest.get("required_key") else []),
         [InlineKeyboardButton(text="↩️ Вернуться к местности", callback_data=f"world:here:{int(x)}:{int(y)}")],
     ])
 
@@ -517,6 +518,11 @@ def tile_keyboard(x, y, flags):
     event_label = story_sites.get((x, y), "🎲 Событие этой местности")
     rows.append([InlineKeyboardButton(text=event_label,
                                       callback_data=f"world:encounter_at:{x}:{y}")])
+    if any(isinstance(flag, str) and flag.startswith("world_curse_until_") for flag in flags):
+        rows.append([InlineKeyboardButton(
+            text="🔮 Снять проклятие · Печать",
+            callback_data="world:remove_curse",
+        )])
     chest = coordinate_chest(x, y)
     chest_done = f"world_chest_done_{key}" in flags
     chest_pending = f"world_chest_pending_{key}" in flags
@@ -525,6 +531,11 @@ def tile_keyboard(x, y, flags):
             text="🔓 Открыть обнаруженный сундук" if chest_pending else "🎁 Осмотреть подозрительный сундук",
             callback_data=f"world:chest_at:{x}:{y}",
         )])
+        if chest_pending and chest.get("required_key"):
+            rows.append([InlineKeyboardButton(
+                text="⚠️ Попытаться без ключа",
+                callback_data=f"world:force_open_chest:{x}:{y}",
+            )])
     trap = coordinate_trap(x, y)
     if trap and f"world_trap_done_{key}" not in flags:
         pending = f"world_trap_pending_{key}" in flags

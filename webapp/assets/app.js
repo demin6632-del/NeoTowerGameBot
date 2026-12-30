@@ -1009,19 +1009,31 @@
     search.disabled = Boolean(world.searched);
     search.addEventListener("click", () => worldAction("search", search));
     actions.append(explore, search);
+    if (Number(state.player && state.player.curse_until || 0) > Math.floor(Date.now() / 1000)) {
+      const curseButton = element("button", "item-action-button secondary", "🔮 СНЯТЬ ПРОКЛЯТИЕ · ПЕЧАТЬ");
+      curseButton.type = "button";
+      curseButton.addEventListener("click", () => worldAction("remove_curse", curseButton));
+      actions.append(curseButton);
+    }
     if (world.chest && !world.chest.done) {
       const missingKey = Boolean(world.chest.pending && world.chest.required_key && !world.chest.has_key);
       const chestButton = element("button", "item-action-button secondary",
         missingKey
           ? "🔒 НУЖЕН КЛЮЧ · " + (world.chest.required_key_name || "НЕИЗВЕСТЕН")
           : world.chest.pending
-            ? "🔓 ОТКРЫТЬ · " + world.chest.name.toUpperCase()
+            ? (world.chest.id === "cursed" ? "🔮 ИСПОЛЬЗОВАТЬ ПЕЧАТЬ · ОТКРЫТЬ" : "🔓 ОТКРЫТЬ · " + world.chest.name.toUpperCase())
             : "🎁 ОБНАРУЖИТЬ · " + world.chest.name.toUpperCase());
       chestButton.type = "button";
       chestButton.disabled = missingKey;
       chestButton.addEventListener("click", () =>
         worldAction(world.chest.pending ? "open_chest" : "chest", chestButton));
       actions.append(chestButton);
+      if (world.chest.pending && world.chest.required_key) {
+        const riskButton = element("button", "item-action-button secondary", "⚠️ РИСКНУТЬ БЕЗ КЛЮЧА");
+        riskButton.type = "button";
+        riskButton.addEventListener("click", () => worldAction("force_open_chest", riskButton));
+        actions.append(riskButton);
+      }
     }
     const npcs = Array.isArray(world.npcs) ? world.npcs : (world.marta_available ? [{
       id: "marta", name: "Марта", icon: "🧓", status: world.marta_quest || "available"

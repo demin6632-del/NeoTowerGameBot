@@ -1134,6 +1134,39 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         )
         return
 
+    if len(action) == 4 and action[1] == "force_open_chest":
+        try:
+            x, y = int(action[2]), int(action[3])
+        except ValueError:
+            await callback.answer("Неверные координаты сундука.", show_alert=True)
+            return
+        if (x, y) != position_from_flags(flags):
+            await callback.answer("Ты уже покинул эту местность.", show_alert=True)
+            return
+        result = await perform_world_action(uid, "force_open_chest")
+        if not result.get("ok"):
+            await callback.answer("Попытка недоступна. Проверь сундук ещё раз.", show_alert=True)
+            return
+        message = result["message"]
+        if result.get("status") == "chest_opened":
+            message += (f"\n\nНаграда: +{result['xp']} XP · +{result['credits']} кредитов"
+                        f"\n{ITEMS[result['material']]['name']} ×{result['material_quantity']}"
+                        f"\n{result['bonus_name']} ×{result['bonus_quantity']}")
+        elif result.get("status") == "chest_injury":
+            message += f"\nТравма: −{result['hp_damage']} HP."
+        await callback.answer("Попытка завершена.")
+        await visual_answer(callback.message, message,
+                            reply_markup=tile_keyboard(x, y, list(get_story_progress(uid)["flags"])))
+        return
+
+    if len(action) == 2 and action[1] == "remove_curse":
+        result = await perform_world_action(uid, "remove_curse")
+        if not result.get("ok"):
+            await callback.answer("Нет активного проклятия или отсутствует печать.", show_alert=True)
+            return
+        await callback.answer(result["message"], show_alert=True)
+        return
+
     if len(action) == 4 and action[1] == "trap_at":
         try:
             x, y = int(action[2]), int(action[3])
