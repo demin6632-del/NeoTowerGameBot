@@ -527,6 +527,11 @@ def tile_keyboard(x, y, flags):
                                       callback_data=f"world:encounter_at:{x}:{y}")])
     if (x, y) == (0, -2):
         from winter_event import winter_event_active, winter_event_completion_grace_active
+        if "winter_sanctuary_done" in flags and (winter_event_active() or winter_event_completion_grace_active()):
+            rows.append([InlineKeyboardButton(
+                text="🧙 Торговец зимнего святилища",
+                callback_data="world:winter_merchant",
+            )])
         if winter_event_active():
             rows.append([InlineKeyboardButton(
                 text="❄️ Исследовать зимнее святилище",
