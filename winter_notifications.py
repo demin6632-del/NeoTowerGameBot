@@ -139,9 +139,11 @@ async def _deliver_event(bot, event_key, message):
         await _deliver_to_user(bot, event_key, message, user_id)
 
 
-async def _deliver_timezone_setup_prompts(bot):
-    for user_id in _player_ids():
-        if get_player_timezone(user_id) or timezone_prompt_was_sent(user_id):
+async def _deliver_timezone_setup_prompts(bot, player_ids=None, timezone_by_user=None):
+    for user_id in (_player_ids() if player_ids is None else player_ids):
+        timezone_name = (timezone_by_user.get(user_id) if timezone_by_user is not None
+                         else get_player_timezone(user_id))
+        if timezone_name or timezone_prompt_was_sent(user_id):
             continue
         try:
             await bot.send_message(
@@ -162,10 +164,11 @@ async def _deliver_timezone_setup_prompts(bot):
             logger.exception("Timezone setup prompt failed for user %s; will retry", user_id)
 
 
-async def _deliver_player_schedule(bot, now_utc):
+async def _deliver_player_schedule(bot, now_utc, player_ids=None, timezone_by_user=None):
     utc_today = now_utc.date()
-    for user_id in _player_ids():
-        timezone_name = get_player_timezone(user_id)
+    for user_id in (_player_ids() if player_ids is None else player_ids):
+        timezone_name = (timezone_by_user.get(user_id) if timezone_by_user is not None
+                         else get_player_timezone(user_id))
         if timezone_name:
             local_now = now_utc.astimezone(ZoneInfo(timezone_name))
             # Daily campaign notices are delivered at 09:00 local time. If a
@@ -185,23 +188,55 @@ async def _deliver_player_schedule(bot, now_utc):
             await _deliver_to_user(bot, local_notice[0], local_notice[1], user_id)
 
 
+def _needs_precise_poll(now_utc, timezone_names):
+    """Use one-second polling only around each configured region's midnight notices."""
+    if not timezone_names:
+        return False
+    if not (
+        datetime(2026, 12, 30, tzinfo=timezone.utc)
+        <= now_utc
+        < datetime(2027, 1, 3, tzinfo=timezone.utc)
+    ):
+        return False
+    for timezone_name in timezone_names:
+        local_now = now_utc.astimezone(ZoneInfo(timezone_name))
+        if (
+            local_now.date().isoformat() == "2026-12-31"
+            and local_now.hour == 23
+            and local_now.minute == 59
+            and local_now.second >= 50
+        ):
+            return True
+        if (
+            local_now.date().isoformat() == "2027-01-01"
+            and local_now.hour == 0
+            and local_now.minute in {0, 20}
+        ):
+            return True
+    return False
+
+
 async def winter_notification_loop(bot):
     """Deliver scheduled notices once per player, using that player's local calendar."""
     while True:
+        precise_poll = False
         try:
             now_utc = datetime.now(timezone.utc)
-            await _deliver_timezone_setup_prompts(bot)
-            await _deliver_player_schedule(bot, now_utc)
+            player_ids = _player_ids()
+            timezone_by_user = {
+                user_id: get_player_timezone(user_id)
+                for user_id in player_ids
+            }
+            await _deliver_timezone_setup_prompts(bot, player_ids, timezone_by_user)
+            await _deliver_player_schedule(bot, now_utc, player_ids, timezone_by_user)
+            timezone_names = {
+                timezone_name or DEFAULT_TIMEZONE
+                for timezone_name in timezone_by_user.values()
+            }
+            precise_poll = _needs_precise_poll(now_utc, timezone_names)
         except asyncio.CancelledError:
             raise
         except Exception:
             logger.exception("Winter notification scheduler iteration failed")
 
-        # During the global New Year rollout, poll every second so midnight
-        # notices for all IANA time zones are sent in the first minute.
-        precise_window = (
-            datetime(2026, 12, 30, tzinfo=timezone.utc)
-            <= datetime.now(timezone.utc)
-            < datetime(2027, 1, 3, tzinfo=timezone.utc)
-        )
-        await asyncio.sleep(1 if precise_window else POLL_SECONDS)
+        await asyncio.sleep(1 if precise_poll else POLL_SECONDS)
