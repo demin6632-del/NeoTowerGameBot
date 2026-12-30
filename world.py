@@ -265,6 +265,8 @@ LANDMARKS = {
              "Мачты кораблей торчат из серой воды, как надгробия. Под пирсом слышен размеренный стук, будто кто-то подаёт сигнал из глубины."),
     (1, 1): ("witness_vault", "🗝️", "Хранилище Свидетеля",
              "За узким проломом скрыта камера хранителей. На двери две печати: одна принадлежит Элиану, другая повторяет твой коронный шрам."),
+    (2, -8): ("echo_rift", "🔹", "Разлом за пределами Бездны",
+             "За ледяной завесой открывается узкая трещина в пространстве. Снег обрывается у её края, а из глубины доносится голос, который произносит твоё имя раньше, чем ты успеваешь его вспомнить."),
     (0, 2): ("nameless_gallery", "🜂", "Галерея без имён",
              "Под каменной площадкой тянется зал без дверей. На стенах высечены маршруты, которых нет ни на одной карте Башни."),
     (-1, 1): ("ash_mirror_trap", "🪞", "Зеркальная ловушка",
@@ -552,6 +554,30 @@ def tile_keyboard(x, y, flags):
                     text="📜 Посмотреть текущую главу",
                     callback_data="world:winter_chapter_start",
                 )])
+    if ("winter_final_boss_done" in flags and "winter_campaign_done_14" in flags
+            and (x, y) == (1, -8)):
+        if "abyss_echoes_chapter_1_done" in flags:
+            rows.append([InlineKeyboardButton(
+                text="🔹 Эхо за пределами Бездны · завершено",
+                callback_data="world:here:1:-8",
+            )])
+        elif "abyss_echoes_started" not in flags:
+            rows.append([InlineKeyboardButton(
+                text="🔹 Исследовать след за ледяной завесой",
+                callback_data="world:echo_start",
+            )])
+        elif any(flag in flags for flag in ("abyss_echoes_choice:listen", "abyss_echoes_choice:seal")):
+            rows.append([InlineKeyboardButton(
+                text="📜 Передать найденное свидетельство",
+                callback_data="world:echo_turnin",
+            )])
+    if (x, y) == (2, -8) and "abyss_echoes_started" in flags:
+        if "world_found_2_-8" in flags and not any(
+                flag in flags for flag in ("abyss_echoes_choice:listen", "abyss_echoes_choice:seal")):
+            rows.append([InlineKeyboardButton(
+                text="🔹 Исследовать разлом",
+                callback_data="world:echo_investigate",
+            )])
     if (x, y) == (1, -8):
         from winter_campaign import campaign_day
         from winter_event import winter_event_active, winter_event_completion_grace_active
