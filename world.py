@@ -527,6 +527,11 @@ def tile_keyboard(x, y, flags):
                 text="❄️ Исследовать зимнее святилище",
                 callback_data="world:winter_at:0:-2",
             )])
+            if "winter_quest_done" in flags:
+                rows.append([InlineKeyboardButton(
+                    text="📜 Продолжить 14-дневную зимнюю кампанию",
+                    callback_data="world:winter_chapter",
+                )])
     if any(isinstance(flag, str) and flag.startswith("world_curse_until_") for flag in flags):
         rows.append([InlineKeyboardButton(
             text="🔮 Снять проклятие · Печать",
