@@ -674,6 +674,10 @@ async def world_action_handler(request):
                     "bearer_not_at_rendezvous": 409, "bearer_not_started": 409,
                     "bearer_location_missing": 409, "bearer_evidence_missing": 409,
                     "bearer_already_rewarded": 409,
+                    "bearer_locked": 409, "bearer_not_at_heart": 409,
+                    "bearer_not_at_rendezvous": 409, "bearer_not_started": 409,
+                    "bearer_location_missing": 409, "bearer_evidence_missing": 409,
+                    "bearer_already_rewarded": 409,
                     "winter_event_unavailable": 409, "winter_event_already_rewarded": 409,
                     "marta_not_here": 409, "scout_not_here": 409, "keeper_not_here": 409, "mire_not_here": 409, "cartographer_not_here": 409, "rest_not_here": 409, "not_enough_credits": 409, "hp_full": 409, "npc_not_here": 409, "dialogue_unavailable": 409}
         return _json_error(result["error"], statuses.get(result["error"], 400))
