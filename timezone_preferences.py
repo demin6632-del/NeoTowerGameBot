@@ -112,10 +112,18 @@ def valid_timezone(timezone_name):
 def get_player_timezone(user_id):
     db = connect()
     try:
-        row = db.execute(
-            "SELECT timezone FROM player_timezones WHERE user_id=?",
-            (int(user_id),),
-        ).fetchone()
+        try:
+            row = db.execute(
+                "SELECT timezone FROM player_timezones WHERE user_id=?",
+                (int(user_id),),
+            ).fetchone()
+        except Exception as exc:
+            # Older test databases and interrupted first-start migrations may not
+            # have the preferences table yet; retain the legacy timezone safely.
+            message = str(exc).lower()
+            if "no such table" in message or "does not exist" in message:
+                return None
+            raise
         return row["timezone"] if row else None
     finally:
         db.close()
