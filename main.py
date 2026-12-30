@@ -1283,10 +1283,10 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             await callback.answer(message, show_alert=True)
             return
         await callback.answer(f"Глава {result['chapter']} завершена!")
-        reward = f"\\n\\nПолучено: +{result['xp']} XP · +{result['credits']} кредитов · ❄️ Снежный осколок ×{result['shards']}."
+        reward = f"\n\nПолучено: +{result['xp']} XP · +{result['credits']} кредитов · ❄️ Снежный осколок ×{result['shards']}."
         await visual_answer(
             callback.message,
-            f"📜 ГЛАВА {result['chapter']}/14 · {result['title']}\\n\\n{result['message']}{reward}",
+            f"📜 ГЛАВА {result['chapter']}/14 · {result['title']}\n\n{result['message']}{reward}",
             reply_markup=tile_keyboard(0, -2, list(get_story_progress(uid)["flags"])),
         )
         return
@@ -2617,9 +2617,9 @@ async def about_command(message: Message):
         )
     ]])
     await message.answer(
-        "📖 ХРОНИКИ БЕЗДНЫ\\nМрачная RPG с открытым исследованием мира и необязательной основной историей. "
+        "📖 ХРОНИКИ БЕЗДНЫ\nМрачная RPG с открытым исследованием мира и необязательной основной историей. "
         "Исследуй руины, ищи тайники, встречай странников, сражайся и возвращайся к сюжету тогда, когда сам захочешь."
-        "\\n\\n/explore — исследовать мир\\n/story — продолжить основную историю.",
+        "\n\n/explore — исследовать мир\n/story — продолжить основную историю.",
         reply_markup=keyboard,
     )
 
