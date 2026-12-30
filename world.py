@@ -257,6 +257,8 @@ LANDMARKS = {
               "Под чёрным холмом стоят саркофаги правителей Эйдраса. На крышках нет имён, но один из камней тёплый, словно внутри кто-то дышит."),
     (4, 0): ("sunfractured_keep", "🏰", "Крепость расколотого солнца",
              "Золотые стены расколоты ударом изнутри. Над воротами застыл солнечный диск, рассечённый надвое; за бойницами движутся тени."),
+    (0, -2): ("winter_sanctuary", "❄️", "Затерянное зимнее святилище",
+             "За погребённой аркой открывается зал из синего льда. Снег падает здесь с невидимого неба, а в центре мерцает древний маяк, вокруг которого лежат осколки замёрзшей магии."),
     (0, -4): ("northwatch_pass", "🏔️", "Северный дозорный перевал",
               "Узкая дорога уходит в ледяные облака. На сторожевой башне горит огонь, хотя дозор давно считается погибшим."),
     (0, 4): ("drowned_harbor", "⚓", "Затонувшая гавань",
@@ -518,6 +520,13 @@ def tile_keyboard(x, y, flags):
     event_label = story_sites.get((x, y), "🎲 Событие этой местности")
     rows.append([InlineKeyboardButton(text=event_label,
                                       callback_data=f"world:encounter_at:{x}:{y}")])
+    if (x, y) == (0, -2):
+        from winter_event import winter_event_active
+        if winter_event_active():
+            rows.append([InlineKeyboardButton(
+                text="❄️ Исследовать зимнее святилище",
+                callback_data="world:winter_at:0:-2",
+            )])
     if any(isinstance(flag, str) and flag.startswith("world_curse_until_") for flag in flags):
         rows.append([InlineKeyboardButton(
             text="🔮 Снять проклятие · Печать",
@@ -559,6 +568,13 @@ def tile_keyboard(x, y, flags):
         [InlineKeyboardButton(text="🧭 Карта мира", callback_data="world:map")],
     ])
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+def winter_sanctuary_keyboard():
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🔥 Зажечь древний маяк", callback_data="world:winter_choice:light_beacon")],
+        [InlineKeyboardButton(text="💠 Коснуться ледяного алтаря", callback_data="world:winter_choice:touch_altar")],
+        [InlineKeyboardButton(text="↩️ Вернуться к святилищу", callback_data="world:here:0:-2")],
+    ])
 
 def tile_text(x, y, flags):
     tile = generate_tile(x, y)

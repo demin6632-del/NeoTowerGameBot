@@ -1166,5 +1166,48 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reward.call_args.kwargs["remove_flags"], [pending])
 
 
+    async def test_winter_sanctuary_entry_is_separate_and_persists_pending_flag(self):
+        progress = {**PLAYER_PROGRESS, "flags": ["world_pos_0_-2"]}
+        with patch("world_service.winter_event_active", return_value=True), patch(
+            "world_service.get_story_progress", return_value=progress
+        ), patch("world_service.set_story_progress") as save:
+            result = await perform_world_action(42, "winter_enter")
+        self.assertEqual(result["status"], "winter_event")
+        self.assertEqual([choice["id"] for choice in result["choices"]], ["light_beacon", "touch_altar"])
+        self.assertIn("winter_sanctuary_pending", save.call_args.args[2])
+
+    async def test_winter_sanctuary_resolution_grants_snowflake_shards_once(self):
+        progress = {**PLAYER_PROGRESS, "flags": ["world_pos_0_-2", "winter_sanctuary_pending"]}
+        with patch("world_service.winter_event_active", return_value=True), patch(
+            "world_service.get_story_progress", return_value=progress
+        ), patch("world_service.grant_reward_once", return_value=True) as grant:
+            result = await perform_world_action(42, "winter_resolve", choice="light_beacon")
+        self.assertEqual(result["status"], "winter_resolved")
+        self.assertEqual((result["xp"], result["credits"], result["item_quantity"]), (35, 25, 2))
+        self.assertEqual(grant.call_args.args[1:4], ("winter_sanctuary_done", 35, 25))
+        self.assertEqual(grant.call_args.kwargs["item"], "snowflake_shard")
+        self.assertEqual(grant.call_args.kwargs["item_quantity"], 2)
+        self.assertEqual(grant.call_args.kwargs["remove_flags"], ["winter_sanctuary_pending"])
+
+    async def test_winter_sanctuary_rejects_invalid_choice_without_reward(self):
+        progress = {**PLAYER_PROGRESS, "flags": ["world_pos_0_-2", "winter_sanctuary_pending"]}
+        with patch("world_service.winter_event_active", return_value=True), patch(
+            "world_service.get_story_progress", return_value=progress
+        ), patch("world_service.grant_reward_once") as grant:
+            result = await perform_world_action(42, "winter_resolve", choice="claim_crown")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "invalid_winter_choice")
+        grant.assert_not_called()
+
+    async def test_winter_sanctuary_is_unavailable_outside_event_window(self):
+        progress = {**PLAYER_PROGRESS, "flags": ["world_pos_0_-2"]}
+        with patch("world_service.winter_event_active", return_value=False), patch(
+            "world_service.get_story_progress", return_value=progress
+        ):
+            result = await perform_world_action(42, "winter_enter")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "winter_event_inactive")
+
+
 if __name__ == "__main__":
     unittest.main()

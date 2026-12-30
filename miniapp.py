@@ -28,6 +28,7 @@ from world import generate_tile, position_from_flags, coordinate_event, coordina
 from story import story_keyboard, story_text, story_image_url
 from story_service import choose_story
 from world_service import perform_world_action
+from winter_event import winter_event_active
 from quest_service import build_quest_log
 from skill_service import build_skill_tree, learn_skill
 from crafting_service import (build_crafting_catalog, build_upgrade_catalog, craft_item, upgrade_equipment, equipment_upgrade_levels)
@@ -508,6 +509,16 @@ async def world_handler(request):
             "description": tile["description"],
             "landmark": tile["landmark"],
         },
+        "winter_sanctuary": ({
+            "active": winter_event_active(),
+            "pending": "winter_sanctuary_pending" in flags,
+            "done": "winter_sanctuary_done" in flags,
+            "message": "Ледяные колонны уходят в темноту. В центре зала стоит древний маяк, погасший ещё до падения Эйдраса. Под его основанием мерцает алтарь, покрытый рунами. Выбери, к чему прикоснуться.",
+            "choices": [
+                {"id": "light_beacon", "label": "🔥 Зажечь древний маяк"},
+                {"id": "touch_altar", "label": "💠 Коснуться ледяного алтаря"},
+            ] if "winter_sanctuary_pending" in flags else [],
+        } if (x, y) == (0, -2) else None),
         "searched": searched,
         "chest": ({**chest_data, "pending": chest_pending, "done": chest_done} if chest_data else None),
         "discovery": discovery,
@@ -597,7 +608,7 @@ async def world_action_handler(request):
     if not isinstance(action, str) or (choice is not None and not isinstance(choice, str)):
         return _json_error("invalid_world_action", 400)
     quest_actions = {"marta", "scout", "keeper", "mire", "cartographer"}
-    if "choice" in payload and action not in ({"resolve_event", "dialogue"} | quest_actions):
+    if "choice" in payload and action not in ({"resolve_event", "winter_resolve", "dialogue"} | quest_actions):
         return _json_error("invalid_world_action", 400)
     telegram_user, _player = authenticated
     if action == "dialogue":
@@ -609,6 +620,8 @@ async def world_action_handler(request):
         result = await perform_world_action(telegram_user["id"], action, choice=choice)
     if not result["ok"]:
         statuses = {"missing_chest_key": 409, "event_unavailable": 409, "event_already_rewarded": 409,
+                    "winter_event_inactive": 409, "winter_sanctuary_not_here": 409,
+                    "winter_event_unavailable": 409, "winter_event_already_rewarded": 409,
                     "marta_not_here": 409, "scout_not_here": 409, "keeper_not_here": 409, "mire_not_here": 409, "cartographer_not_here": 409, "rest_not_here": 409, "not_enough_credits": 409, "hp_full": 409, "npc_not_here": 409, "dialogue_unavailable": 409}
         return _json_error(result["error"], statuses.get(result["error"], 400))
     player = await asyncio.to_thread(get_player, telegram_user["id"])

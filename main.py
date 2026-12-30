@@ -48,7 +48,7 @@ from battle import start_battle, battle_turn
 from tower import MAX_FLOOR
 from error_handler import setup_error_handler
 from story import story_keyboard, story_text, story_image_url
-from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_event, coordinate_event_keyboard, coordinate_trap, coordinate_trap_keyboard, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, coordinate_key, coordinate_event_was_seen, coordinate_chest_keyboard)
+from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_event, coordinate_event_keyboard, coordinate_trap, coordinate_trap_keyboard, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, coordinate_key, coordinate_event_was_seen, coordinate_chest_keyboard, winter_sanctuary_keyboard)
 
 world_locks = {}
 alpha_moderation_locks = {}
@@ -1224,6 +1224,44 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         return
 
 
+    if len(action) == 4 and action[1] == "winter_at":
+        try:
+            x, y = int(action[2]), int(action[3])
+        except ValueError:
+            await callback.answer("Неверные координаты святилища.", show_alert=True)
+            return
+        if (x, y) != position_from_flags(flags):
+            await callback.answer("Сначала доберись до зимнего святилища.", show_alert=True)
+            return
+        result = await perform_world_action(uid, "winter_enter")
+        if not result.get("ok"):
+            await callback.answer("Зимнее святилище сейчас недоступно.", show_alert=True)
+            return
+        await callback.answer("Древняя магия откликнулась.")
+        if result.get("status") == "winter_done":
+            await visual_answer(callback.message, result["message"],
+                                reply_markup=tile_keyboard(x, y, flags))
+        else:
+            await visual_answer(callback.message, result["message"],
+                                reply_markup=winter_sanctuary_keyboard())
+        return
+
+    if len(action) == 3 and action[1] == "winter_choice":
+        result = await perform_world_action(uid, "winter_resolve", choice=action[2])
+        if not result.get("ok"):
+            await callback.answer("Этот выбор больше недоступен.", show_alert=True)
+            return
+        updated_flags = list(get_story_progress(uid)["flags"])
+        await callback.answer("Зимняя магия пробудилась!")
+        reward_text = (
+            f"Получено: {result['xp']} XP · {result['credits']} кредитов · "
+            f"❄️ Снежный осколок ×{result['item_quantity']}."
+        )
+        await visual_answer(
+            callback.message, result["message"] + "\n\n" + reward_text,
+            reply_markup=tile_keyboard(0, -2, updated_flags),
+        )
+        return
     if len(action) == 4 and action[1] == "encounter_at":
         try:
             x, y = int(action[2]), int(action[3])
