@@ -251,7 +251,10 @@ def _is_creator_account(user_id):
 
 
 def serialize_player(player):
-    progress = get_story_progress(int(player["id"])) if "id" in player.keys() else {"flags": []}
+    try:
+        progress = get_story_progress(int(player["id"])) if "id" in player.keys() else {"flags": []}
+    except Exception:
+        progress = {"flags": []}
     curse_until = max((int(flag.rsplit("_", 1)[-1]) for flag in progress.get("flags", [])
                        if isinstance(flag, str) and flag.startswith("world_curse_until_")
                        and flag.rsplit("_", 1)[-1].isdigit()), default=0)
