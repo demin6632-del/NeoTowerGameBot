@@ -29,6 +29,7 @@ from feedback_moderation import inspect_feedback_text
 from alpha_group_moderation import (configure_alpha_group, get_alpha_group_id, get_alpha_topic_id, get_alpha_admin_id, get_alpha_member_state, record_alpha_violation, claim_alpha_message, release_alpha_message, create_alpha_appeal, get_alpha_appeal, resolve_alpha_appeal, reset_alpha_member_state)
 from config import BOT_TOKEN
 from winter_event import winter_event_active
+from winter_merchant import winter_merchant_keyboard, winter_merchant_text
 from player_stats import record_player_activity, mark_player_registered, get_player_statistics, record_onboarding_event
 from database import (
     init_db, get_player, create_player, add_reward, next_floor,
@@ -987,6 +988,40 @@ async def _world_choice_unlocked(callback: CallbackQuery):
 
     def save_flags():
         set_story_progress(uid, state["scene"], flags, state["completed"])
+
+    if len(action) == 2 and action[1] == "winter_merchant":
+        result = await perform_world_action(uid, "winter_merchant")
+        if not result.get("ok"):
+            await callback.answer("Зимний торговец сейчас недоступен.", show_alert=True)
+            return
+        inventory = get_inventory(uid)
+        await callback.answer("Торговец ждёт у маяка.")
+        await visual_answer(
+            callback.message,
+            winter_merchant_text(inventory),
+            reply_markup=winter_merchant_keyboard(inventory),
+        )
+        return
+
+    if len(action) == 3 and action[1] == "winter_buy":
+        result = await perform_world_action(uid, "winter_trade", choice=action[2])
+        if not result.get("ok"):
+            messages = {
+                "insufficient_snowflake_shards": "Недостаточно снежных осколков.",
+                "winter_item_already_owned": "Этот предмет уже есть в твоём рюкзаке.",
+                "winter_merchant_unavailable": "Торговец находится только у зимнего святилища.",
+                "winter_event_inactive": "Зимний обмен уже завершён.",
+            }
+            await callback.answer(messages.get(result.get("error"), "Обмен не состоялся."), show_alert=True)
+            return
+        inventory = get_inventory(uid)
+        await callback.answer("Покупка совершена!")
+        await visual_answer(
+            callback.message,
+            result["message"] + f"\n\nОсталось снежных осколков: {result['remaining_shards']}.",
+            reply_markup=winter_merchant_keyboard(inventory),
+        )
+        return
 
     # Coordinate-based free-roam: movement is unlimited in all four directions.
     if len(action) == 2 and action[1] == "map":

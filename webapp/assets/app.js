@@ -613,6 +613,9 @@
       abyss_ring: "consumables/ruby_ring.png",
       old_amulet: "consumables/sapphire_ring.png",
       abyss_artifact: "consumables/ancient_tome.png",
+      winter_sabre: "weapons/violet_sword.png",
+      winter_guard_armor: "armor/blue_chestplate.png",
+      blizzard_ring: "consumables/sapphire_ring.png",
       health_potion: "consumables/health_potion_red.png",
       abyss_crystal: "consumables/crystal_violet.png",
       tower_shield: "armor/tower_shield.svg",
@@ -1108,6 +1111,42 @@
           actions.append(campaignPanel);
         }
       }
+    }
+    const winterMerchant = world.winter_merchant;
+    if (winterMerchant) {
+      const merchantPanel = element("div", "story-panel world-event-panel");
+      merchantPanel.append(element("div", "eyebrow", "ЗИМНИЙ ТОРГОВЕЦ"));
+      merchantPanel.append(element("h3", "", "🧙 Хранитель припасов"));
+      merchantPanel.append(element("p", "story-narrative",
+        "У старого маяка можно обменять снежные осколки на снаряжение и припасы. Твой запас: ❄️ " +
+        winterMerchant.shards + ". Магазин открыт до 15 января включительно."));
+      (winterMerchant.items || []).forEach((item) => {
+        const row = element("div", "item-row rarity-row rarity-" + (item.rarity || "common"));
+        const imagePath = itemAsset(item);
+        if (imagePath) row.append(gameImage(imagePath, "item-icon-image", item.name));
+        else row.append(element("div", "item-icon", item.type === "consumable" ? "✚" : "❄"));
+        const copy = element("div", "item-copy");
+        copy.append(element("strong", "", displayItemName(item.name)));
+        copy.append(element("span", "rarity-label rarity-label-" + (item.rarity || "common"),
+          item.rarity_label || "ОБЫЧНЫЙ"));
+        const stats = [];
+        if (item.damage) stats.push("Урон +" + item.damage);
+        if (item.armor) stats.push("Защита +" + item.armor);
+        if (item.crit_chance) stats.push("Крит +" + Math.round(item.crit_chance * 100) + "%");
+        if (item.dodge_chance) stats.push("Уклонение +" + Math.round(item.dodge_chance * 100) + "%");
+        if (item.heal) stats.push("Лечение " + item.heal + " HP");
+        if (item.owned) stats.push("В наличии: " + item.owned);
+        copy.append(element("small", "", (stats.length ? stats.join(" · ") + " · " : "") + item.description));
+        row.append(copy);
+        const buy = element("button", "item-action-button",
+          item.owned && item.id !== "health_potion" ? "УЖЕ ЕСТЬ" : "ОБМЕН · " + item.price + " ❄");
+        buy.type = "button";
+        buy.disabled = Boolean((item.owned && item.id !== "health_potion") || winterMerchant.shards < item.price);
+        if (!buy.disabled) buy.addEventListener("click", () => worldAction("winter_trade", buy, item.id));
+        row.append(buy);
+        merchantPanel.append(row);
+      });
+      actions.append(merchantPanel);
     }
     const echoes = world.abyss_echoes;
     if (echoes && echoes.unlocked) {
@@ -3239,6 +3278,9 @@
         relationship_too_low: "Персонаж пока не готов говорить об этом. Сначала укрепи доверие.",
         winter_campaign_locked: "Сначала заверши поручение «Следы ледяного дозора».",
         winter_event_inactive: "Зимнее событие завершено. Награды и прогресс сохранены.",
+        winter_merchant_unavailable: "Торговец доступен только у пробуждённого зимнего святилища.",
+        insufficient_snowflake_shards: "Не хватает снежных осколков для этого обмена.",
+        winter_item_already_owned: "Этот уникальный предмет уже находится в твоём рюкзаке.",
         winter_campaign_waiting: "Все доступные главы завершены. Следующая откроется в свой день.",
         winter_chapter_not_started: "Сначала начни эту главу у зимнего маяка.",
         winter_chapter_location_missing: "Сначала исследуй координаты, указанные в текущей главе.",
