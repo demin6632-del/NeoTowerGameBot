@@ -532,6 +532,12 @@ def tile_keyboard(x, y, flags):
                 text="🧙 Торговец зимнего святилища",
                 callback_data="world:winter_merchant",
             )])
+        from new_year_event import new_year_event_active
+        if new_year_event_active():
+            rows.append([InlineKeyboardButton(
+                text="🔔 Встретить Новый год · Полночь над Бездной",
+                callback_data="world:new_year_scene",
+            )])
         if winter_event_active():
             rows.append([InlineKeyboardButton(
                 text="❄️ Исследовать зимнее святилище",
