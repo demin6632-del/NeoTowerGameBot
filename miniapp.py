@@ -510,6 +510,8 @@ async def world_handler(request):
             "description": tile["description"],
             "landmark": tile["landmark"],
         },
+        "winter_event_active": winter_event_active(),
+        "winter_campaign": campaign_progress(flags) if "winter_quest_done" in flags else None,
         "winter_sanctuary": ({
             "active": winter_event_active(),
             "completion_grace": winter_event_completion_grace_active(),
@@ -631,6 +633,9 @@ async def world_action_handler(request):
     if not result["ok"]:
         statuses = {"missing_chest_key": 409, "event_unavailable": 409, "event_already_rewarded": 409,
                     "winter_event_inactive": 409, "winter_sanctuary_not_here": 409,
+                    "winter_boss_not_here": 409, "winter_boss_locked": 409,
+                    "winter_boss_location_missing": 409, "winter_boss_already_defeated": 409,
+                    "winter_final_boss_required": 409,
                     "winter_event_unavailable": 409, "winter_event_already_rewarded": 409,
                     "marta_not_here": 409, "scout_not_here": 409, "keeper_not_here": 409, "mire_not_here": 409, "cartographer_not_here": 409, "rest_not_here": 409, "not_enough_credits": 409, "hp_full": 409, "npc_not_here": 409, "dialogue_unavailable": 409}
         return _json_error(result["error"], statuses.get(result["error"], 400))
