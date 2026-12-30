@@ -101,7 +101,7 @@ async def perform_world_action(user_id, action, choice=None):
                     "battle_state": started["state"], "winter_boss": True}
 
         if action in {"winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin", "winter_chapter"}:
-            if action == "winter_quest_turnin":
+            if action in {"winter_quest_turnin", "winter_chapter"}:
                 if not (winter_event_active() or winter_event_completion_grace_active()):
                     return {"ok": False, "error": "winter_event_inactive"}
             elif not winter_event_active():
