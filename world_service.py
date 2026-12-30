@@ -215,6 +215,11 @@ async def perform_world_action(user_id, action, choice=None):
             curse_flag = next((f for f in flags if f.startswith("world_curse_until_")), None)
             if not curse_flag:
                 return {"ok": False, "error": "no_active_curse"}
+            curse_until = int(curse_flag.rsplit("_", 1)[-1])
+            if curse_until <= int(__import__("time").time()):
+                flags = [flag for flag in flags if flag != curse_flag]
+                await asyncio.to_thread(set_story_progress, user_id, progress["scene"], flags, progress["completed"])
+                return {"ok": False, "error": "no_active_curse"}
             owned_items = await asyncio.to_thread(get_inventory, user_id)
             if "cursed_sigil" not in owned_items:
                 return {"ok": False, "error": "missing_curse_sigil"}
