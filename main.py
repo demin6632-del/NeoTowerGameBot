@@ -2831,11 +2831,12 @@ async def _process_battle_action_unlocked(uid, message, action, request_id):
     state = result.get("state")
     if outcome == "escaped":
         if result.get("winter_boss"):
+            progress = await asyncio.to_thread(get_story_progress, uid)
             await visual_answer(
                 message,
                 "🏃 Ты отступил от Сердца зимы. Существо снова скрывается за ледяной завесой. "
                 "Подготовься и вернись в ледяной зал — вызов можно принять повторно.",
-                main_keyboard(),
+                tile_keyboard(1, -8, list(progress["flags"])),
             )
         else:
             await visual_answer(message, "🏃 Побег из боя.", main_keyboard())
@@ -2875,11 +2876,12 @@ async def _process_battle_action_unlocked(uid, message, action, request_id):
 
     if outcome == "defeat":
         if result.get("winter_boss"):
+            progress = await asyncio.to_thread(get_story_progress, uid)
             await visual_answer(
                 message,
                 "❄️ СЕРДЦЕ ЗИМЫ ОСТАЛОСЬ НЕПОБЕЖДЁННЫМ. Герой пал, но печать удержала Первородный холод. "
                 "После восстановления вернись в ледяной зал и попробуй снова.",
-                main_keyboard(),
+                tile_keyboard(1, -8, list(progress["flags"])),
             )
         else:
             await visual_answer(message, format_battle_defeat(result), main_keyboard())
