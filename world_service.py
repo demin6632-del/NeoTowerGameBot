@@ -3,11 +3,12 @@ import asyncio
 import random
 
 from player_stats import record_onboarding_event
-from database import get_story_progress, get_inventory, grant_reward_once, resolve_world_event_once, set_story_progress, rest_player, record_alpha_test_activity
+from database import get_story_progress, get_inventory, grant_reward_once, resolve_world_event_once, set_story_progress, rest_player, record_alpha_test_activity, exchange_winter_shards
 from quest_service import QUEST_STAGE_REQUIREMENTS
 from inventory import ITEMS
 from winter_event import winter_event_active, winter_event_completion_grace_active
 from winter_campaign import campaign_day, next_campaign_chapter
+from winter_merchant import WINTER_MERCHANT_BY_ID, serialize_winter_merchant
 from regional_world_service import get_regional_world_state, get_territory_control_effect
 from world import (
     COORDINATE_EVENTS,
@@ -48,7 +49,7 @@ def _next_event_serial(flags, key):
 
 async def perform_world_action(user_id, action, choice=None):
     """Perform one server-validated action at the player's persisted coordinates."""
-    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "force_open_chest", "remove_curse", "rest", "marta", "scout", "keeper", "mire", "cartographer", "winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin", "winter_chapter_start", "winter_chapter", "winter_boss", "echo_start", "echo_investigate", "echo_turnin", "bearer_start", "bearer_meet", "bearer_turnin"}:
+    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "force_open_chest", "remove_curse", "rest", "marta", "scout", "keeper", "mire", "cartographer", "winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin", "winter_chapter_start", "winter_chapter", "winter_boss", "winter_merchant", "winter_trade", "echo_start", "echo_investigate", "echo_turnin", "bearer_start", "bearer_meet", "bearer_turnin"}:
         return {"ok": False, "error": "invalid_world_action"}
 
     lock = world_action_locks.setdefault(user_id, asyncio.Lock())
@@ -57,6 +58,39 @@ async def perform_world_action(user_id, action, choice=None):
         flags = [flag for flag in progress["flags"] if isinstance(flag, str)]
         x, y = position_from_flags(flags)
         key = coordinate_key(x, y)
+
+        if action in {"winter_merchant", "winter_trade"}:
+            if not (winter_event_active() or winter_event_completion_grace_active()):
+                return {"ok": False, "error": "winter_event_inactive"}
+            if (x, y) != (0, -2) or "winter_sanctuary_done" not in flags:
+                return {"ok": False, "error": "winter_merchant_unavailable"}
+            if action == "winter_merchant":
+                inventory = await asyncio.to_thread(get_inventory, user_id)
+                return {
+                    "ok": True,
+                    "status": "winter_merchant_open",
+                    "merchant": serialize_winter_merchant(inventory),
+                }
+            offer = WINTER_MERCHANT_BY_ID.get(choice)
+            if offer is None:
+                return {"ok": False, "error": "invalid_winter_trade"}
+            exchange = await asyncio.to_thread(
+                exchange_winter_shards, user_id, offer["id"], offer["price"]
+            )
+            if exchange == "insufficient_snowflake_shards":
+                return {"ok": False, "error": exchange}
+            if exchange == "winter_item_already_owned":
+                return {"ok": False, "error": exchange}
+            if not isinstance(exchange, dict) or not exchange.get("ok"):
+                return {"ok": False, "error": "winter_trade_rejected"}
+            return {
+                "ok": True,
+                "status": "winter_trade_completed",
+                "message": f"Обмен завершён! Получено: {ITEMS[offer['id']]['name']}.",
+                "item": offer["id"],
+                "price": offer["price"],
+                "remaining_shards": exchange["remaining_shards"],
+            }
 
         if action in {"echo_start", "echo_investigate", "echo_turnin"}:
             if "winter_final_boss_done" not in flags or "winter_campaign_done_14" not in flags:
