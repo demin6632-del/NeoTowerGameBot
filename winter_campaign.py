@@ -95,6 +95,8 @@ def campaign_progress(flags, today=None):
         next_chapter["location_found"] = (
             f"world_found_{next_chapter['x']}_{next_chapter['y']}" in flags
         )
+        next_chapter["started"] = f"winter_campaign_started_{next_chapter['day']}" in flags
+        next_chapter["boss_defeated"] = "winter_final_boss_done" in flags
     return {
         "unlocked": campaign_day(today),
         "completed": completed,

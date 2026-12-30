@@ -1271,6 +1271,26 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             await visual_answer(callback.message, result["message"], reply_markup=winter_quest_keyboard(True, ready))
         return
 
+    if len(action) == 2 and action[1] == "winter_chapter_start":
+        result = await perform_world_action(uid, "winter_chapter_start")
+        if not result.get("ok"):
+            messages = {
+                "winter_campaign_locked": "Сначала заверши поручение «Следы ледяного дозора».",
+                "winter_campaign_waiting": "Все доступные главы уже начаты или завершены. Следующая откроется в свой день.",
+                "winter_event_inactive": "Новые зимние главы больше нельзя начинать.",
+            }
+            await callback.answer(messages.get(result.get("error"), "Не удалось начать главу."), show_alert=True)
+            return
+        await callback.answer(f"Глава {result['chapter']} начата!")
+        await visual_answer(
+            callback.message,
+            f"📜 ГЛАВА {result['chapter']}/14 · {result['title']}\n\n"
+            f"{result['message']}\n\n{result['task']}\n\n"
+            f"Цель: координаты ({result['x']}, {result['y']}). После исследования вернись к маяку.",
+            reply_markup=tile_keyboard(0, -2, list(get_story_progress(uid)["flags"])),
+        )
+        return
+
     if len(action) == 2 and action[1] == "winter_chapter":
         result = await perform_world_action(uid, "winter_chapter")
         if not result.get("ok"):
@@ -1278,6 +1298,8 @@ async def _world_choice_unlocked(callback: CallbackQuery):
                 message = f"Сначала исследуй координаты ({result['x']}, {result['y']}): {result['task']}"
             elif result.get("error") == "winter_campaign_waiting":
                 message = "Все доступные на сегодня главы уже завершены. Следующая откроется в свой день."
+            elif result.get("error") == "winter_final_boss_required":
+                message = "Сначала победи Сердце зимы в ледяном зале, затем возвращайся за наградой главы."
             else:
                 message = "Зимняя глава пока недоступна."
             await callback.answer(message, show_alert=True)
@@ -1288,6 +1310,28 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             callback.message,
             f"📜 ГЛАВА {result['chapter']}/14 · {result['title']}\n\n{result['message']}{reward}",
             reply_markup=tile_keyboard(0, -2, list(get_story_progress(uid)["flags"])),
+        )
+        return
+
+    if len(action) == 2 and action[1] == "winter_boss":
+        result = await perform_world_action(uid, "winter_boss")
+        if not result.get("ok"):
+            messages = {
+                "winter_boss_locked": "Сначала заверши тринадцатую главу и дождись четырнадцатого дня события.",
+                "winter_boss_location_missing": "Сначала исследуй ледяной зал на координатах (1, −8).",
+                "winter_boss_already_defeated": "Сердце зимы уже повержено.",
+                "winter_boss_not_here": "Врата находятся в другой местности.",
+                "winter_event_inactive": "Зимнее событие завершено.",
+                "battle_already_active": "Сначала заверши текущий бой."
+            }
+            await callback.answer(messages.get(result.get("error"), "Не удалось начать битву."), show_alert=True)
+            return
+        player = get_player(uid)
+        await callback.answer("Первородный холод пробудился!")
+        await visual_answer(
+            callback.message,
+            format_battle_status(player, result["battle_state"], player["floor"], continuation=False),
+            reply_markup=battle_keyboard(),
         )
         return
 
@@ -2806,10 +2850,40 @@ async def _process_battle_action_unlocked(uid, message, action, request_id):
     outcome = result["outcome"]
     state = result.get("state")
     if outcome == "escaped":
-        await visual_answer(message, "🏃 Побег из боя.", main_keyboard())
+        if result.get("winter_boss"):
+            progress = await asyncio.to_thread(get_story_progress, uid)
+            await visual_answer(
+                message,
+                "🏃 Ты отступил от Сердца зимы. Существо снова скрывается за ледяной завесой. "
+                "Подготовься и вернись в ледяной зал — вызов можно принять повторно.",
+                tile_keyboard(1, -8, list(progress["flags"])),
+            )
+        else:
+            await visual_answer(message, "🏃 Побег из боя.", main_keyboard())
         return
 
     if outcome == "victory":
+        if result.get("winter_boss"):
+            progress = await asyncio.to_thread(get_story_progress, uid)
+            flags = list(progress["flags"])
+            reward_lines = [
+                f"+{result.get('xp_reward', 0)} XP",
+                f"+{result.get('reward', 0)} кредитов",
+            ]
+            if result.get("material"):
+                reward_lines.append(ITEMS[result["material"]]["name"])
+            for item in result.get("reward_items", []):
+                reward_lines.append(item["name"] + (f" ×{item['quantity']}" if item["quantity"] > 1 else ""))
+            await visual_answer(
+                message,
+                "💠 СЕРДЦЕ ЗИМЫ ПОВЕРЖЕНО!\n\n"
+                "Первородный холод рассыпается на тысячи искр. Ледяная буря стихает, а маяк передаёт последний сигнал через забытые земли. "
+                "Но за ледяной завесой пробуждается нечто, что услышало твоё имя.\n\n"
+                "Награда: " + " · ".join(reward_lines) +
+                "\n\nВернись к зимнему святилищу и заверши четырнадцатую главу.",
+                tile_keyboard(1, -8, flags),
+            )
+            return
         await visual_answer(message, format_battle_victory(result, MAX_FLOOR), main_keyboard())
         if not result.get("world_encounter"):
             story_state = await asyncio.to_thread(get_story_progress, uid)
@@ -2821,7 +2895,16 @@ async def _process_battle_action_unlocked(uid, message, action, request_id):
         return
 
     if outcome == "defeat":
-        await visual_answer(message, format_battle_defeat(result), main_keyboard())
+        if result.get("winter_boss"):
+            progress = await asyncio.to_thread(get_story_progress, uid)
+            await visual_answer(
+                message,
+                "❄️ СЕРДЦЕ ЗИМЫ ОСТАЛОСЬ НЕПОБЕЖДЁННЫМ. Герой пал, но печать удержала Первородный холод. "
+                "После восстановления вернись в ледяной зал и попробуй снова.",
+                tile_keyboard(1, -8, list(progress["flags"])),
+            )
+        else:
+            await visual_answer(message, format_battle_defeat(result), main_keyboard())
         return
 
     player = await asyncio.to_thread(get_player, uid)

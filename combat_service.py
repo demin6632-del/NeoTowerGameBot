@@ -23,6 +23,7 @@ from database import (
 )
 from tower import MAX_FLOOR
 from world import material_for_loot_tier
+from inventory import ITEMS
 
 battle_locks = {}
 
@@ -60,7 +61,10 @@ async def start_world_encounter(user_id, pending_flag, reward_flag, xp_reward=26
             "battle_id": uuid.uuid4().hex, "mode": "world",
             "world_encounter": {"pending_flag": pending_flag, "reward_flag": reward_flag,
                 "xp_reward": int(xp_reward), "credit_reward": int(credit_reward),
-                "loot_tier": enemy_config.get("loot_tier", "common")},
+                "loot_tier": enemy_config.get("loot_tier", "common"),
+                "extra_items": dict(enemy_config.get("extra_items") or {}),
+                "extra_flags": list(enemy_config.get("extra_flags") or []),
+                "is_winter_boss": bool(enemy_config.get("is_winter_boss", False))},
             "enemy": {
                 "name": enemy_name, "hp": enemy_hp, "damage": enemy_damage,
                 "enemy_armor": int(enemy_config.get("armor", 2)), "reward": 0,
@@ -123,11 +127,18 @@ async def _execute_battle_action_once(user_id, action):
             await asyncio.to_thread(update_current_hp, user_id, state["player_hp"])
             if state.get("mode") == "world":
                 encounter = state.get("world_encounter", {})
-                await asyncio.to_thread(resolve_world_event_once, user_id,
-                    encounter.get("reward_flag", ""), 0,
-                    remove_flags=[encounter.get("pending_flag", "")])
+                if encounter.get("is_winter_boss"):
+                    progress = await asyncio.to_thread(get_story_progress, user_id)
+                    flags = [flag for flag in progress["flags"] if flag != encounter.get("pending_flag")]
+                    await asyncio.to_thread(set_story_progress, user_id, progress["scene"], flags, progress["completed"])
+                else:
+                    await asyncio.to_thread(resolve_world_event_once, user_id,
+                        encounter.get("reward_flag", ""), 0,
+                        remove_flags=[encounter.get("pending_flag", "")])
             await asyncio.to_thread(delete_battle_session, user_id)
-            return {"ok": True, "outcome": "escaped", "state": None, "current_hp": state["player_hp"], "world_encounter": state.get("mode") == "world"}
+            return {"ok": True, "outcome": "escaped", "state": None, "current_hp": state["player_hp"],
+                    "world_encounter": state.get("mode") == "world",
+                    "winter_boss": bool(state.get("world_encounter", {}).get("is_winter_boss"))}
 
         state = battle_turn(player, state, action)
         if state["enemy_hp"] <= 0:
@@ -135,17 +146,18 @@ async def _execute_battle_action_once(user_id, action):
                 encounter = state.get("world_encounter", {})
                 await asyncio.to_thread(update_current_hp, user_id, state["player_hp"])
                 material_drop = material_for_loot_tier(encounter.get("loot_tier", "common"))
-                extra_flags = []
+                extra_flags = list(encounter.get("extra_flags") or [])
                 if encounter.get("pending_flag") == "story_route_depth_pending:hunted":
-                    extra_flags = [
+                    extra_flags.extend([
                         "story_route_depth_done:hunted",
                         "story_route_guardian_done:hunted",
                         "story_route_depth_clue:hunted:guardian",
-                    ]
+                    ])
+                extra_items = dict(encounter.get("extra_items") or {})
                 awarded = await asyncio.to_thread(grant_reward_once, user_id,
                     encounter.get("reward_flag", ""), int(encounter.get("xp_reward", 0)),
                     int(encounter.get("credit_reward", 0)), item=material_drop,
-                    extra_flags=extra_flags,
+                    extra_flags=extra_flags, extra_items=extra_items,
                     remove_flags=[encounter.get("pending_flag", "")])
                 if awarded:
                     await asyncio.to_thread(record_alpha_test_activity, user_id, "battle")
@@ -156,7 +168,10 @@ async def _execute_battle_action_once(user_id, action):
                     "xp_reward": int(encounter.get("xp_reward", 0)) if awarded else 0,
                     "enemy_name": state["enemy"]["name"], "world_encounter": True,
                     "loot_tier": encounter.get("loot_tier", "common"),
-                    "material": material_drop if awarded else None}
+                    "material": material_drop if awarded else None,
+                    "winter_boss": bool(encounter.get("is_winter_boss")),
+                    "reward_items": ([{"id": item_id, "name": ITEMS[item_id]["name"], "quantity": quantity}
+                                      for item_id, quantity in extra_items.items()] if awarded else [])}
             defeated_floor = int(player["floor"])
             reward = int(state["enemy"].get("reward", 100))
             xp_reward = 100 + defeated_floor * 25
@@ -194,7 +209,9 @@ async def _execute_battle_action_once(user_id, action):
                     remove_flags=[encounter.get("pending_flag", "")])
             await asyncio.to_thread(update_current_hp, user_id, respawn_hp)
             await asyncio.to_thread(delete_battle_session, user_id)
-            return {"ok": True, "outcome": "defeat", "state": state, "respawn_hp": respawn_hp, "world_encounter": state.get("mode") == "world"}
+            return {"ok": True, "outcome": "defeat", "state": state, "respawn_hp": respawn_hp,
+                    "world_encounter": state.get("mode") == "world",
+                    "winter_boss": bool(state.get("world_encounter", {}).get("is_winter_boss"))}
 
         await asyncio.to_thread(save_battle_progress, user_id, state)
         return {"ok": True, "outcome": "active", "state": state}

@@ -46,7 +46,7 @@ class WinterCampaignActionTests(unittest.IsolatedAsyncioTestCase):
     async def test_chapter_claim_requires_discovery_and_grants_reward_once(self):
         chapter = WINTER_CHAPTERS[0]
         flags = ["world_pos_0_-2", "winter_sanctuary_done", "winter_quest_done",
-                 "world_found_0_-5"]
+                 "winter_campaign_started_1", "world_found_0_-5"]
         progress = {"scene": 0, "flags": flags, "completed": False}
         with patch("world_service.winter_event_active", return_value=True), patch(
             "world_service.get_story_progress", return_value=progress
@@ -62,7 +62,8 @@ class WinterCampaignActionTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_chapter_claim_rejects_missing_coordinate(self):
         chapter = WINTER_CHAPTERS[0]
-        flags = ["world_pos_0_-2", "winter_sanctuary_done", "winter_quest_done"]
+        flags = ["world_pos_0_-2", "winter_sanctuary_done", "winter_quest_done",
+                 "winter_campaign_started_1"]
         progress = {"scene": 0, "flags": flags, "completed": False}
         with patch("world_service.winter_event_active", return_value=True), patch(
             "world_service.get_story_progress", return_value=progress
@@ -84,7 +85,18 @@ class WinterCampaignActionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["error"], "winter_campaign_locked")
 
 
-    async def test_new_campaign_chapter_is_closed_on_completion_grace_day(self):
+    async def test_new_campaign_chapter_cannot_be_started_on_completion_grace_day(self):
+        progress = {"scene": 0, "flags": [
+            "world_pos_0_-2", "winter_sanctuary_done", "winter_quest_done",
+        ], "completed": False}
+        with patch("world_service.winter_event_active", return_value=False), patch(
+            "world_service.winter_event_completion_grace_active", return_value=True
+        ), patch("world_service.get_story_progress", return_value=progress):
+            result = await perform_world_action(99004, "winter_chapter_start")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "winter_event_inactive")
+
+    async def test_unstarted_chapter_cannot_be_claimed_on_grace_day(self):
         progress = {"scene": 0, "flags": [
             "world_pos_0_-2", "winter_sanctuary_done", "winter_quest_done",
             "world_found_0_-5",
@@ -92,11 +104,11 @@ class WinterCampaignActionTests(unittest.IsolatedAsyncioTestCase):
         with patch("world_service.winter_event_active", return_value=False), patch(
             "world_service.winter_event_completion_grace_active", return_value=True
         ), patch("world_service.get_story_progress", return_value=progress), patch(
-            "world_service.grant_reward_once"
-        ) as grant:
-            result = await perform_world_action(99004, "winter_chapter")
+            "world_service.next_campaign_chapter", return_value=WINTER_CHAPTERS[0]
+        ), patch("world_service.grant_reward_once") as grant:
+            result = await perform_world_action(99008, "winter_chapter")
         self.assertFalse(result["ok"])
-        self.assertEqual(result["error"], "winter_event_inactive")
+        self.assertEqual(result["error"], "winter_chapter_not_started")
         grant.assert_not_called()
 
 

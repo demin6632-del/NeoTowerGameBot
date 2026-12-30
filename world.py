@@ -521,17 +521,54 @@ def tile_keyboard(x, y, flags):
     rows.append([InlineKeyboardButton(text=event_label,
                                       callback_data=f"world:encounter_at:{x}:{y}")])
     if (x, y) == (0, -2):
-        from winter_event import winter_event_active
+        from winter_event import winter_event_active, winter_event_completion_grace_active
         if winter_event_active():
             rows.append([InlineKeyboardButton(
                 text="❄️ Исследовать зимнее святилище",
                 callback_data="world:winter_at:0:-2",
             )])
-            if "winter_quest_done" in flags:
+        from winter_campaign import next_campaign_chapter
+        next_chapter = next_campaign_chapter(flags)
+        if "winter_quest_done" in flags and next_chapter is not None:
+            chapter_started = f"winter_campaign_started_{next_chapter['day']}" in flags
+            chapter_found = f"world_found_{next_chapter['x']}_{next_chapter['y']}" in flags
+            final_boss_ready = (
+                next_chapter["day"] != 14 or "winter_final_boss_done" in flags
+            )
+            if not chapter_started and winter_event_active():
                 rows.append([InlineKeyboardButton(
-                    text="📜 Продолжить 14-дневную зимнюю кампанию",
+                    text="📜 Начать следующую главу",
+                    callback_data="world:winter_chapter_start",
+                )])
+            elif chapter_started and chapter_found and final_boss_ready and (
+                winter_event_active() or winter_event_completion_grace_active()
+            ):
+                rows.append([InlineKeyboardButton(
+                    text="🎁 Завершить главу · получить награду",
                     callback_data="world:winter_chapter",
                 )])
+            elif chapter_started and winter_event_active():
+                rows.append([InlineKeyboardButton(
+                    text="📜 Посмотреть текущую главу",
+                    callback_data="world:winter_chapter_start",
+                )])
+    if (x, y) == (1, -8):
+        from winter_campaign import campaign_day
+        from winter_event import winter_event_active, winter_event_completion_grace_active
+        if ((winter_event_active() or winter_event_completion_grace_active()) and campaign_day() >= 14
+                and "winter_campaign_done_13" in flags
+                and "winter_campaign_started_14" in flags
+                and "world_found_1_-8" in flags
+                and "winter_final_boss_done" not in flags):
+            rows.append([InlineKeyboardButton(
+                text="❄️ БРОСИТЬ ВЫЗОВ · СЕРДЦЕ ЗИМЫ",
+                callback_data="world:winter_boss",
+            )])
+        elif "winter_final_boss_done" in flags:
+            rows.append([InlineKeyboardButton(
+                text="💠 Сердце зимы повержено",
+                callback_data="world:here:1:-8",
+            )])
     if any(isinstance(flag, str) and flag.startswith("world_curse_until_") for flag in flags):
         rows.append([InlineKeyboardButton(
             text="🔮 Снять проклятие · Печать",

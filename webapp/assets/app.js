@@ -735,6 +735,7 @@
   function enemyAsset(enemy) {
     const name = String(enemy && (enemy.name || enemy.id) || "").toLowerCase();
     // Boss-specific artwork uses the existing full-size PNG assets.
+    if (name.includes("сердце зимы") || name.includes("первородный холод")) return "enemies/ice_wraith.png";
     if (name.includes("executioner") || name.includes("палач")) return "enemies/abyss_lord.png";
     if (name.includes("ancient_dragon") || name.includes("dragon") || name.includes("дракон") || name.includes("winged")) return "enemies/winged_demon.png";
     if (name.includes("king_of_ash") || name.includes("king") || name.includes("король праха") || name.includes("король_праха")) return "enemies/fire_demon.png";
@@ -1020,7 +1021,9 @@
     search.addEventListener("click", () => worldAction("search", search));
     actions.append(explore, search);
     const winter = world.winter_sanctuary;
-    if (winter && (winter.active || (winter.completion_grace && winter.quest && winter.quest.started && !winter.quest.done))) {
+    if (winter && (winter.active || (winter.completion_grace && winter.quest &&
+        ((winter.quest.started && !winter.quest.done) ||
+         (winter.quest.done && winter.campaign && winter.campaign.next && winter.campaign.next.started))))) {
       const winterPanel = element("div", "story-panel world-event-panel");
       winterPanel.append(element("div", "eyebrow", "WINTER OF ABYSS"));
       winterPanel.append(element("h3", "", "❄️ Затерянное зимнее святилище"));
@@ -1083,7 +1086,16 @@
             campaignPanel.append(element("p", "story-narrative", chapter.story));
             campaignPanel.append(element("p", "story-narrative", chapter.task));
             campaignPanel.append(element("p", "story-narrative", "Цель: (" + chapter.x + ", " + chapter.y + ")"));
-            if (chapter.location_found) {
+            if (!chapter.started) {
+              campaignPanel.append(element("p", "story-narrative", "Прими главу, чтобы начать это поручение. На 15 января новые главы уже не принимаются."));
+              const begin = element("button", "world-explore-button", "📜 НАЧАТЬ ГЛАВУ");
+              begin.type = "button";
+              begin.addEventListener("click", () => worldAction("winter_chapter_start", begin));
+              campaignPanel.append(begin);
+            } else if (chapter.day === 14 && !chapter.boss_defeated) {
+              campaignPanel.append(element("p", "story-narrative",
+                "Финальное испытание: доберись до координат (1, −8), исследуй зал и победи Сердце зимы. Только после победы можно получить награду последней главы."));
+            } else if (chapter.location_found) {
               const claim = element("button", "world-explore-button", "🎁 ЗАВЕРШИТЬ ГЛАВУ И ПОЛУЧИТЬ НАГРАДУ");
               claim.type = "button";
               claim.addEventListener("click", () => worldAction("winter_chapter", claim));
@@ -1095,6 +1107,17 @@
           actions.append(campaignPanel);
         }
       }
+    }
+    const winterCampaign = world.winter_campaign;
+    if ((world.winter_event_active || world.winter_event_completion_grace)
+        && world.position.x === 1 && world.position.y === -8
+        && winterCampaign && winterCampaign.next && winterCampaign.next.day === 14
+        && winterCampaign.next.started && winterCampaign.next.location_found
+        && !winterCampaign.next.boss_defeated) {
+      const bossButton = element("button", "world-explore-button", "❄️ БРОСИТЬ ВЫЗОВ · СЕРДЦЕ ЗИМЫ");
+      bossButton.type = "button";
+      bossButton.addEventListener("click", () => worldAction("winter_boss", bossButton));
+      actions.append(bossButton);
     }
     if (Number(state.player && state.player.curse_until || 0) > Math.floor(Date.now() / 1000)) {
       const curseButton = element("button", "item-action-button secondary", "🔮 СНЯТЬ ПРОКЛЯТИЕ · ПЕЧАТЬ");
@@ -1295,7 +1318,7 @@
     card.append(gameImage(enemyAsset(battle.battle.enemy), "battle-enemy-art", battle.battle.enemy.name));
     card.append(element("h3", "", battle.battle.enemy.name));
     card.append(element("div", "battle-meta", battle.mode === "world"
-      ? "Случайная засада · Открытый мир · Без продвижения по Башне"
+      ? (battle.battle.enemy.boss ? "СЮЖЕТНЫЙ БОСС · WINTER OF ABYSS" : "Случайная засада · Открытый мир · Без продвижения по Башне")
       : "Противник · " + (battle.battle.boss ? "Босс" : "Обычный враг")));
     if (battle.battle.enemy.boss) {
       card.append(element("div", "battle-meta", battle.battle.enemy.phase_two
@@ -2980,12 +3003,19 @@
       const messages = {
         active: "Ход выполнен. Состояние боя сохранено.",
         victory: result.awarded
-          ? "Победа! Получено " + result.credits + " кредитов и " + result.xp + " XP." +
+          ? (result.winter_boss
+            ? "Сердце зимы повержено! Получено " + result.xp_reward + " XP и " + result.reward + " кредитов."
+            : "Победа! Получено " + (result.xp_reward ?? result.xp ?? 0) + " XP и " + (result.reward ?? result.credits ?? 0) + " кредитов.") +
             (result.loot_tier ? " Класс добычи: " + ({ common: "обычный", uncommon: "улучшенный", rare: "редкий" }[result.loot_tier] || result.loot_tier) + "." : "") +
-            (result.material ? " Материал: " + ({ scrap_metal: "металлолом", beast_hide: "шкура чудовища", abyss_crystal: "кристалл Бездны" }[result.material] || result.material) + "." : "")
+            (result.material ? " Материал: " + ({ scrap_metal: "металлолом", beast_hide: "шкура чудовища", abyss_crystal: "кристалл Бездны" }[result.material] || result.material) + "." : "") +
+            (Array.isArray(result.reward_items) ? " " + result.reward_items.map((item) => item.name + (item.quantity > 1 ? " ×" + item.quantity : "")).join(" · ") + "." : "")
           : "Победа уже была засчитана ранее.",
-        defeat: "Поражение. Бой завершён.",
-        escaped: "Ты покинул сражение."
+        defeat: result.winter_boss
+          ? "Ты пал, но Сердце зимы осталось в ледяном зале. Восстановись и попробуй снова."
+          : "Поражение. Бой завершён.",
+        escaped: result.winter_boss
+          ? "Ты отступил. Сердце зимы можно вызвать снова после подготовки."
+          : "Ты покинул сражение."
       };
       state.battleNotice = messages[result.outcome] || "";
       if (result.world_encounter) state.tab = "world";
@@ -3129,7 +3159,13 @@
         winter_campaign_locked: "Сначала заверши поручение «Следы ледяного дозора».",
         winter_event_inactive: "Зимнее событие завершено. Награды и прогресс сохранены.",
         winter_campaign_waiting: "Все доступные главы завершены. Следующая откроется в свой день.",
-        winter_chapter_location_missing: "Сначала исследуй координаты, указанные в текущей главе."
+        winter_chapter_not_started: "Сначала начни эту главу у зимнего маяка.",
+        winter_chapter_location_missing: "Сначала исследуй координаты, указанные в текущей главе.",
+        winter_boss_locked: "Сначала заверши тринадцатую главу и дождись четырнадцатого дня.",
+        winter_boss_location_missing: "Сначала исследуй ледяной зал на координатах (1, −8).",
+        winter_boss_already_defeated: "Сердце зимы уже повержено.",
+        winter_boss_not_here: "Врата источника находятся в другой местности.",
+        winter_final_boss_required: "Сначала победи Сердце зимы, затем забери награду четырнадцатой главы."
       };
       state.worldNotice = messages[error.message] || "Не удалось выполнить действие. Обнови данные и попробуй снова.";
       state.world = await api("/api/v1/world");
