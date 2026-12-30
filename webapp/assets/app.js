@@ -1112,6 +1112,27 @@
         }
       }
     }
+    const newYearEvent = world.new_year_event;
+    if (newYearEvent && newYearEvent.active) {
+      const midnightPanel = element("div", "story-panel world-event-panel");
+      midnightPanel.append(element("div", "eyebrow", "ТОЛЬКО В НОВОГОДНЮЮ ПОЛНОЧЬ"));
+      midnightPanel.append(element("h3", "", "🔔 Полночь над Бездной"));
+      midnightPanel.append(element("p", "story-narrative",
+        "Древний колокол пробудился. Праздничный алтарь открыт до 00:30 по времени Хельсинки. Успей встретить Новый год у маяка!"));
+      if (newYearEvent.claimed) {
+        midnightPanel.append(element("p", "story-narrative", "🎁 Твой новогодний подарок уже получен. Пусть новый год будет полон открытий!"));
+      } else {
+        const scene = element("button", "world-explore-button", "🔔 УСЛЫШАТЬ ДВЕНАДЦАТЬ УДАРОВ");
+        scene.type = "button";
+        scene.addEventListener("click", () => worldAction("new_year_scene", scene));
+        midnightPanel.append(scene);
+        const claim = element("button", "world-explore-button", "🎁 ПРИКОСНУТЬСЯ К ПРАЗДНИЧНОМУ АЛТАРЮ");
+        claim.type = "button";
+        claim.addEventListener("click", () => worldAction("new_year_claim", claim));
+        midnightPanel.append(claim);
+      }
+      actions.append(midnightPanel);
+    }
     const winterMerchant = world.winter_merchant;
     if (winterMerchant) {
       const merchantPanel = element("div", "story-panel world-event-panel");

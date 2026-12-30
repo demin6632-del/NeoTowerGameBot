@@ -9,6 +9,7 @@ from inventory import ITEMS
 from winter_event import winter_event_active, winter_event_completion_grace_active
 from winter_campaign import campaign_day, next_campaign_chapter
 from winter_merchant import WINTER_MERCHANT_BY_ID, serialize_winter_merchant
+from new_year_event import new_year_event_active
 from regional_world_service import get_regional_world_state, get_territory_control_effect
 from world import (
     COORDINATE_EVENTS,
@@ -49,7 +50,7 @@ def _next_event_serial(flags, key):
 
 async def perform_world_action(user_id, action, choice=None):
     """Perform one server-validated action at the player's persisted coordinates."""
-    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "force_open_chest", "remove_curse", "rest", "marta", "scout", "keeper", "mire", "cartographer", "winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin", "winter_chapter_start", "winter_chapter", "winter_boss", "winter_merchant", "winter_trade", "echo_start", "echo_investigate", "echo_turnin", "bearer_start", "bearer_meet", "bearer_turnin"}:
+    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "force_open_chest", "remove_curse", "rest", "marta", "scout", "keeper", "mire", "cartographer", "winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin", "winter_chapter_start", "winter_chapter", "winter_boss", "winter_merchant", "winter_trade", "new_year_scene", "new_year_claim", "echo_start", "echo_investigate", "echo_turnin", "bearer_start", "bearer_meet", "bearer_turnin"}:
         return {"ok": False, "error": "invalid_world_action"}
 
     lock = world_action_locks.setdefault(user_id, asyncio.Lock())
@@ -58,6 +59,39 @@ async def perform_world_action(user_id, action, choice=None):
         flags = [flag for flag in progress["flags"] if isinstance(flag, str)]
         x, y = position_from_flags(flags)
         key = coordinate_key(x, y)
+
+        if action in {"new_year_scene", "new_year_claim"}:
+            if not new_year_event_active():
+                return {"ok": False, "error": "new_year_event_inactive"}
+            if (x, y) != (0, -2):
+                return {"ok": False, "error": "new_year_event_not_here"}
+            if action == "new_year_scene":
+                return {
+                    "ok": True,
+                    "status": "new_year_scene",
+                    "title": "🔔 ПОЛНОЧЬ НАД БЕЗДНОЙ",
+                    "message": (
+                        "Древний колокол начинает звучать. Первый удар проходит сквозь лёд, "
+                        "второй зажигает золотые руны на стенах святилища. На двенадцатом ударе "
+                        "над Башней вспыхивает сияние, а у основания маяка раскрывается праздничный алтарь. "
+                        "«Новый год наступил. Пусть твой путь в Бездне станет светлее». "
+                        "Прикоснись к алтарю, чтобы забрать подарок. Он доступен до 00:30 по времени Хельсинки."
+                    ),
+                    "claim_available": True,
+                }
+            granted = await asyncio.to_thread(
+                grant_reward_once, user_id, "new_year_midnight_claimed",
+                120, 100, item="snowflake_shard", item_quantity=5
+            )
+            if not granted:
+                return {"ok": False, "error": "new_year_event_already_claimed"}
+            return {
+                "ok": True,
+                "status": "new_year_reward_claimed",
+                "title": "🎁 ПОДАРОК ПОЛУЧЕН",
+                "message": "Ты прикоснулся к праздничному алтарю. Получено: +120 XP · +100 кредитов · ❄️ Снежный осколок ×5. Пусть новый год принесёт новые открытия!",
+                "xp": 120, "credits": 100, "item": "snowflake_shard", "item_quantity": 5,
+            }
 
         if action in {"winter_merchant", "winter_trade"}:
             if not (winter_event_active() or winter_event_completion_grace_active()):
