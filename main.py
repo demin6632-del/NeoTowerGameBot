@@ -30,7 +30,7 @@ from alpha_group_moderation import (configure_alpha_group, get_alpha_group_id, g
 from config import BOT_TOKEN
 from winter_event import winter_event_active
 from winter_notifications import init_winter_notification_storage, winter_notification_loop
-from timezone_preferences import (init_timezone_storage, get_player_timezone, set_player_timezone, timezone_picker_keyboard, timezone_picker_text)
+from timezone_preferences import (init_timezone_storage, get_player_timezone, set_player_timezone, mark_timezone_prompt_sent, timezone_picker_keyboard, timezone_picker_text)
 from winter_merchant import winter_merchant_keyboard, winter_merchant_text
 from player_stats import record_player_activity, mark_player_registered, get_player_statistics, record_onboarding_event
 from database import (
@@ -2983,6 +2983,7 @@ async def start(message: Message):
                 timezone_picker_text(),
                 reply_markup=timezone_picker_keyboard(),
             )
+            mark_timezone_prompt_sent(message.from_user.id)
     else:
         await message.answer(
             "🜂 СОЗДАНИЕ ГЕРОЯ\n"
@@ -3040,6 +3041,7 @@ async def choose_hero(callback: CallbackQuery):
             timezone_picker_text(),
             reply_markup=timezone_picker_keyboard(),
         )
+        mark_timezone_prompt_sent(callback.from_user.id)
 
     await callback.answer()
 
