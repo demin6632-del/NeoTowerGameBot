@@ -1243,8 +1243,9 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             if "winter_quest_done" in quest_flags:
                 await visual_answer(callback.message, result["message"], reply_markup=tile_keyboard(x, y, quest_flags))
             else:
+                started = "winter_quest_started" in quest_flags
                 ready = "world_found_0_-4" in quest_flags and "world_found_1_-4" in quest_flags
-                await visual_answer(callback.message, result["message"], reply_markup=winter_quest_keyboard(ready))
+                await visual_answer(callback.message, result["message"], reply_markup=winter_quest_keyboard(started, ready))
         else:
             await visual_answer(callback.message, result["message"],
                                 reply_markup=winter_sanctuary_keyboard())
@@ -1267,7 +1268,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             await visual_answer(callback.message, message, reply_markup=tile_keyboard(0, -2, updated_flags))
         else:
             ready = "world_found_0_-4" in updated_flags and "world_found_1_-4" in updated_flags
-            await visual_answer(callback.message, result["message"], reply_markup=winter_quest_keyboard(ready))
+            await visual_answer(callback.message, result["message"], reply_markup=winter_quest_keyboard(True, ready))
         return
 
     if len(action) == 3 and action[1] == "winter_choice":
