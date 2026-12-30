@@ -189,6 +189,83 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["hp_damage"], 16)
         reward.assert_not_called()
 
+    async def test_coordinate_trap_discovery_persists_pending_marker(self):
+        trap = {
+            "name": "Тестовая ловушка", "description": "Описание",
+            "hp_damage": 12, "careful_chance": 80, "swift_chance": 60,
+            "xp": 20, "credits": 14, "material": "beast_hide",
+            "material_quantity": 1,
+        }
+        with patch("world_service.get_story_progress", return_value=PLAYER_PROGRESS), patch(
+            "world_service.coordinate_trap", return_value=trap
+        ), patch("world_service.set_story_progress") as save:
+            result = await perform_world_action(42, "trap")
+        self.assertEqual(result["status"], "trap")
+        self.assertIn("world_trap_pending_0_0", save.call_args.args[2])
+
+    async def test_coordinate_trap_failure_applies_damage_and_consumes_pending_marker(self):
+        trap = {
+            "name": "Тестовая ловушка", "description": "Описание",
+            "hp_damage": 12, "careful_chance": 80, "swift_chance": 60,
+            "xp": 20, "credits": 14, "material": "beast_hide",
+            "material_quantity": 1,
+        }
+        progress = {**PLAYER_PROGRESS, "flags": ["world_trap_pending_0_0"]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.coordinate_trap", return_value=trap
+        ), patch("world_service.coordinate_trap_disarm_success", return_value=False), patch(
+            "world_service.resolve_world_event_once", return_value=0
+        ) as resolve, patch("world_service.grant_reward_once") as reward:
+            result = await perform_world_action(42, "resolve_trap", choice="careful")
+        self.assertEqual(result["status"], "trap_failed")
+        self.assertEqual(result["hp_damage"], 12)
+        resolve.assert_called_once_with(
+            42, "world_trap_done_0_0", credits_loss=0,
+            remove_flags=["world_trap_pending_0_0"], hp_damage=12,
+        )
+        reward.assert_not_called()
+
+    async def test_coordinate_trap_success_grants_reward_and_material_once(self):
+        trap = {
+            "name": "Тестовая ловушка", "description": "Описание",
+            "hp_damage": 12, "careful_chance": 80, "swift_chance": 60,
+            "xp": 20, "credits": 14, "material": "beast_hide",
+            "material_quantity": 1,
+        }
+        progress = {**PLAYER_PROGRESS, "flags": ["world_trap_pending_0_0"]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.coordinate_trap", return_value=trap
+        ), patch("world_service.coordinate_trap_disarm_success", return_value=True), patch(
+            "world_service.grant_reward_once", return_value=True
+        ) as reward:
+            result = await perform_world_action(42, "resolve_trap", choice="careful")
+        self.assertEqual(result["status"], "trap_disarmed")
+        self.assertEqual((result["xp"], result["credits"]), (20, 14))
+        self.assertEqual(result["material"], "beast_hide")
+        reward.assert_called_once_with(
+            42, "world_trap_done_0_0", 20, 14, item="beast_hide",
+            item_quantity=1, remove_flags=["world_trap_pending_0_0"],
+        )
+
+    async def test_coordinate_trap_cannot_be_resolved_twice(self):
+        trap = {
+            "name": "Тестовая ловушка", "description": "Описание",
+            "hp_damage": 12, "careful_chance": 80, "swift_chance": 60,
+            "xp": 20, "credits": 14, "material": "beast_hide",
+            "material_quantity": 1,
+        }
+        progress = {**PLAYER_PROGRESS, "flags": ["world_trap_done_0_0"]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.coordinate_trap", return_value=trap
+        ), patch("world_service.grant_reward_once") as reward, patch(
+            "world_service.resolve_world_event_once"
+        ) as resolve:
+            result = await perform_world_action(42, "resolve_trap", choice="careful")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "trap_unavailable")
+        reward.assert_not_called()
+        resolve.assert_not_called()
+
     async def test_trap_disarm_success_grants_material_and_reward_once(self):
         pending = "world_pending_0_0_5_3"
         progress = {**PLAYER_PROGRESS, "flags": [pending]}
