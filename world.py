@@ -533,7 +533,7 @@ def tile_keyboard(x, y, flags):
                 callback_data="world:winter_merchant",
             )])
         from new_year_event import new_year_event_active
-        if new_year_event_active():
+        if new_year_event_active() and "new_year_midnight_claimed" not in flags:
             rows.append([InlineKeyboardButton(
                 text="🔔 Встретить Новый год · Полночь над Бездной",
                 callback_data="world:new_year_scene",
