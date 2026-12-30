@@ -531,6 +531,11 @@ def tile_keyboard(x, y, flags):
             text="🔓 Открыть обнаруженный сундук" if chest_pending else "🎁 Осмотреть подозрительный сундук",
             callback_data=f"world:chest_at:{x}:{y}",
         )])
+        if chest_pending and chest.get("required_key"):
+            rows.append([InlineKeyboardButton(
+                text="⚠️ Попытаться без ключа",
+                callback_data=f"world:force_open_chest:{x}:{y}",
+            )])
     trap = coordinate_trap(x, y)
     if trap and f"world_trap_done_{key}" not in flags:
         pending = f"world_trap_pending_{key}" in flags
