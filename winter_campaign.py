@@ -199,3 +199,42 @@ def winter_campaign_state(flags, today: date):
         ),
         "total_days": len(WINTER_CAMPAIGN),
     }
+
+
+# Selected chapters culminate in persistent combat encounters. Their rewards are
+# committed by the shared combat service only after the enemy is defeated.
+WINTER_CAMPAIGN_BATTLES = {
+    4: {
+        "name": "Призрачный страж дозора",
+        "hp_multiplier": 0.95, "damage_multiplier": 0.52, "armor": 2,
+        "loot_tier": "uncommon", "special": "Удар ледяного клинка",
+        "special_multiplier": 1.45,
+    },
+    8: {
+        "name": "Отражённый страж",
+        "hp_multiplier": 1.12, "damage_multiplier": 0.62, "armor": 3,
+        "loot_tier": "rare", "special": "Раскол зеркала",
+        "special_multiplier": 1.55,
+    },
+    11: {
+        "name": "Хранитель последних врат",
+        "hp_multiplier": 1.45, "damage_multiplier": 0.76, "armor": 5,
+        "loot_tier": "rare", "boss": True,
+        "special": "Приговор ледяной печати", "special_multiplier": 1.7,
+        "trait": "phase", "phase_threshold": 0.5,
+        "phase_damage_bonus": 5, "phase_armor_bonus": 2,
+        "phase_label": "Пробуждение хранителя", "phase_effect": "frenzy",
+        "phase_frenzy_every": 2, "phase_frenzy_bonus": 7,
+    },
+    14: {
+        "name": "Ледяной узурпатор · Сердце бури",
+        "hp_multiplier": 2.15, "damage_multiplier": 0.92, "armor": 7,
+        "loot_tier": "epic", "boss": True,
+        "special": "Разлом сердца метели", "special_multiplier": 1.9,
+        "trait": "phase", "phase_threshold": 0.5,
+        "phase_damage_bonus": 8, "phase_armor_bonus": 3,
+        "phase_label": "Пробуждение ледяного узурпатора",
+        "phase_effect": "frenzy", "phase_frenzy_every": 2,
+        "phase_frenzy_bonus": 10,
+    },
+}
