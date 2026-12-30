@@ -1278,6 +1278,8 @@ async def _world_choice_unlocked(callback: CallbackQuery):
                 message = f"Сначала исследуй координаты ({result['x']}, {result['y']}): {result['task']}"
             elif result.get("error") == "winter_campaign_waiting":
                 message = "Все доступные на сегодня главы уже завершены. Следующая откроется в свой день."
+            elif result.get("error") == "winter_final_boss_required":
+                message = "Сначала победи Сердце зимы в ледяном зале, затем возвращайся за наградой главы."
             else:
                 message = "Зимняя глава пока недоступна."
             await callback.answer(message, show_alert=True)
@@ -2828,7 +2830,15 @@ async def _process_battle_action_unlocked(uid, message, action, request_id):
     outcome = result["outcome"]
     state = result.get("state")
     if outcome == "escaped":
-        await visual_answer(message, "🏃 Побег из боя.", main_keyboard())
+        if result.get("winter_boss"):
+            await visual_answer(
+                message,
+                "🏃 Ты отступил от Сердца зимы. Существо снова скрывается за ледяной завесой. "
+                "Подготовься и вернись в ледяной зал — вызов можно принять повторно.",
+                main_keyboard(),
+            )
+        else:
+            await visual_answer(message, "🏃 Побег из боя.", main_keyboard())
         return
 
     if outcome == "victory":
@@ -2864,7 +2874,15 @@ async def _process_battle_action_unlocked(uid, message, action, request_id):
         return
 
     if outcome == "defeat":
-        await visual_answer(message, format_battle_defeat(result), main_keyboard())
+        if result.get("winter_boss"):
+            await visual_answer(
+                message,
+                "❄️ СЕРДЦЕ ЗИМЫ ОСТАЛОСЬ НЕПОБЕЖДЁННЫМ. Герой пал, но печать удержала Первородный холод. "
+                "После восстановления вернись в ледяной зал и попробуй снова.",
+                main_keyboard(),
+            )
+        else:
+            await visual_answer(message, format_battle_defeat(result), main_keyboard())
         return
 
     player = await asyncio.to_thread(get_player, uid)
