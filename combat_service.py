@@ -136,7 +136,9 @@ async def _execute_battle_action_once(user_id, action):
                         encounter.get("reward_flag", ""), 0,
                         remove_flags=[encounter.get("pending_flag", "")])
             await asyncio.to_thread(delete_battle_session, user_id)
-            return {"ok": True, "outcome": "escaped", "state": None, "current_hp": state["player_hp"], "world_encounter": state.get("mode") == "world"}
+            return {"ok": True, "outcome": "escaped", "state": None, "current_hp": state["player_hp"],
+                    "world_encounter": state.get("mode") == "world",
+                    "winter_boss": bool(state.get("world_encounter", {}).get("is_winter_boss"))}
 
         state = battle_turn(player, state, action)
         if state["enemy_hp"] <= 0:
@@ -207,7 +209,9 @@ async def _execute_battle_action_once(user_id, action):
                     remove_flags=[encounter.get("pending_flag", "")])
             await asyncio.to_thread(update_current_hp, user_id, respawn_hp)
             await asyncio.to_thread(delete_battle_session, user_id)
-            return {"ok": True, "outcome": "defeat", "state": state, "respawn_hp": respawn_hp, "world_encounter": state.get("mode") == "world"}
+            return {"ok": True, "outcome": "defeat", "state": state, "respawn_hp": respawn_hp,
+                    "world_encounter": state.get("mode") == "world",
+                    "winter_boss": bool(state.get("world_encounter", {}).get("is_winter_boss"))}
 
         await asyncio.to_thread(save_battle_progress, user_id, state)
         return {"ok": True, "outcome": "active", "state": state}
