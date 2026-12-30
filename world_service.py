@@ -6,6 +6,7 @@ from player_stats import record_onboarding_event
 from database import get_story_progress, get_inventory, grant_reward_once, resolve_world_event_once, set_story_progress, rest_player, record_alpha_test_activity
 from quest_service import QUEST_STAGE_REQUIREMENTS
 from inventory import ITEMS
+from winter_event import winter_event_active
 from regional_world_service import get_regional_world_state, get_territory_control_effect
 from world import (
     COORDINATE_EVENTS,
@@ -46,7 +47,7 @@ def _next_event_serial(flags, key):
 
 async def perform_world_action(user_id, action, choice=None):
     """Perform one server-validated action at the player's persisted coordinates."""
-    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "force_open_chest", "remove_curse", "rest", "marta", "scout", "keeper", "mire", "cartographer"}:
+    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "force_open_chest", "remove_curse", "rest", "marta", "scout", "keeper", "mire", "cartographer", "winter_enter", "winter_resolve"}:
         return {"ok": False, "error": "invalid_world_action"}
 
     lock = world_action_locks.setdefault(user_id, asyncio.Lock())
@@ -55,6 +56,59 @@ async def perform_world_action(user_id, action, choice=None):
         flags = [flag for flag in progress["flags"] if isinstance(flag, str)]
         x, y = position_from_flags(flags)
         key = coordinate_key(x, y)
+
+        if action in {"winter_enter", "winter_resolve"}:
+            if not winter_event_active():
+                return {"ok": False, "error": "winter_event_inactive"}
+            if (x, y) != (0, -2):
+                return {"ok": False, "error": "winter_sanctuary_not_here"}
+            pending_flag = "winter_sanctuary_pending"
+            done_flag = "winter_sanctuary_done"
+            winter_message = (
+                "❄️ ЗАТЕРЯННОЕ ЗИМНЕЕ СВЯТИЛИЩЕ\n\n"
+                "Ледяные колонны уходят в темноту. В центре зала стоит древний маяк, "
+                "погасший ещё до падения Эйдраса. Под его основанием мерцает алтарь, "
+                "покрытый рунами. Ты чувствуешь, как осколки зимней магии откликаются "
+                "на твоё присутствие.\n\n"
+                "Выбери, к чему прикоснуться."
+            )
+            winter_choices = [
+                {"id": "light_beacon", "label": "🔥 Зажечь древний маяк"},
+                {"id": "touch_altar", "label": "💠 Коснуться ледяного алтаря"},
+            ]
+            if action == "winter_enter":
+                if done_flag in flags:
+                    return {"ok": True, "status": "winter_done",
+                            "message": "Маяк снова горит. Святилище сохранило память о твоём выборе."}
+                if pending_flag not in flags:
+                    flags.append(pending_flag)
+                    await asyncio.to_thread(
+                        set_story_progress, user_id, progress["scene"], flags,
+                        progress["completed"]
+                    )
+                return {"ok": True, "status": "winter_event",
+                        "message": winter_message, "choices": winter_choices}
+            if pending_flag not in flags or done_flag in flags:
+                return {"ok": False, "error": "winter_event_unavailable"}
+            outcomes = {
+                "light_beacon": ("Маяк вспыхивает золотым светом. Из ледяных стен осыпаются два чистых снежных осколка.", 35, 25, 2),
+                "touch_altar": ("Алтарь отвечает тихим звоном. В ладони остаётся один плотный осколок древней зимней магии.", 45, 15, 1),
+            }
+            outcome = outcomes.get(choice)
+            if outcome is None:
+                return {"ok": False, "error": "invalid_winter_choice"}
+            message, xp_reward, credit_reward, shard_quantity = outcome
+            granted = await asyncio.to_thread(
+                grant_reward_once, user_id, done_flag, xp_reward, credit_reward,
+                item="snowflake_shard", item_quantity=shard_quantity,
+                extra_flags=[f"winter_sanctuary_choice:{choice}"],
+                remove_flags=[pending_flag],
+            )
+            if not granted:
+                return {"ok": False, "error": "winter_event_already_rewarded"}
+            return {"ok": True, "status": "winter_resolved", "message": message,
+                    "xp": xp_reward, "credits": credit_reward,
+                    "item": "snowflake_shard", "item_quantity": shard_quantity}
 
         if action == "trap":
             trap = coordinate_trap(x, y)
