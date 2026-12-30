@@ -1068,6 +1068,38 @@
         }
         actions.append(questPanel);
       }
+      const campaign = winter.daily_campaign;
+      if (winter.quest && winter.quest.done && campaign && campaign.unlocked_day > 0) {
+        const campaignPanel = element("div", "story-panel world-event-panel");
+        campaignPanel.append(element("div", "eyebrow", "ЗИМНЯЯ КАМПАНИЯ · 14 ДНЕЙ"));
+        campaignPanel.append(element("h3", "", "❄️ Источник ледяной бури"));
+        campaignPanel.append(element("p", "story-narrative",
+          `Пройдено глав: ${campaign.completed_count}/14 · Открыто глав: ${campaign.unlocked_day}/14`));
+        if (campaign.pending) {
+          campaignPanel.append(element("h3", "", `Глава ${campaign.pending.day}/14 · ${campaign.pending.title}`));
+          campaignPanel.append(element("p", "story-narrative", campaign.pending.intro));
+          campaignPanel.append(element("p", "story-narrative", campaign.pending.prompt));
+          const choices = element("div", "story-choices");
+          (campaign.pending.choices || []).forEach((choice) => {
+            const choose = element("button", "story-choice-button", choice.label);
+            choose.type = "button";
+            choose.addEventListener("click", () => worldAction("winter_daily_resolve", choose, choice.id));
+            choices.append(choose);
+          });
+          campaignPanel.append(choices);
+        } else if (campaign.next) {
+          campaignPanel.append(element("p", "story-narrative",
+            `Следующая глава: ${campaign.next.day}/14 · ${campaign.next.title}. Новые главы открываются по дням.`));
+          const startChapter = element("button", "world-explore-button", "📜 НАЧАТЬ ГЛАВУ");
+          startChapter.type = "button";
+          startChapter.addEventListener("click", () => worldAction("winter_daily_start", startChapter));
+          campaignPanel.append(startChapter);
+        } else {
+          campaignPanel.append(element("p", "story-narrative",
+            "Все четырнадцать глав завершены. Маяк хранит память о твоём дозоре."));
+        }
+        actions.append(campaignPanel);
+      }
     }
     if (Number(state.player && state.player.curse_until || 0) > Math.floor(Date.now() / 1000)) {
       const curseButton = element("button", "item-action-button secondary", "🔮 СНЯТЬ ПРОКЛЯТИЕ · ПЕЧАТЬ");
