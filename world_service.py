@@ -145,7 +145,7 @@ async def perform_world_action(user_id, action, choice=None):
                     return {"ok": False, "error": "winter_quest_already_rewarded"}
                 return {"ok": True, "status": "winter_quest_completed", "message": "✨ ДВА СИГНАЛА ВОССТАНОВЛЕНЫ\n\nСтарый дозор снова виден на карте Бездны. Из-под снега проступает знак, указывающий на источник ледяной бури.", "xp": 80, "credits": 60, "item_quantity": 3}
             if action == "winter_chapter":
-                if not winter_event_active():
+                if not (winter_event_active() or winter_event_completion_grace_active()):
                     return {"ok": False, "error": "winter_event_inactive"}
                 if (x, y) != (0, -2):
                     return {"ok": False, "error": "winter_sanctuary_not_here"}
