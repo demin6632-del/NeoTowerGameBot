@@ -70,6 +70,40 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(grant.call_args.kwargs["extra_items"], {"health_potion": 1})
         self.assertEqual(grant.call_args.kwargs["remove_flags"], ["world_chest_pending_0_0"])
 
+    async def test_locked_chest_requires_key_without_consuming_or_rewarding(self):
+        chest = {"id": "locked", "name": "Запертый сундук",
+                 "required_key": "common_key", "required_key_name": "🗝️ Медный ключ"}
+        progress = {**PLAYER_PROGRESS, "flags": ["world_chest_pending_0_0"]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.coordinate_chest", return_value=chest
+        ), patch("world_service.get_inventory", return_value=[]), patch(
+            "world_service.grant_reward_once"
+        ) as grant:
+            result = await perform_world_action(42, "open_chest")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "missing_chest_key")
+        self.assertEqual(result["required_key"], "common_key")
+        grant.assert_not_called()
+
+    async def test_locked_chest_consumes_one_key_with_one_time_reward(self):
+        chest = {"id": "locked", "name": "Запертый сундук",
+                 "required_key": "common_key", "required_key_name": "🗝️ Медный ключ"}
+        reward_data = {
+            "xp": 20, "credits": 30, "material": "scrap_metal",
+            "material_quantity": 2, "bonus_item": "health_potion",
+            "bonus_quantity": 1, "loot_tier": "common",
+            "loot_tier_label": "Обычная",
+        }
+        progress = {**PLAYER_PROGRESS, "flags": ["world_chest_pending_0_0"]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.coordinate_chest", return_value=chest
+        ), patch("world_service.coordinate_chest_reward", return_value=reward_data), patch(
+            "world_service.get_inventory", return_value=["common_key"]
+        ), patch("world_service.grant_reward_once", return_value=True) as grant:
+            result = await perform_world_action(42, "open_chest")
+        self.assertEqual(result["status"], "chest_opened")
+        self.assertEqual(grant.call_args.kwargs["consume_item"], "common_key")
+
     async def test_chest_cannot_be_opened_twice(self):
         chest = {"id": "ordinary", "name": "Обычный сундук"}
         progress = {**PLAYER_PROGRESS, "flags": ["world_chest_done_0_0"]}
@@ -80,6 +114,14 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["ok"])
         self.assertEqual(result["error"], "chest_unavailable")
         grant.assert_not_called()
+
+    async def test_chest_key_drop_pools_are_valid_and_region_gated(self):
+        from world import BONUS_LOOT_POOLS
+        for pool in BONUS_LOOT_POOLS.values():
+            self.assertEqual(sum(weight for _, weight in pool), 100)
+        self.assertIn(("common_key", 6), BONUS_LOOT_POOLS[1])
+        self.assertIn(("ancient_key", 3), BONUS_LOOT_POOLS[2])
+        self.assertIn(("cursed_sigil", 1), BONUS_LOOT_POOLS[3])
 
     async def test_coordinate_search_uses_stable_reward_marker(self):
         with patch("world_service.get_story_progress", return_value=PLAYER_PROGRESS), patch(
