@@ -527,8 +527,14 @@ def tile_keyboard(x, y, flags):
                 text="❄️ Исследовать зимнее святилище",
                 callback_data="world:winter_at:0:-2",
             )])
+        from winter_campaign import next_campaign_chapter
+        next_chapter = next_campaign_chapter(flags)
+        grace_turnin_ready = (
+            winter_event_completion_grace_active() and next_chapter is not None
+            and f"winter_campaign_started_{next_chapter['day']}" in flags
+        )
         if ("winter_quest_done" in flags
-                and (winter_event_active() or winter_event_completion_grace_active())):
+                and (winter_event_active() or grace_turnin_ready)):
             rows.append([InlineKeyboardButton(
                 text="📜 Продолжить 14-дневную зимнюю кампанию",
                 callback_data="world:winter_chapter_start",
