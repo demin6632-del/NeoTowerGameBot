@@ -11,7 +11,7 @@ class WinterFinalBossUnlockTests(unittest.IsolatedAsyncioTestCase):
         user_id = 981001
         flags = [
             "world_pos_1_-8", "winter_sanctuary_done", "winter_quest_done",
-            "winter_campaign_done_13", "world_found_1_-8",
+            "winter_campaign_done_13", "winter_campaign_started_14", "world_found_1_-8",
         ]
         progress = {"scene": 0, "flags": flags, "completed": False}
         started_state = {"enemy": {"name": "Сердце зимы — Первородный холод"}}
@@ -71,7 +71,7 @@ class WinterFinalBossUnlockTests(unittest.IsolatedAsyncioTestCase):
     async def test_final_chapter_reward_can_be_claimed_on_grace_day_after_boss_victory(self):
         flags = [
             "world_pos_0_-2", "winter_sanctuary_done", "winter_quest_done",
-            "world_found_1_-8", "winter_final_boss_done",
+            "world_found_1_-8", "winter_campaign_started_14", "winter_final_boss_done",
         ] + [f"winter_campaign_done_{day}" for day in range(1, 14)]
         progress = {"scene": 0, "flags": flags, "completed": False}
         with patch("world_service.winter_event_active", return_value=False), patch(
