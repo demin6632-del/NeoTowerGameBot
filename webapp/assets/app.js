@@ -3119,7 +3119,10 @@
       const materialNotice = result.material ? " Получен материал: " + (materialNames[result.material] || result.material) + materialSuffix + "." : "";
       const bonusNotice = result.bonus_name ? " Дополнительная находка: " + displayItemName(result.bonus_name) +
         (result.bonus_quantity > 1 ? " ×" + result.bonus_quantity : "") + "." : "";
-      state.worldNotice = result.message + (result.xp ? " Получено: " + result.xp + " XP и " + result.credits + " кредитов." : "") + lootNotice + materialNotice + bonusNotice;
+      const winterShardNotice = result.status === "winter_daily_completed"
+        ? " Получено: ❄️ Снежный осколок ×" + result.item_quantity + "."
+        : "";
+      state.worldNotice = result.message + (result.xp ? " Получено: " + result.xp + " XP и " + result.credits + " кредитов." : "") + lootNotice + materialNotice + bonusNotice + winterShardNotice;
       await refreshWorldAction();
     } catch (error) {
       const messages = {
