@@ -46,7 +46,7 @@ def _next_event_serial(flags, key):
 
 async def perform_world_action(user_id, action, choice=None):
     """Perform one server-validated action at the player's persisted coordinates."""
-    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "rest", "marta", "scout", "keeper", "mire", "cartographer"}:
+    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "force_open_chest", "remove_curse", "rest", "marta", "scout", "keeper", "mire", "cartographer"}:
         return {"ok": False, "error": "invalid_world_action"}
 
     lock = world_action_locks.setdefault(user_id, asyncio.Lock())
@@ -169,6 +169,64 @@ async def perform_world_action(user_id, action, choice=None):
                     "bonus_quantity": reward["bonus_quantity"],
                     "loot_tier": reward["loot_tier"],
                     "loot_tier_label": reward["loot_tier_label"]}
+
+        if action == "force_open_chest":
+            chest = coordinate_chest(x, y)
+            pending_flag = f"world_chest_pending_{key}"
+            done_flag = f"world_chest_done_{key}"
+            if not chest or not chest.get("required_key") or done_flag in flags or pending_flag not in flags:
+                return {"ok": False, "error": "chest_unavailable"}
+            chances = {"locked": 25, "ancient": 10, "cursed": 5}
+            chance = chances.get(chest["id"], 0)
+            if random.randint(1, 100) > chance:
+                if chest["id"] == "cursed":
+                    expires = int(__import__("time").time()) + 1800
+                    flags = [f for f in flags if not f.startswith("world_curse_until_")]
+                    flags.append(f"world_curse_until_{expires}")
+                    await asyncio.to_thread(set_story_progress, user_id, progress["scene"], flags, progress["completed"])
+                    return {"ok": True, "status": "chest_curse", "message": "☠️ ПРОКЛЯТИЕ СРАБОТАЛО! Атака и защита снижены на 15% на 30 минут. Печать снятия проклятия позволит снять эффект раньше."}
+                damage = random.randint(10, 20) if chest["id"] == "locked" else random.randint(20, 30)
+                await asyncio.to_thread(resolve_world_event_once, user_id, f"world_chest_risk_{key}_{__import__('time').time_ns()}", hp_damage=damage)
+                return {"ok": True, "status": "chest_injury", "hp_damage": damage,
+                        "message": f"⚠️ Замок не поддался. Механизм ударил тебя: −{damage} HP. Сундук остался закрытым — можно попробовать позже."}
+            owned_items = await asyncio.to_thread(get_inventory, user_id)
+            reward = coordinate_chest_reward(x, y, chest["id"])
+            bonus_item = reward["bonus_item"]
+            if bonus_item in owned_items and ITEMS[bonus_item].get("type") not in {"material", "consumable"}:
+                bonus_item = "health_potion"
+            if bonus_item == reward["material"]:
+                bonus_item = "health_potion"
+            granted = await asyncio.to_thread(
+                grant_reward_once, user_id, done_flag, reward["xp"], reward["credits"],
+                item=reward["material"], item_quantity=reward["material_quantity"],
+                extra_items={bonus_item: reward["bonus_quantity"]}, remove_flags=[pending_flag]
+            )
+            if not granted:
+                return {"ok": False, "error": "chest_already_opened"}
+            return {"ok": True, "status": "chest_opened",
+                    "message": "🎉 НЕВЕРОЯТНО! Тебе удалось вскрыть замок без ключа.",
+                    "xp": reward["xp"], "credits": reward["credits"],
+                    "material": reward["material"], "material_quantity": reward["material_quantity"],
+                    "bonus_item": bonus_item, "bonus_name": ITEMS[bonus_item]["name"],
+                    "bonus_quantity": reward["bonus_quantity"],
+                    "loot_tier_label": reward["loot_tier_label"]}
+
+        if action == "remove_curse":
+            curse_flag = next((f for f in flags if f.startswith("world_curse_until_")), None)
+            if not curse_flag:
+                return {"ok": False, "error": "no_active_curse"}
+            owned_items = await asyncio.to_thread(get_inventory, user_id)
+            if "cursed_sigil" not in owned_items:
+                return {"ok": False, "error": "missing_curse_sigil"}
+            marker = f"world_curse_removed_{__import__('time').time_ns()}"
+            removed = await asyncio.to_thread(
+                grant_reward_once, user_id, marker, 0, 0,
+                consume_item="cursed_sigil", remove_flags=[curse_flag]
+            )
+            if not removed:
+                return {"ok": False, "error": "missing_curse_sigil"}
+            return {"ok": True, "status": "curse_removed",
+                    "message": "🔮 Печать поглотила проклятие. Атака и защита восстановлены."}
 
         if action == "rest":
             if (x, y) != (0, 0):
