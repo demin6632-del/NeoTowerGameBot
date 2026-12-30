@@ -28,7 +28,7 @@ from world import generate_tile, position_from_flags, coordinate_event, coordina
 from story import story_keyboard, story_text, story_image_url
 from story_service import choose_story
 from world_service import perform_world_action
-from winter_event import winter_event_active
+from winter_event import winter_event_active, winter_event_completion_grace_active
 from quest_service import build_quest_log
 from skill_service import build_skill_tree, learn_skill
 from crafting_service import (build_crafting_catalog, build_upgrade_catalog, craft_item, upgrade_equipment, equipment_upgrade_levels)
@@ -511,6 +511,7 @@ async def world_handler(request):
         },
         "winter_sanctuary": ({
             "active": winter_event_active(),
+            "completion_grace": winter_event_completion_grace_active(),
             "pending": "winter_sanctuary_pending" in flags,
             "done": "winter_sanctuary_done" in flags,
             "message": "Ледяные колонны уходят в темноту. В центре зала стоит древний маяк, погасший ещё до падения Эйдраса. Под его основанием мерцает алтарь, покрытый рунами. Выбери, к чему прикоснуться.",
