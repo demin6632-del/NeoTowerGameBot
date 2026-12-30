@@ -1527,6 +1527,58 @@ def buy_item(user_id, item, price, quantity=1):
         db.close()
 
 
+def exchange_winter_shards(user_id, item, price, quantity=1):
+    """Atomically exchange seasonal shards for a winter merchant item."""
+    if (item not in ITEMS or isinstance(price, bool) or not isinstance(price, int)
+            or price < 1 or isinstance(quantity, bool) or not isinstance(quantity, int)
+            or quantity < 1 or quantity > 10):
+        return "invalid_winter_trade"
+    if quantity > 1 and item != "health_potion":
+        return "invalid_winter_trade"
+
+    db = connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        lock_clause = " FOR UPDATE" if DATABASE_URL else ""
+        player = db.execute(
+            "SELECT inventory FROM players WHERE id=?" + lock_clause,
+            (user_id,),
+        ).fetchone()
+        if not player:
+            db.rollback()
+            return "player_not_found"
+
+        items = [value for value in (player["inventory"] or "").split(",") if value]
+        if item in items and item != "health_potion":
+            db.rollback()
+            return "winter_item_already_owned"
+        total_price = price * quantity
+        shard_count = items.count("snowflake_shard")
+        if shard_count < total_price:
+            db.rollback()
+            return "insufficient_snowflake_shards"
+
+        remaining = total_price
+        updated = []
+        for value in items:
+            if value == "snowflake_shard" and remaining:
+                remaining -= 1
+                continue
+            updated.append(value)
+        updated.extend([item] * quantity)
+        db.execute(
+            "UPDATE players SET inventory=? WHERE id=?",
+            (",".join(updated), user_id),
+        )
+        db.commit()
+        return {"ok": True, "remaining_shards": shard_count - total_price}
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
 def sell_item(user_id, item, price):
     """Atomically remove one owned item and credit its sale proceeds."""
     if item not in ITEMS or price < 0:
