@@ -1240,3 +1240,32 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    async def test_winter_quest_can_be_turned_in_during_completion_grace(self):
+        flags = [
+            "world_pos_0_-2", "winter_sanctuary_done", "winter_quest_started",
+            "world_found_0_-4", "world_found_1_-4",
+        ]
+        progress = {**PLAYER_PROGRESS, "flags": flags}
+        with patch("world_service.winter_event_active", return_value=False), patch(
+            "world_service.winter_event_completion_grace_active", return_value=True
+        ), patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.grant_reward_once", return_value=True
+        ) as grant:
+            result = await perform_world_action(42, "winter_quest_turnin")
+        self.assertEqual(result["status"], "winter_quest_completed")
+        self.assertEqual((result["xp"], result["credits"], result["item_quantity"]), (80, 60, 3))
+        grant.assert_called_once()
+
+    async def test_new_winter_quest_cannot_be_started_during_completion_grace(self):
+        progress = {**PLAYER_PROGRESS, "flags": ["world_pos_0_-2", "winter_sanctuary_done"]}
+        with patch("world_service.winter_event_active", return_value=False), patch(
+            "world_service.winter_event_completion_grace_active", return_value=True
+        ), patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.set_story_progress"
+        ) as save:
+            result = await perform_world_action(42, "winter_quest_start")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "winter_event_inactive")
+        save.assert_not_called()
