@@ -29,6 +29,7 @@ from story import story_keyboard, story_text, story_image_url
 from story_service import choose_story
 from world_service import perform_world_action
 from winter_event import winter_event_active, winter_event_completion_grace_active
+from winter_campaign import winter_campaign_state
 from quest_service import build_quest_log
 from skill_service import build_skill_tree, learn_skill
 from crafting_service import (build_crafting_catalog, build_upgrade_catalog, craft_item, upgrade_equipment, equipment_upgrade_levels)
@@ -526,6 +527,7 @@ async def world_handler(request):
                 "trail_signal": "world_found_1_-4" in flags,
                 "ready": "world_found_0_-4" in flags and "world_found_1_-4" in flags,
             },
+            "daily_campaign": winter_campaign_state(flags, datetime.now(timezone.utc).date()),
         } if (x, y) == (0, -2) else None),
         "searched": searched,
         "chest": ({**chest_data, "pending": chest_pending, "done": chest_done} if chest_data else None),
