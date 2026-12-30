@@ -68,6 +68,38 @@ class WinterFinalBossUnlockTests(unittest.IsolatedAsyncioTestCase):
         grant.assert_not_called()
 
 
+    async def test_final_chapter_reward_can_be_claimed_on_grace_day_after_boss_victory(self):
+        flags = [
+            "world_pos_0_-2", "winter_sanctuary_done", "winter_quest_done",
+            "world_found_1_-8", "winter_final_boss_done",
+        ] + [f"winter_campaign_done_{day}" for day in range(1, 14)]
+        progress = {"scene": 0, "flags": flags, "completed": False}
+        with patch("world_service.winter_event_active", return_value=False), patch(
+            "world_service.winter_event_completion_grace_active", return_value=True
+        ), patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.next_campaign_chapter", return_value=WINTER_CHAPTERS[-1]
+        ), patch("world_service.grant_reward_once", return_value=True) as grant:
+            result = await perform_world_action(981006, "winter_chapter")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["chapter"], 14)
+        self.assertEqual(grant.call_args.args[1], "winter_campaign_done_14")
+
+    async def test_new_final_boss_cannot_be_started_on_grace_day(self):
+        progress = {"scene": 0, "flags": [
+            "world_pos_1_-8", "winter_quest_done", "winter_campaign_done_13",
+            "world_found_1_-8",
+        ], "completed": False}
+        with patch("world_service.winter_event_active", return_value=False), patch(
+            "world_service.winter_event_completion_grace_active", return_value=True
+        ), patch("world_service.campaign_day", return_value=14), patch(
+            "world_service.get_story_progress", return_value=progress
+        ), patch("combat_service.start_world_encounter", new=AsyncMock()) as start_boss:
+            result = await perform_world_action(981007, "winter_boss")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "winter_event_inactive")
+        start_boss.assert_not_awaited()
+
+
 class WinterFinalBossCombatTests(unittest.IsolatedAsyncioTestCase):
     def _boss_state(self):
         return {
