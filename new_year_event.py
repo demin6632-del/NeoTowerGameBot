@@ -1,5 +1,5 @@
 """Helsinki-local, time-limited New Year event window for NEXUS."""
-from datetime import datetime, time
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 HELSINKI = ZoneInfo("Europe/Helsinki")
@@ -24,17 +24,11 @@ def new_year_notice_for_time(now=None):
         current = current.astimezone(HELSINKI)
     if current.year == 2026 and current.month == 12 and current.day == 31 and current.hour == 23 and current.minute >= 50:
         return ("new_year_countdown",
-                "🔔 ПОЛНОЧЬ НАД БЕЗДНОЙ
-
-Через 10 минут в Затерянном зимнем святилище пробудится древний колокол. Встреть Новый год в NEXUS! В 00:00 по времени Хельсинки отправляйся к маяку (X:0, Y:-2). Праздничный алтарь будет доступен только 30 минут.")
+                "🔔 ПОЛНОЧЬ НАД БЕЗДНОЙ\n\nЧерез 10 минут в Затерянном зимнем святилище пробудится древний колокол. Встреть Новый год в NEXUS! В 00:00 по времени Хельсинки отправляйся к маяку (X:0, Y:-2). Праздничный алтарь будет доступен только 30 минут.")
     if current.year == 2027 and current.month == 1 and current.day == 1 and current.hour == 0 and current.minute < 1:
         return ("new_year_midnight",
-                "✨ С НОВЫМ 2027 ГОДОМ, ПУТЕШЕСТВЕННИК!
-
-Колокол Бездны пробудился! В Затерянном зимнем святилище открыт праздничный алтарь. Успей прикоснуться к нему до 00:30 по времени Хельсинки и получить особый подарок.")
+                "✨ С НОВЫМ 2027 ГОДОМ, ПУТЕШЕСТВЕННИК!\n\nКолокол Бездны пробудился! В Затерянном зимнем святилище открыт праздничный алтарь. Успей прикоснуться к нему до 00:30 по времени Хельсинки и получить особый подарок.")
     if current.year == 2027 and current.month == 1 and current.day == 1 and current.hour == 0 and current.minute == 20:
         return ("new_year_last_call",
-                "⏳ ПОСЛЕДНИЕ 10 МИНУТ!
-
-Праздничный алтарь в Затерянном зимнем святилище закроется в 00:30 по времени Хельсинки. Если ещё не забрал новогодний подарок, поспеши к маяку (X:0, Y:-2)!")
+                "⏳ ПОСЛЕДНИЕ 10 МИНУТ!\n\nПраздничный алтарь в Затерянном зимнем святилище закроется в 00:30 по времени Хельсинки. Если ещё не забрал новогодний подарок, поспеши к маяку (X:0, Y:-2)!")
     return None
