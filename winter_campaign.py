@@ -175,3 +175,27 @@ def winter_campaign_pending_stage(flags):
         if f"winter_daily_pending_{index:02d}" in flags:
             return index, stage
     return None
+
+
+def winter_campaign_state(flags, today: date):
+    """Build the public campaign state for Telegram and Mini App clients."""
+    unlocked = winter_campaign_unlocked_day(today)
+    pending = winter_campaign_pending_stage(flags)
+    next_stage = winter_campaign_next_stage(flags, today)
+    completed = [
+        index for index in range(1, len(WINTER_CAMPAIGN) + 1)
+        if f"winter_daily_done_{index:02d}" in flags
+    ]
+    return {
+        "unlocked_day": unlocked,
+        "completed_days": completed,
+        "completed_count": len(completed),
+        "pending": (
+            {"day": pending[0], **pending[1]} if pending else None
+        ),
+        "next": (
+            {"day": next_stage[0], "title": next_stage[1]["title"]}
+            if next_stage else None
+        ),
+        "total_days": len(WINTER_CAMPAIGN),
+    }
