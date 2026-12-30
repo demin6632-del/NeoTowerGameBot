@@ -9,6 +9,7 @@ QUEST_METADATA = {
     "mire_signal": ("hard", "Сложная", "side", "Поручение"),
     "observatory_map": ("very_hard", "Очень сложная", "side", "Поручение"),
     "watchfire_chain": ("legendary", "Легендарная", "chain", "Цепочка"),
+    "winter_patrol": ("hard", "Сложная", "seasonal", "Зимнее событие"),
     "story_first_episode": ("story", "Сюжетная", "main", "Основная история"),
     "help_traveler": ("normal", "Обычная", "story_side", "Сюжетное поручение"),
     "ancient_rune": ("normal", "Обычная", "exploration", "Исследование"),
@@ -170,6 +171,24 @@ def build_quest_log(player, progress, daily_claim=None, today=None):
          "status":"completed" if credits >= 500 else "available","description":"Накопи не менее 500 кредитов.",
          "objective":"Исследуй мир, побеждай врагов и торгуй.","progress":{"current":min(500,max(0,credits)),"total":500},"reward":"Испытание"},
     ]
+    if "winter_sanctuary_done" in flags:
+        winter_started = "winter_quest_started" in flags
+        winter_done = "winter_quest_done" in flags
+        winter_steps = sum(marker in flags for marker in ("world_found_0_-4", "world_found_1_-4"))
+        quests.append({
+            "id": "winter_patrol", "title": "Следы ледяного дозора",
+            "category": "Зимнее событие", "icon": "❄️",
+            "status": "completed" if winter_done else ("active" if winter_started else "available"),
+            "description": "Восстанови два сигнальных знака старого дозора, скрытые под снегом.",
+            "objective": ("Задание завершено" if winter_done else
+                          "Вернись к маяку и передай оба сигнала" if winter_started and winter_steps == 2 else
+                          "Найди сигнальный знак на перевале (0, −4)" if winter_started and "world_found_0_-4" not in flags else
+                          "Найди знак у ледяной тропы (1, −4)" if winter_started else
+                          "Прими поручение у древнего маяка"),
+            "progress": {"current": 3 if winter_done else (winter_steps if winter_started else 0), "total": 3},
+            "reward": "80 XP · 60 кредитов · 3 снежных осколка",
+        })
+
     # Hidden quest appears in the journal only after the player discovers its clue.
     if "quest_silent_name_started" in flags:
         silent_name_done = "quest_silent_name_done" in flags

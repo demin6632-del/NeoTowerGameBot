@@ -518,6 +518,13 @@ async def world_handler(request):
                 {"id": "light_beacon", "label": "🔥 Зажечь древний маяк"},
                 {"id": "touch_altar", "label": "💠 Коснуться ледяного алтаря"},
             ] if "winter_sanctuary_pending" in flags else [],
+            "quest": {
+                "started": "winter_quest_started" in flags,
+                "done": "winter_quest_done" in flags,
+                "north_signal": "world_found_0_-4" in flags,
+                "trail_signal": "world_found_1_-4" in flags,
+                "ready": "world_found_0_-4" in flags and "world_found_1_-4" in flags,
+            },
         } if (x, y) == (0, -2) else None),
         "searched": searched,
         "chest": ({**chest_data, "pending": chest_pending, "done": chest_done} if chest_data else None),

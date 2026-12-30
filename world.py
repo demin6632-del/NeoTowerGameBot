@@ -576,6 +576,14 @@ def winter_sanctuary_keyboard():
         [InlineKeyboardButton(text="↩️ Вернуться к святилищу", callback_data="world:here:0:-2")],
     ])
 
+def winter_quest_keyboard(ready=False):
+    button = (InlineKeyboardButton(text="🎁 Передать найденные сигналы", callback_data="world:winter_quest:turnin")
+              if ready else InlineKeyboardButton(text="📜 Принять задание «Следы ледяного дозора»", callback_data="world:winter_quest:start"))
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [button],
+        [InlineKeyboardButton(text="↩️ Вернуться к святилищу", callback_data="world:here:0:-2")],
+    ])
+
 def tile_text(x, y, flags):
     tile = generate_tile(x, y)
     found = f"world_found_{coordinate_key(x, y)}" in flags
