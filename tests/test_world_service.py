@@ -1319,3 +1319,29 @@ if __name__ == "__main__":
         self.assertEqual(grant.call_args.args[1], "winter_daily_done_01")
         self.assertEqual(grant.call_args.kwargs["item"], "snowflake_shard")
         self.assertEqual(grant.call_args.kwargs["remove_flags"], ["winter_daily_pending_01"])
+
+
+    async def test_winter_battle_chapter_starts_persistent_boss_encounter(self):
+        stage = {
+            "title": "Рассвет над Бездной",
+            "choices": [{"id": "guard", "label": "Оставить врата под печатью", "result": "Ты готовишься к бою."}],
+            "xp": 150, "credits": 120, "shards": 5,
+        }
+        progress = {
+            "scene": 0,
+            "flags": ["world_pos_0_-2", "winter_sanctuary_done", "winter_quest_done",
+                      "winter_daily_pending_14"],
+            "completed": False,
+        }
+        encounter = {"ok": True, "state": {"enemy": {"name": "Ледяной узурпатор"}}}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.winter_event_active", return_value=True
+        ), patch("world_service.winter_campaign_pending_stage", return_value=(14, stage)), patch(
+            "combat_service.start_world_encounter", new=AsyncMock(return_value=encounter)
+        ) as start:
+            result = await perform_world_action(42, "winter_daily_resolve", choice="guard")
+        self.assertEqual(result["status"], "world_battle")
+        self.assertEqual(result["battle_state"], encounter["state"])
+        config = start.call_args.kwargs["enemy_config"]
+        self.assertIn("winter_daily_done_14", config["extra_flags"])
+        self.assertEqual(config["extra_items"], {"snowflake_shard": 5})
