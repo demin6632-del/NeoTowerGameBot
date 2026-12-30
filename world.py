@@ -420,6 +420,7 @@ def coordinate_chest_keyboard(x, y, chest):
             text=(f"🔓 Открыть · {chest['required_key_name']}" if chest.get("required_key") else "🔓 Открыть сундук"),
             callback_data=f"world:open_chest:{int(x)}:{int(y)}",
         )],
+        *([[InlineKeyboardButton(text="⚠️ Попытаться без ключа", callback_data=f"world:force_open_chest:{int(x)}:{int(y)}")]] if chest.get("required_key") else []),
         [InlineKeyboardButton(text="↩️ Вернуться к местности", callback_data=f"world:here:{int(x)}:{int(y)}")],
     ])
 
