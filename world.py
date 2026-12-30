@@ -267,6 +267,8 @@ LANDMARKS = {
              "За узким проломом скрыта камера хранителей. На двери две печати: одна принадлежит Элиану, другая повторяет твой коронный шрам."),
     (2, -8): ("echo_rift", "🔹", "Разлом за пределами Бездны",
              "За ледяной завесой открывается узкая трещина в пространстве. Снег обрывается у её края, а из глубины доносится голос, который произносит твоё имя раньше, чем ты успеваешь его вспомнить."),
+    (3, -8): ("last_standard_bearer", "🏴", "Последний рубеж",
+             "Среди обломков древней дороги стоит одинокий каменный столб. На нём висит знамя без герба — ткань не шевелится даже на ветру. Рядом виден силуэт в потемневших доспехах."),
     (0, 2): ("nameless_gallery", "🜂", "Галерея без имён",
              "Под каменной площадкой тянется зал без дверей. На стенах высечены маршруты, которых нет ни на одной карте Башни."),
     (-1, 1): ("ash_mirror_trap", "🪞", "Зеркальная ловушка",
@@ -517,6 +519,7 @@ def tile_keyboard(x, y, flags):
         text="🔎 Осмотреть найденное место" if not found else "🔎 Осмотреть ещё раз",
         callback_data=f"world:search_at:{x}:{y}")])
     story_sites = {(1, 1): "🗝️ Исследовать хранилище Свидетеля",
+                   (3, -8): "🏴 Встретиться с Последним знаменосцем",
                    (0, 2): "🜂 Исследовать галерею без имён",
                    (-1, 1): "🪞 Исследовать зеркальную ловушку"}
     event_label = story_sites.get((x, y), "🎲 Событие этой местности")
@@ -573,6 +576,25 @@ def tile_keyboard(x, y, flags):
             rows.append([InlineKeyboardButton(
                 text="🔹 Исследовать разлом",
                 callback_data="world:echo_investigate",
+            )])
+    if (x, y) == (1, -8) and "abyss_echoes_chapter_1_done" in flags:
+        if "last_bearer_chapter_done" not in flags and "last_bearer_started" not in flags:
+            rows.append([InlineKeyboardButton(
+                text="🏴 Найти Последнего знаменосца",
+                callback_data="world:bearer_start",
+            )])
+        elif "last_bearer_chapter_done" not in flags and any(
+                flag.startswith("last_bearer_choice:") for flag in flags):
+            rows.append([InlineKeyboardButton(
+                text="📜 Передать знак у Сердца зимы",
+                callback_data="world:bearer_turnin",
+            )])
+    if (x, y) == (3, -8) and "last_bearer_started" in flags:
+        if "world_found_3_-8" in flags and not any(
+                flag.startswith("last_bearer_choice:") for flag in flags):
+            rows.append([InlineKeyboardButton(
+                text="🏴 Поговорить с Последним знаменосцем",
+                callback_data="world:bearer_meet",
             )])
     if (x, y) == (1, -8):
         from winter_campaign import campaign_day

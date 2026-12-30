@@ -663,7 +663,8 @@
       drowned_harbor: "locations/sunken_harbor.svg",
       witness_vault: "locations/underground_prison.png",
       nameless_gallery: "locations/cathedral.png",
-      ash_mirror_trap: "locations/crystal_cavern.png"
+      ash_mirror_trap: "locations/crystal_cavern.png",
+      last_standard_bearer: "locations/old_shrines_lands.svg"
     };
     const nameAssets = {
       "пепельная деревня": "locations/ashen_village.svg",
@@ -1147,6 +1148,46 @@
         }
       }
       actions.append(echoesPanel);
+    }
+    const bearer = world.last_bearer;
+    if (bearer && bearer.unlocked) {
+      const bearerPanel = element("div", "story-panel world-event-panel");
+      bearerPanel.append(element("div", "eyebrow", "CHRONICLES OF THE ABYSS"));
+      bearerPanel.append(element("h3", "", "🏴 Последний знаменосец"));
+      if (bearer.done) {
+        bearerPanel.append(element("p", "story-narrative", "Знак знаменосца сохранён. Его слова указывают на Внешний Порог — следующую тайну за пределами второй Башни."));
+      } else if (bearer.at_heart) {
+        if (!bearer.started) {
+          bearerPanel.append(element("p", "story-narrative", "Осколок Эха показывает дорогу к одинокому рубежу. Там ждёт тот, кто видел закрытие Второй Башни."));
+          const startBearer = element("button", "world-explore-button", "🏴 НАЙТИ ПОСЛЕДНЕГО ЗНАМЕНОСЦА");
+          startBearer.type = "button";
+          startBearer.addEventListener("click", () => worldAction("bearer_start", startBearer));
+          bearerPanel.append(startBearer);
+        } else if (bearer.choice) {
+          bearerPanel.append(element("p", "story-narrative", "Ты услышал ответ знаменосца. Вернись к нему знак у Сердца зимы."));
+          const reportBearer = element("button", "world-explore-button", "📜 ПЕРЕДАТЬ ЗНАК ЗНАМЕНОСЦА");
+          reportBearer.type = "button";
+          reportBearer.addEventListener("click", () => worldAction("bearer_turnin", reportBearer));
+          bearerPanel.append(reportBearer);
+        } else {
+          bearerPanel.append(element("p", "story-narrative", "След ведёт к координатам (3, −8). Доберись до Последнего рубежа и осмотри местность."));
+        }
+      } else if (bearer.at_rendezvous && bearer.started) {
+        if (!bearer.location_found) {
+          bearerPanel.append(element("p", "story-narrative", "Здесь должен ждать Последний знаменосец. Осмотри местность, чтобы найти его след."));
+        } else if (bearer.choice) {
+          bearerPanel.append(element("p", "story-narrative", "Ответ знаменосца сохранён. Возвращайся к Сердцу зимы (1, −8), чтобы завершить главу."));
+        } else {
+          bearerPanel.append(element("p", "story-narrative", "Воин без герба назвался Последним знаменосцем. Выбери, о чём спросить его."));
+          (bearer.choices || []).forEach((choice) => {
+            const askBearer = element("button", "story-choice-button", choice.label);
+            askBearer.type = "button";
+            askBearer.addEventListener("click", () => worldAction("bearer_meet", askBearer, choice.id));
+            bearerPanel.append(askBearer);
+          });
+        }
+      }
+      actions.append(bearerPanel);
     }
     const winterCampaign = world.winter_campaign;
     if ((world.winter_event_active || world.winter_event_completion_grace)
@@ -3178,7 +3219,7 @@
         state.questOffer = null;
       }
       const lootNotice = result.loot_tier_label ? " · Класс добычи: " + result.loot_tier_label.toLowerCase() : "";
-      const materialNames = { scrap_metal: "металлолом", beast_hide: "шкура чудовища", abyss_crystal: "кристалл Бездны", echo_fragment: "Осколок Эха" };
+      const materialNames = { scrap_metal: "металлолом", beast_hide: "шкура чудовища", abyss_crystal: "кристалл Бездны", echo_fragment: "Осколок Эха", standard_bearer_mark: "Знак Последнего знаменосца" };
       const materialQuantity = Math.max(1, Number(result.material_quantity) || 1);
       const materialSuffix = materialQuantity > 1 ? " ×" + materialQuantity : "";
       const materialNotice = result.material ? " Получен материал: " + (materialNames[result.material] || result.material) + materialSuffix + "." : "";
@@ -3205,7 +3246,14 @@
         winter_boss_location_missing: "Сначала исследуй ледяной зал на координатах (1, −8).",
         winter_boss_already_defeated: "Сердце зимы уже повержено.",
         winter_boss_not_here: "Врата источника находятся в другой местности.",
-        winter_final_boss_required: "Сначала победи Сердце зимы, затем забери награду четырнадцатой главы."
+        winter_final_boss_required: "Сначала победи Сердце зимы, затем забери награду четырнадцатой главы.",
+        bearer_locked: "Сначала заверши главу «Эхо за пределами Бездны».",
+        bearer_not_at_heart: "След знаменосца открывается у Сердца зимы.",
+        bearer_not_at_rendezvous: "Последний знаменосец находится в другой местности.",
+        bearer_not_started: "Сначала начни главу у Сердца зимы.",
+        bearer_location_missing: "Сначала осмотри найденное место.",
+        bearer_evidence_missing: "Сначала встреться со знаменосцем и задай вопрос.",
+        bearer_already_rewarded: "Знак знаменосца уже получен."
       };
       state.worldNotice = messages[error.message] || "Не удалось выполнить действие. Обнови данные и попробуй снова.";
       state.world = await api("/api/v1/world");

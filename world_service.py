@@ -48,7 +48,7 @@ def _next_event_serial(flags, key):
 
 async def perform_world_action(user_id, action, choice=None):
     """Perform one server-validated action at the player's persisted coordinates."""
-    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "force_open_chest", "remove_curse", "rest", "marta", "scout", "keeper", "mire", "cartographer", "winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin", "winter_chapter_start", "winter_chapter", "winter_boss", "echo_start", "echo_investigate", "echo_turnin"}:
+    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "force_open_chest", "remove_curse", "rest", "marta", "scout", "keeper", "mire", "cartographer", "winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin", "winter_chapter_start", "winter_chapter", "winter_boss", "echo_start", "echo_investigate", "echo_turnin", "bearer_start", "bearer_meet", "bearer_turnin"}:
         return {"ok": False, "error": "invalid_world_action"}
 
     lock = world_action_locks.setdefault(user_id, asyncio.Lock())
@@ -157,6 +157,108 @@ async def perform_world_action(user_id, action, choice=None):
                         "message": ending + " В журнале открыта новая зацепка: найти Последнего знаменосца.",
                         "xp": 140, "credits": 110, "item": "echo_fragment",
                         "material": "echo_fragment", "material_quantity": 1}
+        if action in {"bearer_start", "bearer_meet", "bearer_turnin"}:
+            if "abyss_echoes_chapter_1_done" not in flags:
+                return {"ok": False, "error": "bearer_locked"}
+            if action == "bearer_start":
+                if (x, y) != (1, -8):
+                    return {"ok": False, "error": "bearer_not_at_heart"}
+                if "last_bearer_chapter_done" in flags:
+                    return {"ok": True, "status": "bearer_completed",
+                            "message": "Знак Последнего знаменосца уже хранится в твоём журнале."}
+                if "last_bearer_started" not in flags:
+                    flags.append("last_bearer_started")
+                    await asyncio.to_thread(
+                        set_story_progress, user_id, progress["scene"], flags,
+                        progress["completed"]
+                    )
+                return {"ok": True, "status": "bearer_started",
+                        "title": "Последний знаменосец",
+                        "message": (
+                            "🏴 ПОСЛЕДНИЙ ЗНАМЕНОСЕЦ\\n\\n"
+                            "Осколок Эха вспыхивает серебряным светом. На его поверхности проступает дорога, "
+                            "которой нет на карте Бездны. Она ведёт к одинокому рубежу на востоке.\\n\\n"
+                            "Вдалеке стоит фигура в потемневших доспехах. Над ней неподвижно висит знамя без герба. "
+                            "Доберись до координат (3, −8), осмотри местность и заговори с незнакомцем."
+                        ), "x": 3, "y": -8}
+            if action == "bearer_meet":
+                if (x, y) != (3, -8):
+                    return {"ok": False, "error": "bearer_not_at_rendezvous"}
+                if "last_bearer_started" not in flags:
+                    return {"ok": False, "error": "bearer_not_started"}
+                if "world_found_3_-8" not in flags:
+                    return {"ok": False, "error": "bearer_location_missing"}
+                saved_choice = next((flag for flag in flags if flag.startswith("last_bearer_choice:")), None)
+                if saved_choice:
+                    return {"ok": True, "status": "bearer_choice_saved",
+                            "choice": saved_choice.split(":", 1)[1],
+                            "message": "Знаменосец уже услышал твой вопрос. Вернись к Сердцу зимы и сохрани его знак."}
+                if choice is None:
+                    first_choice = next((flag.split(":", 1)[1] for flag in flags
+                                          if flag.startswith("abyss_echoes_choice:")), "unknown")
+                    if first_choice == "listen":
+                        greeting = "«Ты услышал голос за гранью. Значит, Порог уже назвал тебя по имени»."
+                    else:
+                        greeting = "«Ты удержал печать. Значит, Порог пока не смог заговорить через тебя»."
+                    return {"ok": True, "status": "bearer_encounter",
+                            "message": (
+                                "Перед тобой стоит высокий воин в выцветших доспехах. Его лицо скрыто под шлемом, "
+                                "а на древке знамени нет ни одного знака. Он не поднимает оружия.\\n\\n"
+                                + greeting + " «Я — Последний знаменосец. Я видел, как Вторая Башня закрылась с другой стороны. "
+                                "Спроси то, ради чего пришёл, но помни: каждый ответ открывает только одну дверь»."
+                            ),
+                            "choices": [
+                                {"id": "tower", "label": "Спросить о Второй Башне"},
+                                {"id": "exit", "label": "Спросить, кто сумел выйти"},
+                            ]}
+                if choice == "tower":
+                    choice_flag = "last_bearer_choice:tower"
+                    message = (
+                        "«Вторая Башня не была копией первой. Она удерживала путь наружу, пока первая "
+                        "сдерживала то, что шло внутрь. Когда Источник пробудился, обе стороны поменялись местами. "
+                        "Теперь Бездна смотрит наружу». Знаменосец снимает с древка серебряную нить."
+                    )
+                elif choice == "exit":
+                    choice_flag = "last_bearer_choice:exit"
+                    message = (
+                        "«Вышел не король и не хранитель. Вышел тот, кто нёс знамя, когда остальные забыли свои имена. "
+                        "Я остался здесь, чтобы путь не исчез. Но теперь он снова зовёт». Знаменосец снимает с древка серебряную нить."
+                    )
+                else:
+                    return {"ok": False, "error": "invalid_bearer_choice"}
+                flags.append(choice_flag)
+                await asyncio.to_thread(
+                    set_story_progress, user_id, progress["scene"], flags,
+                    progress["completed"]
+                )
+                return {"ok": True, "status": "bearer_choice_saved",
+                        "choice": choice, "message": message}
+            if action == "bearer_turnin":
+                if (x, y) != (1, -8):
+                    return {"ok": False, "error": "bearer_not_at_heart"}
+                if "last_bearer_started" not in flags:
+                    return {"ok": False, "error": "bearer_not_started"}
+                selected = next((flag for flag in flags if flag.startswith("last_bearer_choice:")), None)
+                if not selected:
+                    return {"ok": False, "error": "bearer_evidence_missing"}
+                if "last_bearer_chapter_done" in flags:
+                    return {"ok": True, "status": "bearer_completed",
+                            "message": "Знак Последнего знаменосца уже сохранён."}
+                granted = await asyncio.to_thread(
+                    grant_reward_once, user_id, "last_bearer_chapter_done",
+                    220, 160, item="standard_bearer_mark", item_quantity=1
+                )
+                if not granted:
+                    return {"ok": False, "error": "bearer_already_rewarded"}
+                ending = (
+                    "Ты принимаешь серебряную нить. На мгновение знамя расправляется, и под ним проступает "
+                    "силуэт прохода, ведущего за пределы неба. Последний знаменосец исчезает, оставив слова: "
+                    "«Когда откроется Внешний Порог, не ищи дверь. Ищи того, кто держит её закрытой»."
+                )
+                return {"ok": True, "status": "bearer_completed",
+                        "title": "Последний знаменосец", "message": ending,
+                        "xp": 220, "credits": 160, "item": "standard_bearer_mark",
+                        "material": "standard_bearer_mark", "material_quantity": 1}
         if action == "winter_boss":
             if not (winter_event_active() or (
                 winter_event_completion_grace_active()

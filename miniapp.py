@@ -526,6 +526,20 @@ async def world_handler(request):
             ] if "abyss_echoes_started" in flags and "world_found_2_-8" in flags
                 and not any(flag.startswith("abyss_echoes_choice:") for flag in flags) else []),
         } if "winter_final_boss_done" in flags and "winter_campaign_done_14" in flags else None),
+        "last_bearer": ({
+            "unlocked": "abyss_echoes_chapter_1_done" in flags,
+            "started": "last_bearer_started" in flags,
+            "done": "last_bearer_chapter_done" in flags,
+            "at_heart": (x, y) == (1, -8),
+            "at_rendezvous": (x, y) == (3, -8),
+            "location_found": "world_found_3_-8" in flags,
+            "choice": next((flag.split(":", 1)[1] for flag in flags if flag.startswith("last_bearer_choice:")), None),
+            "choices": ([
+                {"id": "tower", "label": "Спросить о Второй Башне"},
+                {"id": "exit", "label": "Спросить, кто сумел выйти"},
+            ] if "last_bearer_started" in flags and "world_found_3_-8" in flags
+                and not any(flag.startswith("last_bearer_choice:") for flag in flags) else []),
+        } if "abyss_echoes_chapter_1_done" in flags else None),
         "winter_campaign": campaign_progress(flags) if "winter_quest_done" in flags else None,
         "winter_sanctuary": ({
             "active": winter_event_active(),
@@ -635,7 +649,7 @@ async def world_action_handler(request):
     if not isinstance(action, str) or (choice is not None and not isinstance(choice, str)):
         return _json_error("invalid_world_action", 400)
     quest_actions = {"marta", "scout", "keeper", "mire", "cartographer"}
-    if "choice" in payload and action not in ({"resolve_event", "winter_resolve", "dialogue", "echo_investigate"} | quest_actions):
+    if "choice" in payload and action not in ({"resolve_event", "winter_resolve", "dialogue", "echo_investigate", "bearer_meet"} | quest_actions):
         return _json_error("invalid_world_action", 400)
     telegram_user, _player = authenticated
     if action == "dialogue":
@@ -656,6 +670,14 @@ async def world_action_handler(request):
                     "echoes_not_at_rift": 409, "echoes_not_started": 409,
                     "echoes_rift_not_found": 409, "echoes_evidence_missing": 409,
                     "echoes_already_rewarded": 409,
+                    "bearer_locked": 409, "bearer_not_at_heart": 409,
+                    "bearer_not_at_rendezvous": 409, "bearer_not_started": 409,
+                    "bearer_location_missing": 409, "bearer_evidence_missing": 409,
+                    "bearer_already_rewarded": 409,
+                    "bearer_locked": 409, "bearer_not_at_heart": 409,
+                    "bearer_not_at_rendezvous": 409, "bearer_not_started": 409,
+                    "bearer_location_missing": 409, "bearer_evidence_missing": 409,
+                    "bearer_already_rewarded": 409,
                     "winter_event_unavailable": 409, "winter_event_already_rewarded": 409,
                     "marta_not_here": 409, "scout_not_here": 409, "keeper_not_here": 409, "mire_not_here": 409, "cartographer_not_here": 409, "rest_not_here": 409, "not_enough_credits": 409, "hp_full": 409, "npc_not_here": 409, "dialogue_unavailable": 409}
         return _json_error(result["error"], statuses.get(result["error"], 400))
