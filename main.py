@@ -1030,6 +1030,8 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             await callback.answer(messages.get(result.get("error"), "Подарок получить не удалось."), show_alert=True)
             return
         await callback.answer("Новогодний подарок получен!")
+        if "new_year_midnight_claimed" not in flags:
+            flags.append("new_year_midnight_claimed")
         await visual_answer(callback.message, result["title"] + "\n\n" + result["message"], reply_markup=tile_keyboard(0, -2, flags))
         return
 
