@@ -29,6 +29,7 @@ from feedback_moderation import inspect_feedback_text
 from alpha_group_moderation import (configure_alpha_group, get_alpha_group_id, get_alpha_topic_id, get_alpha_admin_id, get_alpha_member_state, record_alpha_violation, claim_alpha_message, release_alpha_message, create_alpha_appeal, get_alpha_appeal, resolve_alpha_appeal, reset_alpha_member_state)
 from config import BOT_TOKEN
 from winter_event import winter_event_active
+from winter_notifications import init_winter_notification_storage, winter_notification_loop
 from winter_merchant import winter_merchant_keyboard, winter_merchant_text
 from player_stats import record_player_activity, mark_player_registered, get_player_statistics, record_onboarding_event
 from database import (
@@ -245,6 +246,7 @@ async def telegram_webhook(request: web.Request):
 
 async def on_startup(app: web.Application):
     init_db()
+    init_winter_notification_storage()
     await bot.set_my_commands([
         BotCommand(command="start", description="🎮 Запуск"),
         BotCommand(command="app", description="🎮 Открыть NEXUS"),
@@ -328,10 +330,22 @@ async def on_startup(app: web.Application):
         "Webhook initialized: configured=%s pending=%s last_error=%s allowed_updates=%s",
         bool(info.url), info.pending_update_count, info.last_error_message, allowed_updates
     )
+    app["winter_notification_task"] = asyncio.create_task(
+        winter_notification_loop(bot),
+        name="winter-event-notifications",
+    )
+    logger.info("Winter event notification scheduler started (UTC daily schedule)")
 
 async def on_cleanup(app: web.Application):
     # Do not delete the webhook here: during zero-downtime deploys an old
     # instance could otherwise remove the new instance's webhook.
+    task = app.get("winter_notification_task")
+    if task:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
     await bot.session.close()
 
 
