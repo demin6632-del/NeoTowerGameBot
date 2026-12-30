@@ -2995,12 +2995,16 @@
           ? (result.winter_boss
             ? "Сердце зимы повержено! Получено " + result.xp_reward + " XP и " + result.reward + " кредитов."
             : "Победа! Получено " + (result.xp_reward ?? result.xp ?? 0) + " XP и " + (result.reward ?? result.credits ?? 0) + " кредитов.") +
-            (result.loot_tier ? " Класс добычи: " + ({ common: "обычный", uncommon: "улучшенный", rare: "редкий }[result.loot_tier] || result.loot_tier) + "." : "") +
+            (result.loot_tier ? " Класс добычи: " + ({ common: "обычный", uncommon: "улучшенный", rare: "редкий" }[result.loot_tier] || result.loot_tier) + "." : "") +
             (result.material ? " Материал: " + ({ scrap_metal: "металлолом", beast_hide: "шкура чудовища", abyss_crystal: "кристалл Бездны" }[result.material] || result.material) + "." : "") +
             (Array.isArray(result.reward_items) ? " " + result.reward_items.map((item) => item.name + (item.quantity > 1 ? " ×" + item.quantity : "")).join(" · ") + "." : "")
           : "Победа уже была засчитана ранее.",
-        defeat: "Поражение. Бой завершён.",
-        escaped: "Ты покинул сражение."
+        defeat: result.winter_boss
+          ? "Ты пал, но Сердце зимы осталось в ледяном зале. Восстановись и попробуй снова."
+          : "Поражение. Бой завершён.",
+        escaped: result.winter_boss
+          ? "Ты отступил. Сердце зимы можно вызвать снова после подготовки."
+          : "Ты покинул сражение."
       };
       state.battleNotice = messages[result.outcome] || "";
       if (result.world_encounter) state.tab = "world";
