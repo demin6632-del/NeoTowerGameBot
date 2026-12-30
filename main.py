@@ -1271,6 +1271,69 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             await visual_answer(callback.message, result["message"], reply_markup=winter_quest_keyboard(True, ready))
         return
 
+    if len(action) == 2 and action[1] == "bearer_start":
+        result = await perform_world_action(uid, "bearer_start")
+        if not result.get("ok"):
+            messages = {
+                "bearer_locked": "Сначала заверши главу «Эхо за пределами Бездны».",
+                "bearer_not_at_heart": "След знаменосца открывается у Сердца зимы.",
+            }
+            await callback.answer(messages.get(result.get("error"), "Путь пока недоступен."), show_alert=True)
+            return
+        await callback.answer("След знаменосца открыт!")
+        await visual_answer(
+            callback.message, result["message"],
+            reply_markup=tile_keyboard(1, -8, list(get_story_progress(uid)["flags"])),
+        )
+        return
+
+    if len(action) == 2 and action[1] == "bearer_meet":
+        result = await perform_world_action(uid, "bearer_meet")
+        if not result.get("ok"):
+            messages = {
+                "bearer_not_started": "Сначала найди след у Сердца зимы.",
+                "bearer_location_missing": "Сначала осмотри найденное место.",
+                "bearer_not_at_rendezvous": "Знаменосец находится в другой местности.",
+            }
+            await callback.answer(messages.get(result.get("error"), "Встреча пока недоступна."), show_alert=True)
+            return
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🏰 Спросить о Второй Башне", callback_data="world:bearer_choice:tower")],
+            [InlineKeyboardButton(text="🚪 Спросить, кто сумел выйти", callback_data="world:bearer_choice:exit")],
+        ]) if result.get("status") == "bearer_encounter" else tile_keyboard(3, -8, list(get_story_progress(uid)["flags"]))
+        await callback.answer("Последний знаменосец заговорил.")
+        await visual_answer(callback.message, result["message"], reply_markup=keyboard)
+        return
+
+    if len(action) == 3 and action[1] == "bearer_choice":
+        result = await perform_world_action(uid, "bearer_meet", choice=action[2])
+        if not result.get("ok"):
+            await callback.answer("Этот ответ больше недоступен.", show_alert=True)
+            return
+        await callback.answer("Ответ сохранён.")
+        await visual_answer(
+            callback.message, result["message"],
+            reply_markup=tile_keyboard(3, -8, list(get_story_progress(uid)["flags"])),
+        )
+        return
+
+    if len(action) == 2 and action[1] == "bearer_turnin":
+        result = await perform_world_action(uid, "bearer_turnin")
+        if not result.get("ok"):
+            messages = {
+                "bearer_not_at_heart": "Знак нужно передать у Сердца зимы.",
+                "bearer_evidence_missing": "Сначала встреться со знаменосцем и задай вопрос.",
+            }
+            await callback.answer(messages.get(result.get("error"), "Знак пока нельзя передать."), show_alert=True)
+            return
+        reward = f"\\n\\nПолучено: +{result['xp']} XP · +{result['credits']} кредитов\\n{ITEMS[result['item']]['name']} ×1"
+        await callback.answer("Глава завершена!")
+        await visual_answer(
+            callback.message, result["message"] + reward,
+            reply_markup=tile_keyboard(1, -8, list(get_story_progress(uid)["flags"])),
+        )
+        return
+
     if len(action) == 2 and action[1] == "echo_start":
         result = await perform_world_action(uid, "echo_start")
         if not result.get("ok"):
