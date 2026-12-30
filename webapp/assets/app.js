@@ -1108,6 +1108,46 @@
         }
       }
     }
+    const echoes = world.abyss_echoes;
+    if (echoes && echoes.unlocked) {
+      const echoesPanel = element("div", "story-panel world-event-panel");
+      echoesPanel.append(element("div", "eyebrow", "CHRONICLES OF THE ABYSS"));
+      echoesPanel.append(element("h3", "", "🔹 Эхо за пределами Бездны"));
+      if (echoes.done) {
+        echoesPanel.append(element("p", "story-narrative", "Первое свидетельство сохранено. След Последнего знаменосца теперь отмечен в журнале."));
+      } else if (echoes.at_heart) {
+        if (!echoes.started) {
+          echoesPanel.append(element("p", "story-narrative", "После гибели Сердца зимы за ледяной стеной появился серебряный след. Он ведёт к неизвестному разлому."));
+          const beginEchoes = element("button", "world-explore-button", "🔹 НАЧАТЬ НОВУЮ ГЛАВУ");
+          beginEchoes.type = "button";
+          beginEchoes.addEventListener("click", () => worldAction("echo_start", beginEchoes));
+          echoesPanel.append(beginEchoes);
+        } else if (echoes.choice) {
+          echoesPanel.append(element("p", "story-narrative", "Свидетельство найдено. Вернись к разлому у Сердца зимы и передай его."));
+          const reportEcho = element("button", "world-explore-button", "📜 ПЕРЕДАТЬ СВИДЕТЕЛЬСТВО");
+          reportEcho.type = "button";
+          reportEcho.addEventListener("click", () => worldAction("echo_turnin", reportEcho));
+          echoesPanel.append(reportEcho);
+        } else {
+          echoesPanel.append(element("p", "story-narrative", "След ведёт на восток, к координатам (2, −8). Исследуй разлом и выбери, как поступить с голосом по ту сторону."));
+        }
+      } else if (echoes.at_rift && echoes.started) {
+        if (!echoes.rift_found) {
+          echoesPanel.append(element("p", "story-narrative", "Здесь находится разлом. Осмотри местность, чтобы открыть путь к свидетельству."));
+        } else if (echoes.choice) {
+          echoesPanel.append(element("p", "story-narrative", "Твой выбор сохранён. Возвращайся к Сердцу зимы (1, −8)."));
+        } else {
+          echoesPanel.append(element("p", "story-narrative", "В разломе звучит голос, а рядом мерцает древняя печать. Выбери, чему довериться."));
+          (echoes.choices || []).forEach((choice) => {
+            const chooseEcho = element("button", "story-choice-button", choice.label);
+            chooseEcho.type = "button";
+            chooseEcho.addEventListener("click", () => worldAction("echo_investigate", chooseEcho, choice.id));
+            echoesPanel.append(chooseEcho);
+          });
+        }
+      }
+      actions.append(echoesPanel);
+    }
     const winterCampaign = world.winter_campaign;
     if ((world.winter_event_active || world.winter_event_completion_grace)
         && world.position.x === 1 && world.position.y === -8
@@ -3138,7 +3178,7 @@
         state.questOffer = null;
       }
       const lootNotice = result.loot_tier_label ? " · Класс добычи: " + result.loot_tier_label.toLowerCase() : "";
-      const materialNames = { scrap_metal: "металлолом", beast_hide: "шкура чудовища", abyss_crystal: "кристалл Бездны" };
+      const materialNames = { scrap_metal: "металлолом", beast_hide: "шкура чудовища", abyss_crystal: "кристалл Бездны", echo_fragment: "Осколок Эха" };
       const materialQuantity = Math.max(1, Number(result.material_quantity) || 1);
       const materialSuffix = materialQuantity > 1 ? " ×" + materialQuantity : "";
       const materialNotice = result.material ? " Получен материал: " + (materialNames[result.material] || result.material) + materialSuffix + "." : "";
