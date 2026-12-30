@@ -48,7 +48,7 @@ def _next_event_serial(flags, key):
 
 async def perform_world_action(user_id, action, choice=None):
     """Perform one server-validated action at the player's persisted coordinates."""
-    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "force_open_chest", "remove_curse", "rest", "marta", "scout", "keeper", "mire", "cartographer", "winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin", "winter_chapter", "winter_boss"}:
+    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "force_open_chest", "remove_curse", "rest", "marta", "scout", "keeper", "mire", "cartographer", "winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin", "winter_chapter_start", "winter_chapter", "winter_boss"}:
         return {"ok": False, "error": "invalid_world_action"}
 
     lock = world_action_locks.setdefault(user_id, asyncio.Lock())
@@ -63,7 +63,8 @@ async def perform_world_action(user_id, action, choice=None):
                 return {"ok": False, "error": "winter_event_inactive"}
             if (x, y) != (1, -8):
                 return {"ok": False, "error": "winter_boss_not_here"}
-            if campaign_day() < 14 or "winter_campaign_done_13" not in flags:
+            if (campaign_day() < 14 or "winter_campaign_done_13" not in flags
+                    or "winter_campaign_started_14" not in flags):
                 return {"ok": False, "error": "winter_boss_locked"}
             if "world_found_1_-8" not in flags:
                 return {"ok": False, "error": "winter_boss_location_missing"}
@@ -100,7 +101,7 @@ async def perform_world_action(user_id, action, choice=None):
                     "message": "❄️ СЕРДЦЕ ЗИМЫ ПРОБУДИЛОСЬ\n\nЛедяная оболочка раскалывается. Изнутри поднимается древняя сущность — Первородный холод. Маяк за спиной вспыхивает, но его свет едва сдерживает бурю. Победи существо, чтобы завершить зимнюю кампанию.",
                     "battle_state": started["state"], "winter_boss": True}
 
-        if action in {"winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin", "winter_chapter"}:
+        if action in {"winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin", "winter_chapter_start", "winter_chapter"}:
             if action in {"winter_quest_turnin", "winter_chapter"}:
                 if not (winter_event_active() or winter_event_completion_grace_active()):
                     return {"ok": False, "error": "winter_event_inactive"}
@@ -144,6 +145,23 @@ async def perform_world_action(user_id, action, choice=None):
                 if not granted:
                     return {"ok": False, "error": "winter_quest_already_rewarded"}
                 return {"ok": True, "status": "winter_quest_completed", "message": "✨ ДВА СИГНАЛА ВОССТАНОВЛЕНЫ\n\nСтарый дозор снова виден на карте Бездны. Из-под снега проступает знак, указывающий на источник ледяной бури.", "xp": 80, "credits": 60, "item_quantity": 3}
+            if action == "winter_chapter_start":
+                if "winter_quest_done" not in flags:
+                    return {"ok": False, "error": "winter_campaign_locked"}
+                chapter = next_campaign_chapter(flags)
+                if chapter is None:
+                    return {"ok": False, "error": "winter_campaign_waiting"}
+                started_flag = f"winter_campaign_started_{chapter['day']}"
+                if started_flag not in flags:
+                    flags.append(started_flag)
+                    await asyncio.to_thread(
+                        set_story_progress, user_id, progress["scene"], flags,
+                        progress["completed"]
+                    )
+                return {"ok": True, "status": "winter_chapter_started",
+                        "chapter": chapter["day"], "title": chapter["title"],
+                        "message": chapter["story"], "task": chapter["task"],
+                        "x": chapter["x"], "y": chapter["y"]}
             if action == "winter_chapter":
                 if not (winter_event_active() or winter_event_completion_grace_active()):
                     return {"ok": False, "error": "winter_event_inactive"}
@@ -154,6 +172,9 @@ async def perform_world_action(user_id, action, choice=None):
                 chapter = next_campaign_chapter(flags)
                 if chapter is None:
                     return {"ok": False, "error": "winter_campaign_waiting"}
+                if f"winter_campaign_started_{chapter['day']}" not in flags:
+                    return {"ok": False, "error": "winter_chapter_not_started",
+                            "chapter": chapter["day"], "title": chapter["title"]}
                 target_flag = f"world_found_{chapter['x']}_{chapter['y']}"
                 if target_flag not in flags:
                     return {"ok": False, "error": "winter_chapter_location_missing",
