@@ -34,6 +34,7 @@ ITEMS = {
     "abyss_crystal": {"name": "💎 Кристалл Бездны", "type": "material", "rarity": "rare", "rarity_label": "РЕДКИЙ"},
     "snowflake_shard": {"name": "❄️ Снежный осколок", "type": "material", "category": "seasonal", "rarity": "uncommon", "rarity_label": "НЕОБЫЧНЫЙ"},
     "winter_heart": {"name": "💠 Сердце зимы", "type": "artifact", "damage": 12, "armor": 12, "crit_chance": 0.05, "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ"},
+    "echo_fragment": {"name": "🔹 Осколок Эха", "type": "material", "category": "quest", "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ"},
     "common_key": {"name": "🗝️ Медный ключ", "type": "material", "category": "key", "rarity": "uncommon", "rarity_label": "НЕОБЫЧНЫЙ"},
     "ancient_key": {"name": "🗝️ Древний ключ", "type": "material", "category": "key", "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ"},
     "cursed_sigil": {"name": "🔮 Печать снятия проклятия", "type": "material", "category": "key", "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ"},
