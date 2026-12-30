@@ -1111,7 +1111,13 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             return
         result = await perform_world_action(uid, "open_chest")
         if not result.get("ok"):
-            await callback.answer("Сундук уже открыт или недоступен.", show_alert=True)
+            if result.get("error") == "missing_chest_key":
+                await callback.answer(
+                    f"Для открытия нужен предмет: {result.get('required_key_name', 'подходящий ключ')}. Найди его во время исследования мира.",
+                    show_alert=True,
+                )
+            else:
+                await callback.answer("Сундук уже открыт или недоступен.", show_alert=True)
             return
         message = result["message"] + (
             f"\n\nНаграда: +{result['xp']} XP · +{result['credits']} кредитов"

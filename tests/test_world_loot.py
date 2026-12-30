@@ -26,6 +26,7 @@ class WorldLootTableTests(unittest.TestCase):
             threat: {
                 item_id for item_id, _ in pool
                 if ITEMS[item_id].get("rarity") == "legendary"
+                and ITEMS[item_id].get("category") != "key"
             }
             for threat, pool in BONUS_LOOT_POOLS.items()
         }

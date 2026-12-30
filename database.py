@@ -1320,11 +1320,13 @@ def add_reward(user_id, xp, credits, item=None):
 
 def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
                       extra_flags=None, remove_flags=None, item_quantity=1,
-                      extra_items=None):
+                      extra_items=None, consume_item=None):
     """Atomically grant a one-time reward and persist its story/world marker."""
     if not reward_flag or xp < 0 or credits < 0:
         return False
     if item is not None and item not in ITEMS:
+        return False
+    if consume_item is not None and (consume_item not in ITEMS or ITEMS[consume_item].get("type") != "material"):
         return False
     if (isinstance(item_quantity, bool) or not isinstance(item_quantity, int)
             or item_quantity < 1 or item_quantity > 99):
@@ -1376,6 +1378,11 @@ def grant_reward_once(user_id, reward_flag, xp=0, credits=0, item=None,
             return False
 
         inventory = [value for value in (player["inventory"] or "").split(",") if value]
+        if consume_item is not None:
+            if consume_item not in inventory:
+                db.rollback()
+                return False
+            inventory.remove(consume_item)
         drops = ([(item, item_quantity)] if item else []) + list(extra_items.items())
         for drop_id, quantity in drops:
             # Materials and consumables stack. Equipment stays unique; a duplicate

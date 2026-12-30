@@ -32,6 +32,9 @@ ITEMS = {
     "scrap_metal": {"name": "⚙️ Металлолом", "type": "material", "rarity": "common", "rarity_label": "ОБЫЧНЫЙ"},
     "beast_hide": {"name": "🐾 Шкура чудовища", "type": "material", "rarity": "uncommon", "rarity_label": "НЕОБЫЧНЫЙ"},
     "abyss_crystal": {"name": "💎 Кристалл Бездны", "type": "material", "rarity": "rare", "rarity_label": "РЕДКИЙ"},
+    "common_key": {"name": "🗝️ Медный ключ", "type": "material", "category": "key", "rarity": "uncommon", "rarity_label": "НЕОБЫЧНЫЙ"},
+    "ancient_key": {"name": "🗝️ Древний ключ", "type": "material", "category": "key", "rarity": "epic", "rarity_label": "ЭПИЧЕСКИЙ"},
+    "cursed_sigil": {"name": "🔮 Печать снятия проклятия", "type": "material", "category": "key", "rarity": "legendary", "rarity_label": "ЛЕГЕНДАРНЫЙ"},
 }
 RARITY_MARKS = {
     "common": "⚪",
