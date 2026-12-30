@@ -125,8 +125,9 @@ async def perform_world_action(user_id, action, choice=None):
                     set_story_progress, user_id, progress["scene"], flags,
                     progress["completed"]
                 )
+            key_hint = (f"\n\nДля открытия требуется: {chest['required_key_name']}." if chest.get("required_key") else "\n\nЗамок не требуется — сундук можно открыть сразу.")
             return {"ok": True, "status": "chest_discovered",
-                    "message": f"🎁 ОБНАРУЖЕН СУНДУК: {chest['name']}\n\n{chest['description']}\n\nТы можешь открыть его и забрать содержимое.",
+                    "message": f"🎁 ОБНАРУЖЕН СУНДУК: {chest['name']}\n\n{chest['description']}{key_hint}",
                     "chest": chest}
 
         if action == "open_chest":
@@ -135,8 +136,14 @@ async def perform_world_action(user_id, action, choice=None):
             done_flag = f"world_chest_done_{key}"
             if not chest or done_flag in flags or pending_flag not in flags:
                 return {"ok": False, "error": "chest_unavailable"}
-            reward = coordinate_chest_reward(x, y, chest["id"])
+            required_key = chest.get("required_key")
+            required_key_name = chest.get("required_key_name") or (ITEMS.get(required_key, {}).get("name") if required_key else None)
             owned_items = await asyncio.to_thread(get_inventory, user_id)
+            if required_key and required_key not in owned_items:
+                return {"ok": False, "error": "missing_chest_key",
+                        "required_key": required_key,
+                        "required_key_name": required_key_name}
+            reward = coordinate_chest_reward(x, y, chest["id"])
             bonus_item = reward["bonus_item"]
             if bonus_item in owned_items and ITEMS[bonus_item].get("type") not in {"material", "consumable"}:
                 bonus_item = "health_potion"
@@ -148,6 +155,7 @@ async def perform_world_action(user_id, action, choice=None):
                 item_quantity=reward["material_quantity"],
                 extra_items={bonus_item: reward["bonus_quantity"]},
                 remove_flags=[pending_flag],
+                consume_item=required_key,
             )
             if not granted:
                 return {"ok": False, "error": "chest_already_opened"}
