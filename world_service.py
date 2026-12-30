@@ -155,7 +155,8 @@ async def perform_world_action(user_id, action, choice=None):
                 return {"ok": True, "status": "echoes_completed",
                         "title": "Эхо за пределами Бездны",
                         "message": ending + " В журнале открыта новая зацепка: найти Последнего знаменосца.",
-                        "xp": 140, "credits": 110, "item": "echo_fragment"}
+                        "xp": 140, "credits": 110, "item": "echo_fragment",
+                        "material": "echo_fragment", "material_quantity": 1}
         if action == "winter_boss":
             if not (winter_event_active() or (
                 winter_event_completion_grace_active()
