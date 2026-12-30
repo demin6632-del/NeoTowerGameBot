@@ -584,6 +584,26 @@ def winter_quest_keyboard(started=False, ready=False):
         [InlineKeyboardButton(text="↩️ Вернуться к святилищу", callback_data="world:here:0:-2")],
     ])
 
+def winter_daily_keyboard(choices=None):
+    rows = []
+    if choices:
+        for entry in choices:
+            rows.append([InlineKeyboardButton(
+                text=entry["label"],
+                callback_data=f"world:winter_daily:choice:{entry['id']}",
+            )])
+    else:
+        rows.append([InlineKeyboardButton(
+            text="📜 Продолжить зимнюю историю",
+            callback_data="world:winter_daily:start",
+        )])
+    rows.append([InlineKeyboardButton(
+        text="↩️ Вернуться к святилищу",
+        callback_data="world:here:0:-2",
+    )])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
 def tile_text(x, y, flags):
     tile = generate_tile(x, y)
     found = f"world_found_{coordinate_key(x, y)}" in flags
