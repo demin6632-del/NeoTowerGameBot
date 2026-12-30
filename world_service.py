@@ -6,7 +6,7 @@ from player_stats import record_onboarding_event
 from database import get_story_progress, get_inventory, grant_reward_once, resolve_world_event_once, set_story_progress, rest_player, record_alpha_test_activity
 from quest_service import QUEST_STAGE_REQUIREMENTS
 from inventory import ITEMS
-from winter_event import winter_event_active
+from winter_event import winter_event_active, winter_event_completion_grace_active
 from regional_world_service import get_regional_world_state, get_territory_control_effect
 from world import (
     COORDINATE_EVENTS,
@@ -58,7 +58,10 @@ async def perform_world_action(user_id, action, choice=None):
         key = coordinate_key(x, y)
 
         if action in {"winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin"}:
-            if not winter_event_active():
+            if action == "winter_quest_turnin":
+                if not (winter_event_active() or winter_event_completion_grace_active()):
+                    return {"ok": False, "error": "winter_event_inactive"}
+            elif not winter_event_active():
                 return {"ok": False, "error": "winter_event_inactive"}
             if (x, y) != (0, -2):
                 return {"ok": False, "error": "winter_sanctuary_not_here"}
