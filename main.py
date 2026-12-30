@@ -72,7 +72,7 @@ TELEGRAM_ARTWORK = (
     (("тайник", "ниша", "реликварий", "склеп"), "props/treasure_pile.png"),
     (("сумка", "дупло", "шкаф"), "props/wooden_barrel.png"),
     # Enemies and bosses with a clear visual match
-    (("рыцарь инея", "ледяной призрак", "ледяной дух"), "enemies/ice_wraith.png"),
+    (("рыцарь инея", "ледяной призрак", "ледяной дух", "призрачный страж дозора", "отражённый страж", "хранитель последних врат", "ледяной узурпатор"), "enemies/ice_wraith.png"),
     (("солнечный автоматон", "каменный голем", "голем"), "enemies/stone_golem.png"),
     (("пепельный легионер", "скелет", "умертвие", "нежить", "скелет-воин"), "enemies/skeleton_warrior.png"),
     (("волк", "теневой волк", "инеевый волк"), "enemies/shadow_wolf.png"),
@@ -1296,6 +1296,15 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         result = await perform_world_action(uid, "winter_daily_resolve", choice=action[3])
         if not result.get("ok"):
             await callback.answer("Этот выбор сейчас недоступен.", show_alert=True)
+            return
+        if result.get("status") == "world_battle":
+            player = get_player(uid)
+            await callback.answer("Начинается зимнее сражение!")
+            await visual_answer(
+                callback.message,
+                format_battle_status(player, result["battle_state"], player["floor"], continuation=False),
+                reply_markup=battle_keyboard(),
+            )
             return
         reward_text = (
             f"\n\nПолучено: +{result['xp']} XP · +{result['credits']} кредитов · "
