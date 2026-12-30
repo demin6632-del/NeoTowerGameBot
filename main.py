@@ -48,7 +48,7 @@ from battle import start_battle, battle_turn
 from tower import MAX_FLOOR
 from error_handler import setup_error_handler
 from story import story_keyboard, story_text, story_image_url
-from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_event, coordinate_event_keyboard, coordinate_trap, coordinate_trap_keyboard, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, coordinate_key, coordinate_event_was_seen, coordinate_chest_keyboard, winter_sanctuary_keyboard, winter_quest_keyboard)
+from world import (world_map_keyboard, location_keyboard, world_text, WORLD_LOCATIONS, ENCOUNTERS, choose_encounter, encounter_text, encounter_keyboard, encounter_reward, pending_encounter, coordinate_map_keyboard, position_from_flags, set_position, generate_tile, tile_keyboard, tile_text, coordinate_event, coordinate_event_keyboard, coordinate_trap, coordinate_trap_keyboard, COORDINATE_EVENTS, COORDINATE_EVENT_CHOICES, coordinate_key, coordinate_event_was_seen, coordinate_chest_keyboard, winter_sanctuary_keyboard, winter_quest_keyboard, winter_daily_keyboard)
 
 world_locks = {}
 alpha_moderation_locks = {}
@@ -72,7 +72,7 @@ TELEGRAM_ARTWORK = (
     (("тайник", "ниша", "реликварий", "склеп"), "props/treasure_pile.png"),
     (("сумка", "дупло", "шкаф"), "props/wooden_barrel.png"),
     # Enemies and bosses with a clear visual match
-    (("рыцарь инея", "ледяной призрак", "ледяной дух"), "enemies/ice_wraith.png"),
+    (("рыцарь инея", "ледяной призрак", "ледяной дух", "призрачный страж дозора", "отражённый страж", "хранитель последних врат", "ледяной узурпатор"), "enemies/ice_wraith.png"),
     (("солнечный автоматон", "каменный голем", "голем"), "enemies/stone_golem.png"),
     (("пепельный легионер", "скелет", "умертвие", "нежить", "скелет-воин"), "enemies/skeleton_warrior.png"),
     (("волк", "теневой волк", "инеевый волк"), "enemies/shadow_wolf.png"),
@@ -1241,7 +1241,15 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         if result.get("status") == "winter_done":
             quest_flags = list(get_story_progress(uid)["flags"])
             if "winter_quest_done" in quest_flags:
-                await visual_answer(callback.message, result["message"], reply_markup=tile_keyboard(x, y, quest_flags))
+                from datetime import datetime, timezone
+                from winter_campaign import winter_campaign_unlocked_day, winter_campaign_pending_stage
+                if winter_campaign_pending_stage(quest_flags):
+                    _, daily_stage = winter_campaign_pending_stage(quest_flags)
+                    await visual_answer(callback.message, result["message"], reply_markup=winter_daily_keyboard(daily_stage["choices"]))
+                elif winter_campaign_unlocked_day(datetime.now(timezone.utc).date()) > 0:
+                    await visual_answer(callback.message, result["message"], reply_markup=winter_daily_keyboard())
+                else:
+                    await visual_answer(callback.message, result["message"], reply_markup=tile_keyboard(x, y, quest_flags))
             else:
                 started = "winter_quest_started" in quest_flags
                 ready = "world_found_0_-4" in quest_flags and "world_found_1_-4" in quest_flags
@@ -1269,6 +1277,45 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         else:
             ready = "world_found_0_-4" in updated_flags and "world_found_1_-4" in updated_flags
             await visual_answer(callback.message, result["message"], reply_markup=winter_quest_keyboard(True, ready))
+        return
+
+    if len(action) == 3 and action[1] == "winter_daily" and action[2] == "start":
+        result = await perform_world_action(uid, "winter_daily_start")
+        if not result.get("ok"):
+            error_text = "Сначала заверши «Следы ледяного дозора»." if result.get("error") == "winter_campaign_locked" else "Новая глава пока недоступна."
+            await callback.answer(error_text, show_alert=True)
+            return
+        await callback.answer("Новая глава открыта!")
+        if result.get("status") == "winter_campaign_completed":
+            await visual_answer(callback.message, result["message"], reply_markup=tile_keyboard(0, -2, list(get_story_progress(uid)["flags"])))
+        else:
+            await visual_answer(callback.message, result["message"], reply_markup=winter_daily_keyboard(result["choices"]))
+        return
+
+    if len(action) == 4 and action[1] == "winter_daily" and action[2] == "choice":
+        result = await perform_world_action(uid, "winter_daily_resolve", choice=action[3])
+        if not result.get("ok"):
+            await callback.answer("Этот выбор сейчас недоступен.", show_alert=True)
+            return
+        if result.get("status") == "world_battle":
+            player = get_player(uid)
+            await callback.answer("Начинается зимнее сражение!")
+            await visual_answer(
+                callback.message,
+                format_battle_status(player, result["battle_state"], player["floor"], continuation=False),
+                reply_markup=battle_keyboard(),
+            )
+            return
+        reward_text = (
+            f"\n\nПолучено: +{result['xp']} XP · +{result['credits']} кредитов · "
+            f"❄️ Снежный осколок ×{result['item_quantity']}."
+        )
+        await callback.answer("Глава завершена!")
+        await visual_answer(
+            callback.message,
+            f"✨ ГЛАВА {result['day']}/14 · {result['title']}\n\n{result['message']}{reward_text}",
+            reply_markup=(winter_daily_keyboard() if winter_event_active() else tile_keyboard(0, -2, list(get_story_progress(uid)["flags"]))),
+        )
         return
 
     if len(action) == 3 and action[1] == "winter_choice":
@@ -2597,9 +2644,9 @@ async def about_command(message: Message):
         )
     ]])
     await message.answer(
-        "📖 ХРОНИКИ БЕЗДНЫ\\nМрачная RPG с открытым исследованием мира и необязательной основной историей. "
+        "📖 ХРОНИКИ БЕЗДНЫ\nМрачная RPG с открытым исследованием мира и необязательной основной историей. "
         "Исследуй руины, ищи тайники, встречай странников, сражайся и возвращайся к сюжету тогда, когда сам захочешь."
-        "\\n\\n/explore — исследовать мир\\n/story — продолжить основную историю.",
+        "\n\n/explore — исследовать мир\n/story — продолжить основную историю.",
         reply_markup=keyboard,
     )
 

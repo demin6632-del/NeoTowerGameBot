@@ -284,3 +284,33 @@ asyncio.run(run())
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    async def test_winter_boss_victory_grants_campaign_shards_and_completion_flag(self):
+        from combat_service import start_world_encounter
+        pending = "winter_daily_pending_14"
+        database.set_story_progress(87654, 0, [pending], False)
+        started = await start_world_encounter(
+            87654, pending, "winter_daily_battle_victory_14", 150, 120,
+            enemy_config={
+                "name": "Ледяной узурпатор", "hp_multiplier": 1.0,
+                "damage_multiplier": 0.3, "armor": 2, "boss": True,
+                "loot_tier": "rare",
+                "extra_items": {"snowflake_shard": 5},
+                "extra_flags": ["winter_daily_done_14", "winter_daily_choice_14:guard"],
+            },
+        )
+        self.assertTrue(started["ok"])
+
+        def lethal_turn(player, state, action):
+            state["enemy_hp"] = 0
+            return state
+
+        with patch("combat_service.battle_turn", side_effect=lethal_turn):
+            result = await execute_battle_action(87654, "attack")
+
+        self.assertEqual(result["outcome"], "victory")
+        progress = database.get_story_progress(87654)
+        self.assertIn("winter_daily_done_14", progress["flags"])
+        self.assertNotIn(pending, progress["flags"])
+        self.assertEqual(database.get_inventory(87654).count("snowflake_shard"), 5)

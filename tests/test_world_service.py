@@ -1269,3 +1269,79 @@ if __name__ == "__main__":
         self.assertFalse(result["ok"])
         self.assertEqual(result["error"], "winter_event_inactive")
         save.assert_not_called()
+
+
+    async def test_winter_daily_start_unlocks_chapter_and_persists_pending_flag(self):
+        stage = {
+            "title": "Эхо подо льдом",
+            "intro": "Сигнал идёт из-под святилища.",
+            "prompt": "Как поступить?",
+            "choices": [{"id": "listen", "label": "Прислушаться"}],
+        }
+        progress = {
+            "scene": 0,
+            "flags": ["world_pos_0_-2", "winter_sanctuary_done", "winter_quest_done"],
+            "completed": False,
+        }
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.winter_event_active", return_value=True
+        ), patch("world_service.winter_campaign_pending_stage", return_value=None), patch(
+            "world_service.winter_campaign_next_stage", return_value=(1, stage)
+        ), patch("world_service.set_story_progress") as save:
+            result = await perform_world_action(42, "winter_daily_start")
+        self.assertEqual(result["status"], "winter_daily_started")
+        self.assertEqual(result["day"], 1)
+        self.assertIn("winter_daily_pending_01", save.call_args.args[2])
+
+    async def test_winter_daily_choice_grants_reward_once_and_clears_pending(self):
+        stage = {
+            "title": "Эхо подо льдом",
+            "choices": [
+                {"id": "listen", "label": "Прислушаться", "result": "Голос дозорного отвечает."},
+                {"id": "mark", "label": "Записать руны", "result": "Руны складываются в карту."},
+            ],
+            "xp": 35, "credits": 25, "shards": 1,
+        }
+        progress = {
+            "scene": 0,
+            "flags": ["world_pos_0_-2", "winter_sanctuary_done", "winter_quest_done",
+                      "winter_daily_pending_01"],
+            "completed": False,
+        }
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.winter_event_active", return_value=True
+        ), patch("world_service.winter_campaign_pending_stage", return_value=(1, stage)), patch(
+            "world_service.grant_reward_once", return_value=True
+        ) as grant:
+            result = await perform_world_action(42, "winter_daily_resolve", choice="listen")
+        self.assertEqual(result["status"], "winter_daily_completed")
+        self.assertEqual(result["message"], "Голос дозорного отвечает.")
+        self.assertEqual(grant.call_args.args[1], "winter_daily_done_01")
+        self.assertEqual(grant.call_args.kwargs["item"], "snowflake_shard")
+        self.assertEqual(grant.call_args.kwargs["remove_flags"], ["winter_daily_pending_01"])
+
+
+    async def test_winter_battle_chapter_starts_persistent_boss_encounter(self):
+        stage = {
+            "title": "Рассвет над Бездной",
+            "choices": [{"id": "guard", "label": "Оставить врата под печатью", "result": "Ты готовишься к бою."}],
+            "xp": 150, "credits": 120, "shards": 5,
+        }
+        progress = {
+            "scene": 0,
+            "flags": ["world_pos_0_-2", "winter_sanctuary_done", "winter_quest_done",
+                      "winter_daily_pending_14"],
+            "completed": False,
+        }
+        encounter = {"ok": True, "state": {"enemy": {"name": "Ледяной узурпатор"}}}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.winter_event_active", return_value=True
+        ), patch("world_service.winter_campaign_pending_stage", return_value=(14, stage)), patch(
+            "combat_service.start_world_encounter", new=AsyncMock(return_value=encounter)
+        ) as start:
+            result = await perform_world_action(42, "winter_daily_resolve", choice="guard")
+        self.assertEqual(result["status"], "world_battle")
+        self.assertEqual(result["battle_state"], encounter["state"])
+        config = start.call_args.kwargs["enemy_config"]
+        self.assertIn("winter_daily_done_14", config["extra_flags"])
+        self.assertEqual(config["extra_items"], {"snowflake_shard": 5})

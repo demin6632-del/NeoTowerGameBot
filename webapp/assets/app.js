@@ -1020,7 +1020,7 @@
     search.addEventListener("click", () => worldAction("search", search));
     actions.append(explore, search);
     const winter = world.winter_sanctuary;
-    if (winter && (winter.active || (winter.completion_grace && winter.quest && winter.quest.started && !winter.quest.done))) {
+    if (winter && (winter.active || (winter.completion_grace && ((winter.quest && winter.quest.started && !winter.quest.done) || (winter.daily_campaign && winter.daily_campaign.pending))))) {
       const winterPanel = element("div", "story-panel world-event-panel");
       winterPanel.append(element("div", "eyebrow", "WINTER OF ABYSS"));
       winterPanel.append(element("h3", "", "❄️ Затерянное зимнее святилище"));
@@ -1067,6 +1067,38 @@
           }
         }
         actions.append(questPanel);
+      }
+      const campaign = winter.daily_campaign;
+      if (winter.quest && winter.quest.done && campaign && campaign.unlocked_day > 0) {
+        const campaignPanel = element("div", "story-panel world-event-panel");
+        campaignPanel.append(element("div", "eyebrow", "ЗИМНЯЯ КАМПАНИЯ · 14 ДНЕЙ"));
+        campaignPanel.append(element("h3", "", "❄️ Источник ледяной бури"));
+        campaignPanel.append(element("p", "story-narrative",
+          `Пройдено глав: ${campaign.completed_count}/14 · Открыто глав: ${campaign.unlocked_day}/14`));
+        if (campaign.pending) {
+          campaignPanel.append(element("h3", "", `Глава ${campaign.pending.day}/14 · ${campaign.pending.title}`));
+          campaignPanel.append(element("p", "story-narrative", campaign.pending.intro));
+          campaignPanel.append(element("p", "story-narrative", campaign.pending.prompt));
+          const choices = element("div", "story-choices");
+          (campaign.pending.choices || []).forEach((choice) => {
+            const choose = element("button", "story-choice-button", choice.label);
+            choose.type = "button";
+            choose.addEventListener("click", () => worldAction("winter_daily_resolve", choose, choice.id));
+            choices.append(choose);
+          });
+          campaignPanel.append(choices);
+        } else if (campaign.next) {
+          campaignPanel.append(element("p", "story-narrative",
+            `Следующая глава: ${campaign.next.day}/14 · ${campaign.next.title}. Новые главы открываются по дням.`));
+          const startChapter = element("button", "world-explore-button", "📜 НАЧАТЬ ГЛАВУ");
+          startChapter.type = "button";
+          startChapter.addEventListener("click", () => worldAction("winter_daily_start", startChapter));
+          campaignPanel.append(startChapter);
+        } else {
+          campaignPanel.append(element("p", "story-narrative",
+            "Все четырнадцать глав завершены. Маяк хранит память о твоём дозоре."));
+        }
+        actions.append(campaignPanel);
       }
     }
     if (Number(state.player && state.player.curse_until || 0) > Math.floor(Date.now() / 1000)) {
@@ -3087,7 +3119,10 @@
       const materialNotice = result.material ? " Получен материал: " + (materialNames[result.material] || result.material) + materialSuffix + "." : "";
       const bonusNotice = result.bonus_name ? " Дополнительная находка: " + displayItemName(result.bonus_name) +
         (result.bonus_quantity > 1 ? " ×" + result.bonus_quantity : "") + "." : "";
-      state.worldNotice = result.message + (result.xp ? " Получено: " + result.xp + " XP и " + result.credits + " кредитов." : "") + lootNotice + materialNotice + bonusNotice;
+      const winterShardNotice = result.status === "winter_daily_completed"
+        ? " Получено: ❄️ Снежный осколок ×" + result.item_quantity + "."
+        : "";
+      state.worldNotice = result.message + (result.xp ? " Получено: " + result.xp + " XP и " + result.credits + " кредитов." : "") + lootNotice + materialNotice + bonusNotice + winterShardNotice;
       await refreshWorldAction();
     } catch (error) {
       const messages = {

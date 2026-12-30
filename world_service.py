@@ -7,6 +7,7 @@ from database import get_story_progress, get_inventory, grant_reward_once, resol
 from quest_service import QUEST_STAGE_REQUIREMENTS
 from inventory import ITEMS
 from winter_event import winter_event_active, winter_event_completion_grace_active
+from winter_campaign import WINTER_CAMPAIGN_BATTLES, winter_campaign_next_stage, winter_campaign_pending_stage
 from regional_world_service import get_regional_world_state, get_territory_control_effect
 from world import (
     COORDINATE_EVENTS,
@@ -47,7 +48,7 @@ def _next_event_serial(flags, key):
 
 async def perform_world_action(user_id, action, choice=None):
     """Perform one server-validated action at the player's persisted coordinates."""
-    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "force_open_chest", "remove_curse", "rest", "marta", "scout", "keeper", "mire", "cartographer", "winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin"}:
+    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "force_open_chest", "remove_curse", "rest", "marta", "scout", "keeper", "mire", "cartographer", "winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin", "winter_daily_start", "winter_daily_resolve"}:
         return {"ok": False, "error": "invalid_world_action"}
 
     lock = world_action_locks.setdefault(user_id, asyncio.Lock())
@@ -57,12 +58,101 @@ async def perform_world_action(user_id, action, choice=None):
         x, y = position_from_flags(flags)
         key = coordinate_key(x, y)
 
+        if action in {"winter_daily_start", "winter_daily_resolve"}:
+            from datetime import datetime, timezone
+            today = datetime.now(timezone.utc).date()
+            pending = winter_campaign_pending_stage(flags)
+            if action == "winter_daily_start" and not winter_event_active():
+                return {"ok": False, "error": "winter_event_inactive"}
+            if action == "winter_daily_resolve" and not (
+                winter_event_active() or
+                (winter_event_completion_grace_active() and pending)
+            ):
+                return {"ok": False, "error": "winter_event_inactive"}
+            if (x, y) != (0, -2):
+                return {"ok": False, "error": "winter_sanctuary_not_here"}
+            if "winter_sanctuary_done" not in flags or "winter_quest_done" not in flags:
+                return {"ok": False, "error": "winter_campaign_locked"}
+            if action == "winter_daily_start":
+                if pending:
+                    index, stage = pending
+                else:
+                    next_stage = winter_campaign_next_stage(flags, today)
+                    if not next_stage:
+                        return {"ok": True, "status": "winter_campaign_completed",
+                                "message": "Все четырнадцать глав завершены. Маяк хранит память о твоём дозоре."}
+                    index, stage = next_stage
+                    flags.append(f"winter_daily_pending_{index:02d}")
+                    await asyncio.to_thread(
+                        set_story_progress, user_id, progress["scene"], flags,
+                        progress["completed"]
+                    )
+                return {"ok": True, "status": "winter_daily_started",
+                        "day": index, "title": stage["title"],
+                        "message": f"❄️ ГЛАВА {index}/14 · {stage['title'].upper()}\n\n{stage['intro']}\n\n{stage['prompt']}",
+                        "choices": stage["choices"]}
+            if not pending:
+                return {"ok": False, "error": "winter_daily_not_started"}
+            index, stage = pending
+            selected = next((entry for entry in stage["choices"] if entry["id"] == choice), None)
+            if not selected:
+                return {"ok": False, "error": "invalid_winter_daily_choice"}
+            battle_config = WINTER_CAMPAIGN_BATTLES.get(index)
+            if battle_config:
+                from combat_service import start_world_encounter
+                enemy_config = {
+                    **battle_config,
+                    "extra_items": {"snowflake_shard": stage["shards"]},
+                    "extra_flags": [
+                        f"winter_daily_done_{index:02d}",
+                        f"winter_daily_choice_{index:02d}:{choice}",
+                    ],
+                }
+                encounter = await start_world_encounter(
+                    user_id,
+                    f"winter_daily_pending_{index:02d}",
+                    f"winter_daily_battle_victory_{index:02d}",
+                    xp_reward=stage["xp"],
+                    credit_reward=stage["credits"],
+                    enemy_config=enemy_config,
+                )
+                if not encounter.get("ok"):
+                    return {"ok": False, "error": encounter.get("error", "winter_battle_unavailable")}
+                return {
+                    "ok": True, "status": "world_battle",
+                    "message": f"⚔️ {battle_config['name']} выходит из ледяной мглы!",
+                    "battle_state": encounter["state"],
+                }
+            granted = await asyncio.to_thread(
+                grant_reward_once, user_id, f"winter_daily_done_{index:02d}",
+                stage["xp"], stage["credits"], item="snowflake_shard",
+                item_quantity=stage["shards"],
+                extra_flags=[f"winter_daily_choice_{index:02d}:{choice}"],
+                remove_flags=[f"winter_daily_pending_{index:02d}"],
+            )
+            if not granted:
+                return {"ok": False, "error": "winter_daily_already_completed"}
+            return {"ok": True, "status": "winter_daily_completed",
+                    "day": index, "title": stage["title"],
+                    "message": selected["result"],
+                    "xp": stage["xp"], "credits": stage["credits"],
+                    "item_quantity": stage["shards"]}
+
         if action in {"winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin"}:
             if action == "winter_quest_turnin":
                 if not (winter_event_active() or winter_event_completion_grace_active()):
                     return {"ok": False, "error": "winter_event_inactive"}
             elif not winter_event_active():
-                return {"ok": False, "error": "winter_event_inactive"}
+                grace_progress = (
+                    winter_event_completion_grace_active()
+                    and action == "winter_enter"
+                    and (
+                        ("winter_quest_started" in flags and "winter_quest_done" not in flags)
+                        or winter_campaign_pending_stage(flags)
+                    )
+                )
+                if not grace_progress:
+                    return {"ok": False, "error": "winter_event_inactive"}
             if (x, y) != (0, -2):
                 return {"ok": False, "error": "winter_sanctuary_not_here"}
             pending_flag = "winter_sanctuary_pending"
