@@ -339,21 +339,29 @@ CHEST_TYPES = {
     "ordinary": {
         "name": "Обычный сундук",
         "description": "Старый дорожный сундук. Дерево потемнело от времени, но замок давно проржавел.",
+        "required_key": None,
+        "required_key_name": None,
         "image": "props/iron_chest.png",
     },
     "locked": {
         "name": "Запертый сундук",
         "description": "Крепкий металлический замок удерживает крышку. Внутри явно спрятано что-то ценное.",
+        "required_key": "common_key",
+        "required_key_name": "🗝️ Медный ключ",
         "image": "props/iron_chest.png",
     },
     "ancient": {
         "name": "Древний сундук",
         "description": "На крышке высечены знаки исчезнувшей цивилизации. Из щелей пробивается слабое сияние.",
+        "required_key": "ancient_key",
+        "required_key_name": "🗝️ Древний ключ",
         "image": "props/gold_chest.png",
     },
     "cursed": {
         "name": "Проклятый сундук",
         "description": "Чёрные руны покрывают крышку. От сундука веет холодом, но внутри может храниться редкая реликвия.",
+        "required_key": "cursed_sigil",
+        "required_key_name": "🔮 Печать снятия проклятия",
         "image": "props/gold_chest.png",
     },
 }
@@ -408,7 +416,10 @@ def coordinate_chest_reward(x, y, chest_type):
 
 def coordinate_chest_keyboard(x, y, chest):
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🔓 Открыть сундук", callback_data=f"world:open_chest:{int(x)}:{int(y)}")],
+        [InlineKeyboardButton(
+            text=(f"🔓 Открыть · {chest['required_key_name']}" if chest.get("required_key") else "🔓 Открыть сундук"),
+            callback_data=f"world:open_chest:{int(x)}:{int(y)}",
+        )],
         [InlineKeyboardButton(text="↩️ Вернуться к местности", callback_data=f"world:here:{int(x)}:{int(y)}")],
     ])
 
@@ -557,22 +568,25 @@ LOOT_TIERS = {
 # High-threat regions can yield epic gear and, very rarely, legendary equipment.
 BONUS_LOOT_POOLS = {
     1: [
-        ("health_potion", 32), ("scrap_metal", 28),
+        ("health_potion", 26), ("scrap_metal", 28),
         ("beast_hide", 20), ("iron_helm", 12), ("tower_shield", 8),
+        ("common_key", 6),
     ],
     2: [
-        ("health_potion", 22), ("beast_hide", 20),
+        ("health_potion", 15), ("beast_hide", 20),
         ("scrap_metal", 15), ("hunter_blade", 12),
         ("scout_armor", 10), ("swift_boots", 8), ("old_amulet", 6),
         ("storm_halberd", 3), ("storm_guard", 2), ("guardian_shield", 2),
+        ("common_key", 4), ("ancient_key", 3),
     ],
     3: [
-        ("health_potion", 18), ("abyss_crystal", 18),
+        ("health_potion", 12), ("abyss_crystal", 18),
         ("runic_saber", 14), ("reinforced_armor", 12),
         ("rune_plate", 10), ("warrior_ring", 9),
         ("heart_amulet", 7), ("abyss_helm", 7),
         ("void_reaper", 1), ("void_aegis", 1), ("abyss_ring", 1),
         ("void_boots", 1), ("abyss_artifact", 1),
+        ("common_key", 2), ("ancient_key", 3), ("cursed_sigil", 1),
     ],
 }
 
