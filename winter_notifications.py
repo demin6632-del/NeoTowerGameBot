@@ -10,7 +10,7 @@ from database import connect
 
 logger = logging.getLogger("neotower.winter_notifications")
 
-POLL_SECONDS = 60
+POLL_SECONDS = 10
 
 def _events_for_date(today: date):
     events = {

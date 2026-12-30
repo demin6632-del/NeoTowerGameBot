@@ -1,10 +1,13 @@
 import unittest
 from datetime import date
 
-from winter_notifications import _events_for_date
+from winter_notifications import POLL_SECONDS, _events_for_date
 
 
 class WinterNotificationScheduleTests(unittest.TestCase):
+    def test_scheduler_poll_is_short_enough_for_midnight_notices(self):
+        self.assertEqual(POLL_SECONDS, 10)
+
     def test_event_start_notice(self):
         events = _events_for_date(date(2026, 12, 30))
         self.assertEqual(len(events), 1)
