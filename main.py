@@ -1271,6 +1271,77 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             await visual_answer(callback.message, result["message"], reply_markup=winter_quest_keyboard(True, ready))
         return
 
+    if len(action) == 2 and action[1] == "echo_start":
+        result = await perform_world_action(uid, "echo_start")
+        if not result.get("ok"):
+            messages = {
+                "echoes_locked": "Сначала заверши зимнюю кампанию и победи Сердце зимы.",
+                "echoes_not_at_heart": "След открывается у Сердца зимы.",
+            }
+            await callback.answer(messages.get(result.get("error"), "След пока недоступен."), show_alert=True)
+            return
+        await callback.answer("Новая глава открыта!")
+        await visual_answer(
+            callback.message, result["message"],
+            reply_markup=tile_keyboard(1, -8, list(get_story_progress(uid)["flags"])),
+        )
+        return
+
+    if len(action) == 2 and action[1] == "echo_investigate":
+        result = await perform_world_action(uid, "echo_investigate")
+        if not result.get("ok"):
+            messages = {
+                "echoes_locked": "Сначала заверши зимнюю кампанию и победи Сердце зимы.",
+                "echoes_not_started": "Сначала начни новую главу у Сердца зимы.",
+                "echoes_rift_not_found": "Сначала осмотри найденное место.",
+                "echoes_not_at_rift": "Разлом находится в другой местности.",
+            }
+            await callback.answer(messages.get(result.get("error"), "Разлом пока недоступен."), show_alert=True)
+            return
+        if result.get("status") == "echoes_choice":
+            keyboard = InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="👁 Прислушаться к голосу", callback_data="world:echo_choice:listen")],
+                [InlineKeyboardButton(text="🔒 Укрепить печать разлома", callback_data="world:echo_choice:seal")],
+            ])
+            await callback.answer("Разлом открыл два пути.")
+            await visual_answer(callback.message, result["message"], reply_markup=keyboard)
+        else:
+            await callback.answer("Выбор уже сохранён.")
+            await visual_answer(
+                callback.message, result["message"],
+                reply_markup=tile_keyboard(2, -8, list(get_story_progress(uid)["flags"])),
+            )
+        return
+
+    if len(action) == 3 and action[1] == "echo_choice":
+        result = await perform_world_action(uid, "echo_investigate", choice=action[2])
+        if not result.get("ok"):
+            await callback.answer("Этот выбор больше недоступен.", show_alert=True)
+            return
+        await callback.answer("Выбор сохранён.")
+        await visual_answer(
+            callback.message, result["message"],
+            reply_markup=tile_keyboard(2, -8, list(get_story_progress(uid)["flags"])),
+        )
+        return
+
+    if len(action) == 2 and action[1] == "echo_turnin":
+        result = await perform_world_action(uid, "echo_turnin")
+        if not result.get("ok"):
+            messages = {
+                "echoes_not_at_heart": "Свидетельство нужно передать у Сердца зимы.",
+                "echoes_evidence_missing": "Сначала исследуй разлом и сделай выбор.",
+            }
+            await callback.answer(messages.get(result.get("error"), "Свидетельство пока нельзя передать."), show_alert=True)
+            return
+        reward = f"\\n\\nПолучено: +{result['xp']} XP · +{result['credits']} кредитов\\n{ITEMS[result['item']]['name']} ×1"
+        await callback.answer("Глава завершена!")
+        await visual_answer(
+            callback.message, result["message"] + reward,
+            reply_markup=tile_keyboard(1, -8, list(get_story_progress(uid)["flags"])),
+        )
+        return
+
     if len(action) == 2 and action[1] == "winter_chapter_start":
         result = await perform_world_action(uid, "winter_chapter_start")
         if not result.get("ok"):
