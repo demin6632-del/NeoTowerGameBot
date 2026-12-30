@@ -1271,6 +1271,26 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             await visual_answer(callback.message, result["message"], reply_markup=winter_quest_keyboard(True, ready))
         return
 
+    if len(action) == 2 and action[1] == "winter_chapter_start":
+        result = await perform_world_action(uid, "winter_chapter_start")
+        if not result.get("ok"):
+            messages = {
+                "winter_campaign_locked": "Сначала заверши поручение «Следы ледяного дозора».",
+                "winter_campaign_waiting": "Все доступные главы уже начаты или завершены. Следующая откроется в свой день.",
+                "winter_event_inactive": "Новые зимние главы больше нельзя начинать.",
+            }
+            await callback.answer(messages.get(result.get("error"), "Не удалось начать главу."), show_alert=True)
+            return
+        await callback.answer(f"Глава {result['chapter']} начата!")
+        await visual_answer(
+            callback.message,
+            f"📜 ГЛАВА {result['chapter']}/14 · {result['title']}\n\n"
+            f"{result['message']}\n\n{result['task']}\n\n"
+            f"Цель: координаты ({result['x']}, {result['y']}). После исследования вернись к маяку.",
+            reply_markup=tile_keyboard(0, -2, list(get_story_progress(uid)["flags"])),
+        )
+        return
+
     if len(action) == 2 and action[1] == "winter_chapter":
         result = await perform_world_action(uid, "winter_chapter")
         if not result.get("ok"):
