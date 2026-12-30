@@ -1022,7 +1022,8 @@
     actions.append(explore, search);
     const winter = world.winter_sanctuary;
     if (winter && (winter.active || (winter.completion_grace && winter.quest &&
-        ((winter.quest.started && !winter.quest.done) || (winter.quest.done && winter.campaign && winter.campaign.next))))) {
+        ((winter.quest.started && !winter.quest.done) ||
+         (winter.quest.done && winter.campaign && winter.campaign.next && winter.campaign.next.started))))) {
       const winterPanel = element("div", "story-panel world-event-panel");
       winterPanel.append(element("div", "eyebrow", "WINTER OF ABYSS"));
       winterPanel.append(element("h3", "", "❄️ Затерянное зимнее святилище"));
@@ -1085,7 +1086,13 @@
             campaignPanel.append(element("p", "story-narrative", chapter.story));
             campaignPanel.append(element("p", "story-narrative", chapter.task));
             campaignPanel.append(element("p", "story-narrative", "Цель: (" + chapter.x + ", " + chapter.y + ")"));
-            if (chapter.day === 14 && !chapter.boss_defeated) {
+            if (!chapter.started) {
+              campaignPanel.append(element("p", "story-narrative", "Прими главу, чтобы начать это поручение. На 15 января новые главы уже не принимаются."));
+              const begin = element("button", "world-explore-button", "📜 НАЧАТЬ ГЛАВУ");
+              begin.type = "button";
+              begin.addEventListener("click", () => worldAction("winter_chapter_start", begin));
+              campaignPanel.append(begin);
+            } else if (chapter.day === 14 && !chapter.boss_defeated) {
               campaignPanel.append(element("p", "story-narrative",
                 "Финальное испытание: доберись до координат (1, −8), исследуй зал и победи Сердце зимы. Только после победы можно получить награду последней главы."));
             } else if (chapter.location_found) {
@@ -1104,7 +1111,8 @@
     const winterCampaign = world.winter_campaign;
     if (world.winter_event_active && world.position.x === 1 && world.position.y === -8
         && winterCampaign && winterCampaign.next && winterCampaign.next.day === 14
-        && winterCampaign.next.location_found && !winterCampaign.next.boss_defeated) {
+        && winterCampaign.next.started && winterCampaign.next.location_found
+        && !winterCampaign.next.boss_defeated) {
       const bossButton = element("button", "world-explore-button", "❄️ БРОСИТЬ ВЫЗОВ · СЕРДЦЕ ЗИМЫ");
       bossButton.type = "button";
       bossButton.addEventListener("click", () => worldAction("winter_boss", bossButton));
@@ -3150,6 +3158,7 @@
         winter_campaign_locked: "Сначала заверши поручение «Следы ледяного дозора».",
         winter_event_inactive: "Зимнее событие завершено. Награды и прогресс сохранены.",
         winter_campaign_waiting: "Все доступные главы завершены. Следующая откроется в свой день.",
+        winter_chapter_not_started: "Сначала начни эту главу у зимнего маяка.",
         winter_chapter_location_missing: "Сначала исследуй координаты, указанные в текущей главе.",
         winter_boss_locked: "Сначала заверши тринадцатую главу и дождись четырнадцатого дня.",
         winter_boss_location_missing: "Сначала исследуй ледяной зал на координатах (1, −8).",
