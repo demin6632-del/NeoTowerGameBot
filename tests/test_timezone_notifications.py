@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from unittest.mock import AsyncMock, patch
 
 from timezone_preferences import valid_timezone, timezone_picker_keyboard
+from world import tile_keyboard
 from winter_notifications import _deliver_player_schedule, _deliver_timezone_setup_prompts
 
 
@@ -23,6 +24,17 @@ class PlayerTimezoneTests(unittest.TestCase):
         self.assertIn("timezone:group:russia", callback_data)
         self.assertIn("timezone:group:americas", callback_data)
         self.assertIn("timezone:manual", callback_data)
+
+    def test_telegram_new_year_button_uses_selected_player_timezone(self):
+        with patch("world.new_year_event_active", return_value=True) as active:
+            keyboard = tile_keyboard(0, -2, [], timezone_name="Europe/Moscow")
+        active.assert_called_once_with(timezone_name="Europe/Moscow")
+        callback_data = [
+            button.callback_data
+            for row in keyboard.inline_keyboard
+            for button in row
+        ]
+        self.assertIn("world:new_year_scene", callback_data)
 
 
 class LocalNotificationScheduleTests(unittest.IsolatedAsyncioTestCase):
