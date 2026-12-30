@@ -1109,7 +1109,8 @@
       }
     }
     const winterCampaign = world.winter_campaign;
-    if (world.winter_event_active && world.position.x === 1 && world.position.y === -8
+    if ((world.winter_event_active || world.winter_event_completion_grace)
+        && world.position.x === 1 && world.position.y === -8
         && winterCampaign && winterCampaign.next && winterCampaign.next.day === 14
         && winterCampaign.next.started && winterCampaign.next.location_found
         && !winterCampaign.next.boss_defeated) {
