@@ -125,7 +125,9 @@ def battle_turn(player, state, action):
     upgrade_levels = _equipment_upgrade_flags(player, progress_flags)
     attack_bonus = get_equipment_bonus(player, upgrade_levels)
     armor_bonus = get_equipment_armor_bonus(player, upgrade_levels)
-    effective_armor = player["armor"] + armor_bonus
+    curse_until = max((int(flag.rsplit("_", 1)[-1]) for flag in progress_flags if flag.startswith("world_curse_until_") and flag.rsplit("_", 1)[-1].isdigit()), default=0)
+    cursed = curse_until > __import__("time").time()
+    effective_armor = int((player["armor"] + armor_bonus) * (0.85 if cursed else 1.0))
     equipment_effects = get_equipment_effects(player)
     log = state["log"]
     enemy = state["enemy"]
@@ -173,7 +175,7 @@ def battle_turn(player, state, action):
             raise ValueError(f"Skill is on cooldown for {cooldown} more turn(s)")
         skill_names = {"cyborg": "Сокрушительный удар", "ninja": "Меткий выстрел", "psionic": "Импульс Бездны"}
         multiplier = {"cyborg": 1.7, "ninja": 1.4, "psionic": 1.35}.get(hero, 1.7)
-        damage = max(1, int(player_attack(player["damage"], attack_bonus) * multiplier * skill_damage_multiplier))
+        damage = max(1, int(player_attack(player["damage"], attack_bonus) * (0.85 if cursed else 1.0) * multiplier * skill_damage_multiplier))
         if hero == "ninja" and random.random() < skill_crit_chance:
             damage *= 2
             log.append("🎯 Критический выстрел!")
@@ -197,7 +199,7 @@ def battle_turn(player, state, action):
         state["skill_cooldown"] = 2
 
     elif action == "attack":
-        damage = player_attack(player["damage"], attack_bonus)
+        damage = int(player_attack(player["damage"], attack_bonus) * (0.85 if cursed else 1.0))
         if random.random() < equipment_effects["crit_chance"]:
             damage *= 2
             log.append("💥 Эффект экипировки: критический удар!")
