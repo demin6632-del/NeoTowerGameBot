@@ -113,6 +113,30 @@ class OneTimeRewardTransactionTests(unittest.TestCase):
         self.assertNotIn("bad_quantity", json.loads(progress[1]))
         self.assertNotIn("bad_equipment_stack", json.loads(progress[1]))
 
+    def test_required_key_is_consumed_atomically_with_chest_reward(self):
+        connection = sqlite3.connect(self.db_path)
+        connection.execute("UPDATE players SET inventory=? WHERE id=42", ("iron_sword,common_key",))
+        connection.commit()
+        connection.close()
+
+        self.assertTrue(database.grant_reward_once(
+            42, "world_chest_done_0_0", 20, 15,
+            item="scrap_metal", item_quantity=2,
+            consume_item="common_key",
+        ))
+        player, progress = self.read_state()
+        self.assertEqual(player[6], "iron_sword,scrap_metal,scrap_metal")
+        self.assertIn("world_chest_done_0_0", json.loads(progress[1]))
+
+    def test_missing_required_key_cannot_consume_or_grant_reward(self):
+        self.assertFalse(database.grant_reward_once(
+            42, "world_chest_done_0_0", 20, 15,
+            item="scrap_metal", consume_item="common_key",
+        ))
+        player, progress = self.read_state()
+        self.assertEqual(player[6], "iron_sword")
+        self.assertNotIn("world_chest_done_0_0", json.loads(progress[1]))
+
     def test_item_reward_and_marker_are_committed_once_together(self):
         self.assertTrue(database.grant_reward_once(
             42, "quest_potion_rewarded", item="health_potion"
