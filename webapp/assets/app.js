@@ -1021,7 +1021,7 @@
         missingKey
           ? "🔒 НУЖЕН КЛЮЧ · " + (world.chest.required_key_name || "НЕИЗВЕСТЕН")
           : world.chest.pending
-            ? "🔓 ОТКРЫТЬ · " + world.chest.name.toUpperCase()
+            ? (world.chest.id === "cursed" ? "🔮 ИСПОЛЬЗОВАТЬ ПЕЧАТЬ · ОТКРЫТЬ" : "🔓 ОТКРЫТЬ · " + world.chest.name.toUpperCase())
             : "🎁 ОБНАРУЖИТЬ · " + world.chest.name.toUpperCase());
       chestButton.type = "button";
       chestButton.disabled = missingKey;
