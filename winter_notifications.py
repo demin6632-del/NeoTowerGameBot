@@ -20,6 +20,7 @@ logger = logging.getLogger("neotower.winter_notifications")
 
 POLL_SECONDS = 10
 LOCAL_DAILY_NOTICE_HOUR = 9
+FIREWORKS_MESSAGE_EFFECT_ID = "5107584321108051014"
 
 
 def _events_for_date(today: date):
@@ -123,7 +124,17 @@ async def _deliver_to_user(bot, event_key, message, user_id):
                     "Твой новогодний подарок автоматически начисляется персонажу:",
                     "Твой новогодний подарок уже был получен ранее:",
                 )
-        await bot.send_message(user_id, message)
+        if event_key == "new_year_midnight":
+            try:
+                await bot.send_message(
+                    user_id, message,
+                    message_effect_id=FIREWORKS_MESSAGE_EFFECT_ID,
+                )
+            except TelegramBadRequest:
+                # Unsupported message effects must not block the greeting.
+                await bot.send_message(user_id, message)
+        else:
+            await bot.send_message(user_id, message)
         _mark_sent(event_key, user_id)
         await asyncio.sleep(0.05)
     except (TelegramForbiddenError, TelegramNotFound, TelegramBadRequest) as exc:
