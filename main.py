@@ -1006,11 +1006,17 @@ async def _world_choice_unlocked(callback: CallbackQuery):
     def save_flags():
         set_story_progress(uid, state["scene"], flags, state["completed"])
 
+    def tile_keyboard_for_player(x, y, current_flags):
+        return tile_keyboard(
+            x, y, current_flags,
+            timezone_name=get_player_timezone(uid),
+        )
+
     if len(action) == 2 and action[1] == "new_year_scene":
         result = await perform_world_action(uid, "new_year_scene")
         if not result.get("ok"):
             messages = {
-                "new_year_event_inactive": "Праздничный алтарь открывается только в новогоднюю полночь по времени Хельсинки.",
+                "new_year_event_inactive": "Праздничный алтарь открывается только в новогоднюю полночь по твоему местному времени.",
                 "new_year_event_not_here": "Праздничный алтарь находится в Затерянном зимнем святилище (X:0, Y:-2).",
             }
             await callback.answer(messages.get(result.get("error"), "Событие сейчас недоступно."), show_alert=True)
@@ -1035,7 +1041,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         await callback.answer("Новогодний подарок получен!")
         if "new_year_midnight_claimed" not in flags:
             flags.append("new_year_midnight_claimed")
-        await visual_answer(callback.message, result["title"] + "\n\n" + result["message"], reply_markup=tile_keyboard(0, -2, flags))
+        await visual_answer(callback.message, result["title"] + "\n\n" + result["message"], reply_markup=tile_keyboard_for_player(0, -2, flags))
         return
 
     if len(action) == 2 and action[1] == "winter_merchant":
@@ -1102,7 +1108,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
                 await callback.answer("Это уже не твоё текущее местоположение.", show_alert=True)
                 return
             await callback.answer()
-        await visual_answer(callback.message, tile_text(x, y, flags), reply_markup=tile_keyboard(x, y, flags))
+        await visual_answer(callback.message, tile_text(x, y, flags), reply_markup=tile_keyboard_for_player(x, y, flags))
         return
 
     if len(action) == 4 and action[1] == "search_at":
@@ -1131,7 +1137,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             await callback.answer("Ты уже исследовал это место.")
             await callback.message.answer(
                 "Здесь больше нет найденных припасов. Но можно отправиться дальше.",
-                reply_markup=tile_keyboard(x, y, list(get_story_progress(uid)["flags"])),
+                reply_markup=tile_keyboard_for_player(x, y, list(get_story_progress(uid)["flags"])),
             )
             return
 
@@ -1157,7 +1163,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         await visual_answer(
             callback.message,
             discovery_text,
-            reply_markup=tile_keyboard(x, y, updated_flags),
+            reply_markup=tile_keyboard_for_player(x, y, updated_flags),
         )
         return
 
@@ -1215,7 +1221,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         await visual_answer(
             callback.message,
             message,
-            reply_markup=tile_keyboard(x, y, updated_flags),
+            reply_markup=tile_keyboard_for_player(x, y, updated_flags),
         )
         return
 
@@ -1241,7 +1247,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             message += f"\nТравма: −{result['hp_damage']} HP."
         await callback.answer("Попытка завершена.")
         await visual_answer(callback.message, message,
-                            reply_markup=tile_keyboard(x, y, list(get_story_progress(uid)["flags"])))
+                            reply_markup=tile_keyboard_for_player(x, y, list(get_story_progress(uid)["flags"])))
         return
 
     if len(action) == 2 and action[1] == "remove_curse":
@@ -1303,7 +1309,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         await visual_answer(
             callback.message,
             message,
-            reply_markup=tile_keyboard(x, y, updated_flags),
+            reply_markup=tile_keyboard_for_player(x, y, updated_flags),
         )
         return
 
@@ -1325,7 +1331,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         if result.get("status") == "winter_done":
             quest_flags = list(get_story_progress(uid)["flags"])
             if "winter_quest_done" in quest_flags:
-                await visual_answer(callback.message, result["message"], reply_markup=tile_keyboard(x, y, quest_flags))
+                await visual_answer(callback.message, result["message"], reply_markup=tile_keyboard_for_player(x, y, quest_flags))
             else:
                 started = "winter_quest_started" in quest_flags
                 ready = "world_found_0_-4" in quest_flags and "world_found_1_-4" in quest_flags
@@ -1349,7 +1355,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         await callback.answer("Задание обновлено!")
         if result.get("status") == "winter_quest_completed":
             message = result["message"] + f"\n\nПолучено: +{result['xp']} XP · +{result['credits']} кредитов · ❄️ Снежный осколок ×{result['item_quantity']}."
-            await visual_answer(callback.message, message, reply_markup=tile_keyboard(0, -2, updated_flags))
+            await visual_answer(callback.message, message, reply_markup=tile_keyboard_for_player(0, -2, updated_flags))
         else:
             ready = "world_found_0_-4" in updated_flags and "world_found_1_-4" in updated_flags
             await visual_answer(callback.message, result["message"], reply_markup=winter_quest_keyboard(True, ready))
@@ -1367,7 +1373,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         await callback.answer("След знаменосца открыт!")
         await visual_answer(
             callback.message, result["message"],
-            reply_markup=tile_keyboard(1, -8, list(get_story_progress(uid)["flags"])),
+            reply_markup=tile_keyboard_for_player(1, -8, list(get_story_progress(uid)["flags"])),
         )
         return
 
@@ -1384,7 +1390,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="🏰 Спросить о Второй Башне", callback_data="world:bearer_choice:tower")],
             [InlineKeyboardButton(text="🚪 Спросить, кто сумел выйти", callback_data="world:bearer_choice:exit")],
-        ]) if result.get("status") == "bearer_encounter" else tile_keyboard(3, -8, list(get_story_progress(uid)["flags"]))
+        ]) if result.get("status") == "bearer_encounter" else tile_keyboard_for_player(3, -8, list(get_story_progress(uid)["flags"]))
         await callback.answer("Последний знаменосец заговорил.")
         await visual_answer(callback.message, result["message"], reply_markup=keyboard)
         return
@@ -1397,7 +1403,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         await callback.answer("Ответ сохранён.")
         await visual_answer(
             callback.message, result["message"],
-            reply_markup=tile_keyboard(3, -8, list(get_story_progress(uid)["flags"])),
+            reply_markup=tile_keyboard_for_player(3, -8, list(get_story_progress(uid)["flags"])),
         )
         return
 
@@ -1414,7 +1420,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         await callback.answer("Глава завершена!")
         await visual_answer(
             callback.message, result["message"] + reward,
-            reply_markup=tile_keyboard(1, -8, list(get_story_progress(uid)["flags"])),
+            reply_markup=tile_keyboard_for_player(1, -8, list(get_story_progress(uid)["flags"])),
         )
         return
 
@@ -1430,7 +1436,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         await callback.answer("Новая глава открыта!")
         await visual_answer(
             callback.message, result["message"],
-            reply_markup=tile_keyboard(1, -8, list(get_story_progress(uid)["flags"])),
+            reply_markup=tile_keyboard_for_player(1, -8, list(get_story_progress(uid)["flags"])),
         )
         return
 
@@ -1456,7 +1462,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             await callback.answer("Выбор уже сохранён.")
             await visual_answer(
                 callback.message, result["message"],
-                reply_markup=tile_keyboard(2, -8, list(get_story_progress(uid)["flags"])),
+                reply_markup=tile_keyboard_for_player(2, -8, list(get_story_progress(uid)["flags"])),
             )
         return
 
@@ -1468,7 +1474,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         await callback.answer("Выбор сохранён.")
         await visual_answer(
             callback.message, result["message"],
-            reply_markup=tile_keyboard(2, -8, list(get_story_progress(uid)["flags"])),
+            reply_markup=tile_keyboard_for_player(2, -8, list(get_story_progress(uid)["flags"])),
         )
         return
 
@@ -1485,7 +1491,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         await callback.answer("Глава завершена!")
         await visual_answer(
             callback.message, result["message"] + reward,
-            reply_markup=tile_keyboard(1, -8, list(get_story_progress(uid)["flags"])),
+            reply_markup=tile_keyboard_for_player(1, -8, list(get_story_progress(uid)["flags"])),
         )
         return
 
@@ -1505,7 +1511,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             f"📜 ГЛАВА {result['chapter']}/14 · {result['title']}\n\n"
             f"{result['message']}\n\n{result['task']}\n\n"
             f"Цель: координаты ({result['x']}, {result['y']}). После исследования вернись к маяку.",
-            reply_markup=tile_keyboard(0, -2, list(get_story_progress(uid)["flags"])),
+            reply_markup=tile_keyboard_for_player(0, -2, list(get_story_progress(uid)["flags"])),
         )
         return
 
@@ -1527,7 +1533,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         await visual_answer(
             callback.message,
             f"📜 ГЛАВА {result['chapter']}/14 · {result['title']}\n\n{result['message']}{reward}",
-            reply_markup=tile_keyboard(0, -2, list(get_story_progress(uid)["flags"])),
+            reply_markup=tile_keyboard_for_player(0, -2, list(get_story_progress(uid)["flags"])),
         )
         return
 
@@ -1566,7 +1572,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         )
         await visual_answer(
             callback.message, result["message"] + "\n\n" + reward_text,
-            reply_markup=tile_keyboard(0, -2, updated_flags),
+            reply_markup=tile_keyboard_for_player(0, -2, updated_flags),
         )
         return
     if len(action) == 4 and action[1] == "encounter_at":
@@ -1647,7 +1653,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         await visual_answer(
             callback.message,
             event_text,
-            reply_markup=tile_keyboard(x, y, updated_flags),
+            reply_markup=tile_keyboard_for_player(x, y, updated_flags),
         )
         return
 
@@ -1750,7 +1756,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         await callback.answer("Воспоминание записано." if not result["repeat"] else "Вы уже говорили об этом.")
         await callback.message.answer(
             result["message"],
-            reply_markup=tile_keyboard(*position_from_flags(flags), flags),
+            reply_markup=tile_keyboard_for_player(*position_from_flags(flags), flags),
         )
         return
 
@@ -1782,7 +1788,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
                        if result.get("xp") or result.get("credits") else "")
         await callback.message.answer(
             npc_names[npc_id] + "\n\n" + result["message"] + reward_text,
-            reply_markup=tile_keyboard(*position_from_flags(flags), flags),
+            reply_markup=tile_keyboard_for_player(*position_from_flags(flags), flags),
         )
         return
 

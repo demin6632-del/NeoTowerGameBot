@@ -494,7 +494,7 @@ def coordinate_map_keyboard(flags):
     rows.append([InlineKeyboardButton(text="📍 Где я нахожусь", callback_data=f"world:here:{x}:{y}")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
-def tile_keyboard(x, y, flags):
+def tile_keyboard(x, y, flags, timezone_name=None):
     x, y = int(x), int(y)
     key = coordinate_key(x, y)
     found = f"world_found_{key}" in flags
@@ -533,7 +533,7 @@ def tile_keyboard(x, y, flags):
                 callback_data="world:winter_merchant",
             )])
         from new_year_event import new_year_event_active
-        if new_year_event_active() and "new_year_midnight_claimed" not in flags:
+        if new_year_event_active(timezone_name=timezone_name) and "new_year_midnight_claimed" not in flags:
             rows.append([InlineKeyboardButton(
                 text="🔔 Встретить Новый год · Полночь над Бездной",
                 callback_data="world:new_year_scene",
