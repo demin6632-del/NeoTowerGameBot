@@ -1034,6 +1034,30 @@
         winterPanel.append(enterWinter);
       }
       actions.append(winterPanel);
+      if (winter.done && winter.quest) {
+        const questPanel = element("div", "story-panel world-event-panel");
+        questPanel.append(element("div", "eyebrow", "ЗИМНЕЕ ПОРУЧЕНИЕ"));
+        questPanel.append(element("h3", "", "📜 Следы ледяного дозора"));
+        if (winter.quest.done) {
+          questPanel.append(element("p", "story-narrative", "Два сигнальных знака восстановлены. На карте проявился след источника ледяной бури."));
+        } else if (!winter.quest.started) {
+          questPanel.append(element("p", "story-narrative", "Пробудившийся маяк открыл старую карту дозора. Прими поручение, чтобы восстановить два сигнальных знака."));
+          const accept = element("button", "world-explore-button", "📜 ПРИНЯТЬ ЗАДАНИЕ");
+          accept.type = "button";
+          accept.addEventListener("click", () => worldAction("winter_quest_start", accept));
+          questPanel.append(accept);
+        } else {
+          questPanel.append(element("p", "story-narrative", "Найди сигналы на координатах (0, −4) и (1, −4), затем вернись к маяку."));
+          questPanel.append(element("p", "story-narrative", `Северный знак: ${winter.quest.north_signal ? "найден" : "не найден"} · Ледяная тропа: ${winter.quest.trail_signal ? "найдена" : "не найдена"}`));
+          if (winter.quest.ready) {
+            const turnin = element("button", "world-explore-button", "🎁 ПЕРЕДАТЬ НАЙДЕННЫЕ СИГНАЛЫ");
+            turnin.type = "button";
+            turnin.addEventListener("click", () => worldAction("winter_quest_turnin", turnin));
+            questPanel.append(turnin);
+          }
+        }
+        actions.append(questPanel);
+      }
     }
     if (Number(state.player && state.player.curse_until || 0) > Math.floor(Date.now() / 1000)) {
       const curseButton = element("button", "item-action-button secondary", "🔮 СНЯТЬ ПРОКЛЯТИЕ · ПЕЧАТЬ");
