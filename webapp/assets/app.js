@@ -1307,7 +1307,7 @@
     card.append(gameImage(enemyAsset(battle.battle.enemy), "battle-enemy-art", battle.battle.enemy.name));
     card.append(element("h3", "", battle.battle.enemy.name));
     card.append(element("div", "battle-meta", battle.mode === "world"
-      ? "Случайная засада · Открытый мир · Без продвижения по Башне"
+      ? (battle.battle.enemy.boss ? "СЮЖЕТНЫЙ БОСС · WINTER OF ABYSS" : "Случайная засада · Открытый мир · Без продвижения по Башне")
       : "Противник · " + (battle.battle.boss ? "Босс" : "Обычный враг")));
     if (battle.battle.enemy.boss) {
       card.append(element("div", "battle-meta", battle.battle.enemy.phase_two
