@@ -531,13 +531,14 @@ def tile_keyboard(x, y, flags):
                 and (winter_event_active() or winter_event_completion_grace_active())):
             rows.append([InlineKeyboardButton(
                 text="📜 Продолжить 14-дневную зимнюю кампанию",
-                callback_data="world:winter_chapter",
+                callback_data="world:winter_chapter_start",
             )])
     if (x, y) == (1, -8):
         from winter_campaign import campaign_day
         from winter_event import winter_event_active
         if (winter_event_active() and campaign_day() >= 14
                 and "winter_campaign_done_13" in flags
+                and "winter_campaign_started_14" in flags
                 and "world_found_1_-8" in flags
                 and "winter_final_boss_done" not in flags):
             rows.append([InlineKeyboardButton(
