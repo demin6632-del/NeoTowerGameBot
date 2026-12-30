@@ -31,6 +31,7 @@ from world_service import perform_world_action
 from winter_event import winter_event_active, winter_event_completion_grace_active
 from winter_campaign import campaign_progress
 from winter_merchant import serialize_winter_merchant
+from new_year_event import new_year_event_active
 from quest_service import build_quest_log
 from skill_service import build_skill_tree, learn_skill
 from crafting_service import (build_crafting_catalog, build_upgrade_catalog, craft_item, upgrade_equipment, equipment_upgrade_levels)
@@ -545,6 +546,10 @@ async def world_handler(request):
         "winter_merchant": (serialize_winter_merchant(inventory)
                             if (x, y) == (0, -2) and "winter_sanctuary_done" in flags
                             and (winter_event_active() or winter_event_completion_grace_active()) else None),
+        "new_year_event": ({
+            "active": new_year_event_active(),
+            "claimed": "new_year_midnight_claimed" in flags,
+        } if (x, y) == (0, -2) else None),
         "winter_sanctuary": ({
             "active": winter_event_active(),
             "completion_grace": winter_event_completion_grace_active(),
