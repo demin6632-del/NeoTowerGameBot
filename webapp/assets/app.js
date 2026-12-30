@@ -1083,7 +1083,10 @@
             campaignPanel.append(element("p", "story-narrative", chapter.story));
             campaignPanel.append(element("p", "story-narrative", chapter.task));
             campaignPanel.append(element("p", "story-narrative", "Цель: (" + chapter.x + ", " + chapter.y + ")"));
-            if (chapter.location_found) {
+            if (chapter.day === 14 && !chapter.boss_defeated) {
+              campaignPanel.append(element("p", "story-narrative",
+                "Финальное испытание: доберись до координат (1, −8), исследуй зал и победи Сердце зимы. Только после победы можно получить награду последней главы."));
+            } else if (chapter.location_found) {
               const claim = element("button", "world-explore-button", "🎁 ЗАВЕРШИТЬ ГЛАВУ И ПОЛУЧИТЬ НАГРАДУ");
               claim.type = "button";
               claim.addEventListener("click", () => worldAction("winter_chapter", claim));
@@ -1095,6 +1098,15 @@
           actions.append(campaignPanel);
         }
       }
+    }
+    const winterCampaign = world.winter_campaign;
+    if (world.winter_event_active && world.position.x === 1 && world.position.y === -8
+        && winterCampaign && winterCampaign.next && winterCampaign.next.day === 14
+        && winterCampaign.next.location_found && !winterCampaign.next.boss_defeated) {
+      const bossButton = element("button", "world-explore-button", "❄️ БРОСИТЬ ВЫЗОВ · СЕРДЦЕ ЗИМЫ");
+      bossButton.type = "button";
+      bossButton.addEventListener("click", () => worldAction("winter_boss", bossButton));
+      actions.append(bossButton);
     }
     if (Number(state.player && state.player.curse_until || 0) > Math.floor(Date.now() / 1000)) {
       const curseButton = element("button", "item-action-button secondary", "🔮 СНЯТЬ ПРОКЛЯТИЕ · ПЕЧАТЬ");
@@ -3129,7 +3141,12 @@
         winter_campaign_locked: "Сначала заверши поручение «Следы ледяного дозора».",
         winter_event_inactive: "Зимнее событие завершено. Награды и прогресс сохранены.",
         winter_campaign_waiting: "Все доступные главы завершены. Следующая откроется в свой день.",
-        winter_chapter_location_missing: "Сначала исследуй координаты, указанные в текущей главе."
+        winter_chapter_location_missing: "Сначала исследуй координаты, указанные в текущей главе.",
+        winter_boss_locked: "Сначала заверши тринадцатую главу и дождись четырнадцатого дня.",
+        winter_boss_location_missing: "Сначала исследуй ледяной зал на координатах (1, −8).",
+        winter_boss_already_defeated: "Сердце зимы уже повержено.",
+        winter_boss_not_here: "Врата источника находятся в другой местности.",
+        winter_final_boss_required: "Сначала победи Сердце зимы, затем забери награду четырнадцатой главы."
       };
       state.worldNotice = messages[error.message] || "Не удалось выполнить действие. Обнови данные и попробуй снова.";
       state.world = await api("/api/v1/world");
