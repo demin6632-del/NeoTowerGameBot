@@ -2262,3 +2262,33 @@ footer { color: #7d8797; }
 @media (prefers-reduced-motion: reduce) {
   .winter-event-banner::before, .winter-event-banner::after { animation: none; }
 }
+
+/* New Year midnight celebration — full-screen, lightweight canvas fireworks. */
+.new-year-fireworks-overlay {
+  position: fixed; inset: 0; z-index: 9999; overflow: hidden;
+  display: grid; place-content: center; justify-items: center; gap: 12px;
+  padding: 24px; pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(10,18,31,.36), rgba(3,6,12,.78));
+  animation: new-year-overlay-in .7s ease-out both;
+}
+.new-year-fireworks-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.new-year-fireworks-title, .new-year-fireworks-subtitle {
+  position: relative; z-index: 1; text-align: center;
+  text-shadow: 0 2px 18px rgba(0,0,0,.9), 0 0 28px rgba(231,190,103,.55);
+}
+.new-year-fireworks-title {
+  color: #ffe4a6; font: 600 clamp(25px, 7vw, 42px)/1.15 Georgia,serif;
+  letter-spacing: .045em; animation: new-year-title-glow 2s ease-in-out infinite alternate;
+}
+.new-year-fireworks-subtitle {
+  max-width: 330px; color: #dcecff; font-size: 11px; font-weight: 850;
+  letter-spacing: .15em; line-height: 1.6;
+}
+@keyframes new-year-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes new-year-title-glow {
+  from { text-shadow: 0 2px 18px rgba(0,0,0,.9), 0 0 15px rgba(231,190,103,.35); }
+  to { text-shadow: 0 2px 18px rgba(0,0,0,.9), 0 0 34px rgba(231,190,103,.95); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .new-year-fireworks-overlay, .new-year-fireworks-title { animation: none; }
+}
