@@ -6,7 +6,8 @@ from new_year_event import new_year_notice_for_time
 
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramNotFound
 
-from database import connect
+from database import connect, grant_reward_once
+from new_year_event import HELSINKI
 
 logger = logging.getLogger("neotower.winter_notifications")
 
@@ -104,6 +105,12 @@ async def _deliver_event(bot, event_key, message):
         if _was_sent(event_key, user_id):
             continue
         try:
+            if event_key == "new_year_midnight":
+                # Shared one-time flag prevents altar and automatic delivery from duplicating the gift.
+                await asyncio.to_thread(
+                    grant_reward_once, user_id, "new_year_midnight_claimed",
+                    120, 100, item="snowflake_shard", item_quantity=5
+                )
             await bot.send_message(user_id, message)
             _mark_sent(event_key, user_id)
             await asyncio.sleep(0.05)
@@ -130,4 +137,11 @@ async def winter_notification_loop(bot):
             raise
         except Exception:
             logger.exception("Winter notification scheduler iteration failed")
-        await asyncio.sleep(POLL_SECONDS)
+        local_now = datetime.now(HELSINKI)
+        precise_window = (
+            (local_now.year == 2026 and local_now.month == 12 and local_now.day == 31
+             and local_now.hour == 23 and local_now.minute == 59 and local_now.second >= 50)
+            or (local_now.year == 2027 and local_now.month == 1 and local_now.day == 1
+                and local_now.hour == 0 and local_now.minute <= 1)
+        )
+        await asyncio.sleep(1 if precise_window else POLL_SECONDS)
