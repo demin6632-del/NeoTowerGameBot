@@ -337,7 +337,7 @@ async def on_startup(app: web.Application):
         winter_notification_loop(bot),
         name="winter-event-notifications",
     )
-    logger.info("Winter event notification scheduler started (UTC daily schedule)")
+    logger.info("NEXUS notification scheduler started (per-player local time)")
 
 async def on_cleanup(app: web.Application):
     # Do not delete the webhook here: during zero-downtime deploys an old
@@ -1009,7 +1009,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
         result = await perform_world_action(uid, "new_year_scene")
         if not result.get("ok"):
             messages = {
-                "new_year_event_inactive": "Праздничный алтарь открывается только в новогоднюю полночь по времени Хельсинки.",
+                "new_year_event_inactive": "Праздничный алтарь открывается только в новогоднюю полночь по твоему местному времени.",
                 "new_year_event_not_here": "Праздничный алтарь находится в Затерянном зимнем святилище (X:0, Y:-2).",
             }
             await callback.answer(messages.get(result.get("error"), "Событие сейчас недоступно."), show_alert=True)
