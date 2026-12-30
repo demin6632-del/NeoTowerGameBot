@@ -523,7 +523,7 @@ def tile_keyboard(x, y, flags):
     if (x, y) == (0, -2):
         from winter_event import winter_event_active, winter_event_completion_grace_active
         has_winter_progress = (
-            "winter_quest_started" in flags
+            ("winter_quest_started" in flags and "winter_quest_done" not in flags)
             or any(flag.startswith("winter_daily_pending_") for flag in flags)
         )
         if winter_event_active() or (winter_event_completion_grace_active() and has_winter_progress):
