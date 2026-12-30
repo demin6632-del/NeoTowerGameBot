@@ -257,7 +257,8 @@ async def perform_world_action(user_id, action, choice=None):
                 )
                 return {"ok": True, "status": "bearer_completed",
                         "title": "Последний знаменосец", "message": ending,
-                        "xp": 220, "credits": 160, "item": "standard_bearer_mark"}
+                        "xp": 220, "credits": 160, "item": "standard_bearer_mark",
+                        "material": "standard_bearer_mark", "material_quantity": 1}
         if action == "winter_boss":
             if not (winter_event_active() or (
                 winter_event_completion_grace_active()
