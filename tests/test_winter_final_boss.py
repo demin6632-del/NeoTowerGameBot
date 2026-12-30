@@ -39,7 +39,7 @@ class WinterFinalBossUnlockTests(unittest.IsolatedAsyncioTestCase):
     async def test_boss_is_locked_before_fourteenth_day(self):
         progress = {"scene": 0, "flags": [
             "world_pos_1_-8", "winter_quest_done", "winter_campaign_done_13",
-            "world_found_1_-8",
+            "winter_campaign_started_14", "world_found_1_-8",
         ], "completed": False}
         with patch("world_service.winter_event_active", return_value=True), patch(
             "world_service.campaign_day", return_value=13
@@ -54,7 +54,7 @@ class WinterFinalBossUnlockTests(unittest.IsolatedAsyncioTestCase):
     async def test_fourteenth_chapter_reward_requires_boss_victory(self):
         flags = [
             "world_pos_0_-2", "winter_sanctuary_done", "winter_quest_done",
-            "world_found_1_-8",
+            "winter_campaign_started_14", "world_found_1_-8",
         ] + [f"winter_campaign_done_{day}" for day in range(1, 14)]
         progress = {"scene": 0, "flags": flags, "completed": False}
         with patch("world_service.winter_event_active", return_value=True), patch(
