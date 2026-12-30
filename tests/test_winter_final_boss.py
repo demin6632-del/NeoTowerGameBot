@@ -100,6 +100,26 @@ class WinterFinalBossUnlockTests(unittest.IsolatedAsyncioTestCase):
         start_boss.assert_not_awaited()
 
 
+    async def test_started_final_boss_can_be_finished_on_grace_day(self):
+        progress = {"scene": 0, "flags": [
+            "world_pos_1_-8", "winter_quest_done", "winter_campaign_done_13",
+            "winter_campaign_started_14", "world_found_1_-8",
+        ], "completed": False}
+        started_state = {"enemy": {"name": "Сердце зимы — Первородный холод"}}
+        with patch("world_service.winter_event_active", return_value=False), patch(
+            "world_service.winter_event_completion_grace_active", return_value=True
+        ), patch("world_service.campaign_day", return_value=14), patch(
+            "world_service.get_story_progress", return_value=progress
+        ), patch("world_service.set_story_progress"), patch(
+            "combat_service.start_world_encounter",
+            new=AsyncMock(return_value={"ok": True, "state": started_state}),
+        ) as start_boss:
+            result = await perform_world_action(981008, "winter_boss")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["status"], "world_battle")
+        start_boss.assert_awaited_once()
+
+
 class WinterFinalBossCombatTests(unittest.IsolatedAsyncioTestCase):
     def _boss_state(self):
         return {
