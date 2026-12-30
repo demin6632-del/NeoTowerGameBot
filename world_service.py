@@ -47,7 +47,7 @@ def _next_event_serial(flags, key):
 
 async def perform_world_action(user_id, action, choice=None):
     """Perform one server-validated action at the player's persisted coordinates."""
-    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "force_open_chest", "remove_curse", "rest", "marta", "scout", "keeper", "mire", "cartographer", "winter_enter", "winter_resolve"}:
+    if action not in {"search", "event", "resolve_event", "trap", "resolve_trap", "chest", "open_chest", "force_open_chest", "remove_curse", "rest", "marta", "scout", "keeper", "mire", "cartographer", "winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin"}:
         return {"ok": False, "error": "invalid_world_action"}
 
     lock = world_action_locks.setdefault(user_id, asyncio.Lock())
@@ -57,7 +57,7 @@ async def perform_world_action(user_id, action, choice=None):
         x, y = position_from_flags(flags)
         key = coordinate_key(x, y)
 
-        if action in {"winter_enter", "winter_resolve"}:
+        if action in {"winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin"}:
             if not winter_event_active():
                 return {"ok": False, "error": "winter_event_inactive"}
             if (x, y) != (0, -2):
@@ -76,6 +76,28 @@ async def perform_world_action(user_id, action, choice=None):
                 {"id": "light_beacon", "label": "🔥 Зажечь древний маяк"},
                 {"id": "touch_altar", "label": "💠 Коснуться ледяного алтаря"},
             ]
+            if action == "winter_quest_start":
+                if done_flag not in flags:
+                    return {"ok": False, "error": "winter_sanctuary_not_awakened"}
+                if "winter_quest_done" in flags:
+                    return {"ok": True, "status": "winter_quest_done", "message": "Следы ледяного дозора уже восстановлены."}
+                if "winter_quest_started" not in flags:
+                    flags.append("winter_quest_started")
+                    await asyncio.to_thread(set_story_progress, user_id, progress["scene"], flags, progress["completed"])
+                return {"ok": True, "status": "winter_quest_started", "message": "📜 СЛЕДЫ ЛЕДЯНОГО ДОЗОРА\n\nКогда маяк вспыхнул, в его основании проявилась карта старого дозора. Два сигнальных знака всё ещё скрыты под снегом. Найди их на северном перевале (0, −4) и у ледяной тропы (1, −4), затем вернись к маяку."}
+            if action == "winter_quest_turnin":
+                if "winter_quest_started" not in flags or "winter_quest_done" in flags:
+                    return {"ok": False, "error": "winter_quest_unavailable"}
+                required = ["world_found_0_-4", "world_found_1_-4"]
+                if any(marker not in flags for marker in required):
+                    return {"ok": False, "error": "winter_quest_steps_incomplete"}
+                granted = await asyncio.to_thread(
+                    grant_reward_once, user_id, "winter_quest_done", 80, 60,
+                    item="snowflake_shard", item_quantity=3,
+                )
+                if not granted:
+                    return {"ok": False, "error": "winter_quest_already_rewarded"}
+                return {"ok": True, "status": "winter_quest_completed", "message": "✨ ДВА СИГНАЛА ВОССТАНОВЛЕНЫ\n\nСтарый дозор снова виден на карте Бездны. Из-под снега проступает знак, указывающий на источник ледяной бури.", "xp": 80, "credits": 60, "item_quantity": 3}
             if action == "winter_enter":
                 if done_flag in flags:
                     return {"ok": True, "status": "winter_done",
