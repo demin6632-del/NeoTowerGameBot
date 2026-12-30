@@ -518,6 +518,11 @@ def tile_keyboard(x, y, flags):
     event_label = story_sites.get((x, y), "🎲 Событие этой местности")
     rows.append([InlineKeyboardButton(text=event_label,
                                       callback_data=f"world:encounter_at:{x}:{y}")])
+    if any(isinstance(flag, str) and flag.startswith("world_curse_until_") for flag in flags):
+        rows.append([InlineKeyboardButton(
+            text="🔮 Снять проклятие · Печать",
+            callback_data="world:remove_curse",
+        )])
     chest = coordinate_chest(x, y)
     chest_done = f"world_chest_done_{key}" in flags
     chest_pending = f"world_chest_pending_{key}" in flags
