@@ -5,6 +5,16 @@
   const state = { questOffer: null, me: null, initialized: false, avatars: [], avatarImages: {}, avatarNotice: "", inventory: [], shop: [], world: null, quests: null, skills: null, crafting: null, upgrades: [], social: null, story: null, battle: null, battleRequest: null, battleNotice: "", worldNotice: "", feedbackNotice: "", feedbackStatus: null, feedbackStatusLoading: false, promoCodes: [], promoNotice: "", tab: "character", inventoryFilter: "all" };
   const $ = (id) => document.getElementById(id);
 
+  function configureWinterEvent() {
+    const banner = $("winter-event-banner");
+    if (!banner) return;
+    const now = new Date();
+    const start = new Date(2026, 11, 30, 0, 0, 0);
+    const end = new Date(2027, 0, 15, 0, 0, 0);
+    const active = now >= start && now < end;
+    banner.classList.toggle("hidden", !active);
+  }
+
   function show(id) {
     ["loading", "outside", "error", "game", "navigation", "nav-scroll-hint"].forEach((key) => $(key).classList.add("hidden"));
     $(id).classList.remove("hidden");
@@ -3170,5 +3180,6 @@
     tg.setBackgroundColor("#11100f");
     tg.disableVerticalSwipes && tg.disableVerticalSwipes();
   }
+  configureWinterEvent();
   load();
 })();
