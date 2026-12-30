@@ -10,6 +10,7 @@ from winter_event import winter_event_active, winter_event_completion_grace_acti
 from winter_campaign import campaign_day, next_campaign_chapter
 from winter_merchant import WINTER_MERCHANT_BY_ID, serialize_winter_merchant
 from new_year_event import new_year_event_active
+from timezone_preferences import get_player_timezone
 from regional_world_service import get_regional_world_state, get_territory_control_effect
 from world import (
     COORDINATE_EVENTS,
@@ -61,7 +62,8 @@ async def perform_world_action(user_id, action, choice=None):
         key = coordinate_key(x, y)
 
         if action in {"new_year_scene", "new_year_claim"}:
-            if not new_year_event_active():
+            timezone_name = await asyncio.to_thread(get_player_timezone, user_id)
+            if not new_year_event_active(timezone_name=timezone_name):
                 return {"ok": False, "error": "new_year_event_inactive"}
             if (x, y) != (0, -2):
                 return {"ok": False, "error": "new_year_event_not_here"}
@@ -75,7 +77,7 @@ async def perform_world_action(user_id, action, choice=None):
                         "второй зажигает золотые руны на стенах святилища. На двенадцатом ударе "
                         "над Башней вспыхивает сияние, а у основания маяка раскрывается праздничный алтарь. "
                         "«Новый год наступил. Пусть твой путь в Бездне станет светлее». "
-                        "Прикоснись к алтарю, чтобы забрать подарок. Он доступен до 00:30 по времени Хельсинки."
+                        "Прикоснись к алтарю, чтобы увидеть праздничную сцену. Он доступен до 00:30 по твоему местному времени."
                     ),
                     "claim_available": True,
                 }

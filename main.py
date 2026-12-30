@@ -30,6 +30,7 @@ from alpha_group_moderation import (configure_alpha_group, get_alpha_group_id, g
 from config import BOT_TOKEN
 from winter_event import winter_event_active
 from winter_notifications import init_winter_notification_storage, winter_notification_loop
+from timezone_preferences import (init_timezone_storage, get_player_timezone, set_player_timezone, mark_timezone_prompt_sent, timezone_picker_keyboard, timezone_picker_text)
 from winter_merchant import winter_merchant_keyboard, winter_merchant_text
 from player_stats import record_player_activity, mark_player_registered, get_player_statistics, record_onboarding_event
 from database import (
@@ -247,6 +248,7 @@ async def telegram_webhook(request: web.Request):
 async def on_startup(app: web.Application):
     init_db()
     init_winter_notification_storage()
+    init_timezone_storage()
     await bot.set_my_commands([
         BotCommand(command="start", description="🎮 Запуск"),
         BotCommand(command="app", description="🎮 Открыть NEXUS"),
@@ -298,6 +300,7 @@ async def on_startup(app: web.Application):
         BotCommand(command="next", description="🎯 Следующее действие"),
         BotCommand(command="guide", description="📖 Гайд"),
         BotCommand(command="settings", description="⚙️ Настройки"),
+        BotCommand(command="timezone", description="🕒 Часовой пояс уведомлений"),
         BotCommand(command="language", description="🌐 Язык"),
         BotCommand(command="save", description="💾 Сохранить бой"),
         BotCommand(command="about", description="ℹ️ Об игре"),
@@ -2848,7 +2851,62 @@ async def guide_command(message: Message):
 
 @dp.message(Command("settings"))
 async def settings_command(message: Message):
-    await message.answer("⚙️ НАСТРОЙКИ\n\nЯзык: русский\nУведомления: стандартные.")
+    timezone_name = get_player_timezone(message.from_user.id)
+    status = timezone_name or "не выбран — пока действует прежнее расписание"
+    await message.answer(
+        "⚙️ НАСТРОЙКИ\n\nЯзык: русский\nЧасовой пояс: " + status +
+        "\n\nВыбери часовой пояс, чтобы получать все запланированные уведомления по местному времени.",
+        reply_markup=timezone_picker_keyboard(),
+    )
+
+
+@dp.message(Command("timezone"))
+async def timezone_command(message: Message):
+    raw = (message.text or "").partition(" ")[2].strip()
+    if raw:
+        if not set_player_timezone(message.from_user.id, raw):
+            await message.answer(
+                "Не удалось распознать часовой пояс. Используй IANA-формат, например /timezone Europe/Moscow, "
+                "или выбери регион кнопками через /timezone."
+            )
+            return
+        await message.answer(timezone_picker_text(raw))
+        return
+    current = get_player_timezone(message.from_user.id)
+    await message.answer(timezone_picker_text(current), reply_markup=timezone_picker_keyboard())
+
+
+@dp.callback_query(lambda c: c.data == "timezone:home")
+async def timezone_home_callback(callback: CallbackQuery):
+    await callback.answer()
+    current = get_player_timezone(callback.from_user.id)
+    await callback.message.answer(timezone_picker_text(current), reply_markup=timezone_picker_keyboard())
+
+
+@dp.callback_query(lambda c: c.data == "timezone:manual")
+async def timezone_manual_callback(callback: CallbackQuery):
+    await callback.answer()
+    await callback.message.answer(timezone_picker_text(manual=True))
+
+
+@dp.callback_query(lambda c: c.data and c.data.startswith("timezone:group:"))
+async def timezone_group_callback(callback: CallbackQuery):
+    group = callback.data.rsplit(":", 1)[-1]
+    await callback.answer()
+    await callback.message.answer(
+        "🕒 Выбери свой часовой пояс:",
+        reply_markup=timezone_picker_keyboard(group),
+    )
+
+
+@dp.callback_query(lambda c: c.data and c.data.startswith("timezone:set:"))
+async def timezone_set_callback(callback: CallbackQuery):
+    timezone_name = callback.data[len("timezone:set:"):]
+    if not set_player_timezone(callback.from_user.id, timezone_name):
+        await callback.answer("Не удалось сохранить часовой пояс.", show_alert=True)
+        return
+    await callback.answer("Часовой пояс сохранён.")
+    await callback.message.answer(timezone_picker_text(timezone_name))
 
 
 @dp.message(Command("language"))
@@ -2922,6 +2980,12 @@ async def start(message: Message):
             "Выбери следующий шаг в Бездне.",
             reply_markup=main_keyboard()
         )
+        if not get_player_timezone(message.from_user.id):
+            await message.answer(
+                timezone_picker_text(),
+                reply_markup=timezone_picker_keyboard(),
+            )
+            mark_timezone_prompt_sent(message.from_user.id)
     else:
         await message.answer(
             "🜂 СОЗДАНИЕ ГЕРОЯ\n"
@@ -2975,6 +3039,11 @@ async def choose_hero(callback: CallbackQuery):
             "Основной сюжет необязателен и не ограничивает исследование.",
             _new_player_ready_keyboard()
         )
+        await callback.message.answer(
+            timezone_picker_text(),
+            reply_markup=timezone_picker_keyboard(),
+        )
+        mark_timezone_prompt_sent(callback.from_user.id)
 
     await callback.answer()
 

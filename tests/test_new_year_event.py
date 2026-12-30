@@ -18,6 +18,15 @@ class NewYearEventWindowTests(unittest.TestCase):
     def test_event_is_closed_before_new_year(self):
         self.assertFalse(new_year_event_active(datetime(2026, 12, 31, 23, 59, tzinfo=HELSINKI)))
 
+    def test_event_window_uses_moscow_local_midnight(self):
+        moscow = ZoneInfo("Europe/Moscow")
+        self.assertTrue(new_year_event_active(datetime(2027, 1, 1, 0, 0, tzinfo=moscow)))
+        self.assertTrue(new_year_event_active(datetime(2027, 1, 1, 0, 29, tzinfo=moscow)))
+        self.assertFalse(new_year_event_active(datetime(2027, 1, 1, 0, 30, tzinfo=moscow)))
+
+    def test_event_does_not_repeat_in_future_years(self):
+        self.assertFalse(new_year_event_active(datetime(2028, 1, 1, 0, 0, tzinfo=HELSINKI)))
+
     def test_countdown_notice_starts_at_2350(self):
         notice = new_year_notice_for_time(datetime(2026, 12, 31, 23, 50, tzinfo=HELSINKI))
         self.assertEqual(notice[0], "new_year_countdown")
