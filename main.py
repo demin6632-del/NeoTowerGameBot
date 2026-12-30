@@ -1326,7 +1326,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             }
             await callback.answer(messages.get(result.get("error"), "Знак пока нельзя передать."), show_alert=True)
             return
-        reward = f"\\n\\nПолучено: +{result['xp']} XP · +{result['credits']} кредитов\\n{ITEMS[result['item']]['name']} ×1"
+        reward = f"\n\nПолучено: +{result['xp']} XP · +{result['credits']} кредитов\n{ITEMS[result['item']]['name']} ×1"
         await callback.answer("Глава завершена!")
         await visual_answer(
             callback.message, result["message"] + reward,
@@ -1397,7 +1397,7 @@ async def _world_choice_unlocked(callback: CallbackQuery):
             }
             await callback.answer(messages.get(result.get("error"), "Свидетельство пока нельзя передать."), show_alert=True)
             return
-        reward = f"\\n\\nПолучено: +{result['xp']} XP · +{result['credits']} кредитов\\n{ITEMS[result['item']]['name']} ×1"
+        reward = f"\n\nПолучено: +{result['xp']} XP · +{result['credits']} кредитов\n{ITEMS[result['item']]['name']} ×1"
         await callback.answer("Глава завершена!")
         await visual_answer(
             callback.message, result["message"] + reward,
