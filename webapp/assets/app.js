@@ -3178,7 +3178,7 @@
         state.questOffer = null;
       }
       const lootNotice = result.loot_tier_label ? " · Класс добычи: " + result.loot_tier_label.toLowerCase() : "";
-      const materialNames = { scrap_metal: "металлолом", beast_hide: "шкура чудовища", abyss_crystal: "кристалл Бездны" };
+      const materialNames = { scrap_metal: "металлолом", beast_hide: "шкура чудовища", abyss_crystal: "кристалл Бездны", echo_fragment: "Осколок Эха" };
       const materialQuantity = Math.max(1, Number(result.material_quantity) || 1);
       const materialSuffix = materialQuantity > 1 ? " ×" + materialQuantity : "";
       const materialNotice = result.material ? " Получен материал: " + (materialNames[result.material] || result.material) + materialSuffix + "." : "";
