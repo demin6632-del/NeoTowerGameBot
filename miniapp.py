@@ -511,6 +511,7 @@ async def world_handler(request):
             "landmark": tile["landmark"],
         },
         "winter_event_active": winter_event_active(),
+        "winter_event_completion_grace": winter_event_completion_grace_active(),
         "winter_campaign": campaign_progress(flags) if "winter_quest_done" in flags else None,
         "winter_sanctuary": ({
             "active": winter_event_active(),
