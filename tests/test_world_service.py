@@ -33,6 +33,54 @@ class WorldServiceTests(unittest.IsolatedAsyncioTestCase):
         from world_service import _next_event_serial
         self.assertEqual(_next_event_serial(["world_event_seen_0_0_4"], "0_0"), 5)
 
+    async def test_coordinate_chest_spawn_is_stable(self):
+        from world import coordinate_chest
+        self.assertEqual(coordinate_chest(0, 0), coordinate_chest(0, 0))
+        self.assertEqual(coordinate_chest(0, 0)["id"], "ordinary")
+
+    async def test_chest_discovery_persists_pending_marker(self):
+        chest = {"id": "ordinary", "name": "Обычный сундук",
+                 "description": "Старый сундук.", "image": "props/iron_chest.png"}
+        with patch("world_service.get_story_progress", return_value=PLAYER_PROGRESS), patch(
+            "world_service.coordinate_chest", return_value=chest
+        ), patch("world_service.set_story_progress") as save:
+            result = await perform_world_action(42, "chest")
+        self.assertEqual(result["status"], "chest_discovered")
+        self.assertIn("world_chest_pending_0_0", save.call_args.args[2])
+
+    async def test_open_chest_grants_stable_reward_once(self):
+        chest = {"id": "ordinary", "name": "Обычный сундук"}
+        reward_data = {
+            "xp": 20, "credits": 30, "material": "scrap_metal",
+            "material_quantity": 2, "bonus_item": "health_potion",
+            "bonus_quantity": 1, "loot_tier": "common",
+            "loot_tier_label": "Обычная",
+        }
+        progress = {**PLAYER_PROGRESS, "flags": ["world_chest_pending_0_0"]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.coordinate_chest", return_value=chest
+        ), patch("world_service.coordinate_chest_reward", return_value=reward_data), patch(
+            "world_service.grant_reward_once", return_value=True
+        ) as grant:
+            result = await perform_world_action(42, "open_chest")
+        self.assertEqual(result["status"], "chest_opened")
+        self.assertEqual(grant.call_args.args[1], "world_chest_done_0_0")
+        self.assertEqual(grant.call_args.kwargs["item"], "scrap_metal")
+        self.assertEqual(grant.call_args.kwargs["item_quantity"], 2)
+        self.assertEqual(grant.call_args.kwargs["extra_items"], {"health_potion": 1})
+        self.assertEqual(grant.call_args.kwargs["remove_flags"], ["world_chest_pending_0_0"])
+
+    async def test_chest_cannot_be_opened_twice(self):
+        chest = {"id": "ordinary", "name": "Обычный сундук"}
+        progress = {**PLAYER_PROGRESS, "flags": ["world_chest_done_0_0"]}
+        with patch("world_service.get_story_progress", return_value=progress), patch(
+            "world_service.coordinate_chest", return_value=chest
+        ), patch("world_service.grant_reward_once") as grant:
+            result = await perform_world_action(42, "open_chest")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error"], "chest_unavailable")
+        grant.assert_not_called()
+
     async def test_coordinate_search_uses_stable_reward_marker(self):
         with patch("world_service.get_story_progress", return_value=PLAYER_PROGRESS), patch(
             "world_service.grant_reward_once", return_value=True
