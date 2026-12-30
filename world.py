@@ -556,12 +556,7 @@ def tile_keyboard(x, y, flags):
                 )])
     if ("winter_final_boss_done" in flags and "winter_campaign_done_14" in flags
             and (x, y) == (1, -8)):
-        if "abyss_echoes_chapter_1_done" in flags:
-            rows.append([InlineKeyboardButton(
-                text="🔹 Эхо за пределами Бездны · завершено",
-                callback_data="world:here:1:-8",
-            )])
-        elif "abyss_echoes_started" not in flags:
+        if "abyss_echoes_chapter_1_done" not in flags and "abyss_echoes_started" not in flags:
             rows.append([InlineKeyboardButton(
                 text="🔹 Исследовать след за ледяной завесой",
                 callback_data="world:echo_start",
