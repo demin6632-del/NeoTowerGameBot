@@ -1003,6 +1003,36 @@ async def _world_choice_unlocked(callback: CallbackQuery):
     def save_flags():
         set_story_progress(uid, state["scene"], flags, state["completed"])
 
+    if len(action) == 2 and action[1] == "new_year_scene":
+        result = await perform_world_action(uid, "new_year_scene")
+        if not result.get("ok"):
+            messages = {
+                "new_year_event_inactive": "Праздничный алтарь открывается только в новогоднюю полночь по времени Хельсинки.",
+                "new_year_event_not_here": "Праздничный алтарь находится в Затерянном зимнем святилище (X:0, Y:-2).",
+            }
+            await callback.answer(messages.get(result.get("error"), "Событие сейчас недоступно."), show_alert=True)
+            return
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="🎁 Прикоснуться к праздничному алтарю", callback_data="world:new_year_claim")
+        ]])
+        await callback.answer("Колокол пробудился!")
+        await visual_answer(callback.message, result["title"] + "\\n\\n" + result["message"], reply_markup=keyboard)
+        return
+
+    if len(action) == 2 and action[1] == "new_year_claim":
+        result = await perform_world_action(uid, "new_year_claim")
+        if not result.get("ok"):
+            messages = {
+                "new_year_event_inactive": "Время праздничного алтаря истекло.",
+                "new_year_event_not_here": "Подарок можно получить только у алтаря святилища.",
+                "new_year_event_already_claimed": "Ты уже получил свой новогодний подарок.",
+            }
+            await callback.answer(messages.get(result.get("error"), "Подарок получить не удалось."), show_alert=True)
+            return
+        await callback.answer("Новогодний подарок получен!")
+        await visual_answer(callback.message, result["title"] + "\\n\\n" + result["message"], reply_markup=tile_keyboard(0, -2, get_story_progress(uid)["flags"]))
+        return
+
     if len(action) == 2 and action[1] == "winter_merchant":
         result = await perform_world_action(uid, "winter_merchant")
         if not result.get("ok"):
