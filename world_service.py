@@ -58,7 +58,7 @@ async def perform_world_action(user_id, action, choice=None):
         x, y = position_from_flags(flags)
         key = coordinate_key(x, y)
 
-        if action in {"winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin"}:
+        if action in {"winter_enter", "winter_resolve", "winter_quest_start", "winter_quest_turnin", "winter_chapter"}:
             if action == "winter_quest_turnin":
                 if not (winter_event_active() or winter_event_completion_grace_active()):
                     return {"ok": False, "error": "winter_event_inactive"}
