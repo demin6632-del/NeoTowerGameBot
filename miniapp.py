@@ -32,6 +32,7 @@ from winter_event import winter_event_active, winter_event_completion_grace_acti
 from winter_campaign import campaign_progress
 from winter_merchant import serialize_winter_merchant
 from new_year_event import new_year_event_active
+from timezone_preferences import get_player_timezone
 from quest_service import build_quest_log
 from skill_service import build_skill_tree, learn_skill
 from crafting_service import (build_crafting_catalog, build_upgrade_catalog, craft_item, upgrade_equipment, equipment_upgrade_levels)
@@ -345,6 +346,7 @@ async def me_handler(request):
             "avatar_url": "/app/assets/founder-avatar.webp" if is_founder else None,
         },
         "promo_access": {"is_creator": _is_creator_account(telegram_user["id"])},
+        "timezone": get_player_timezone(telegram_user["id"]),
     })
 
 
@@ -547,7 +549,7 @@ async def world_handler(request):
                             if (x, y) == (0, -2) and "winter_sanctuary_done" in flags
                             and (winter_event_active() or winter_event_completion_grace_active()) else None),
         "new_year_event": ({
-            "active": new_year_event_active(),
+            "active": new_year_event_active(timezone_name=get_player_timezone(telegram_user['id'])),
             "claimed": "new_year_midnight_claimed" in flags,
         } if (x, y) == (0, -2) else None),
         "winter_sanctuary": ({
