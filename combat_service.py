@@ -60,7 +60,9 @@ async def start_world_encounter(user_id, pending_flag, reward_flag, xp_reward=26
             "battle_id": uuid.uuid4().hex, "mode": "world",
             "world_encounter": {"pending_flag": pending_flag, "reward_flag": reward_flag,
                 "xp_reward": int(xp_reward), "credit_reward": int(credit_reward),
-                "loot_tier": enemy_config.get("loot_tier", "common")},
+                "loot_tier": enemy_config.get("loot_tier", "common"),
+                "extra_items": dict(enemy_config.get("extra_items") or {}),
+                "extra_flags": list(enemy_config.get("extra_flags") or [])},
             "enemy": {
                 "name": enemy_name, "hp": enemy_hp, "damage": enemy_damage,
                 "enemy_armor": int(enemy_config.get("armor", 2)), "reward": 0,
@@ -145,7 +147,8 @@ async def _execute_battle_action_once(user_id, action):
                 awarded = await asyncio.to_thread(grant_reward_once, user_id,
                     encounter.get("reward_flag", ""), int(encounter.get("xp_reward", 0)),
                     int(encounter.get("credit_reward", 0)), item=material_drop,
-                    extra_flags=extra_flags,
+                    extra_flags=extra_flags + list(encounter.get("extra_flags") or []),
+                    extra_items=encounter.get("extra_items") or None,
                     remove_flags=[encounter.get("pending_flag", "")])
                 if awarded:
                     await asyncio.to_thread(record_alpha_test_activity, user_id, "battle")
