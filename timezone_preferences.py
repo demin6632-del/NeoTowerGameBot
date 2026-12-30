@@ -88,6 +88,12 @@ def init_timezone_storage():
                 updated_at BIGINT NOT NULL
             )"""
         )
+        db.execute(
+            """CREATE TABLE IF NOT EXISTS timezone_prompt_deliveries (
+                user_id BIGINT PRIMARY KEY,
+                sent_at BIGINT NOT NULL
+            )"""
+        )
         db.commit()
     finally:
         db.close()
@@ -178,3 +184,28 @@ def timezone_picker_text(current_timezone=None, manual=False):
         "и новогодние подарки по местному времени.\n"
         "Персонаж и игровой прогресс не изменятся."
     )
+
+
+def timezone_prompt_was_sent(user_id):
+    db = connect()
+    try:
+        row = db.execute(
+            "SELECT 1 AS sent FROM timezone_prompt_deliveries WHERE user_id=?",
+            (int(user_id),),
+        ).fetchone()
+        return bool(row)
+    finally:
+        db.close()
+
+
+def mark_timezone_prompt_sent(user_id):
+    db = connect()
+    try:
+        db.execute(
+            """INSERT INTO timezone_prompt_deliveries(user_id,sent_at)
+               VALUES(?,?) ON CONFLICT(user_id) DO NOTHING""",
+            (int(user_id), int(datetime.now().timestamp())),
+        )
+        db.commit()
+    finally:
+        db.close()
