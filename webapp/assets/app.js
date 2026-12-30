@@ -735,6 +735,7 @@
   function enemyAsset(enemy) {
     const name = String(enemy && (enemy.name || enemy.id) || "").toLowerCase();
     // Boss-specific artwork uses the existing full-size PNG assets.
+    if (name.includes("сердце зимы") || name.includes("первородный холод")) return "enemies/ice_wraith.png";
     if (name.includes("executioner") || name.includes("палач")) return "enemies/abyss_lord.png";
     if (name.includes("ancient_dragon") || name.includes("dragon") || name.includes("дракон") || name.includes("winged")) return "enemies/winged_demon.png";
     if (name.includes("king_of_ash") || name.includes("king") || name.includes("король праха") || name.includes("король_праха")) return "enemies/fire_demon.png";
