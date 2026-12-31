@@ -91,8 +91,8 @@ class LocalNotificationScheduleTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_calendar_notices_use_real_line_breaks(self):
         for event_key, message in _events_for_date(datetime(2027, 1, 15).date()):
-            self.assertNotIn("\\\\n", message)
-            self.assertIn("\\n\\n", message)
+            self.assertNotIn("\\n", message)
+            self.assertIn("\n\n", message)
 
     async def test_all_players_are_scheduled_in_same_poll(self):
         bot = object()
