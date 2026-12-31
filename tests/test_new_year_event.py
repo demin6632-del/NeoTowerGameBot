@@ -35,8 +35,22 @@ class NewYearEventWindowTests(unittest.TestCase):
         notice = new_year_notice_for_time(datetime(2027, 1, 1, 0, 0, tzinfo=HELSINKI))
         self.assertEqual(notice[0], "new_year_midnight")
 
-    def test_no_midnight_notice_after_first_minute(self):
-        self.assertIsNone(new_year_notice_for_time(datetime(2027, 1, 1, 0, 1, tzinfo=HELSINKI)))
+    def test_midnight_notice_catches_up_after_scheduler_delay(self):
+        notice = new_year_notice_for_time(datetime(2027, 1, 1, 0, 8, tzinfo=HELSINKI))
+        self.assertEqual(notice[0], "new_year_midnight")
+
+    def test_midnight_notice_window_ends_before_last_call(self):
+        notice = new_year_notice_for_time(datetime(2027, 1, 1, 0, 19, 59, tzinfo=HELSINKI))
+        self.assertEqual(notice[0], "new_year_midnight")
+        last_call = new_year_notice_for_time(datetime(2027, 1, 1, 0, 20, tzinfo=HELSINKI))
+        self.assertEqual(last_call[0], "new_year_last_call")
+
+    def test_last_call_catches_up_after_scheduler_delay(self):
+        notice = new_year_notice_for_time(datetime(2027, 1, 1, 0, 25, tzinfo=HELSINKI))
+        self.assertEqual(notice[0], "new_year_last_call")
+
+    def test_no_notice_after_altar_closes(self):
+        self.assertIsNone(new_year_notice_for_time(datetime(2027, 1, 1, 0, 30, tzinfo=HELSINKI)))
 
     def test_final_reminder_is_sent_at_0020(self):
         notice = new_year_notice_for_time(datetime(2027, 1, 1, 0, 20, tzinfo=HELSINKI))
