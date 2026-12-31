@@ -200,9 +200,19 @@ async def _deliver_player_schedule(bot, now_utc):
                         await _deliver_to_user(bot, event_key, message, user_id)
                 local_notice = new_year_notice_for_time(local_now, timezone_name)
             else:
+                local_now = now_utc.astimezone(ZoneInfo(DEFAULT_TIMEZONE))
                 for event_key, message in _events_for_date(now_utc.date()):
                     await _deliver_to_user(bot, event_key, message, user_id)
-                local_notice = new_year_notice_for_time(now_utc, DEFAULT_TIMEZONE)
+                local_notice = new_year_notice_for_time(local_now, DEFAULT_TIMEZONE)
+
+            # If Render or Telegram was unavailable at midnight, recover the
+            # one-time gift on the player's local New Year date. The database
+            # reward key makes this safe alongside the normal midnight path.
+            if local_now.date() == date(2027, 1, 1):
+                await asyncio.to_thread(
+                    grant_reward_once, user_id, "new_year_midnight_claimed",
+                    120, 100, item="snowflake_shard", item_quantity=5
+                )
             if local_notice:
                 await _deliver_to_user(bot, local_notice[0], local_notice[1], user_id)
 
