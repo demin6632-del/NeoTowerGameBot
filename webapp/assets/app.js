@@ -986,6 +986,35 @@
     }, 30000);
   }
 
+  let newYearWatchTimer = null;
+  let newYearWatchInFlight = false;
+
+  async function checkNewYearWindow() {
+    if (!state.initialized || document.visibilityState === "hidden" || newYearWatchInFlight) return;
+    newYearWatchInFlight = true;
+    try {
+      const world = await api("/api/v1/world");
+      state.world = world;
+      if (world.new_year_event && world.new_year_event.active) {
+        startNewYearFireworks();
+        if (state.tab === "world") renderTab("world");
+      }
+    } catch (_) {
+      // The watcher is best-effort and must never interrupt the game UI.
+    } finally {
+      newYearWatchInFlight = false;
+    }
+  }
+
+  function startNewYearWatcher() {
+    if (newYearWatchTimer !== null || !tg || !tg.initData) return;
+    newYearWatchTimer = window.setInterval(checkNewYearWindow, 8000);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") checkNewYearWindow();
+    });
+    checkNewYearWindow();
+  }
+
   function renderWorld(container) {
     const world = state.world;
     const card = element("div", "location-card");
@@ -3462,6 +3491,7 @@
       state.story = story;
       state.battle = battle;
       state.initialized = true;
+      startNewYearWatcher();
       if (state.me.promo_access && state.me.promo_access.is_creator) {
         try { await refreshPromoCodes(); } catch (_) { state.promoCodes = []; }
       }

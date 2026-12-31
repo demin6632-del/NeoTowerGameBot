@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, patch
 
 from timezone_preferences import valid_timezone, timezone_picker_keyboard
 from world import tile_keyboard
-from winter_notifications import _deliver_player_schedule, _deliver_timezone_setup_prompts
+from winter_notifications import _deliver_player_schedule, _deliver_timezone_setup_prompts, _events_for_date
 
 
 class PlayerTimezoneTests(unittest.TestCase):
@@ -88,6 +88,21 @@ class LocalNotificationScheduleTests(unittest.IsolatedAsyncioTestCase):
             await _deliver_player_schedule(bot, now)
         deliver.assert_awaited_once()
         self.assertEqual(deliver.await_args.args[1], "new_year_midnight")
+
+    async def test_calendar_notices_use_real_line_breaks(self):
+        for event_key, message in _events_for_date(datetime(2027, 1, 15).date()):
+            self.assertNotIn("\\n", message)
+            self.assertIn("\n\n", message)
+
+    async def test_all_players_are_scheduled_in_same_poll(self):
+        bot = object()
+        player_ids = [41, 42, 43]
+        with patch("winter_notifications._player_ids", return_value=player_ids), \
+             patch("winter_notifications.get_player_timezone", return_value="Europe/Moscow"), \
+             patch("winter_notifications._deliver_to_user", new_callable=AsyncMock) as deliver:
+            await _deliver_player_schedule(bot, datetime(2027, 1, 1, 6, 0, tzinfo=timezone.utc))
+        self.assertEqual(deliver.await_count, 3)
+        self.assertEqual({call.args[3] for call in deliver.await_args_list}, set(player_ids))
 
     async def test_existing_players_receive_timezone_setup_prompt_once(self):
         bot = type("Bot", (), {"send_message": AsyncMock()})()
