@@ -43,6 +43,7 @@ class LocalNotificationScheduleTests(unittest.IsolatedAsyncioTestCase):
         now = datetime(2026, 12, 31, 21, 0, tzinfo=timezone.utc)  # 00:00 in Moscow
         with patch("winter_notifications._player_ids", return_value=[42]), \
              patch("winter_notifications.get_player_timezone", return_value="Europe/Moscow"), \
+             patch("winter_notifications.grant_reward_once", return_value=True), \
              patch("winter_notifications._deliver_to_user", new_callable=AsyncMock) as deliver:
             await _deliver_player_schedule(bot, now)
 
@@ -56,6 +57,7 @@ class LocalNotificationScheduleTests(unittest.IsolatedAsyncioTestCase):
         now = datetime(2027, 1, 1, 6, 0, tzinfo=timezone.utc)  # 09:00 in Moscow
         with patch("winter_notifications._player_ids", return_value=[42]), \
              patch("winter_notifications.get_player_timezone", return_value="Europe/Moscow"), \
+             patch("winter_notifications.grant_reward_once", return_value=True), \
              patch("winter_notifications._deliver_to_user", new_callable=AsyncMock) as deliver:
             await _deliver_player_schedule(bot, now)
 
@@ -67,6 +69,7 @@ class LocalNotificationScheduleTests(unittest.IsolatedAsyncioTestCase):
         before_unlock = datetime(2026, 12, 31, 23, 0, tzinfo=timezone.utc)  # 09:00 Jan 1 in Vladivostok
         with patch("winter_notifications._player_ids", return_value=[42]), \
              patch("winter_notifications.get_player_timezone", return_value="Asia/Vladivostok"), \
+             patch("winter_notifications.grant_reward_once", return_value=True), \
              patch("winter_notifications._deliver_to_user", new_callable=AsyncMock) as deliver:
             await _deliver_player_schedule(bot, before_unlock)
         deliver.assert_not_awaited()
@@ -74,6 +77,7 @@ class LocalNotificationScheduleTests(unittest.IsolatedAsyncioTestCase):
         after_unlock = datetime(2027, 1, 1, 0, 0, tzinfo=timezone.utc)
         with patch("winter_notifications._player_ids", return_value=[42]), \
              patch("winter_notifications.get_player_timezone", return_value="Asia/Vladivostok"), \
+             patch("winter_notifications.grant_reward_once", return_value=True), \
              patch("winter_notifications._deliver_to_user", new_callable=AsyncMock) as deliver:
             await _deliver_player_schedule(bot, after_unlock)
         deliver.assert_awaited_once()
@@ -84,6 +88,7 @@ class LocalNotificationScheduleTests(unittest.IsolatedAsyncioTestCase):
         now = datetime(2026, 12, 31, 22, 0, tzinfo=timezone.utc)  # 00:00 in Helsinki
         with patch("winter_notifications._player_ids", return_value=[42]), \
              patch("winter_notifications.get_player_timezone", return_value=None), \
+             patch("winter_notifications.grant_reward_once", return_value=True), \
              patch("winter_notifications._deliver_to_user", new_callable=AsyncMock) as deliver:
             await _deliver_player_schedule(bot, now)
         deliver.assert_awaited_once()
@@ -99,10 +104,23 @@ class LocalNotificationScheduleTests(unittest.IsolatedAsyncioTestCase):
         player_ids = [41, 42, 43]
         with patch("winter_notifications._player_ids", return_value=player_ids), \
              patch("winter_notifications.get_player_timezone", return_value="Europe/Moscow"), \
+             patch("winter_notifications.grant_reward_once", return_value=True), \
              patch("winter_notifications._deliver_to_user", new_callable=AsyncMock) as deliver:
             await _deliver_player_schedule(bot, datetime(2027, 1, 1, 6, 0, tzinfo=timezone.utc))
         self.assertEqual(deliver.await_count, 3)
         self.assertEqual({call.args[3] for call in deliver.await_args_list}, set(player_ids))
+
+    async def test_new_year_gift_is_recovered_after_midnight_window(self):
+        bot = object()
+        now = datetime(2027, 1, 1, 22, 0, tzinfo=timezone.utc)  # 01:00 Jan 2 in Moscow? no
+        now = datetime(2027, 1, 1, 0, 0, tzinfo=timezone.utc)  # 03:00 Jan 1 in Moscow
+        with patch("winter_notifications._player_ids", return_value=[42]), \
+             patch("winter_notifications.get_player_timezone", return_value="Europe/Moscow"), \
+             patch("winter_notifications.grant_reward_once", return_value=True) as grant, \
+             patch("winter_notifications._deliver_to_user", new_callable=AsyncMock) as deliver:
+            await _deliver_player_schedule(bot, now)
+        grant.assert_called_once_with(42, "new_year_midnight_claimed", 120, 100, item="snowflake_shard", item_quantity=5)
+        deliver.assert_not_awaited()
 
     async def test_existing_players_receive_timezone_setup_prompt_once(self):
         bot = type("Bot", (), {"send_message": AsyncMock()})()
