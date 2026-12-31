@@ -97,8 +97,8 @@ class LocalNotificationScheduleTests(unittest.IsolatedAsyncioTestCase):
     async def test_all_players_are_scheduled_in_same_poll(self):
         bot = object()
         player_ids = [41, 42, 43]
-        with patch("winter_notifications._player_ids", return_value=player_ids), \\
-             patch("winter_notifications.get_player_timezone", return_value="Europe/Moscow"), \\
+        with patch("winter_notifications._player_ids", return_value=player_ids), \
+             patch("winter_notifications.get_player_timezone", return_value="Europe/Moscow"), \
              patch("winter_notifications._deliver_to_user", new_callable=AsyncMock) as deliver:
             await _deliver_player_schedule(bot, datetime(2027, 1, 1, 6, 0, tzinfo=timezone.utc))
         self.assertEqual(deliver.await_count, 3)
