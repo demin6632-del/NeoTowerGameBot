@@ -104,6 +104,18 @@ class LocalNotificationScheduleTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(deliver.await_count, 3)
         self.assertEqual({call.args[3] for call in deliver.await_args_list}, set(player_ids))
 
+    async def test_new_year_gift_is_recovered_after_midnight_window(self):
+        bot = object()
+        now = datetime(2027, 1, 1, 22, 0, tzinfo=timezone.utc)  # 01:00 Jan 2 in Moscow? no
+        now = datetime(2027, 1, 1, 0, 0, tzinfo=timezone.utc)  # 03:00 Jan 1 in Moscow
+        with patch("winter_notifications._player_ids", return_value=[42]), \
+             patch("winter_notifications.get_player_timezone", return_value="Europe/Moscow"), \
+             patch("winter_notifications.grant_reward_once", return_value=True) as grant, \
+             patch("winter_notifications._deliver_to_user", new_callable=AsyncMock) as deliver:
+            await _deliver_player_schedule(bot, now)
+        grant.assert_called_once_with(42, "new_year_midnight_claimed", 120, 100, item="snowflake_shard", item_quantity=5)
+        deliver.assert_not_awaited()
+
     async def test_existing_players_receive_timezone_setup_prompt_once(self):
         bot = type("Bot", (), {"send_message": AsyncMock()})()
         with patch("winter_notifications._player_ids", return_value=[42]), \
